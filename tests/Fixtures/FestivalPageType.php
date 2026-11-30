@@ -26,6 +26,6 @@ class FestivalPageType extends BasePageType
     #[\Override]
     public function fields(S $s): array
     {
-        return [$s->text('headliner')->label('Headliner')->required()];
+        return [$s->text('headliner')->label('Headliner')->required()->rules('max:10')];
     }
 }

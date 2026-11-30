@@ -139,10 +139,20 @@ final class PageEditTypeFields
         return $renamed->hiddenIf($own instanceof Cond ? Cond::any($own, $yields) : $yields);
     }
 
-    /** hiddenIf is client-only: the server would still require a hidden subtype's fields. */
+    /**
+     * hiddenIf is client-only, and a subtype's input is pre-filled from the
+     * shared `fields` value its name may hold from another subtype (text where
+     * it expects page ids): while another subtype is picked its section is
+     * hidden, so the field is excluded from validation and the saved payload.
+     */
     private static function subtypeField(Field $field, string $subtype): Field
     {
-        return PrefixedField::rename($field, self::inputName($subtype, $field->name), requiredRule: "required_if:subtype,{$subtype}");
+        return PrefixedField::rename(
+            $field,
+            self::inputName($subtype, $field->name),
+            requiredRule: "required_if:subtype,{$subtype}",
+            excludeRule: "exclude_unless:subtype,{$subtype}",
+        );
     }
 
     /**

@@ -108,6 +108,17 @@ it('does not let a required field of a subtype that is not picked block the save
     expect($page->refresh()->fields['artist'])->toBe('Muse');
 });
 
+it('does not validate a subtype that is not picked, even when its input holds a value its rules reject', function (): void {
+    // Both subtypes' inputs are pre-filled from the stored `fields`; the festival's
+    // headliner carries the concert's long artist name, past its own max:10.
+    $page = eventPage(fields: ['artist' => 'Okean Elzy Live', 'headliner' => 'Okean Elzy Live']);
+
+    saveEventPage($page, ['subtype' => 'concert', 'field_concert__artist' => 'Okean Elzy Live', 'field_festival__headliner' => 'Okean Elzy Live'])
+        ->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($page->refresh()->fields)->toMatchArray(['artist' => 'Okean Elzy Live', 'headliner' => 'Okean Elzy Live']);
+});
+
 it('requires a required field of the subtype being picked', function (): void {
     $page = eventPage(fields: ['artist' => 'Okean Elzy']);
 
