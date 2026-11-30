@@ -164,7 +164,7 @@ final readonly class LlmsTxtPages
         foreach ($pages as $page) {
             $seo = PageOwnSeo::blob($page);
             $links[] = new LlmsTxtLink(
-                PageOwnSeo::title($page, $seo, $locale),
+                PageOwnSeo::label($page, $locale),
                 (string) $this->pages->linkFor($page, $locale),
                 PageOwnSeo::description($page, $seo, $locale),
             );

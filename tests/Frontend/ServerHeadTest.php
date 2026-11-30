@@ -89,7 +89,7 @@ it('renders the full head tag set server-side for a plain GET on a published nes
         ->toContain('data-inertia="jsonld-1" type="application/ld+json"')
         ->toContain('"@type":"BreadcrumbList"')
         ->toContain('"name":"Guides"')
-        ->toContain('"name":"Setup Guide"');
+        ->toContain('"headline":"Setup"');
 });
 
 it('omits the hreflang cluster when the page exists in only one locale', function (): void {

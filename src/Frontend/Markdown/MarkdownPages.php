@@ -58,7 +58,7 @@ final readonly class MarkdownPages
         $seo = PageOwnSeo::blob($page);
         $notes = Markdown::inline(PageOwnSeo::description($page, $seo, $locale));
 
-        return Markdown::link(PageOwnSeo::title($page, $seo, $locale), $url) . ($notes !== '' ? ': ' . Markdown::escape($notes) : '');
+        return Markdown::link(PageOwnSeo::label($page, $locale), $url) . ($notes !== '' ? ': ' . Markdown::escape($notes) : '');
     }
 
     /**

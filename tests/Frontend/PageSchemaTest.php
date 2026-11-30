@@ -93,12 +93,30 @@ it('lists only live indexable children in a category hasPart', function (): void
     ]]);
 });
 
+it('names an article by its heading, else its name, never the browser-tab title', function (?string $heading, string $expected): void {
+    $article = Page::factory()->create([
+        'type' => 'article',
+        'parent_id' => Page::factory()->create(['type' => 'category'])->getKey(),
+        'status' => PageStatus::Published,
+        'name' => ['en' => 'Moving off WordPress'],
+        'title' => ['en' => 'Moving off WordPress without losing rankings | Acme'],
+        'heading' => $heading === null ? null : ['en' => $heading],
+    ]);
+
+    $node = collect(app(SeoResolver::class)->resolve($article, 'en')['jsonLd'])->firstWhere('@type', 'Article');
+
+    expect($node['headline'])->toBe($expected)->and($node['name'])->toBe($expected);
+})->with([
+    'heading' => ['How we moved off WordPress', 'How we moved off WordPress'],
+    'no heading' => [null, 'Moving off WordPress'],
+]);
+
 it('cuts an article headline to 110 characters at a word boundary', function (): void {
     $article = Page::factory()->create([
         'type' => 'article',
         'parent_id' => Page::factory()->create(['type' => 'category'])->getKey(),
         'status' => PageStatus::Published,
-        'title' => ['en' => str_repeat('abcdefg ', 20)],
+        'name' => ['en' => str_repeat('abcdefg ', 20)],
     ]);
 
     $node = collect(app(SeoResolver::class)->resolve($article, 'en')['jsonLd'])->firstWhere('@type', 'Article');

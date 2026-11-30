@@ -112,7 +112,7 @@ it('lists the live indexable pages under the site name and summary', function ()
     $body = $response->getContent();
 
     expect($body)->toStartWith("# Acme\n\n> Bike repair in Kyiv.\n\n")
-        ->toContain("## Pages\n- [About us](" . url('/' . $about->pathFor('en')) . '): Who we are')
+        ->toContain("## Pages\n- [About](" . url('/' . $about->pathFor('en')) . '): Who we are')
         ->not->toContain('Draft')
         ->not->toContain('Hidden')
         ->toContain("## Optional\n- [Sitemap](" . url('sitemap.xml') . ')');
@@ -243,7 +243,7 @@ it('skips pages untranslated in the locale without spending the limit', function
 it('escapes brackets in link text', function (): void {
     llmsTxtOn();
 
-    llmsPage(['name' => ['en' => 'Prices'], 'title' => ['en' => 'Prices [2026]']]);
+    llmsPage(['name' => ['en' => 'Prices [2026]'], 'title' => ['en' => 'Prices | Acme']]);
 
     expect($this->get('/llms.txt')->getContent())->toContain('- [Prices \[2026\]](');
 });

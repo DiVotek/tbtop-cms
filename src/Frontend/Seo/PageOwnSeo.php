@@ -36,6 +36,16 @@ final class PageOwnSeo
     }
 
     /**
+     * What the page is called inside a list or a schema node: the H1, else
+     * the name. Never the meta title, which often ends in the site name
+     * (`… | Acme`) and would repeat it on every line.
+     */
+    public static function label(Page $page, string $locale): string
+    {
+        return PageTranslation::firstText($page, ['heading', 'name'], $locale, self::fallbackLocale());
+    }
+
+    /**
      * Meta description, falling back to the summary. Deliberately excludes
      * the site-wide filler: a page with neither has nothing of its own to
      * say and must not be reported as filled in.

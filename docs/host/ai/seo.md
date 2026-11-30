@@ -230,7 +230,8 @@ order — `head.blade.php` and `CmsHead.tsx` both key on array index, not
    `organization`, `online_store` or `local_business`).
    `SchemaContext::baseNode(string $type): array` is the
    standard node every built-in starts from — `@context`/`@type`/`name`/
-   `url` always, `description`/`image` if non-empty, `datePublished`/
+   `url` always (`name` is the page's `heading`, else its `name`: never the
+   meta title or the deprecated `title`), `description`/`image` if non-empty, `datePublished`/
    `dateModified` from `publishedAt()`/`modifiedAt()`. `publishedAt(): ?string`
    is gated on `published_at !== null && isLive()`; `modifiedAt(): ?string`
    is unconditional on `updated_at`.
@@ -595,8 +596,10 @@ The file, in order:
    identity JSON-LD node.
 5. One `## {type}` list per base page type (`seo.llms_txt.types`, empty =
    all): live, indexable, non-error pages, up to `seo.llms_txt.per_type`
-   (default 50, max 500). `- [title](url): description` from the page's own
-   SEO title and description, without the site templates; the URL is the
+   (default 50, max 500). `- [label](url): description`: the label is the
+   page's H1 (`heading`), else its `name`, never the meta title, which often
+   ends in the site name; the description is the page's own SEO description,
+   without the site templates; the URL is the
    page's `.md` while markdown versions are on. Articles newest
    first by `published_at`; every other type home first, then by depth,
    then `sort_order`, picked from that type's first 1000 pages by
@@ -666,8 +669,8 @@ The document, in order:
    links keep only the URLs the HTML renderer allows).
 3. Every active block in order, by `Block::toMarkdown()` (blocks.md).
 4. `PageTypeInterface::toMarkdown()`: by default, for a type that allows
-   children, `## In this section` with the live, indexable children (own
-   title and description, `.md` links), up to `seo.llms_txt.per_type`.
+   children, `## In this section` with the live, indexable children (label and
+   own description as in llms.txt, `.md` links), up to `seo.llms_txt.per_type`.
 5. `## About {site}`: the notes for AI (`seo.llms_txt.intro`) and the same
    contact lines as llms.txt; left out when both are empty.
 6. The page's whole JSON-LD graph, the nodes the HTML head carries, as one
