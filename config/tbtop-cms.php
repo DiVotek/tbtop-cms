@@ -27,6 +27,7 @@ use Tbtop\Cms\Admin\Pages\SharedBlocksPage;
 use Tbtop\Cms\Admin\Pages\SiteHealthPage;
 use Tbtop\Cms\Admin\Pages\SiteSettingsPage;
 use Tbtop\Cms\Admin\Pages\UsersPage;
+use Tbtop\Cms\Frontend\Http\Middleware\SecurityHeaders;
 use Tbtop\Cms\Frontend\Http\Middleware\SetLanguage;
 use Tbtop\Cms\NotFound\Support\NotFoundNoise;
 
@@ -158,6 +159,8 @@ return [
         'middleware' => [
             SetLanguage::class,
         ],
+        // Added to every frontend response; null drops one. Defaults and their reasons: SecurityHeaders::DEFAULTS.
+        'security_headers' => SecurityHeaders::DEFAULTS,
     ],
     'ssr' => [
         // Controls Inertia server-side rendering for cms frontend responses

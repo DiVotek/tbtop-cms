@@ -98,10 +98,28 @@ wins over any page with the same slug (`routes/web.php`:
 `home()`-trap workaround needed because `home` is a real, answering route.
 
 **`frontend.middleware` config.** `frontendRoutes()` reads
-`tbtop-cms.frontend.middleware` (default `[SetLanguage::class]`) and always
+`tbtop-cms.frontend.middleware` (default `[SetLanguage::class]`), puts
+`SecurityHeaders::class, CanonicalizeUrl::class` before it and always
 appends `EnableSsr::class, InjectGtm::class, ShareCmsProps::class` after it —
-those three are not configurable. Add to the list for locale/geo middleware
-that must run before language resolution; don't remove the trailing three.
+those five are not configurable. Add to the list for locale/geo middleware
+that must run before language resolution; don't remove the fixed ones.
+
+**Canonical URLs.** `CanonicalizeUrl` answers a GET/HEAD for `/index.php`,
+`/index.php/{path}` or a path with a trailing slash with one 301 to the path
+without them, keeping the raw query string; `/` itself and POSTs pass
+through. It reads the raw `REQUEST_URI`, so it also catches `/index.php`
+behind nginx, where Laravel sees the path as `/`. A host route that owns `/`
+outside `frontendRoutes()` does not get this for `/index.php`.
+
+**Security headers.** `SecurityHeaders` sets every
+`tbtop-cms.frontend.security_headers` entry on frontend responses (default
+`SecurityHeaders::DEFAULTS`: HSTS for a year without `includeSubDomains`,
+`Referrer-Policy`, `Permissions-Policy`, a report-only CSP that allows GTM
+and GA). A null value drops that header; replace the whole array to change
+the set. The default is read from the class too, so a host config that
+publishes `frontend` without the key still sends them. Headers the web
+server adds (Forge's nginx `X-XSS-Protection`) are not removed: drop them
+in the server config or at the CDN.
 
 **The `login`-route ownership rule.** Admin routes other than the login page
 carry `auth:{guard}`; Laravel's `auth` middleware redirects an unauthenticated

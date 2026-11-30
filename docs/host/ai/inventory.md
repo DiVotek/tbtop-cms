@@ -43,6 +43,7 @@ Source of truth: `config/tbtop-cms.php` itself, published via `vendor:publish --
 | `cache.store` | `?string` | `null` | Named cache store to use; `null` uses the host's default store | wiring.md |
 | `settings.secret` | `list<string>` | `['mail.password', 'notifications.telegram.bot_token']` | Dotted `Settings` keys that are always encrypted at rest and excluded from `forFrontend()` | §7 below |
 | `frontend.middleware` | `list<class-string>` | `[SetLanguage::class]` | Middleware stack applied to routes registered by `Cms::frontendRoutes()` | wiring.md |
+| `frontend.security_headers` | `array<string, ?string>` | `SecurityHeaders::DEFAULTS` | Response headers `SecurityHeaders` sets on every frontend response; a null value drops one (`Frontend/Http/Middleware/SecurityHeaders.php`) | wiring.md |
 | `ssr.enabled` | `bool` | `env('TBTOP_CMS_SSR', false)` | Inertia SSR for CMS frontend responses only (`Frontend/Http/Middleware/EnableSsr.php`); the host's global `inertia.ssr.enabled` must stay `false` or admin responses get SSR'd too | wiring.md |
 | `forms.throttle` | `string` | `'10,1'` | Rate-limit spec (`max,minutes`) applied to the form-submit route (`Cms.php`) | blocks.md |
 | `forms.store` | `bool` | `true` | Whether `FormSubmitController` persists a `FormSubmission` row; `false` still fires notifications but stores nothing | notifications.md |
@@ -96,7 +97,7 @@ Two more schedule entries exist but are not Artisan commands owned by this packa
 
 Source of truth: `src/Cms.php` (`Cms::frontendRoutes()`) for the frontend; `src/Admin/CmsPanel.php` plus each `Page::path()` in `src/Admin/Pages/*.php` for the admin panel — page routing itself is wired by the `tbtop/admin` dependency, not raw `Route::` calls in this repo.
 
-**Frontend (`Cms::frontendRoutes()`, `src/Cms.php`)** — group middleware: `[...config('tbtop-cms.frontend.middleware', [SetLanguage::class]), EnableSsr::class, InjectGtm::class, ShareCmsProps::class]`; the caller must wrap the call in `web` middleware itself.
+**Frontend (`Cms::frontendRoutes()`, `src/Cms.php`)** — group middleware: `[SecurityHeaders::class, CanonicalizeUrl::class, ...config('tbtop-cms.frontend.middleware', [SetLanguage::class]), EnableSsr::class, InjectGtm::class, ShareCmsProps::class]`; the caller must wrap the call in `web` middleware itself.
 
 | Name | Method | Path | Purpose |
 |---|---|---|---|
