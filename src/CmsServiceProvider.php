@@ -182,6 +182,7 @@ class CmsServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
+        $this->publishSystemPages();
         $this->forceSsrOffByDefault();
         $this->gateSsrByRequest();
         AdminWiring::wire($this->app);
@@ -214,6 +215,17 @@ class CmsServiceProvider extends PackageServiceProvider
     }
 
     /** Kind registration only — the shape rule waits for boot, when the validator factory exists. */
+    /** `vendor:publish --tag=tbtop-cms-system-pages`: subclasses of the built-in system pages to edit (pages.md). */
+    private function publishSystemPages(): void
+    {
+        $stubs = [];
+        foreach (['Home', 'ClientError', 'ServerError'] as $name) {
+            $stubs[__DIR__ . "/../stubs/system-pages/{$name}.php.stub"] = $this->app->path("SystemPages/{$name}.php");
+        }
+
+        $this->publishes($stubs, 'tbtop-cms-system-pages');
+    }
+
     private function registerLinkField(): void
     {
         S::register('link', Link::class);

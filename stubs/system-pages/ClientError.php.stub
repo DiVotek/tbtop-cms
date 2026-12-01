@@ -1,0 +1,17 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\SystemPages;
+
+use Tbtop\Cms\Page\System\BuiltIn\ClientError as BaseClientError;
+
+/**
+ * The page for every 4xx status. Published from tbtop/cms: listed in
+ * config('tbtop-cms.pages.system'), it takes the built-in page's place.
+ * Override only what you change ($layout, name(), slug(), content(), …);
+ * the rest keeps coming from the package.
+ */
+class ClientError extends BaseClientError
+{
+}

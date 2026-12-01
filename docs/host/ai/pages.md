@@ -230,8 +230,15 @@ final class CartPage extends \Tbtop\Cms\Page\System\SystemPage
   `Cms::systemPageUrl('cart', ?locale): ?string`.
 - Built-ins `Home` (`home`), `ClientError` (`error_4xx`), `ServerError`
   (`error_5xx`) in `Tbtop\Cms\Page\System\BuiltIn` are always registered.
-  To change one, bind a subclass in the container; a second class with the
-  same key throws.
+  To change one, publish its subclass and list it:
+  `php artisan vendor:publish --tag=tbtop-cms-system-pages` writes
+  `app/SystemPages/{Home,ClientError,ServerError}.php`, each extending the
+  built-in with nothing overridden; a class in `pages.system` that extends a
+  built-in takes its place (no key to repeat). Override only what you change
+  (`$layout`, `content()`, …): the rest still comes from the package, and an
+  upgrade note names what changed in the base class. Two classes replacing
+  one built-in throw; so does a second class with an existing key. Binding a
+  subclass in the container still works.
 - Removing a class from the config leaves its page in place, still locked.
 - A system page with logic of its own (a cart loading and recalculating
   the visitor's items) names the Layout that holds it:

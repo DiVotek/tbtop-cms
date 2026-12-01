@@ -18,7 +18,7 @@ Source of truth: `config/tbtop-cms.php` itself, published via `vendor:publish --
 | `languages.seed` | `list<array{name:string,locale:string,is_default:bool,is_admin_active:bool,is_frontend_active:bool,sort_order:int}>` | one English entry | Rows seeded into `tbtop_languages` on `cms:install` / `LanguageSeeder` | wiring.md |
 | `pages.types` | `array<string,class-string>` | `[]` | Host page-type classes merged into `PageTypeRegistry` (`Page/PageTypeRegistry.php`) | pages.md |
 | `pages.types_path` | `string\|false\|null` | `null`, falls back to `pages.generated.ts` next to the blocks types file | Output path for the `page` prop's zod schemas/TS types written by `cms:blocks:types` (`BlockTypes/PageTypeScriptEmitter.php`); `false` turns it off | pages.md |
-| `pages.system` | `list<class-string<SystemPage>>` | `[]` | Host system pages (cart, checkout); home and the error pages are built in (`Page/System/SystemPages.php`) | pages.md#system-pages |
+| `pages.system` | `list<class-string<SystemPage>>` | `[]` | Host system pages (cart, checkout), and published replacements of the built-in home and error pages (a class extending a built-in takes its place) (`Page/System/SystemPages.php`) | pages.md#system-pages |
 | `pages.home.name` | `string` | `'Home'` | Name given to the seeded home page (`database/seeders/PageSeeder.php`) | wiring.md |
 | `pages.home.title` | `string` | falls back to `pages.home.name` | Title given to the seeded home page | wiring.md |
 | `pages.errors.4xx.name` / `.title` | `string` | `'Page not found'` | Name/title given to the seeded 4xx error page (`database/seeders/PageSeeder.php`) | pages.md |

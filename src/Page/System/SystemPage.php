@@ -14,8 +14,8 @@ use Tbtop\Cms\Layout\Layout;
  * change its type or status.
  *
  * Register a class in `tbtop-cms.pages.system`. The built-in Home,
- * ClientError and ServerError are always registered; to change one, bind a
- * subclass in the container (as with the built-in page types).
+ * ClientError and ServerError are always registered; a listed class that
+ * extends one takes its place (`vendor:publish --tag=tbtop-cms-system-pages`).
  */
 abstract class SystemPage
 {

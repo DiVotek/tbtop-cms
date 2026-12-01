@@ -23,6 +23,9 @@ php artisan cms:doctor
 What each step actually does:
 
 - `vendor:publish --tag="tbtop-cms-config"` — publishes `config/tbtop-cms.php`.
+- Optional: `vendor:publish --tag="tbtop-cms-system-pages"` — subclasses of
+  the built-in home and error pages to edit, listed in `pages.system`
+  (pages.md, "System pages").
 - `admin:install` (from `tbtop/admin`, not this package) publishes three files
   this package's panel depends on and does not own: `resources/views/admin.blade.php`
   (root view), `resources/js/admin.tsx` (dedicated Inertia entry),

@@ -183,11 +183,8 @@ class SystemPages
     {
         $pages = [];
 
-        /** @var list<class-string> $custom */
-        $custom = (array) config('tbtop-cms.pages.system', []);
-
-        // Container-resolved, as the built-in page types: a host overrides one by binding a subclass.
-        foreach ([Home::class, ClientError::class, ServerError::class, ...$custom] as $class) {
+        // Container-resolved, as the built-in page types: a host may also bind a subclass.
+        foreach ($this->classes() as $class) {
             if (! is_a($class, SystemPage::class, true)) {
                 throw new InvalidArgumentException("System page [{$class}] must extend " . SystemPage::class . '.');
             }
@@ -201,12 +198,41 @@ class SystemPages
             }
 
             if (isset($pages[$key])) {
-                throw new InvalidArgumentException("System page [{$key}] is already registered; bind a subclass to replace a built-in one.");
+                throw new InvalidArgumentException("System page [{$key}] is already registered; to replace a built-in one, extend its class.");
             }
 
             $pages[$key] = $page;
         }
 
         return $pages;
+    }
+
+    /**
+     * The built-ins, each replaced in place by a configured class that
+     * extends it (a published stub), then the host's own pages.
+     *
+     * @return list<mixed>
+     */
+    private function classes(): array
+    {
+        $builtIn = [Home::class => Home::class, ClientError::class => ClientError::class, ServerError::class => ServerError::class];
+        $own = [];
+
+        foreach ((array) config('tbtop-cms.pages.system', []) as $class) {
+            $base = is_string($class) ? array_find(array_keys($builtIn), static fn (string $b): bool => is_a($class, $b, true)) : null;
+            if ($base === null) {
+                $own[] = $class;
+
+                continue;
+            }
+
+            if ($builtIn[$base] !== $base) {
+                throw new InvalidArgumentException("System page [{$class}] replaces [{$base}], already replaced by [{$builtIn[$base]}].");
+            }
+
+            $builtIn[$base] = $class;
+        }
+
+        return [...array_values($builtIn), ...$own];
     }
 }
