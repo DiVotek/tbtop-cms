@@ -41,7 +41,8 @@ frame, block, layout slot.
 | Records shown inside pages but with no URL of their own (reviews, team, vacancies) | a `Collection` class + the block field `$s->collection()->of(...)`; `Cms::collection()` in host code | [collections.md](./collections.md) |
 | A section that holds pages other than `category`/`article` | a host page type extending `BasePageType` (`CategoryType` is not configurable) | [pages.md](./pages.md) |
 | Site content | idempotent seeders per section, keyed by slug — never admin clicks | [pages.md](./pages.md#seeding-content) |
-| Header / footer | layout blocks in the two slots, rendered by the host's `SiteChrome` from `cms.layout` | [wiring.md](./wiring.md), [recipes.md](./recipes.md) |
+| Header / footer, chrome around every page | the Shell (`layout.shell`): fixed fields plus `blocks` fields, rendered by `withCmsLayouts` from `cms.shell` | [layouts.md](./layouts.md) |
+| A frame for some page types (docs sidebar, shop chrome) | a `Layout` class the type names in `layout()`; `page.layout` on the site | [layouts.md](./layouts.md) |
 | Meta tags, canonical, sitemap, robots, JSON-LD | already shipped — edit page/site SEO settings; only block-derived JSON-LD needs host code | [seo.md](./seo.md) |
 | A link an author picks (page, URL, email, phone) with its own text | `$s->link()` in the block form; read it back with `$ctx->link()` — store the value object, never a resolved href; `label` is per-locale and falls back to the page name | [blocks.md](./blocks.md) |
 | A form that sends somewhere | `HandlesFormSubmission` on the block; admin fan-out (mail/telegram/bell) is automatic | [blocks.md](./blocks.md#form-handling-blocks), [notifications.md](./notifications.md) |
@@ -59,14 +60,15 @@ If the table can't place it, ask.
 1. **[placement.md](./placement.md)** — where each piece of page content goes (first match wins), wrong placements seen in imports, the fill-count check after modelling.
 2. **[wiring.md](./wiring.md)** — installing and connecting a host: route order, the two Vite entries, why the host owns `CmsPage.tsx`, shared props, `<head>`/SSR fallbacks, admin access, symptom → cause.
 3. **[blocks.md](./blocks.md)** — the three-layer rule, `Block` API, `ResolveContext`, envelope → spec data flow, locale flattening, form-handling blocks, the client catalog/registry.
-4. **[pages.md](./pages.md)** — `Page` columns, status vs. live, page types and hierarchy rules, slugs/URLs/redirects, source-backed pages, revisions, layout slots, seeding, cache invalidation, events.
+4. **[pages.md](./pages.md)** — `Page` columns, status vs. live, page types and hierarchy rules, slugs/URLs/redirects, source-backed pages, revisions, layouts, seeding, cache invalidation, events.
 5. **[collections.md](./collections.md)** — records that are not pages: declaring a collection, the admin, the `collection` block field and its modes, `Cms::collection()`, cache, the built-in Phones, Emails and Socials.
 6. **[seo.md](./seo.md)** — what the `seo` prop contains and where each value is edited, structured data, sitemap, robots, GTM, the audit/checklist, 404 log.
 7. **[notifications.md](./notifications.md)** — submission lifecycle, the type/channel registry, built-in channels and their Settings keys, templates, where to register.
 8. **[recipes.md](./recipes.md)** — compositions real hosts built from existing parts, and what is verified absent with the least-bad workaround.
-9. **[settings.md](./settings.md)** — settings groups: declaring one, its admin page, reading it in PHP and on the site, secrets and defaults.
-10. **[api.md](./api.md)** — the token-authenticated pages API: turning it on, what a token reaches, endpoints and shapes, the 404 log and redirects, the field description.
-11. **[inventory.md](./inventory.md)** — every config key, command, route, Inertia prop, contract, event, Settings key, ability, table, facade method.
+9. **[layouts.md](./layouts.md)** — the Shell and layouts: declaring one, `blocks` fields, `page.layout`/`cms.shell`, the React persistent layout, upgrading from slots.
+10. **[settings.md](./settings.md)** — settings groups: declaring one, its admin page, reading it in PHP and on the site, secrets and defaults.
+11. **[api.md](./api.md)** — the token-authenticated pages API: turning it on, what a token reaches, endpoints and shapes, the 404 log and redirects, the field description.
+12. **[inventory.md](./inventory.md)** — every config key, command, route, Inertia prop, contract, event, Settings key, ability, table, facade method.
 
 ## Ground rules
 

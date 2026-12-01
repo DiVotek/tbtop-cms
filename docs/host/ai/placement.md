@@ -61,7 +61,7 @@ goes where it first matches.
    - It returns block envelopes, so the fixed parts become blocks again —
      the thing rule 5 avoids.
    - A form block in it cannot be submitted: `FormBlockLocator` searches the
-     page's stored `content` and the layout slots, never `template()`.
+     page's stored `content` and the layout block areas, never `template()`.
 
 ## Picking the field: a list of single texts is `tags`
 

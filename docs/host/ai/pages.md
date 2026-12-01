@@ -67,8 +67,9 @@ re-implements a frontend read path — `PageResolver` already applies it.
 `label()`, `allowedChildren()`, `requiresParent()`, `maxDepth()`, `base()`,
 `fields()`, `resolveFields()`, `childSubtype()` (see
 Subtypes and type fields and Page references), `toMarkdown()` (the type's
-part of the page's `.md`, seo.md → Markdown for agents), plus the
-source-backed trio below. `BasePageType` (`src/Page/Types/BasePageType.php`)
+part of the page's `.md`, seo.md → Markdown for agents), `layout()` (the
+Layout key its pages render in, null for the Shell alone — layouts.md), plus
+the source-backed trio below. `BasePageType` (`src/Page/Types/BasePageType.php`)
 gives every method a content-only, leaf-type default (`allowedChildren()`
 `[]`, `requiresParent()` `false`, `maxDepth()` `1`, not source-backed) — a
 host type extends it and overrides only what differs.
@@ -721,24 +722,14 @@ or a bare status toggle does not create a revision. Deliberately excluded:
 old status or move the page in the tree. Every save keeps only the newest
 `keep` rows per page.
 
-## Layout slots
+## Layouts
 
-`src/Layout/*`. Exactly two slots, `Slots::HEADER` / `Slots::FOOTER`
-(`src/Layout/Slots.php`) — no third slot, no way to register one. One
-`Layout` row per slot (table `tbtop_layouts`, unique on `slot`), holding a
-block-content envelope in `content` — same shape as `Page::$content` (see
-blocks.md), edited on the admin Layouts page.
-
-`LayoutResolver::resolve()` (`src/Layout/LayoutResolver.php`) returns
-`array<string, list<ResolvedBlock>>` keyed by slot, resolved through the
-same `BlockContentResolver` pages use, and exposes it as `cms.layout` via
-`ShareCmsProps` middleware, not per-page. A missing `tbtop_layouts` table
-(mid-migration) or a null-content row resolves to an empty list for that
-slot rather than erroring.
-
-Seed a layout with a plain `updateOrCreate` keyed by `slot`:
+A page renders inside the Shell and, when its type's `layout()` names one,
+a Layout — each with fields filled once in the admin. See
+[layouts.md](./layouts.md). Seed a blocks field with a plain
+`updateOrCreate` keyed by its area:
 `Layout::query()->updateOrCreate(['slot' => Slots::HEADER], ['content' =>
-HeaderBlocks::content()])`.
+HeaderBlocks::content()])` (`Tbtop\Cms\Layout\Models\Layout`).
 
 ## Seeding content
 

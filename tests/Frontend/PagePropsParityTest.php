@@ -159,5 +159,5 @@ it('types every key of the page prop the controller sends', function (): void {
 
     $sent = test()->get('/' . $page->refresh()->pathFor('en'), ['X-Inertia' => 'true'])->assertOk()->json('props.page');
 
-    expect(array_keys($sent))->toEqualCanonicalizing([...array_keys(PageTypeScriptEmitter::commonFields()), 'type', 'subtype', 'fields']);
+    expect(array_keys($sent))->toEqualCanonicalizing([...array_keys(PageTypeScriptEmitter::commonFields()), 'type', 'subtype', 'fields', 'layout']);
 });

@@ -9,7 +9,7 @@ use Tbtop\Admin\Dsl\S;
 use Tbtop\Admin\Pages\Page as AdminPage;
 use Tbtop\Cms\Admin\Pages\Support\LayoutSlotCard;
 use Tbtop\Cms\Admin\Support\CmsAbilities;
-use Tbtop\Cms\Layout\Slots;
+use Tbtop\Cms\Layout\Layouts;
 
 class LayoutPage extends AdminPage
 {
@@ -59,10 +59,26 @@ class LayoutPage extends AdminPage
 
     public function view(S $s): Node
     {
-        $cards = array_map(fn (string $slot): Node => LayoutSlotCard::build($s, $slot), Slots::all());
+        $sections = [];
+        foreach (app(Layouts::class)->all() as $layout) {
+            $cards = array_map(
+                static fn (string $field): Node => LayoutSlotCard::build($s, $layout->area($field)),
+                array_keys($layout->blockFields()),
+            );
 
-        return $s->stack([
-            $s->grid(['cols' => ['md' => 2], 'gap' => 4], $cards),
-        ]);
+            $sections[] = $s->stack([
+                $s->flex([
+                    $s->displayText($layout->label())->variant('heading'),
+                    ...($layout->dataFields() === [] ? [] : [
+                        $s->action('fields-' . $layout->key())->label(__('tbtop-cms::layout.actions.edit_fields'))
+                            ->url(route('tbtop.cms.layout-fields-page', ['layout' => $layout->key()])),
+                    ]),
+                ], justify: 'between', align: 'center'),
+                ...($layout->description() === null ? [] : [$s->displayText($layout->description())->variant('muted')]),
+                ...($cards === [] ? [] : [$s->grid(['cols' => ['md' => 2], 'gap' => 4], $cards)]),
+            ], ['class' => 'gap-3']);
+        }
+
+        return $s->stack($sections, ['class' => 'gap-8']);
     }
 }

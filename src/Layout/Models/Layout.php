@@ -12,6 +12,7 @@ use Tbtop\Cms\Audit\Concerns\LogsCmsActivity;
  * @property int $id
  * @property string $slot
  * @property array<int, array<string, mixed>>|null $content
+ * @property array<string, mixed>|null $data
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -22,17 +23,18 @@ class Layout extends Model
     protected $table = 'tbtop_layouts';
 
     /** @var list<string> */
-    protected $fillable = ['slot', 'content'];
+    protected $fillable = ['slot', 'content', 'data'];
 
     /** @var array<string, string> */
     protected $casts = [
         'content' => 'array',
+        'data' => 'array',
     ];
 
     /** @return list<string> */
     protected function auditFields(): array
     {
-        return ['slot', 'content'];
+        return ['slot', 'content', 'data'];
     }
 
     protected function auditLabel(): string

@@ -7,8 +7,10 @@ namespace Tbtop\Cms\Block\Support;
 use Tbtop\Admin\Dsl\Fields\Field;
 use Tbtop\Admin\Dsl\Fields\Repeater;
 use Tbtop\Admin\Dsl\S;
+use Tbtop\Cms\Admin\Fields\Blocks;
 use Tbtop\Cms\Admin\Fields\CollectionField;
 use Tbtop\Cms\Admin\Fields\Pages;
+use Tbtop\Cms\Block\BlockContentResolver;
 use Tbtop\Cms\Block\ResolveContext;
 use Tbtop\Cms\Collection\EntryPicker;
 use Tbtop\Cms\Page\Refs\PageRefList;
@@ -93,6 +95,10 @@ final class FormResolver
         $isMultiple = ($node->options['multiple'] ?? false) === true;
 
         return match (true) {
+            $field instanceof Blocks => [
+                'type' => 'list<array{id: string, kind: string, props: array<string, mixed>}>',
+                'resolve' => static fn (mixed $v, ResolveContext $ctx): array => app(BlockContentResolver::class)->resolve(is_array($v) ? $v : [], $ctx->page),
+            ],
             $field instanceof Repeater => [
                 'type' => 'list<' . $this->phpType($field->childFields()) . '>',
                 'resolve' => fn (mixed $v, ResolveContext $ctx): array => $this->rows($field->childFields(), $v, $ctx),

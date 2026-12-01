@@ -43,6 +43,8 @@ Source of truth: `config/tbtop-cms.php` itself, published via `vendor:publish --
 | `cache.ttl` | `int` | `3600` | Seconds a cached entry lives before recomputing (`Cache/CmsCache.php`) | wiring.md |
 | `cache.store` | `?string` | `null` | Named cache store to use; `null` uses the host's default store | wiring.md |
 | `settings.groups` | `list<class-string<SettingsGroup>>` | `[]` | Host settings groups, each with an admin page at `settings/{key}` (`Settings/Groups/SettingsGroups.php`) | settings.md |
+| `layout.shell` | `class-string<Shell>` | `DefaultShell::class` | What wraps every page (`cms.shell`); `DefaultShell` has the `header`/`footer` blocks fields (`Layout/Layouts.php`) | layouts.md |
+| `layout.layouts` | `list<class-string<Layout>>` | `[]` | Layouts a page type names with `layout()` (`page.layout`) | layouts.md |
 | `settings.secret` | `list<string>` | `['mail.password', 'notifications.telegram.bot_token']` | Dotted `Settings` keys that are always encrypted at rest and excluded from `forFrontend()` | §7 below |
 | `frontend.middleware` | `list<class-string>` | `[SetLanguage::class]` | Middleware stack applied to routes registered by `Cms::frontendRoutes()` | wiring.md |
 | `frontend.security_headers` | `array<string, ?string>` | `SecurityHeaders::DEFAULTS` | Response headers `SecurityHeaders` sets on every frontend response; a null value drops one (`Frontend/Http/Middleware/SecurityHeaders.php`) | wiring.md |
@@ -70,7 +72,7 @@ Source of truth: `config/tbtop-cms.php` itself, published via `vendor:publish --
 | `admin.guard` | `string` | `'web'` | Auth guard the admin panel, login, and `EnsureCmsAdmin` use | wiring.md |
 | `admin.locale` | `string` | `env('TBTOP_CMS_ADMIN_LOCALE', 'en')` | Default admin UI locale, one of the panel's `en`/`uk` (else `en`): an admin with no saved preference sees it, and staff mail and Telegram notifications are written in it (`Admin/CmsPanel.php`) | notifications.md |
 | `admin.model` | `class-string` | `'App\\Models\\User'` | Host user model class; read wherever the package needs the host's user type (`UserKeyColumn`, `AdminUsers`, `AuthorNames`, profiles) | wiring.md |
-| `admin.pages.*` | `array<string,class-string>` | 27 slots, one per built-in admin page (dashboard, profile, login, languages, pages, page_edit, collection_entries, collection_entry_edit, redirects, not_found, seo_report, media_library, site_settings, seo_settings, notification_settings, settings_group, site_health, layout, layout_edit, shared_blocks, shared_block_edit, blocks, form_submissions, form_submission, users, audit_log, audit_activity) | Maps a logical admin page slot to the class that implements it; swap a value to override the built-in page | wiring.md |
+| `admin.pages.*` | `array<string,class-string>` | 28 slots, one per built-in admin page (dashboard, profile, login, languages, pages, page_edit, collection_entries, collection_entry_edit, redirects, not_found, seo_report, media_library, site_settings, seo_settings, notification_settings, settings_group, site_health, layout, layout_edit, layout_fields, shared_blocks, shared_block_edit, blocks, form_submissions, form_submission, users, audit_log, audit_activity) | Maps a logical admin page slot to the class that implements it; swap a value to override the built-in page | wiring.md |
 
 ## 2. Artisan commands
 
@@ -161,7 +163,8 @@ Source of truth: `src/Cms.php` (`Cms::frontendRoutes()`) for the frontend; `src/
 | NotificationSettingsPage | `notification-settings` |
 | SiteHealthPage | `site-health` |
 | LayoutPage | `layout` |
-| LayoutEditPage | `layout/{slot}/edit` |
+| LayoutEditPage | `layout/{slot}/edit` (`{slot}` = a blocks field's area, `{layout}.{field}`) |
+| LayoutFieldsPage | `layout/{layout}/fields` (404 for a layout with only blocks fields) |
 | CollectionEntriesPage | `collections` — every collection as a tab (`?tab[collections]={key}`), one menu item under Content (collections.md) |
 | CollectionEntryEditPage | `collections/{collection}/{entry}/edit` |
 | SharedBlocksPage | `shared-blocks` |
@@ -189,7 +192,8 @@ Source of truth: `src/Frontend/Http/Middleware/ShareCmsProps.php` for shared pro
 | `languages` | `list<{locale:string,name:string,is_default:bool}>` | frontend-active languages (`Languages::frontendActive()`) |
 | `debug` | `bool` | `config('app.debug')` — there is no `tbtop-cms.*` key for it. The stock `CmsPage` passes `showErrors={isPreview \|\| cms.debug}` to `CmsRenderer`, which only gates a developer `console.error` line for a block the client could not draw — the page looks the same either way |
 | `strings` | `{previewBanner:string}` | UI text the stock `CmsPage` renders, translated for the request locale; `previewBanner` = `tbtop-cms::pages.preview.banner`, shown when `isPreview` |
-| `layout` | `array<string,list<ResolvedBlock>>` | resolved header/footer slot blocks, cached per locale under key `layout:{locale}` via `CmsCache::rememberLive` (TTL capped at the next page schedule transition, since layout page links resolve against the live scope); `HandlesFormSubmission` blocks get `action` bound per request against the current page (`CurrentPage`) or the home page |
+| `shell` | `{key:'shell',data:array<string,mixed>}` | the Shell's `resolve()` output, each blocks field a render spec `{root,elements}`; cached per locale under `layout:shell:{locale}` via `CmsCache::rememberLive` (TTL capped at the next page schedule transition); `HandlesFormSubmission` blocks get `action` bound per request against the current page (`CurrentPage`) or the home page — layouts.md |
+| `layout` | `array<string,list<ResolvedBlock>>` | the Shell's blocks fields as block lists (`header`/`footer` on `DefaultShell`) — the pre-layouts prop, same cache and binding as `shell` |
 
 Also shared at the top level (not under `cms`): `errors` — session validation error bag, first message per field.
 
@@ -208,6 +212,7 @@ Also shared at the top level (not under `cms`): `errors` — session validation 
 | `page.body` | `string` | the Body (General tab) rendered to HTML via `RichtextHtmlRenderer`, active locale falling back to the default locale (`PageTranslation`); `''` when empty. A DB error page (`ErrorResponse`) carries its Body the same way; the fallback error page sends `''` |
 | `page.image` | `string\|null` | resolved media URL (`MediaUrlResolver`) |
 | `page.fields` | `object` | the page type's resolved type fields (`resolveFields()`), keyed by field name; always a JSON object, `{}` when there are none; typed per type and subtype in `pages.generated.ts` (pages.md, "Page prop types") |
+| `page.layout` | `{key:string,data:object}\|null` | the page type's Layout (`layout()`, subtype over base), its `resolve()` output with blocks fields as render specs; null for the Shell alone — layouts.md |
 | `render` | `{root:string, elements:array<string,{type:string,props:object,children?:list<string>}>}` | page spec from `PageSpecAssembler::assemble()` — flat element map keyed by block id; `root` is a synthetic element (`type` = `config('tbtop-cms.render.root_kind')`, default `Fragment`) whose `children` is the ordered block-id list |
 | `seo` | `array<string,mixed>` | `SeoResolver::resolve()` output (title, description, canonical, og*, article*, twitterCard, alternates, xDefault, noindex, ...) — full shape owned by seo.md. `alternates` leaves out a locale canonicalized away, same as the sitemap. The fallback error page (no published DB error page) carries the same key set, empty (`FallbackProps`) |
 | `breadcrumbs` | `list<{label:string,path:string,url:string}>` | `Breadcrumbs::forPage()` — the full trail: site root, real ancestry, the page itself last; a non-live ancestor or site root is left out (the page itself never is); `[]` when fewer than two crumbs remain (the home page) and on error pages. Same trail as the JSON-LD `BreadcrumbList` (see seo.md) |
@@ -216,14 +221,15 @@ Also shared at the top level (not under `cms`): `errors` — session validation 
 
 Each `render.elements[id].props` (and root's `props`) serializes as `{}` not `[]` when empty — the block/root has no props.
 
-A content row that cannot render — unregistered kind, missing shared block, shared block of another kind (`BlockRowProblem`), or a `resolve()` that throws — is not in `render` at all: no element, no place in `children`, no JSON-LD node. Only the throw is logged (`block.resolve_failed`); the other three are listed in the admin editor's Problem blocks (blocks.md#problem-blocks). `cms.layout` slots follow the same rule; their `ResolvedBlock` items are `{id, kind, props}`.
+A content row that cannot render — unregistered kind, missing shared block, shared block of another kind (`BlockRowProblem`), or a `resolve()` that throws — is not in `render` at all: no element, no place in `children`, no JSON-LD node. Only the throw is logged (`block.resolve_failed`); the other three are listed in the admin editor's Problem blocks (blocks.md#problem-blocks). `cms.shell`, `page.layout` and `cms.layout` blocks follow the same rule; their `ResolvedBlock` items are `{id, kind, props}`.
 
 **Frontend exports** (`resources/js/cms`, imported via the `@cms` alias):
 
 | Import | Export | Purpose |
 |---|---|---|
-| `@cms/CmsPage` | default `CmsPage` | The stock `Cms/Page` component: `CmsHead` + preview banner + `CmsRenderer` |
-| `@cms/CmsRenderer` | `CmsRenderer({ spec, catalog, registry, showErrors })` | The renderer for pages and layout slots: a block with no component, props failing its schema, or a component that throws renders nothing; `showErrors` only adds a developer `console.error` line — see blocks.md#client-side |
+| `@cms/CmsPage` | default `CmsPage`, `CmsPageContent`, `DefaultShell` | The stock `Cms/Page` component: `CmsHead` + preview banner + `CmsRenderer`; the default export is `withCmsLayouts(CmsPageContent, { shell: DefaultShell })` |
+| `@cms/CmsLayout` | `withCmsLayouts(Page, { shell?, layouts? })`, `CmsBlocks({ spec })`, types `LayoutComponent`, `LayoutProp`, `CmsLayouts` | Inertia persistent layout: Shell around the page type's Layout around the page; `CmsBlocks` draws a blocks field's spec — layouts.md |
+| `@cms/CmsRenderer` | `CmsRenderer({ spec, catalog, registry, showErrors })` | The renderer for pages and layout blocks: a block with no component, props failing its schema, or a component that throws renders nothing; `showErrors` only adds a developer `console.error` line — see blocks.md#client-side |
 | `@cms/blockErrors` | `dropBrokenBlocks(spec, catalog, registry) → {spec, dropped}`, types `RenderSpec` (= json-render `Spec`), `DroppedBlock`, `CatalogLike` | The pure spec filter behind `CmsRenderer`, for a host with its own render path |
 | `@cms/CmsHead` | `CmsHead({ seo })`, types `Seo`, `SeoAlternate` | The SEO `<Head>` block, key-matched with `head.blade.php` — render it from a host-owned `CmsPage.tsx` instead of copying the tags |
 
@@ -272,7 +278,7 @@ Source of truth: the contract/base-class files themselves under `src/`.
 | `PageUnpublished` | `src/Page/Events/PageUnpublished.php` | `PageObserver::dispatchPublishTransition()` when status transitions out of `Published` on update | `Page $page` |
 | `PageDeleted` | `src/Page/Events/PageDeleted.php` | `PageEditPage` soft-delete action (`forced: false`), `PagesPage` force-delete action (`forced: true`) | `Page $page`, `bool $forced` |
 | `PageRestored` | `src/Page/Events/PageRestored.php` | `PagesPage` restore action | `Page $page` |
-| `LayoutSaved` | `src/Layout/Events/LayoutSaved.php` | `LayoutForm::save()` after `Layout::updateOrCreate` | `Layout $layout` |
+| `LayoutSaved` | `src/Layout/Events/LayoutSaved.php` | `LayoutForm::save()` after `Layout::updateOrCreate` (a blocks area), `LayoutValues::save()` (a layout's own fields) | `Layout $layout` (the row) |
 | `SharedBlockSaved` | `src/SharedBlock/Events/SharedBlockSaved.php` | `SharedBlockForm::create()` after the write; `update()` via `DB::afterCommit`, after the save transaction commits | `SharedBlock $block` |
 | `SharedBlockDeleted` | `src/SharedBlock/Events/SharedBlockDeleted.php` | `SharedBlocksPage` delete action, after `delete()` (offered only while nothing places the block, re-checked server-side) | `SharedBlock $block` |
 | `EntrySaved` | `src/Collection/Events/EntrySaved.php` | `Entry` model `saved`, via `DB::afterCommit` — every model write of a collection entry | `Entry $entry` |
@@ -364,7 +370,7 @@ Source: `src/Admin/Support/CmsAbilities.php`. Gates are host-answered only when 
 | `tbtop-cms.submissions` | `src/Admin/Pages/FormSubmissionsPage.php`, `src/Admin/Pages/FormSubmissionPage.php` |
 | `tbtop-cms.redirects` | `src/Admin/Pages/RedirectsPage.php`, `src/Admin/Pages/NotFoundLogPage.php`, `src/Admin/Pages/SeoReportPage.php`; the API's 404 log and redirect routes (`Api/Http/Middleware/RequiresCmsRole.php`) |
 | `tbtop-cms.settings` | `src/Admin/Pages/SettingsPageBase.php` (inherited by `SiteSettingsPage`, `SeoSettingsPage`, `NotificationSettingsPage`), `src/Admin/Pages/SiteHealthPage.php` |
-| `tbtop-cms.design` | `src/Admin/Pages/BlocksPage.php`, `src/Admin/Pages/LayoutPage.php`, `src/Admin/Pages/LayoutEditPage.php`, `src/Admin/Pages/SharedBlocksPage.php`, `src/Admin/Pages/SharedBlockEditPage.php` |
+| `tbtop-cms.design` | `src/Admin/Pages/BlocksPage.php`, `src/Admin/Pages/LayoutPage.php`, `src/Admin/Pages/LayoutEditPage.php`, `src/Admin/Pages/LayoutFieldsPage.php`, `src/Admin/Pages/SharedBlocksPage.php`, `src/Admin/Pages/SharedBlockEditPage.php` |
 | `tbtop-cms.languages` | `src/Admin/Pages/LanguagesPage.php` |
 | `tbtop-cms.users` | `src/Admin/Pages/UsersPage.php` |
 | `tbtop-cms.audit` | `src/Admin/Pages/AuditLogPage.php`, `src/Admin/Pages/AuditActivityPage.php` |
@@ -387,7 +393,7 @@ Source: `database/migrations/`. CREATE migrations target `tbtop_`-prefixed names
 | `tbtop_redirects` | `src/Redirect/Models/Redirect.php` | Yes | `created_by`/`updated_by` via `UserKeyColumn::define`; gained `created_via_token_id` (nullable, indexed, no FK: the API token that created the row; migration `2026_11_17_000000_add_created_via_token_id_to_redirects_table.php`) |
 | `tbtop_settings` | `src/Settings/Models/Setting.php` | Yes | |
 | `tbtop_form_submissions` | `src/Form/Models/FormSubmission.php` | Yes | gained `lead_status` in a later migration |
-| `tbtop_layouts` | `src/Layout/Models/Layout.php` | Yes | |
+| `tbtop_layouts` | `src/Layout/Models/Layout.php` | Yes | `slot` `{layout}.{field}` holds a blocks field's `content`; `slot` = layout key holds its own fields in `data` |
 | `tbtop_shared_blocks` | `src/SharedBlock/Models/SharedBlock.php` | Yes | `name`, `kind`, json `data` (same shape as a page content row's `data`), `lock_version` (bumped in SQL on every update; an edit form save claims it atomically, so a stale or concurrent save is rejected); page content rows point at it via a top-level `shared` key |
 | `tbtop_entries` | `src/Collection/Models/Entry.php` | Yes | Migration `2026_10_28_000000_create_entries_table.php`; `collection` (key), json `data` (field values, translatable ones as locale maps), `title` (title field, default locale, kept by the model), `status` (`draft`/`published`), `sort_order`, `lock_version` (same optimistic lock as shared blocks); index `(collection, sort_order)` |
 | `tbtop_page_revisions` | `src/Page/Models/PageRevision.php` | Yes | `user_id` via `UserKeyColumn::define` (nullable) |

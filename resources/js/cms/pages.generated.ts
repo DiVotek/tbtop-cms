@@ -10,6 +10,7 @@ const pageCommon = {
     summary: z.string().nullable(),
     body: z.string(),
     image: z.string().nullable(),
+    layout: z.object({ key: z.string(), data: z.record(z.string(), z.unknown()) }).nullable(),
 };
 
 export const pageFields = z.object({});

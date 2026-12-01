@@ -11,6 +11,7 @@ use Tbtop\Cms\Admin\Pages\FormSubmissionPage;
 use Tbtop\Cms\Admin\Pages\FormSubmissionsPage;
 use Tbtop\Cms\Admin\Pages\LanguagesPage;
 use Tbtop\Cms\Admin\Pages\LayoutEditPage;
+use Tbtop\Cms\Admin\Pages\LayoutFieldsPage;
 use Tbtop\Cms\Admin\Pages\LayoutPage;
 use Tbtop\Cms\Admin\Pages\LoginPage;
 use Tbtop\Cms\Admin\Pages\MediaLibraryPage;
@@ -30,6 +31,7 @@ use Tbtop\Cms\Admin\Pages\SiteSettingsPage;
 use Tbtop\Cms\Admin\Pages\UsersPage;
 use Tbtop\Cms\Frontend\Http\Middleware\SecurityHeaders;
 use Tbtop\Cms\Frontend\Http\Middleware\SetLanguage;
+use Tbtop\Cms\Layout\BuiltIn\DefaultShell;
 use Tbtop\Cms\NotFound\Support\NotFoundNoise;
 
 return [
@@ -75,6 +77,13 @@ return [
     // Socials are always registered. Read with an inline default.
     // collections.md.
     'collections' => [],
+    'layout' => [
+        // What wraps every page (cms.shell). Must extend Tbtop\Cms\Layout\Shell;
+        // the default one has the header and footer block lists. layouts.md.
+        'shell' => DefaultShell::class,
+        // Layout classes a page type picks with layout() (page.layout).
+        'layouts' => [],
+    ],
     'blocks' => [
         // Block classes listed by hand. Keep for blocks outside the discovered
         // folders; everything else goes through 'discover'.
@@ -280,6 +289,7 @@ return [
             'site_health' => SiteHealthPage::class,
             'layout' => LayoutPage::class,
             'layout_edit' => LayoutEditPage::class,
+            'layout_fields' => LayoutFieldsPage::class,
             'shared_blocks' => SharedBlocksPage::class,
             'shared_block_edit' => SharedBlockEditPage::class,
             'blocks' => BlocksPage::class,

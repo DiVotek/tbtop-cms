@@ -1,0 +1,145 @@
+# Shell and layouts
+
+What wraps a page, like a Blade layout. The **Shell** wraps every page
+(header, footer, site-wide chrome). A **Layout** wraps the pages of the
+types that name it, inside the Shell. Each has its own fields, filled once
+in the admin (Design → Layouts) and shared by every page it wraps. There are
+no slots: a block list is just a field of kind `blocks`.
+
+Source: `src/Layout/Layout.php`, `Shell.php`, `Layouts.php`,
+`LayoutResolver.php`, `LayoutValues.php`, `BuiltIn/DefaultShell.php`,
+`src/Admin/Fields/Blocks.php`.
+
+## Declaring a layout
+
+```php
+use Tbtop\Admin\Dsl\S;
+use Tbtop\Cms\Admin\Fields\Blocks;
+use Tbtop\Cms\Layout\Layout;
+
+final class DocsLayout extends Layout
+{
+    public function key(): string { return 'docs'; }          // stored, and the React layout's key
+    public function label(): string { return 'Documentation'; }
+
+    public function fields(S $s): array
+    {
+        return [
+            $s->text('title')->translatable()->default(['en' => 'Docs']),
+            $s->media('logo'),
+            Blocks::make('sidebar')->label('Sidebar'),        // a block list, edited in the block editor
+        ];
+    }
+}
+```
+
+Register it in `config('tbtop-cms.layout.layouts')`, then name it from a page
+type:
+
+```php
+public function layout(): ?string { return 'docs'; }   // PageTypeInterface; BasePageType returns null
+```
+
+A subtype's `layout()` wins over its base type's; null on both means the
+Shell alone. A key with no registered Layout, or `'shell'`, throws
+`InvalidArgumentException` when the page renders. A layout belongs to no
+type: any number of types may name it.
+
+The form is the `Block::form()` DSL: `->default()`, `->translatable()`,
+media, links, repeaters, tabs and grids. Override `resolve($input, $ctx)` to
+shape what the site gets (default: every field by its kind, as a block) and
+`beforeSave($input)` to normalize or reject (`ValidationException`) the
+submitted values. A field the form leaves out is kept as stored; values of a
+field no longer declared are dropped on the next save.
+
+## The Shell
+
+`config('tbtop-cms.layout.shell')`, default `DefaultShell`: two blocks
+fields, `header` and `footer`. Replace or extend it:
+
+```php
+final class SiteShell extends DefaultShell   // or extends Shell for a blank one
+{
+    public function fields(S $s): array
+    {
+        return [...parent::fields($s), $s->text('phone'), Blocks::make('banner')];
+    }
+}
+```
+
+Its key is always `shell` (final in `Shell`).
+
+## `blocks` fields
+
+`Blocks::make('name')` (also `$s->blocks('name')` at runtime; PHPStan only
+knows the static form). Each one is stored as its own block area, a
+`tbtop_layouts` row with `slot = '{layout}.{field}'` and the envelope in
+`content` — the shape of `Page::$content`. Everything that worked on the old
+header/footer slots works on every area: shared blocks, problem blocks,
+form blocks (`FormBlockLocator` searches all areas), the `cms:doctor` row
+checks. `->placement('docs')` picks which blocks the picker offers (those
+whose `placements()` include it); default `Placement::LAYOUT`.
+
+Only Layout and Shell forms support `blocks`: elsewhere nothing stores it
+and the admin client draws it as an unknown field.
+
+The layout's own field values are stored in `data` on the row whose `slot`
+is the layout key (`docs`, `shell`).
+
+## What the site gets
+
+| Prop | Shape | Notes |
+|---|---|---|
+| `cms.shell` | `{key: 'shell', data}` | shared on every response |
+| `page.layout` | `{key, data} \| null` | the page type's Layout |
+| `cms.layout` | `{header: list<ResolvedBlock>, …}` | the Shell's blocks fields as block lists — the pre-layouts prop, kept for existing hosts |
+
+`data` is `resolve()`'s output. Each blocks field in it is a render spec
+`{root, elements}` like the page's `render`, so it goes straight into
+`<CmsBlocks spec={data.sidebar} />`. Both are cached per layout and locale
+(`layout:{key}:{locale}`, `rememberLive`) and invalidated by `LayoutSaved`;
+form blocks get `action` per request, bound to the current page or the home
+page.
+
+## React
+
+`@cms/CmsLayout` turns a page component into one with an Inertia persistent
+layout: Shell around Layout around page. A layout component keeps its state
+across visits while the page keeps the same Layout key.
+
+```tsx
+// resources/js/pages/Cms/Page.tsx
+import { CmsPageContent } from "@cms/CmsPage";
+import { CmsBlocks, withCmsLayouts, type LayoutComponent } from "@cms/CmsLayout";
+
+const Shell: LayoutComponent = ({ data, children }) => (
+    <>
+        <CmsBlocks spec={data.header} />
+        <main>{children}</main>
+        <CmsBlocks spec={data.footer} />
+    </>
+);
+
+const Docs: LayoutComponent = ({ data, children }) => (
+    <div className="docs">
+        <aside><CmsBlocks spec={data.sidebar} /></aside>
+        <article>{children}</article>
+    </div>
+);
+
+export default withCmsLayouts(CmsPageContent, { shell: Shell, layouts: { docs: Docs } });
+```
+
+The stock `@cms/CmsPage` default export is
+`withCmsLayouts(CmsPageContent, { shell: DefaultShell })`: header and footer
+around the page. A Layout key with no component renders the Shell alone.
+
+`data` is typed `Record<string, unknown>`: the generator does not emit
+layout types yet, so cast it in the component.
+
+## Upgrading from slots
+
+Migration `2026_12_01_000001` adds `data` and renames the `header`/`footer`
+rows to `shell.header`/`shell.footer`: content is kept. `Slots::HEADER` /
+`::FOOTER` now hold those addresses. `cms.layout` keeps its shape. A host
+that seeded `['slot' => 'header']` by string must seed `Slots::HEADER`.

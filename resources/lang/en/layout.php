@@ -3,8 +3,9 @@
 declare(strict_types=1);
 
 return [
+    'shell' => 'Shell',
     'title' => 'Layouts',
-    'subtitle' => 'Header and footer blocks shared across every page.',
+    'subtitle' => 'The shell around every page and the layouts page types render in.',
     'slots' => [
         'header' => 'Header',
         'footer' => 'Footer',
@@ -20,6 +21,7 @@ return [
     'updated_at' => 'Updated :time',
     'empty' => 'No blocks yet',
     'actions' => [
+        'edit_fields' => 'Edit fields',
         'edit' => 'Edit',
         'save' => 'Save',
         'saved' => 'Layout saved',

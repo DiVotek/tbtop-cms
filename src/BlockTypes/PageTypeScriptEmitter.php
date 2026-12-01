@@ -60,6 +60,8 @@ final class PageTypeScriptEmitter
         foreach (self::commonFields() as $key => $fragment) {
             $lines[] = "    {$key}: {$fragment},";
         }
+        // Null for a type without layout(); its data is the Layout's resolve() output, untyped here.
+        $lines[] = '    layout: z.object({ key: z.string(), data: z.record(z.string(), z.unknown()) }).nullable(),';
         $lines[] = '};';
         $lines[] = '';
 

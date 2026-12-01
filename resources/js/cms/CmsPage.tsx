@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import type { RenderSpec } from "./blockErrors";
 import { catalog } from "./catalog";
 import { CmsHead, type Seo } from "./CmsHead";
+import { CmsBlocks, type LayoutComponent, withCmsLayouts } from "./CmsLayout";
 import { CmsRenderer } from "./CmsRenderer";
 import { registry } from "./registry";
 
@@ -27,7 +28,8 @@ const bannerStyle: CSSProperties = {
     textAlign: "center",
 };
 
-export default function CmsPage() {
+/** The page itself, without layouts: wrap it with withCmsLayouts() for your own Shell and Layouts. */
+export function CmsPageContent() {
     const { page, render, seo, isPreview, cms } = usePage<CmsPageProps>().props;
     // A 404/500 with no error page in the database comes with no blocks, only a heading (FallbackProps).
     const fallbackHeading = page?.id === null ? page.heading : null;
@@ -43,3 +45,14 @@ export default function CmsPage() {
         </>
     );
 }
+
+/** The default Shell's header and footer block lists around the page. */
+export const DefaultShell: LayoutComponent = ({ data, children }) => (
+    <>
+        <CmsBlocks spec={data.header} />
+        {children}
+        <CmsBlocks spec={data.footer} />
+    </>
+);
+
+export default withCmsLayouts(CmsPageContent, { shell: DefaultShell });

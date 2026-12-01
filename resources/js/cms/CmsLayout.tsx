@@ -1,0 +1,72 @@
+import { usePage } from "@inertiajs/react";
+import { JSONUIProvider } from "@json-render/react";
+import type { ComponentType, ReactNode } from "react";
+import type { RenderSpec } from "./blockErrors";
+import { catalog } from "./catalog";
+import { CmsRenderer } from "./CmsRenderer";
+import { registry } from "./registry";
+
+/** `cms.shell` and `page.layout`: a Layout's resolve() output, its blocks fields as render specs. */
+export interface LayoutProp {
+    key: string;
+    data: Record<string, unknown>;
+}
+
+export type LayoutComponent = ComponentType<{ data: Record<string, unknown>; children: ReactNode }>;
+
+export interface CmsLayouts {
+    /** Wraps every page; gets `cms.shell.data`. */
+    shell?: LayoutComponent;
+    /** By Layout key; gets `page.layout.data`. A key with no component renders the Shell alone. */
+    layouts?: Record<string, LayoutComponent>;
+}
+
+interface LayoutPageProps {
+    page?: { layout?: LayoutProp | null };
+    cms?: { shell?: LayoutProp; debug?: boolean };
+    isPreview?: boolean;
+    [key: string]: unknown;
+}
+
+/** A blocks field of a layout (`data.header`), drawn like the page's own blocks. */
+export function CmsBlocks({ spec }: { spec: unknown }) {
+    const { cms, isPreview } = usePage<LayoutPageProps>().props;
+
+    if (!isRenderSpec(spec)) {
+        return null;
+    }
+
+    return (
+        <JSONUIProvider registry={registry}>
+            <CmsRenderer spec={spec} catalog={catalog} registry={registry} showErrors={isPreview === true || cms?.debug === true} />
+        </JSONUIProvider>
+    );
+}
+
+/**
+ * Gives a page component an Inertia persistent layout: the Shell around the
+ * page type's Layout around the page. A component keeps its state across
+ * visits while the page keeps the same Layout key.
+ */
+export function withCmsLayouts<P extends object>(Page: ComponentType<P>, layouts: CmsLayouts): ComponentType<P> & { layout: (page: ReactNode) => ReactNode } {
+    const Wrapped = (props: P) => <Page {...props} />;
+    Wrapped.displayName = `withCmsLayouts(${Page.displayName ?? Page.name ?? "Page"})`;
+    Wrapped.layout = (page: ReactNode) => <CmsLayoutFrame layouts={layouts}>{page}</CmsLayoutFrame>;
+
+    return Wrapped;
+}
+
+function CmsLayoutFrame({ layouts, children }: { layouts: CmsLayouts; children: ReactNode }) {
+    const { page, cms } = usePage<LayoutPageProps>().props;
+    const layout = page?.layout ?? null;
+    const Layout = layout ? layouts.layouts?.[layout.key] : undefined;
+    const Shell = layouts.shell;
+
+    const inner = Layout && layout ? <Layout data={layout.data}>{children}</Layout> : children;
+
+    return Shell && cms?.shell ? <Shell data={cms.shell.data}>{inner}</Shell> : <>{inner}</>;
+}
+
+function isRenderSpec(value: unknown): value is RenderSpec {
+    return typeof value === "object" && value !== null && "root" in value && "elements" in value;
+}

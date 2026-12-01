@@ -24,7 +24,7 @@ They match by string identity: PHP `kind()` == the catalog's component key
 checked at generation time — a registered block without its component file
 fails `cms:blocks:types` (and `--check` in CI). The runtime enforcement is
 `CmsRenderer` (`@cms/CmsRenderer`, the wrapper every host renders pages
-and layout slots with — see "Client side"): it checks each element's `props`
+and layout blocks with — see "Client side"): it checks each element's `props`
 against the catalog schema for its `type` before the component sees them, so
 a `resolve()` shape that drifts from the zod schema renders nothing (with a
 console line in preview and debug), not a crash inside the component.
@@ -127,7 +127,7 @@ like any record, see below) with a
 `TODO` comment and a command warning — it does not fail the run.
 `HandlesFormSubmission` blocks get `action`/`honeypotField` appended
 automatically (FormActionBinder injects them after `resolve()` runs), typed
-or not. `action` is required — page rendering, error pages, and layout slots
+or not. `action` is required — page rendering, error pages, and layouts
 (header/footer) all run the binder against a page (the current one, or, for
 a layout slot, the home page — see [Layout blocks](#layout-blocks)); the
 only gap is a layout slot rendered with neither a current nor a home page,
@@ -595,7 +595,7 @@ page (`Tbtop\Cms\Frontend\Support\CurrentPage`, set by whichever of the two
 rendered the request) or, absent one, the home page — see
 [Layout blocks](#layout-blocks). Submitting a layout-slot form still posts
 to the current page's `{page}` id: `FormBlockLocator` looks in the page's
-own content first, then the active blocks of both layout slots, so the same
+own content first, then the active blocks of every layout block area, so the same
 block id resolves under whichever page happened to render it.
 
 **Forms reachable from any page (`HasForm`)**: a `HandlesFormSubmission`
@@ -612,7 +612,7 @@ renders rather than an editor places (an order form on every service page):
 
 The action is the same `tbtop-cms.form.submit` route with the form name in
 the `{block}` segment, so it posts from any live page. `FormBlockLocator`
-tries a block row of that id on the page and in the layout slots first, then
+tries a block row of that id on the page and in the layout block areas first, then
 the name, so a placed block keeps its own id and editor data. A
 name-addressed submit runs `submitRules()` / `handleSubmit()` with empty
 `$blockData` (no placed row carries editor copy), so a `HasForm` block's
@@ -652,7 +652,7 @@ must still hear about.
 
 `FormBlockLocator::locate()` (`src/Form/Support/FormBlockLocator.php`)
 finds the submitted block id only in the page's stored `content`, then in
-the active blocks of the two layout slots. Anything else 404s on submit:
+the active blocks of every layout block area. Anything else 404s on submit:
 
 - a form a host page-type frame draws from `page.fields` (no block at all —
   see [recipes.md](./recipes.md#a-page-type-with-a-fixed-frame-and-a-blocks-slot));
@@ -736,27 +736,26 @@ supported alternative to the catalog/registry contract.
 
 ## Layout blocks
 
-Blocks placed in the header/footer slots are a different delivery path from
-a page's own content: they're resolved by `LayoutResolver` and shared as the
-Inertia prop `cms.layout.{slot}` (via `ShareCmsProps` middleware, cached
-under a `layout:{locale}` cache key — one entry per locale, since resolved
-props are locale-dependent), not assembled into the page's `render` spec.
-The catalog/registry contract is identical either way — a header block still
-needs a matching `kind()`/catalog entry/registry entry — but a host renders
-`cms.layout.header`/`cms.layout.footer` itself, typically from a `SiteChrome`
-component wrapping `<Renderer spec={render} .../>`. See
-[./wiring.md](./wiring.md) for how `SiteChrome` is wired into `CmsPage.tsx`.
+Blocks in a layout's `blocks` field (the Shell's header and footer, or a
+host Layout's own — [layouts.md](./layouts.md)) are a different delivery
+path from a page's own content: `LayoutResolver` resolves them through the
+same `BlockContentResolver` and ships them in `cms.shell.data` /
+`page.layout.data` as render specs (and the Shell's as block lists in
+`cms.layout`), cached per layout and locale under `layout:{key}:{locale}`.
+The catalog/registry contract is identical — a header block still needs a
+matching `kind()`/catalog entry/registry entry — and `<CmsBlocks spec>`
+(`@cms/CmsLayout`) draws one.
 
-A `HandlesFormSubmission` block in a layout slot works like any other: it
+A `HandlesFormSubmission` block in a layout works like any other: it
 still needs `action`, but layout content has no page of its own to build the
-submit route from. `ShareCmsProps` binds it, after the cache read, against
+submit route from. `LayoutResolver` binds it, after the cache read, against
 `Tbtop\Cms\Frontend\Support\CurrentPage` — the page `PageController` or
 `ErrorResponse` set for this request — or, when nothing set one (a host
 route that shares `cms` without going through either), the home page. With
 neither, the block is left as `resolve()` produced it, with no `action`.
 Submitting posts to `tbtop-cms.form.submit` with that page's id;
 `FormBlockLocator` finds the block by searching the page's own content
-first, then the layout slots, so the submission and any later retry
+first, then every layout block area, so the submission and any later retry
 (`SubmissionRetrier`) locate it regardless of which page rendered it.
 
 ## Shared blocks
@@ -789,12 +788,12 @@ the site (thrown in `blocks.strict`), its data left in the page, and listed
 in the editor's Problem blocks with the shared id. Deleting a shared block that pages still
 place has no delete button — its card shows the placement count instead —
 and the delete handler re-checks before deleting; `SharedBlockUsage` scans
-page content and layout slots for the pointers. The edit page lists those
+page content and layout block areas for the pointers. The edit page lists those
 placements as a table; each row opens the page or slot editor, or detaches
 the block there (`SharedBlockDetacher`: the content is copied into that
 container, the pointer dropped) without opening the page. Saving or deleting a shared block fires
 `SharedBlockSaved` / `SharedBlockDeleted`, which bump the content cache like
-a page save does. Layout slots accept the same `shared` pointer in their
+a page save does. Layout blocks fields accept the same `shared` pointer in their
 content rows (the resolver is the same) and count as placements, but the
 layout editor has no UI for placing one.
 

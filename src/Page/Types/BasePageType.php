@@ -74,6 +74,11 @@ abstract class BasePageType implements PageTypeInterface
         return true;
     }
 
+    public function layout(): ?string
+    {
+        return null;
+    }
+
     public function archiveOf(): ?string
     {
         return null;

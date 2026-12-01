@@ -17,8 +17,8 @@ use Tbtop\Cms\Admin\Pages\Support\ProblemBlocks;
 use Tbtop\Cms\Admin\Pages\Support\ProblemBlocksAction;
 use Tbtop\Cms\Admin\Support\CmsAbilities;
 use Tbtop\Cms\Admin\Support\EditFooter;
+use Tbtop\Cms\Layout\Layouts;
 use Tbtop\Cms\Layout\Models\Layout;
-use Tbtop\Cms\Layout\Slots;
 
 class LayoutEditPage extends Page
 {
@@ -104,7 +104,7 @@ class LayoutEditPage extends Page
         $slot = request()->route('slot');
         $slot = is_string($slot) ? $slot : '';
 
-        abort_unless(in_array($slot, Slots::all(), true), 404);
+        abort_unless(array_key_exists($slot, app(Layouts::class)->areas()), 404);
 
         return $slot;
     }

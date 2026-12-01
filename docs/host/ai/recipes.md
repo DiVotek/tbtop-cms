@@ -15,17 +15,13 @@ file paths are relative to such a host app.
 ### Site chrome (navbar/topbar/footer)
 
 What you want: a persistent header/footer that isn't re-authored per page.
-Compose it from layout blocks placed in the `header`/`footer` slots
-(`Tbtop\Cms\Layout\Slots::HEADER`/`::FOOTER`, admin: Layout page) plus a host
-React component that reads `cms.layout.header`/`cms.layout.footer` off the
-shared Inertia prop and renders each slot's resolved blocks through the same
-`json-render` renderer as page content. `Tbtop\Cms\Frontend\Http\Middleware\
-ShareCmsProps::resolveLayout()` supplies that prop, cached per locale via
-`CmsCache::rememberLive('layout:{locale}', ...)` — see "Custom cached frontend
-read" below for what that caching implies. Both real hosts hand-roll a chrome component rather than
-using anything the package ships (there is no package `SiteChrome`): one
-keeps a `SiteChrome.tsx`, the other wraps the chrome inline in its
-`CmsPage.tsx`. The first host's chrome also has
+It is the Shell ([layouts.md](./layouts.md)): `DefaultShell`'s `header` and
+`footer` blocks fields, or a host Shell with more fields, drawn by a
+`LayoutComponent` passed to `withCmsLayouts` (`@cms/CmsLayout`) from
+`cms.shell.data`. Hosts that predate layouts hand-roll a chrome component
+over `cms.layout.header`/`cms.layout.footer` (one keeps a `SiteChrome.tsx`,
+the other wraps the chrome inline in its `CmsPage.tsx`); that prop still
+ships. The first host's chrome also has
 one non-obvious extra: a `HEADER_ABSORBING_KINDS` map that inserts a spacer
 `<div>` when the page's first block is a kind meant to sit under a fixed
 header — see "Not yet expressible" below, this is a *workaround* for a real

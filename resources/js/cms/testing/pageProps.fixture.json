@@ -11,7 +11,8 @@
             "summary": "Summary",
             "body": "<p>Body</p>",
             "image": "/storage/media/photo.png",
-            "fields": {}
+            "fields": {},
+            "layout": null
         },
         "empty": {
             "id": 2,
@@ -24,7 +25,8 @@
             "summary": null,
             "body": "",
             "image": null,
-            "fields": {}
+            "fields": {},
+            "layout": null
         }
     },
     "category": {
@@ -39,7 +41,8 @@
             "summary": null,
             "body": "",
             "image": null,
-            "fields": {}
+            "fields": {},
+            "layout": null
         }
     },
     "article": {
@@ -54,7 +57,8 @@
             "summary": null,
             "body": "",
             "image": null,
-            "fields": {}
+            "fields": {},
+            "layout": null
         }
     },
     "event": {
@@ -72,7 +76,8 @@
             "fields": {
                 "venue": "Arena",
                 "capacity": 500
-            }
+            },
+            "layout": null
         },
         "empty": {
             "id": 21,
@@ -88,7 +93,8 @@
             "fields": {
                 "venue": null,
                 "capacity": null
-            }
+            },
+            "layout": null
         }
     },
     "concert": {
@@ -108,7 +114,8 @@
                 "capacity": 80,
                 "artist": "Muse",
                 "billing": "MUSE LIVE"
-            }
+            },
+            "layout": null
         },
         "empty": {
             "id": 31,
@@ -126,7 +133,8 @@
                 "capacity": null,
                 "artist": null,
                 "billing": null
-            }
+            },
+            "layout": null
         }
     },
     "festival": {
@@ -145,7 +153,8 @@
                 "venue": "Field",
                 "capacity": 9000,
                 "headliner": "Blur"
-            }
+            },
+            "layout": null
         },
         "empty": {
             "id": 41,
@@ -162,7 +171,8 @@
                 "venue": null,
                 "capacity": null,
                 "headliner": null
-            }
+            },
+            "layout": null
         }
     },
     "gig": {
@@ -182,7 +192,8 @@
                 "capacity": 40,
                 "band": "Pulp",
                 "soldOut": false
-            }
+            },
+            "layout": null
         },
         "empty": {
             "id": 51,
@@ -200,7 +211,8 @@
                 "capacity": null,
                 "band": null,
                 "soldOut": true
-            }
+            },
+            "layout": null
         }
     },
     "specialist": {
@@ -224,7 +236,8 @@
                     }
                 ],
                 "bio": "Family law"
-            }
+            },
+            "layout": null
         },
         "empty": {
             "id": 71,
@@ -240,7 +253,8 @@
             "fields": {
                 "services": [],
                 "bio": null
-            }
+            },
+            "layout": null
         }
     },
     "legal_service": {
@@ -269,7 +283,8 @@
                         "bio": "Family law"
                     }
                 ]
-            }
+            },
+            "layout": null
         },
         "empty": {
             "id": 81,
@@ -285,7 +300,8 @@
             "fields": {
                 "specialists": [],
                 "specialistCards": []
-            }
+            },
+            "layout": null
         }
     }
 }

@@ -131,7 +131,7 @@ class SharedBlockEditPage extends Page
         foreach ($containers as $container) {
             $row = $container instanceof CmsPage
                 ? ['page:' . $container->getKey(), $this->pageName($container), $container->trashed() ? 'trashed_page' : 'page']
-                : ['layout:' . $container->slot, LayoutForm::label($container->slot), 'layout'];
+                : ['layout:' . $container->slot, LayoutForm::label($container->slot, true), 'layout'];
             $select = DB::query()->selectRaw('? as id, ? as name, ? as container', $row);
             $union = $union instanceof QueryBuilder ? $union->unionAll($select) : $select;
         }

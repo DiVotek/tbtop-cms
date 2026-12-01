@@ -121,4 +121,11 @@ interface PageTypeInterface
      * The page subtype's implementation wins over the base type's.
      */
     public function toMarkdown(Page $page, MarkdownContext $ctx): ?string;
+
+    /**
+     * Key of the Layout (tbtop-cms.layout.layouts) this type's pages render
+     * in, inside the Shell; null for the Shell alone. A subtype's answer
+     * wins over its base type's.
+     */
+    public function layout(): ?string;
 }

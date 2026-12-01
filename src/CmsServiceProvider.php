@@ -13,6 +13,7 @@ use Tbtop\Admin\Dsl\S;
 use Tbtop\Cms\Admin\Commands\CreateAdminCommand;
 use Tbtop\Cms\Admin\Commands\GrantAdminCommand;
 use Tbtop\Cms\Admin\Commands\RevokeAdminCommand;
+use Tbtop\Cms\Admin\Fields\Blocks;
 use Tbtop\Cms\Admin\Fields\CollectionField;
 use Tbtop\Cms\Admin\Fields\Link;
 use Tbtop\Cms\Admin\Fields\Pages;
@@ -40,6 +41,7 @@ use Tbtop\Cms\Frontend\Seo\Schema\SchemaTypeRegistry;
 use Tbtop\Cms\Frontend\Support\CurrentPage;
 use Tbtop\Cms\Language\Languages;
 use Tbtop\Cms\Layout\LayoutResolver;
+use Tbtop\Cms\Layout\Layouts;
 use Tbtop\Cms\Link\LinkResolver;
 use Tbtop\Cms\Link\LinkShapeValidator;
 use Tbtop\Cms\Link\SafeHref;
@@ -120,6 +122,7 @@ class CmsServiceProvider extends PackageServiceProvider
             ->hasMigration('2026_10_28_000001_move_contacts_to_collections')
             ->hasMigration('2026_11_17_000000_add_created_via_token_id_to_redirects_table')
             ->hasMigration('2026_12_01_000000_add_system_key_to_pages_table')
+            ->hasMigration('2026_12_01_000001_add_data_to_layouts_table')
             ->hasCommands([
                 InstallCommand::class,
                 CreateAdminCommand::class,
@@ -152,6 +155,7 @@ class CmsServiceProvider extends PackageServiceProvider
         $this->app->scoped(BlockContentResolver::class);
         $this->app->scoped(SharedBlocks::class);
         $this->app->scoped(LayoutResolver::class);
+        $this->app->singleton(Layouts::class);
         $this->app->scoped(PageResolver::class);
         $this->app->scoped(RedirectResolver::class);
         $this->app->scoped(ErrorPageResolver::class);
@@ -215,6 +219,7 @@ class CmsServiceProvider extends PackageServiceProvider
         S::register('link', Link::class);
         S::register('pages', Pages::class);
         S::register('collection', CollectionField::class);
+        S::register('blocks', Blocks::class);
     }
 
     /**
