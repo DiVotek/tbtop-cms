@@ -23,6 +23,7 @@ use Tbtop\Cms\Health\Checks\RobotsTxtCheck;
 use Tbtop\Cms\Health\Checks\RoutesRegisteredCheck;
 use Tbtop\Cms\Health\Checks\SchedulerHeartbeatCheck;
 use Tbtop\Cms\Health\Checks\SessionDriverCheck;
+use Tbtop\Cms\Health\Checks\SystemPagesCheck;
 use Tbtop\Cms\Health\Checks\UnknownSchemaTypesCheck;
 use Tbtop\Cms\Health\Checks\UnregisteredBlockRowsCheck;
 use Tbtop\Cms\Health\Checks\UntypedBlocksCheck;
@@ -61,6 +62,7 @@ final class HealthCheckRunner
             UnregisteredBlockRowsCheck::class,
             PageTypePairsCheck::class,
             PageSubtypeBasesCheck::class,
+            SystemPagesCheck::class,
             UnknownSchemaTypesCheck::class,
             PagesApiCheck::class,
         ];

@@ -140,6 +140,7 @@ class PageObserver
     {
         $this->guardSystemStatus($page);
         $this->guardErrorClassImmutable($page);
+        $this->guardSystemKeyImmutable($page);
 
         if ($page->isDirty(['type', 'parent_id'])) {
             PageHierarchy::assert($page, $this->registry);
@@ -312,6 +313,14 @@ class PageObserver
     {
         if ($page->is_system && $page->isDirty('status')) {
             throw new DomainException(__('tbtop-cms::pages.validation.status_change_system'));
+        }
+    }
+
+    /** The site finds a system page by its key: moving it would orphan one declaration and hijack another. */
+    private function guardSystemKeyImmutable(Page $page): void
+    {
+        if ($page->isDirty('system_key')) {
+            throw new DomainException(__('tbtop-cms::pages.validation.system_key_immutable'));
         }
     }
 

@@ -119,8 +119,7 @@ class PageForm
      * block content lives in its own per-block tabs (PageEditBlockTabs) —
      * neither belongs to this tab anymore.
      *
-     * $withSlug is false for the site-root system page (Home: is_system with
-     * no parent): its slug/path must stay '' (see PageSlugWriter::slugBase()/
+     * $withSlug is false for the site-root system page (Page::isHome()): its slug/path must stay '' (see PageSlugWriter::slugBase()/
      * baseFor()), but RuleWalker collects `required` statically from the
      * field tree, so a required slug field would make it unsaveable — and
      * separately, the client slug field auto-derives from the name when it

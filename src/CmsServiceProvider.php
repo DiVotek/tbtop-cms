@@ -53,6 +53,8 @@ use Tbtop\Cms\Notifications\TemplateRenderer;
 use Tbtop\Cms\Page\PageTypeRegistry;
 use Tbtop\Cms\Page\Refs\PageRefRule;
 use Tbtop\Cms\Page\Refs\RebuildPageRefsCommand;
+use Tbtop\Cms\Page\System\Commands\SyncSystemPagesCommand;
+use Tbtop\Cms\Page\System\SystemPages;
 use Tbtop\Cms\Redirect\RedirectResolver;
 use Tbtop\Cms\Seo\Commands\SnapshotSeoAuditCommand;
 use Tbtop\Cms\Settings\Settings;
@@ -116,6 +118,7 @@ class CmsServiceProvider extends PackageServiceProvider
             ->hasMigration('2026_10_28_000000_create_entries_table')
             ->hasMigration('2026_10_28_000001_move_contacts_to_collections')
             ->hasMigration('2026_11_17_000000_add_created_via_token_id_to_redirects_table')
+            ->hasMigration('2026_12_01_000000_add_system_key_to_pages_table')
             ->hasCommands([
                 InstallCommand::class,
                 CreateAdminCommand::class,
@@ -127,6 +130,7 @@ class CmsServiceProvider extends PackageServiceProvider
                 BlocksTypesCommand::class,
                 RebuildPageRefsCommand::class,
                 ApiTokenCommand::class,
+                SyncSystemPagesCommand::class,
             ])
             ->runsMigrations();
     }
@@ -137,6 +141,7 @@ class CmsServiceProvider extends PackageServiceProvider
         $this->loadTranslations();
         $this->app->scoped(Languages::class);
         $this->app->singleton(PageTypeRegistry::class);
+        $this->app->singleton(SystemPages::class);
         $this->app->singleton(BlockRegistry::class);
         $this->app->singleton(CollectionRegistry::class);
         $this->app->scoped(CollectionEntries::class);

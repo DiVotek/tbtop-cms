@@ -64,7 +64,7 @@ it('lets a host route win over the CMS catch-all', function (): void {
 it('resolves the system home page at the empty root path', function (): void {
     $home = Page::factory()->create([
         'status' => PageStatus::Published,
-        'is_system' => true,
+        'is_system' => true, 'system_key' => 'home',
         'name' => ['en' => 'Home'],
     ]);
 

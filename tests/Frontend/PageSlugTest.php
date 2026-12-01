@@ -70,7 +70,7 @@ it('gives every page but home a breadcrumb trail from the site root to itself', 
     // The seeded home is a sibling of top-level pages, not their parent.
     $home = Page::factory()->create([
         'status' => PageStatus::Published,
-        'is_system' => true,
+        'is_system' => true, 'system_key' => 'home',
         'name' => ['en' => 'Home'],
         'title' => ['en' => 'Home'],
     ]);
@@ -273,7 +273,7 @@ it('cascades a parent slug override to children paths and redirects', function (
 
 it('ignores a slug override for a system page and leaves its slug/path unchanged', function (): void {
     $writer = app(PageSlugWriter::class);
-    $system = Page::factory()->create(['status' => PageStatus::Published, 'name' => ['en' => 'Home'], 'is_system' => true]);
+    $system = Page::factory()->create(['status' => PageStatus::Published, 'name' => ['en' => 'Home'], 'is_system' => true, 'system_key' => 'home']);
     expect($system->pathFor('en'))->toBe('');
 
     $writer->sync($system, ['en' => 'home']);

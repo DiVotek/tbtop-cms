@@ -168,7 +168,7 @@ class PageEditPage extends AdminPage
             [
                 'label' => __('tbtop-cms::pages.tabs_edit.general'),
                 'body' => $s->stack([
-                    ...PageForm::generalFields($s, ! $page->is_system),
+                    ...PageForm::generalFields($s, ! $page->isHome() && ! $page->isErrorPage()),
                     ...PageEditTypeFields::build($s, $page),
                     ...($isSourceBacked ? [] : PageEditStarterBlocks::build($s, $page)),
                 ]),

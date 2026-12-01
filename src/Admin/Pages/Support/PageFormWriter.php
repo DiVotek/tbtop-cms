@@ -109,12 +109,7 @@ final class PageFormWriter
             $page->starter_blocks = self::fillStarterBlocks($page, $form);
         }
 
-        // Left unconditional rather than gated on ! $page->is_system: the
-        // edit form never submits a 'slug' key for the root system page
-        // (PageForm::generalFields() omits the field — see its docblock), and even if
-        // a stray override reached here, PageSlugWriter::baseFor() ignores
-        // overrides for any is_system page outright. Gating here too would
-        // be redundant defense against the same already-guarded case.
+        // Unconditional: PageSlugWriter::baseFor() ignores an override for the home page.
         $page->pendingSlugOverrides = PageFormValues::stringMap($form['slug'] ?? null);
     }
 

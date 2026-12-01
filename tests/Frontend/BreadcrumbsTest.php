@@ -31,7 +31,7 @@ function breadcrumbsHome(bool $live = true): Page
     return Page::factory()->create([
         'status' => PageStatus::Published,
         'unpublish_at' => $live ? null : now()->subDay(),
-        'is_system' => true,
+        'is_system' => true, 'system_key' => 'home',
         'name' => ['en' => 'Home'],
         'title' => ['en' => 'Home'],
     ]);

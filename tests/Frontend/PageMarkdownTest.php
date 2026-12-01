@@ -172,7 +172,7 @@ it('serves markdown to a request that prefers it', function (): void {
 
 it('serves the home page at /index.md', function (): void {
     markdownOn();
-    mdPage(['name' => ['en' => 'Home'], 'heading' => ['en' => 'Welcome'], 'is_system' => true]);
+    mdPage(['name' => ['en' => 'Home'], 'heading' => ['en' => 'Welcome'], 'is_system' => true, 'system_key' => 'home']);
 
     $this->get('/index.md')->assertOk()->assertSee('# Welcome', false);
 });

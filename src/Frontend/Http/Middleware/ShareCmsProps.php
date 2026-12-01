@@ -13,10 +13,10 @@ use Tbtop\Cms\Block\ResolvedBlock;
 use Tbtop\Cms\Cache\CmsCache;
 use Tbtop\Cms\Frontend\Form\FormActionBinder;
 use Tbtop\Cms\Frontend\Support\CurrentPage;
-use Tbtop\Cms\Frontend\Support\HomePage;
 use Tbtop\Cms\Language\Languages;
 use Tbtop\Cms\Layout\LayoutResolver;
 use Tbtop\Cms\Page\Models\Page;
+use Tbtop\Cms\Page\System\SystemPages;
 use Tbtop\Cms\Settings\Settings;
 use Tbtop\Cms\Settings\SiteContacts;
 
@@ -29,6 +29,7 @@ class ShareCmsProps
         private readonly CmsCache $cache,
         private readonly FormActionBinder $forms,
         private readonly CurrentPage $currentPage,
+        private readonly SystemPages $systemPages,
     ) {}
 
     public function handle(Request $request, Closure $next): Response
@@ -45,6 +46,7 @@ class ShareCmsProps
             'defaultLocale' => $this->languages->defaultLocale(),
             'languages' => $this->frontendLanguages(),
             'layout' => $this->resolveLayout(),
+            'systemPages' => $this->systemPages->urls(),
             // What CmsRenderer's showErrors is wired to: a developer console line, never anything on the page.
             'debug' => (bool) config('app.debug'),
             // Fixed UI text the stock CmsPage renders, translated for the request locale.
@@ -140,7 +142,7 @@ class ShareCmsProps
      */
     private function bindForms(array $slots): array
     {
-        $page = $this->currentPage->get() ?? HomePage::find();
+        $page = $this->currentPage->get() ?? $this->systemPages->home();
 
         if (! $page instanceof Page) {
             return $slots;

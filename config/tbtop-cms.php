@@ -50,6 +50,10 @@ return [
         // `page` prop. Null means pages.generated.ts next to the blocks types
         // file; false turns it off.
         'types_path' => null,
+        // SystemPage classes (Tbtop\Cms\Page\System\SystemPage): pages the
+        // site needs by key — cart, checkout. Home and the error pages are
+        // built in. `cms:system-pages` creates missing ones. pages.md.
+        'system' => [],
         'home' => [
             'name' => 'Home',
             'title' => 'Home',

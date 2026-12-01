@@ -55,7 +55,7 @@ it('binds action with the current page id to a layout-slot form block, and accep
 
 it('binds action to a HandlesFormSubmission block on a CMS error page', function (): void {
     $errorPage = Page::factory()->create([
-        'is_system' => true,
+        'is_system' => true, 'system_key' => 'home',
         'error_class' => ErrorClass::ClientError,
         'status' => PageStatus::Published,
         'name' => ['en' => '404 page'],
@@ -74,7 +74,7 @@ it('binds action to a HandlesFormSubmission block on a CMS error page', function
 });
 
 it('binds a layout-slot form action to the home page id when the request has no current CMS page', function (): void {
-    $home = Page::factory()->create(['is_system' => true, 'status' => PageStatus::Published, 'name' => ['en' => 'Home']]);
+    $home = Page::factory()->create(['is_system' => true, 'system_key' => 'home', 'status' => PageStatus::Published, 'name' => ['en' => 'Home']]);
 
     Layout::query()->create([
         'slot' => Slots::HEADER,
