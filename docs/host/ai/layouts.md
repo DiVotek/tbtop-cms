@@ -188,7 +188,8 @@ that seeded `['slot' => 'header']` by string seeds `'shell.header'`.
 
 `DefaultShell` has fixed fields instead of the `header`/`footer` blocks
 fields, so those rows are no longer rendered or listed. They are not
-deleted: declare the fields on your Shell and the content comes back as it
+deleted (`cms:doctor` warns about them as `orphaned_shell_blocks`): declare
+the fields on your Shell and the content comes back as it
 was:
 
 ```php

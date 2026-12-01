@@ -15,6 +15,7 @@ use Tbtop\Cms\Health\Checks\JsWiringCheck;
 use Tbtop\Cms\Health\Checks\LlmsTxtCheck;
 use Tbtop\Cms\Health\Checks\MediaDiskWritableCheck;
 use Tbtop\Cms\Health\Checks\NotificationsConfiguredCheck;
+use Tbtop\Cms\Health\Checks\OrphanedShellBlocksCheck;
 use Tbtop\Cms\Health\Checks\PackageVersionsMatchCheck;
 use Tbtop\Cms\Health\Checks\PagesApiCheck;
 use Tbtop\Cms\Health\Checks\PageSubtypeBasesCheck;
@@ -63,6 +64,7 @@ final class HealthCheckRunner
             PageTypePairsCheck::class,
             PageSubtypeBasesCheck::class,
             SystemPagesCheck::class,
+            OrphanedShellBlocksCheck::class,
             UnknownSchemaTypesCheck::class,
             PagesApiCheck::class,
         ];

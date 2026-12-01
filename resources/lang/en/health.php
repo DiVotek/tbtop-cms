@@ -237,6 +237,14 @@ return [
                 'invalid' => 'Make type() return a registered page type that can sit at the top level.',
             ],
         ],
+        'orphaned_shell_blocks' => [
+            'label' => 'Shell blocks',
+            'ok' => 'The Shell renders every stored shell block list.',
+            'warning' => 'These shell block lists hold blocks the Shell no longer renders: :fields.',
+            'hints' => [
+                'warning' => 'Declare these blocks fields on your Shell to show them again; see "Upgrading from slots" in docs/host/ai/layouts.md.',
+            ],
+        ],
         'page_subtype_bases' => [
             'label' => 'Subtype bases',
             'ok' => 'Every page subtype\'s base() names a registered top-level type.',

@@ -17,7 +17,8 @@ instead of the `header`/`footer` blocks fields, and the stock
 `@cms/CmsPage` draws them. The `shell.header`/`shell.footer` rows are kept
 but no longer rendered: to keep them, declare `Blocks::make('header')` and
 `Blocks::make('footer')` on your own Shell (layouts.md, "Upgrading from
-slots"). `Tbtop\Cms\Layout\Slots` is removed; write `'shell.header'`.
+slots"). `cms:doctor` warns (`orphaned_shell_blocks`) while such a row holds
+blocks your Shell does not render. `Tbtop\Cms\Layout\Slots` is removed; write `'shell.header'`.
 
 ## Blocks have no placements
 
