@@ -47,8 +47,8 @@ goes where it first matches.
 6. **Optional sections an editor adds, removes or reorders per page →
    blocks**. Every block is offered on every page: a block is reusable
    anywhere, and what only one type has belongs to its layout or fields.
-7. **Content identical on every page → a block in the `header`/`footer`
-   layout slot.** Identical on a set of pages the editor picks → a shared
+7. **Content identical on every page → a Shell field** (fixed fields, or a
+   `blocks` field on the host Shell when the editor composes it). Identical on a set of pages the editor picks → a shared
    block placed on each. Fixed labels a template prints ("Specialists",
    "Related services") → host translations in the template, not content.
 8. **`template()` → only for a source-backed type**, or as the default

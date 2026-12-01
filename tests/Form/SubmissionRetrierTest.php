@@ -14,13 +14,13 @@ use Tbtop\Cms\Form\SubmissionRetrier;
 use Tbtop\Cms\Form\SubmissionStatus;
 use Tbtop\Cms\Language\Models\Language;
 use Tbtop\Cms\Layout\Models\Layout;
-use Tbtop\Cms\Layout\Slots;
 use Tbtop\Cms\Notifications\Channels\RenderedMail;
 use Tbtop\Cms\Notifications\Events\NotificationSent;
 use Tbtop\Cms\Page\Enums\PageStatus;
 use Tbtop\Cms\Page\Models\Page;
 use Tbtop\Cms\Settings\Settings;
 use Tbtop\Cms\Tests\Fixtures\AdminUser;
+use Tbtop\Cms\Tests\Fixtures\BlockAreasShell;
 use Tbtop\Cms\Tests\Fixtures\RecordingFormBlock;
 use Tbtop\Cms\Tests\Fixtures\ThrowingFormBlock;
 use Tbtop\Cms\Tests\Fixtures\ThrowingNotificationView;
@@ -313,7 +313,7 @@ it('retries a submission whose form block lives in a layout slot, not the page c
     ]);
 
     Layout::query()->create([
-        'slot' => Slots::HEADER,
+        'slot' => BlockAreasShell::HEADER,
         'content' => [['id' => 'h1', 'kind' => 'Recording', 'active' => true, 'data' => []]],
     ]);
 

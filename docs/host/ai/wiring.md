@@ -357,7 +357,7 @@ response:
 | `cms.strings` | `{previewBanner: string}` | Fixed UI text the stock `CmsPage` renders, translated for the request locale (`tbtop-cms::pages.preview.*`): `previewBanner` is the banner over a draft opened by its preview link |
 | `cms.systemPages` | `array<string, string>` | Root-relative URL per system page key (`{home: '/', cart: '/cart'}`): live pages served at a URL, current locale, cached per locale under the content version — pages.md#system-pages |
 | `cms.shell` | `{key: 'shell', data}` | The Shell's fields, blocks fields as render specs for `<CmsBlocks>`; cached per locale under the content version (`layout:shell:{locale}`, `rememberLive`). A `HandlesFormSubmission` block gets `action` bound after the cache read, against the current page or the home page — layouts.md |
-| `cms.layout` | `array<string, list<ResolvedBlock>>` | The Shell's blocks fields as block lists (`header`/`footer`) — the pre-layouts prop, same cache and binding as `cms.shell` |
+| `cms.layout` | `array<string, list<ResolvedBlock>>` | The Shell's blocks fields as block lists (none on `DefaultShell`) — the pre-layouts prop, same cache and binding as `cms.shell` |
 
 **Page props** (`Tbtop\Cms\Frontend\Http\Controllers\PageController::props`)
 — the per-request Inertia props, in addition to `cms` (full per-field detail: inventory.md §4):

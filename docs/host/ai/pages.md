@@ -726,8 +726,8 @@ A page renders inside the Shell and, when its type names one (`protected ?string
 a Layout — each with fields filled once in the admin. See
 [layouts.md](./layouts.md). Seed a blocks field with a plain
 `updateOrCreate` keyed by its area:
-`Layout::query()->updateOrCreate(['slot' => Slots::HEADER], ['content' =>
-HeaderBlocks::content()])` (`Tbtop\Cms\Layout\Models\Layout`).
+`Layout::query()->updateOrCreate(['slot' => 'docs.sidebar'], ['content' =>
+SidebarBlocks::content()])` (`Tbtop\Cms\Layout\Models\Layout`).
 
 ## Seeding content
 

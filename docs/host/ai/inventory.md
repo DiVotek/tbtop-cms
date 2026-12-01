@@ -43,7 +43,7 @@ Source of truth: `config/tbtop-cms.php` itself, published via `vendor:publish --
 | `cache.ttl` | `int` | `3600` | Seconds a cached entry lives before recomputing (`Cache/CmsCache.php`) | wiring.md |
 | `cache.store` | `?string` | `null` | Named cache store to use; `null` uses the host's default store | wiring.md |
 | `settings.groups` | `list<class-string<SettingsGroup>>` | `[]` | Host settings groups, each with an admin page at `settings/{key}` (`Settings/Groups/SettingsGroups.php`) | settings.md |
-| `layout.shell` | `class-string<Shell>` | `DefaultShell::class` | What wraps every page (`cms.shell`); `DefaultShell` has the `header`/`footer` blocks fields (`Layout/Layouts.php`) | layouts.md |
+| `layout.shell` | `class-string<Shell>` | `DefaultShell::class` | What wraps every page (`cms.shell`); `DefaultShell` has `header_links`, `footer_links`, `copyright` (`Layout/Layouts.php`) | layouts.md |
 | `layout.layouts` | `list<class-string<Layout>>` | `[]` | Layouts a page type names with `$layout` (`page.layout`) | layouts.md |
 | `settings.secret` | `list<string>` | `['mail.password', 'notifications.telegram.bot_token']` | Dotted `Settings` keys that are always encrypted at rest and excluded from `forFrontend()` | §7 below |
 | `frontend.middleware` | `list<class-string>` | `[SetLanguage::class]` | Middleware stack applied to routes registered by `Cms::frontendRoutes()` | wiring.md |
@@ -193,7 +193,7 @@ Source of truth: `src/Frontend/Http/Middleware/ShareCmsProps.php` for shared pro
 | `debug` | `bool` | `config('app.debug')` — there is no `tbtop-cms.*` key for it. The stock `CmsPage` passes `showErrors={isPreview \|\| cms.debug}` to `CmsRenderer`, which only gates a developer `console.error` line for a block the client could not draw — the page looks the same either way |
 | `strings` | `{previewBanner:string}` | UI text the stock `CmsPage` renders, translated for the request locale; `previewBanner` = `tbtop-cms::pages.preview.banner`, shown when `isPreview` |
 | `shell` | `{key:'shell',data:array<string,mixed>}` | the Shell's `resolve()` output, each blocks field a render spec `{root,elements}`; cached per locale under `layout:shell:{locale}` via `CmsCache::rememberLive` (TTL capped at the next page schedule transition); `HandlesFormSubmission` blocks get `action` bound per request against the current page (`CurrentPage`) or the home page — layouts.md |
-| `layout` | `array<string,list<ResolvedBlock>>` | the Shell's blocks fields as block lists (`header`/`footer` on `DefaultShell`) — the pre-layouts prop, same cache and binding as `shell` |
+| `layout` | `array<string,list<ResolvedBlock>>` | the Shell's blocks fields as block lists (none on `DefaultShell`) — the pre-layouts prop, same cache and binding as `shell` |
 
 Also shared at the top level (not under `cms`): `errors` — session validation error bag, first message per field.
 

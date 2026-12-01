@@ -16,7 +16,6 @@ use Tbtop\Cms\Language\Events\LanguagesChanged;
 use Tbtop\Cms\Language\Languages;
 use Tbtop\Cms\Language\Models\Language;
 use Tbtop\Cms\Layout\Events\LayoutSaved;
-use Tbtop\Cms\Layout\Slots;
 use Tbtop\Cms\Page\Enums\PageStatus;
 use Tbtop\Cms\Page\Events\PageDeleted;
 use Tbtop\Cms\Page\Events\PagePublished;
@@ -30,6 +29,7 @@ use Tbtop\Cms\Page\Support\PageRevisionWriter;
 use Tbtop\Cms\Settings\Events\SettingsSaved;
 use Tbtop\Cms\Settings\Settings;
 use Tbtop\Cms\Tests\Fixtures\AdminUser;
+use Tbtop\Cms\Tests\Fixtures\BlockAreasShell;
 
 uses(RefreshDatabase::class);
 
@@ -312,7 +312,7 @@ it('does not raise SettingsSaved when the submission writes nothing', function (
 it('raises LayoutSaved when a layout slot is saved', function (): void {
     Event::fake([LayoutSaved::class]);
 
-    $layout = LayoutForm::save(['content' => [['kind' => 'Hero', 'title' => 'Hi']]], Slots::HEADER);
+    $layout = LayoutForm::save(['content' => [['kind' => 'Hero', 'title' => 'Hi']]], BlockAreasShell::HEADER);
 
     Event::assertDispatched(LayoutSaved::class, fn (LayoutSaved $e): bool => $e->layout->is($layout));
 });

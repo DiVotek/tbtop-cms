@@ -58,8 +58,11 @@ field no longer declared are dropped on the next save.
 
 ## The Shell
 
-`config('tbtop-cms.layout.shell')`, default `DefaultShell`: two blocks
-fields, `header` and `footer`. Replace or extend it:
+`config('tbtop-cms.layout.shell')`, default `DefaultShell`: fixed fields,
+no blocks. `header_links` and `footer_links` are repeaters of one `link`
+(each resolves to `{link: {href, type, label}}`), `copyright` is
+translatable text. The logo and contacts are site settings, not Shell
+fields. Replace or extend it:
 
 ```php
 final class SiteShell extends DefaultShell   // or extends Shell for a blank one
@@ -95,7 +98,7 @@ is the layout key (`docs`, `shell`).
 |---|---|---|
 | `cms.shell` | `{key: 'shell', data}` | shared on every response |
 | `page.layout` | `{key, data} \| null` | the page type's Layout |
-| `cms.layout` | `{header: list<ResolvedBlock>, …}` | the Shell's blocks fields as block lists — the pre-layouts prop, kept for existing hosts |
+| `cms.layout` | `{[field]: list<ResolvedBlock>}` | the Shell's blocks fields as block lists — the pre-layouts prop, kept for existing hosts; empty on `DefaultShell` |
 
 `data` is `resolve()`'s output. Each blocks field in it is a render spec
 `{root, elements}` like the page's `render`, so it goes straight into
@@ -142,8 +145,8 @@ them in a host component):
 `withCmsLayouts(CmsPageContent, { shell, layouts, catalog, registry })`.
 
 The stock `@cms/CmsPage` default export is
-`withCmsLayouts(CmsPageContent, { shell: DefaultShell })`: header and footer
-around the page. A Layout key with no component renders the Shell alone.
+`withCmsLayouts(CmsPageContent, { shell: DefaultShell })`: the header links
+above the page, the footer links and copyright below. A Layout key with no component renders the Shell alone.
 
 `data` is typed `Record<string, unknown>`: the generator does not emit
 layout types yet, so cast it in the component.
@@ -151,6 +154,24 @@ layout types yet, so cast it in the component.
 ## Upgrading from slots
 
 Migration `2026_12_01_000001` adds `data` and renames the `header`/`footer`
-rows to `shell.header`/`shell.footer`: content is kept. `Slots::HEADER` /
-`::FOOTER` now hold those addresses. `cms.layout` keeps its shape. A host
-that seeded `['slot' => 'header']` by string must seed `Slots::HEADER`.
+rows to `shell.header`/`shell.footer`: content is kept. A host
+that seeded `['slot' => 'header']` by string seeds `'shell.header'`.
+
+`DefaultShell` has fixed fields instead of the `header`/`footer` blocks
+fields, so those rows are no longer rendered or listed. They are not
+deleted: declare the fields on your Shell and the content comes back as it
+was:
+
+```php
+final class SiteShell extends DefaultShell
+{
+    public function fields(S $s): array
+    {
+        return [...parent::fields($s), Blocks::make('header'), Blocks::make('footer')];
+    }
+}
+```
+
+`Tbtop\Cms\Layout\Slots` is gone: write the address (`'shell.header'`) or
+`$layout->area('header')`. `cms.layout` lists the Shell's blocks fields, so
+it is empty on `DefaultShell`.

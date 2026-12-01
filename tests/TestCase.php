@@ -14,6 +14,7 @@ use Tbtop\Cms\Collection\CollectionRegistry;
 use Tbtop\Cms\Frontend\Seo\RobotsRegistry;
 use Tbtop\Cms\Frontend\Seo\Schema\SchemaTypeRegistry;
 use Tbtop\Cms\Page\PageTypeRegistry;
+use Tbtop\Cms\Tests\Fixtures\BlockAreasShell;
 
 class TestCase extends Orchestra
 {
@@ -61,6 +62,9 @@ class TestCase extends Orchestra
         // worker that boots while another worker deletes it fails on `require`; a per-process directory isolates it.
         // Providers resolve their publish targets on boot, which runs after this.
         $app->useConfigPath(sys_get_temp_dir() . '/tbtop-cms-test-config-' . getmypid());
+
+        // DefaultShell has no blocks fields; the layout-area tests need two.
+        $app['config']->set('tbtop-cms.layout.shell', BlockAreasShell::class);
     }
 
     protected function defineDatabaseMigrations(): void

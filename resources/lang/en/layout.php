@@ -6,13 +6,13 @@ return [
     'shell' => 'Shell',
     'title' => 'Layouts',
     'subtitle' => 'The shell around every page and the layouts page types render in.',
-    'slots' => [
+    'shell_fields' => [
         'header' => 'Header',
         'footer' => 'Footer',
-    ],
-    'slots_description' => [
-        'header' => 'Blocks rendered above the page content on every page.',
-        'footer' => 'Blocks rendered below the page content on every page.',
+        'header_links' => 'Navigation',
+        'footer_links' => 'Footer links',
+        'link' => 'Link',
+        'copyright' => 'Copyright line',
     ],
     'blocks' => [
         'inactive_badge' => 'Off',

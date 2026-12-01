@@ -11,10 +11,10 @@ use Tbtop\Cms\Frontend\Http\Middleware\SetLanguage;
 use Tbtop\Cms\Frontend\Http\Middleware\ShareCmsProps;
 use Tbtop\Cms\Language\Models\Language;
 use Tbtop\Cms\Layout\Models\Layout;
-use Tbtop\Cms\Layout\Slots;
 use Tbtop\Cms\Page\Enums\ErrorClass;
 use Tbtop\Cms\Page\Enums\PageStatus;
 use Tbtop\Cms\Page\Models\Page;
+use Tbtop\Cms\Tests\Fixtures\BlockAreasShell;
 use Tbtop\Cms\Tests\Fixtures\RecordingFormBlock;
 
 uses(RefreshDatabase::class);
@@ -30,7 +30,7 @@ it('binds action with the current page id to a layout-slot form block, and accep
     $page = Page::factory()->create(['status' => PageStatus::Published, 'name' => ['en' => 'About']]);
 
     Layout::query()->create([
-        'slot' => Slots::HEADER,
+        'slot' => BlockAreasShell::HEADER,
         'content' => [
             ['id' => 'h1', 'kind' => 'Recording', 'active' => true, 'data' => ['label' => ['en' => 'Newsletter']]],
         ],
@@ -77,7 +77,7 @@ it('binds a layout-slot form action to the home page id when the request has no 
     $home = Page::factory()->create(['is_system' => true, 'system_key' => 'home', 'status' => PageStatus::Published, 'name' => ['en' => 'Home']]);
 
     Layout::query()->create([
-        'slot' => Slots::HEADER,
+        'slot' => BlockAreasShell::HEADER,
         'content' => [
             ['id' => 'h1', 'kind' => 'Recording', 'active' => true, 'data' => ['label' => ['en' => 'Newsletter']]],
         ],
@@ -102,7 +102,7 @@ it('binds a layout-slot form action to the home page id when the request has no 
 
 it('leaves a layout-slot form block unbound when neither a current page nor a home page exists', function (): void {
     Layout::query()->create([
-        'slot' => Slots::HEADER,
+        'slot' => BlockAreasShell::HEADER,
         'content' => [
             ['id' => 'h1', 'kind' => 'Recording', 'active' => true, 'data' => ['label' => ['en' => 'Newsletter']]],
         ],

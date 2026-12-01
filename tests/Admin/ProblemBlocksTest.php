@@ -6,11 +6,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
 use Tbtop\Cms\Language\Models\Language;
 use Tbtop\Cms\Layout\Models\Layout;
-use Tbtop\Cms\Layout\Slots;
 use Tbtop\Cms\Page\Enums\PageStatus;
 use Tbtop\Cms\Page\Models\Page;
 use Tbtop\Cms\SharedBlock\Models\SharedBlock;
 use Tbtop\Cms\Tests\Fixtures\AdminUser;
+use Tbtop\Cms\Tests\Fixtures\BlockAreasShell;
 use Tbtop\Cms\Tests\Fixtures\PageEditHelpers;
 use Tbtop\Cms\Tests\Fixtures\SimpleBlock;
 
@@ -137,14 +137,14 @@ it('keeps the row and the modal open when the form is stale', function (): void 
 });
 
 it('lists and deletes a problem row of a layout slot the same way', function (): void {
-    Layout::query()->create(['slot' => Slots::HEADER, 'content' => [
+    Layout::query()->create(['slot' => BlockAreasShell::HEADER, 'content' => [
         ['id' => 'ok1', 'kind' => 'Simple', 'active' => true, 'sort' => 0, 'data' => ['heading' => 'H', 'body' => 'B']],
         ['id' => 'ghost1', 'kind' => 'Ghost', 'active' => false, 'sort' => 1, 'data' => ['legacy' => 'value']],
     ]]);
     $admin = PageEditHelpers::admin();
 
     $structure = test()->actingAs($admin, 'web')
-        ->get('/admin/layout/' . Slots::HEADER . '/edit', ['X-Inertia' => 'true'])
+        ->get('/admin/layout/' . BlockAreasShell::HEADER . '/edit', ['X-Inertia' => 'true'])
         ->assertOk()->json('props.structure');
     $action = problemNode($structure, 'layoutProblemBlocks');
     expect($action['options']['label'] ?? null)->toBe('Problem blocks (1)')
@@ -152,11 +152,11 @@ it('lists and deletes a problem row of a layout slot the same way', function ():
         ->and(Arr::first(collectTabLabels($structure), fn (string $label): bool => $label === 'Ghost'))->toBeNull();
 
     test()->actingAs($admin, 'web')->postJson(
-        '/admin/layout/' . Slots::HEADER . '/edit/actions/layoutProblemDelete_ghost1',
+        '/admin/layout/' . BlockAreasShell::HEADER . '/edit/actions/layoutProblemDelete_ghost1',
         ['payload' => ['form' => ['block_ok1_active' => true, 'block_ok1_heading' => 'H', 'block_ok1_body' => 'B', 'block_ok1_sort' => 0]]],
     )->assertOk();
 
-    $saved = Layout::query()->where('slot', Slots::HEADER)->firstOrFail()->content;
+    $saved = Layout::query()->where('slot', BlockAreasShell::HEADER)->firstOrFail()->content;
     expect(array_column($saved, 'id'))->toBe(['ok1'])
         ->and($saved[0]['data'])->toBeIgnoringKeyOrder(['heading' => 'H', 'body' => 'B']);
 });

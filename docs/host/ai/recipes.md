@@ -15,8 +15,8 @@ file paths are relative to such a host app.
 ### Site chrome (navbar/topbar/footer)
 
 What you want: a persistent header/footer that isn't re-authored per page.
-It is the Shell ([layouts.md](./layouts.md)): `DefaultShell`'s `header` and
-`footer` blocks fields, or a host Shell with more fields, drawn by a
+It is the Shell ([layouts.md](./layouts.md)): `DefaultShell`'s link lists
+and copyright, or a host Shell with more fields or a `blocks` field, drawn by a
 `LayoutComponent` passed to `withCmsLayouts` (`@cms/CmsLayout`) from
 `cms.shell.data`. Hosts that predate layouts hand-roll a chrome component
 over `cms.layout.header`/`cms.layout.footer` (one keeps a `SiteChrome.tsx`,
@@ -456,18 +456,6 @@ host code — `PreviewLink` is a plain constructible service; a host wanting a
 
 ## Not yet expressible — verified absent
 
-### Extra layout slots beyond header/footer
-
-`Tbtop\Cms\Layout\Slots` is two hardcoded class constants (`HEADER`,
-`FOOTER`) and `Slots::all(): array` returns exactly those two — no config
-key, no registry, nothing extensible (`config/tbtop-cms.php` has no
-`layout`/`slots` section at all). A host wanting a third slot (a sidebar, a
-promo bar) cannot add one through configuration. Least-bad workaround: model
-the extra region as an ordinary block placed in page `content` at a fixed
-position (e.g. always the first content block on relevant pages, or a
-`BasePageType::template()` override that pre-seeds it), rather than a real
-layout slot — it won't be admin-editable from the Layout page the way
-header/footer are, only from each page's own content editor.
 
 ### Appending nodes to the package's JSON-LD graph
 

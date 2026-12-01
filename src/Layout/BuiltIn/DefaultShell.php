@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace Tbtop\Cms\Layout\BuiltIn;
 
+use Tbtop\Admin\Dsl\Fields\Repeater;
 use Tbtop\Admin\Dsl\S;
-use Tbtop\Cms\Admin\Fields\Blocks;
+use Tbtop\Cms\Admin\Fields\Link;
 use Tbtop\Cms\Layout\Shell;
 
-/** Header and footer block lists — the shell every site had before layouts were declared. */
+/**
+ * Header and footer settings, filled once: navigation links and a copyright
+ * line. The logo and contacts are site settings already, so they are not
+ * repeated here. Extend it (or Shell) for more fields or a blocks field.
+ */
 class DefaultShell extends Shell
 {
     public function label(): string
@@ -19,8 +24,20 @@ class DefaultShell extends Shell
     public function fields(S $s): array
     {
         return [
-            Blocks::make('header')->label(__('tbtop-cms::layout.slots.header')),
-            Blocks::make('footer')->label(__('tbtop-cms::layout.slots.footer')),
+            $s->section(['title' => __('tbtop-cms::layout.shell_fields.header')], [
+                $this->links($s, 'header_links'),
+            ]),
+            $s->section(['title' => __('tbtop-cms::layout.shell_fields.footer')], [
+                $this->links($s, 'footer_links'),
+                $s->text('copyright')->label(__('tbtop-cms::layout.shell_fields.copyright'))->translatable(),
+            ]),
         ];
+    }
+
+    private function links(S $s, string $name): Repeater
+    {
+        return $s->repeater($name)
+            ->label(__("tbtop-cms::layout.shell_fields.{$name}"))
+            ->fields([Link::make('link')->label(__('tbtop-cms::layout.shell_fields.link'))]);
     }
 }

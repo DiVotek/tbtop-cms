@@ -1,9 +1,9 @@
-import { usePage } from "@inertiajs/react";
+import { Link, usePage } from "@inertiajs/react";
 import { JSONUIProvider } from "@json-render/react";
 import type { CSSProperties } from "react";
 import type { RenderSpec } from "./blockErrors";
 import { CmsHead, type Seo } from "./CmsHead";
-import { CmsBlocks, type LayoutComponent, useCmsRender, withCmsLayouts } from "./CmsLayout";
+import { type LayoutComponent, useCmsRender, withCmsLayouts } from "./CmsLayout";
 import { CmsRenderer } from "./CmsRenderer";
 
 interface CmsPageProps {
@@ -45,12 +45,44 @@ export function CmsPageContent() {
     );
 }
 
-/** The default Shell's header and footer block lists around the page. */
+/** A resolved link field (`{href, type, label}`); null when left empty. */
+type ShellLink = { link?: { href: string; type: string; label?: string | null } | null };
+
+function ShellNav({ items, label }: { items: unknown; label: string }) {
+    const links = (Array.isArray(items) ? (items as ShellLink[]) : []).flatMap((item) => (item.link ? [item.link] : []));
+    if (links.length === 0) {
+        return null;
+    }
+
+    return (
+        <nav aria-label={label}>
+            {links.map((link) =>
+                // A page link is a visit, so the persistent Shell keeps its state; anything else leaves the site.
+                link.type === "page" ? (
+                    <Link key={link.href} href={link.href}>
+                        {link.label ?? link.href}
+                    </Link>
+                ) : (
+                    <a key={link.href} href={link.href}>
+                        {link.label ?? link.href}
+                    </a>
+                ),
+            )}
+        </nav>
+    );
+}
+
+/** The default Shell: its header links above the page, footer links and copyright below. */
 export const DefaultShell: LayoutComponent = ({ data, children }) => (
     <>
-        <CmsBlocks spec={data.header} />
+        <header>
+            <ShellNav items={data.header_links} label="Main" />
+        </header>
         {children}
-        <CmsBlocks spec={data.footer} />
+        <footer>
+            <ShellNav items={data.footer_links} label="Footer" />
+            {typeof data.copyright === "string" && data.copyright !== "" ? <p>{data.copyright}</p> : null}
+        </footer>
     </>
 );
 

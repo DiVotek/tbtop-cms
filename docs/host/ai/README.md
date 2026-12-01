@@ -93,7 +93,7 @@ Used consistently across all files:
 - **collection** / **entry** — a code-defined kind of record with no URL / one of its records (`tbtop_entries`).
 - **page type** — a registered key governing hierarchy rules and (optionally) a source.
 - **source-backed** — a page type whose pages are created by an external domain object and render a template when `content` is null.
-- **slot** — a layout region; exactly `header` and `footer`.
+- **area** — a `blocks` field of the Shell or a Layout, stored as a `tbtop_layouts` row at `{layout}.{field}`.
 - **live** — published *and* inside its schedule window; the only state served to a visitor without preview access.
 - **content locale** — the admin-side locale being edited; translatable fields are stored as `{locale: value}` maps.
 - **section ability** — a `tbtop-cms.*` gate name an admin page declares; enforced only when `tbtop-cms.roles` is on.

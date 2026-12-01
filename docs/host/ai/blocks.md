@@ -126,7 +126,7 @@ like any record, see below) with a
 `HandlesFormSubmission` blocks get `action`/`honeypotField` appended
 automatically (FormActionBinder injects them after `resolve()` runs), typed
 or not. `action` is required — page rendering, error pages, and layouts
-(header/footer) all run the binder against a page (the current one, or, for
+(their `blocks` fields) all run the binder against a page (the current one, or, for
 a layout slot, the home page — see [Layout blocks](#layout-blocks)); the
 only gap is a layout slot rendered with neither a current nor a home page,
 which is left unbound rather than pointing at a made-up page. `honeypotField`
@@ -572,7 +572,7 @@ every resolved block whose registered `Block` instance implements
 `HandlesFormSubmission`, since json-render components only ever see their
 own `props`, never their element id. `PageController` and `ErrorResponse`
 each run the binder against the page they're rendering; a form block in a
-layout slot (header/footer) is bound by `ShareCmsProps` against the current
+layout's `blocks` field is bound by `ShareCmsProps` against the current
 page (`Tbtop\Cms\Frontend\Support\CurrentPage`, set by whichever of the two
 rendered the request) or, absent one, the home page — see
 [Layout blocks](#layout-blocks). Submitting a layout-slot form still posts
@@ -643,8 +643,8 @@ the active blocks of every layout block area. Anything else 404s on submit:
   but the locator never reads `template()`.
 
 Workaround, until the package can locate a form outside stored content:
-put an active `HandlesFormSubmission` block in the `header` or `footer`
-slot as the **receiver** — its component may render nothing. Build the
+put an active `HandlesFormSubmission` block in a Shell `blocks` field
+as the **receiver** — its component may render nothing. Build the
 action in the type's `resolveFields()` the way `FormActionBinder` does —
 `route('tbtop-cms.form.submit', ['locale' => $ctx->locale, 'page' =>
 $page->getKey(), 'block' => <receiver id>])` — and have the frame post the
@@ -718,13 +718,13 @@ supported alternative to the catalog/registry contract.
 
 ## Layout blocks
 
-Blocks in a layout's `blocks` field (the Shell's header and footer, or a
-host Layout's own — [layouts.md](./layouts.md)) are a different delivery
+Blocks in a `blocks` field of the host's Shell or a Layout
+([layouts.md](./layouts.md)) are a different delivery
 path from a page's own content: `LayoutResolver` resolves them through the
 same `BlockContentResolver` and ships them in `cms.shell.data` /
 `page.layout.data` as render specs (and the Shell's as block lists in
 `cms.layout`), cached per layout and locale under `layout:{key}:{locale}`.
-The catalog/registry contract is identical — a header block still needs a
+The catalog/registry contract is identical — a layout block still needs a
 matching `kind()`/catalog entry/registry entry — and `<CmsBlocks spec>`
 (`@cms/CmsLayout`) draws one.
 
