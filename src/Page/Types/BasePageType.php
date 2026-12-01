@@ -10,12 +10,13 @@ use Tbtop\Cms\Block\ResolveContext;
 use Tbtop\Cms\Block\Support\FormResolver;
 use Tbtop\Cms\Frontend\Markdown\MarkdownContext;
 use Tbtop\Cms\Frontend\Seo\LlmsTxt\LlmsTxtSettings;
+use Tbtop\Cms\Layout\Layout;
 use Tbtop\Cms\Page\Contracts\PageTypeInterface;
 use Tbtop\Cms\Page\Models\Page;
 
 abstract class BasePageType implements PageTypeInterface
 {
-    /** Key of the Layout this type's pages render in, inside the Shell; null for the Shell alone. */
+    /** @var class-string<Layout>|null the Layout this type's pages render in, inside the Shell; null for the Shell alone */
     protected ?string $layout = null;
 
     public function label(): string

@@ -15,7 +15,7 @@ use Tbtop\Cms\Block\Support\FormResolver;
 
 /**
  * What wraps a page, like a Blade layout: its own fields, filled once for
- * every page that uses it. A page type picks one with layout(); the Shell
+ * every page that uses it. A page type or a system page picks one with $layout; the Shell
  * wraps every page. The site gets resolve()'s output as `page.layout.data`
  * (`cms.shell.data` for the Shell) and renders the React layout registered
  * under key().
@@ -30,7 +30,7 @@ abstract class Layout
     /** @var array<string, Field>|null */
     private ?array $fieldMap = null;
 
-    /** Matches the React layout and the page types' layout(). Stored: renaming it loses the saved values. */
+    /** Matches the React layout and addresses the stored values: renaming it loses them. */
     abstract public function key(): string;
 
     abstract public function label(): string;

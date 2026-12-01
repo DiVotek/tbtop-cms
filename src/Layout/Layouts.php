@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use Tbtop\Cms\Layout\BuiltIn\DefaultShell;
 use Tbtop\Cms\Page\Models\Page;
 use Tbtop\Cms\Page\PageTypeRegistry;
+use Tbtop\Cms\Page\System\SystemPages;
 
 /** The Shell and the declared layouts, and which one a page uses. */
 class Layouts
@@ -18,7 +19,13 @@ class Layouts
     /** @var array<string, Layout>|null shell first */
     private ?array $layouts = null;
 
-    public function __construct(private readonly PageTypeRegistry $types) {}
+    /** @var array<class-string, Layout> */
+    private array $byClass = [];
+
+    public function __construct(
+        private readonly PageTypeRegistry $types,
+        private readonly SystemPages $systemPages,
+    ) {}
 
     /** @return array<string, Layout> by key, the Shell first */
     public function all(): array
@@ -42,26 +49,25 @@ class Layouts
     }
 
     /**
-     * The layout a page renders in besides the Shell: its subtype's
-     * layout(), else its base type's; null for none. A key no Layout is
-     * registered under is a config error, as an unknown class is.
+     * The layout a page renders in besides the Shell: its system page's
+     * $layout, else its subtype's, else its base type's; null for none.
      */
     public function forPage(Page $page): ?Layout
     {
-        $key = null;
-        foreach ($this->types->forPage($page) as $type) {
-            $key = $type->layout() ?? $key;
+        $class = $this->systemPageLayout($page);
+        if ($class === null) {
+            foreach ($this->types->forPage($page) as $type) {
+                $class = $type->layout() ?? $class;
+            }
         }
 
-        if ($key === null) {
+        if ($class === null) {
             return null;
         }
 
-        if ($key === Shell::KEY) {
-            throw new InvalidArgumentException("Page type [{$page->type}] layout() may not name the Shell: it wraps every page already.");
-        }
+        $this->all();
 
-        return $this->get($key);
+        return $this->byClass[$class] ?? throw new InvalidArgumentException("Layout [{$class}] is not registered.");
     }
 
     /**
@@ -96,22 +102,53 @@ class Layouts
         return $withLayout ? $layout->label() . ' · ' . $label : $label;
     }
 
-    /** @return array<string, Layout> */
+    /** @return class-string|null */
+    private function systemPageLayout(Page $page): ?string
+    {
+        $key = $page->system_key;
+
+        return is_string($key) && $this->systemPages->has($key) ? $this->systemPages->get($key)->layout() : null;
+    }
+
+    /**
+     * The configured Shell and layouts, then every Layout a page type or a
+     * system page names: naming one registers it, the config only lists
+     * those nothing names yet.
+     *
+     * @return array<string, Layout>
+     */
     private function boot(): array
     {
-        $shell = config('tbtop-cms.layout.shell', DefaultShell::class);
-        /** @var list<class-string> $classes */
-        $classes = (array) config('tbtop-cms.layout.layouts', []);
+        $named = [];
+        foreach ($this->types->all() as $type) {
+            $named[] = [$type->layout(), 'Page type [' . $type->key() . '] $layout'];
+        }
+        foreach ($this->systemPages->all() as $page) {
+            $named[] = [$page->layout(), 'System page [' . $page->key() . '] $layout'];
+        }
+
+        $sources = [[config('tbtop-cms.layout.shell', DefaultShell::class), 'tbtop-cms.layout.shell']];
+        foreach ((array) config('tbtop-cms.layout.layouts', []) as $class) {
+            $sources[] = [$class, 'A layout'];
+        }
+        foreach ($named as [$class, $source]) {
+            if ($class !== null) {
+                $sources[] = [$class, $source];
+            }
+        }
 
         $layouts = [];
-        foreach ([$shell, ...$classes] as $index => $class) {
+        $this->byClass = [];
+        foreach ($sources as $index => [$class, $source]) {
             $isShell = $index === 0;
             $expected = $isShell ? Shell::class : Layout::class;
-
             if (! is_string($class) || ! is_a($class, $expected, true) || (! $isShell && is_a($class, Shell::class, true))) {
-                $what = $isShell ? 'tbtop-cms.layout.shell' : 'A layout';
+                throw new InvalidArgumentException("{$source} [" . (is_string($class) ? $class : get_debug_type($class)) . "] must extend {$expected}" . ($isShell ? '.' : ' and not Shell: the Shell wraps every page already.'));
+            }
 
-                throw new InvalidArgumentException("{$what} [" . (is_string($class) ? $class : get_debug_type($class)) . "] must extend {$expected}" . ($isShell ? '.' : ' and not Shell.'));
+            // Several types may name one layout.
+            if (isset($this->byClass[$class])) {
+                continue;
             }
 
             /** @var Layout $layout */
@@ -127,6 +164,7 @@ class Layouts
             }
 
             $layouts[$key] = $layout;
+            $this->byClass[$class] = $layout;
         }
 
         return $layouts;

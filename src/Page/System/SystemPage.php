@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tbtop\Cms\Page\System;
 
+use Tbtop\Cms\Layout\Layout;
+
 /**
  * A page the site cannot work without (home, cart, checkout): declared in
  * code, created by `cms:system-pages`, found by key instead of by an id or
@@ -17,6 +19,15 @@ namespace Tbtop\Cms\Page\System;
  */
 abstract class SystemPage
 {
+    /**
+     * The Layout this page renders in, over its type's: a cart's logic lives
+     * in its own Layout without a page type of its own. Not stored, so it may
+     * change at any time, unlike type().
+     *
+     * @var class-string<Layout>|null
+     */
+    protected ?string $layout = null;
+
     /**
      * The handle the site finds the page by — `Cms::systemPage('cart')`,
      * `cms.systemPages.cart`. Stored on the row, so renaming it later
@@ -49,6 +60,12 @@ abstract class SystemPage
     public function content(): ?array
     {
         return null;
+    }
+
+    /** @return class-string<Layout>|null */
+    public function layout(): ?string
+    {
+        return $this->layout;
     }
 
     public function isIndexable(): bool

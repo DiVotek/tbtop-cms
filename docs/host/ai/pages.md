@@ -68,7 +68,7 @@ re-implements a frontend read path — `PageResolver` already applies it.
 `fields()`, `resolveFields()`, `childSubtype()` (see
 Subtypes and type fields and Page references), `toMarkdown()` (the type's
 part of the page's `.md`, seo.md → Markdown for agents), `layout()` (the
-Layout key its pages render in, null for the Shell alone; `BasePageType`
+Layout class its pages render in, null for the Shell alone; `BasePageType`
 reads it from `protected ?string $layout` — layouts.md), plus
 the source-backed trio below. `BasePageType` (`src/Page/Types/BasePageType.php`)
 gives every method a content-only, leaf-type default (`allowedChildren()`
@@ -234,10 +234,10 @@ final class CartPage extends \Tbtop\Cms\Page\System\SystemPage
   same key throws.
 - Removing a class from the config leaves its page in place, still locked.
 - A system page with logic of its own (a cart loading and recalculating
-  the visitor's items) gets its own page type whose `$layout` names a
-  Layout that holds that logic (layouts.md, "Block, layout or Shell").
-  Pick `type()` before `cms:system-pages` creates the row: the type is
-  locked afterwards, and changing `type()` does not move an existing row.
+  the visitor's items) names the Layout that holds it:
+  `protected ?string $layout = CartLayout::class;`. It wins over the
+  type's and is not stored, so it may change later; `type()` may not — it
+  is locked once `cms:system-pages` creates the row.
 
 The home page (`system_key = 'home'`) maps to the **empty path**:
 `PageSlugWriter::slugBase()` returns `''` for it, and
@@ -727,7 +727,7 @@ old status or move the page in the tree. Every save keeps only the newest
 
 ## Layouts
 
-A page renders inside the Shell and, when its type names one (`protected ?string $layout = 'docs';`),
+A page renders inside the Shell and, when its type names one (`protected ?string $layout = DocsLayout::class;`),
 a Layout — each with fields filled once in the admin. See
 [layouts.md](./layouts.md). Seed a blocks field with a plain
 `updateOrCreate` keyed by its area:

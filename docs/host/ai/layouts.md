@@ -22,7 +22,7 @@ A block never decides where it may go: every block is offered on every page
 and in every `blocks` field. What only one type needs is not a block but
 its Layout (fields, `resolve()`, the React component), so a page type with
 nothing of its own, like home, names no Layout. A system page with logic
-gets its own type for that (pages.md, "System pages"). Why:
+(the cart) names its Layout itself, without a page type of its own. Why:
 `docs/adr/0002-page-type-logic-lives-in-its-layout.md`.
 
 Data of the visitor (a cart, the signed-in user) is not cached: either the
@@ -38,7 +38,7 @@ use Tbtop\Cms\Layout\Layout;
 
 final class DocsLayout extends Layout
 {
-    public function key(): string { return 'docs'; }          // stored, and the React layout's key
+    public function key(): string { return 'docs'; }          // addresses the stored values, and the React layout's key
     public function label(): string { return 'Documentation'; }
 
     public function fields(S $s): array
@@ -52,21 +52,31 @@ final class DocsLayout extends Layout
 }
 ```
 
-Register it in `config('tbtop-cms.layout.layouts')`, then name it from a page
-type:
+Name it by class from a page type or a system page:
 
 ```php
 final class DocPageType extends BasePageType
 {
-    protected ?string $layout = 'docs';
+    protected ?string $layout = DocsLayout::class;
+}
+
+final class Cart extends SystemPage
+{
+    protected ?string $layout = CartLayout::class;   // no page type of its own needed
 }
 ```
 
-`BasePageType::layout()` returns the property; a type that implements
-`PageTypeInterface` directly implements `layout()`. A subtype's layout wins over its base type's; null on both means the
-Shell alone. A key with no registered Layout, or `'shell'`, throws
-`InvalidArgumentException` when the page renders. A layout belongs to no
-type: any number of types may name it.
+Naming a layout registers it. `config('tbtop-cms.layout.layouts')` lists
+only the ones nothing names yet (to fill them in the admin first).
+`BasePageType::layout()` and `SystemPage::layout()` return the property; a
+type that implements `PageTypeInterface` directly implements `layout()`.
+
+Which one a page gets: its system page's, else its subtype's, else its base
+type's; null on all means the Shell alone. The choice is not stored, so it
+may change at any time, unlike a system page's `type()`. A class that is
+not a `Layout`, or is a `Shell`, throws `InvalidArgumentException` when the
+layouts boot. A layout belongs to no type: any number may name it, and its
+values are filled once for all of them.
 
 The form is the `Block::form()` DSL: `->default()`, `->translatable()`,
 media, links, repeaters, tabs and grids. Override `resolve($input, $ctx)` to
