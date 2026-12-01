@@ -233,6 +233,11 @@ final class CartPage extends \Tbtop\Cms\Page\System\SystemPage
   To change one, bind a subclass in the container; a second class with the
   same key throws.
 - Removing a class from the config leaves its page in place, still locked.
+- A system page with logic of its own (a cart loading and recalculating
+  the visitor's items) gets its own page type whose `$layout` names a
+  Layout that holds that logic (layouts.md, "Block, layout or Shell").
+  Pick `type()` before `cms:system-pages` creates the row: the type is
+  locked afterwards, and changing `type()` does not move an existing row.
 
 The home page (`system_key = 'home'`) maps to the **empty path**:
 `PageSlugWriter::slugBase()` returns `''` for it, and

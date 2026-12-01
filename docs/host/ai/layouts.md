@@ -10,6 +10,25 @@ Source: `src/Layout/Layout.php`, `Shell.php`, `Layouts.php`,
 `LayoutResolver.php`, `LayoutValues.php`, `BuiltIn/DefaultShell.php`,
 `src/Admin/Fields/Blocks.php`.
 
+## Block, layout or Shell
+
+| What | Where | Example |
+|---|---|---|
+| A section that makes sense on any page | a **block** | Hero, FAQ, popular products |
+| What every page of a type has, its domain logic included | that type's **Layout** | the docs sidebar; the cart's items, total and recalculation |
+| What every page has | the **Shell** | header and footer links, copyright |
+
+A block never decides where it may go: every block is offered on every page
+and in every `blocks` field. What only one type needs is not a block but
+its Layout (fields, `resolve()`, the React component), so a page type with
+nothing of its own, like home, names no Layout. A system page with logic
+gets its own type for that (pages.md, "System pages"). Why:
+`docs/adr/0002-page-type-logic-lives-in-its-layout.md`.
+
+Data of the visitor (a cart, the signed-in user) is not cached: either the
+Layout returns false from `cache()` and reads it in `resolve()`, or its
+React component loads it from your own API.
+
 ## Declaring a layout
 
 ```php
