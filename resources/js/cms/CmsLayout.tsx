@@ -1,7 +1,7 @@
 import { usePage } from "@inertiajs/react";
 import { JSONUIProvider } from "@json-render/react";
-import type { ComponentType, ReactNode } from "react";
-import type { RenderSpec } from "./blockErrors";
+import { type ComponentType, createContext, type ReactNode, useContext } from "react";
+import { type CatalogLike, hasElements } from "./blockErrors";
 import { catalog } from "./catalog";
 import { CmsRenderer } from "./CmsRenderer";
 import { registry } from "./registry";
@@ -19,7 +19,14 @@ export interface CmsLayouts {
     shell?: LayoutComponent;
     /** By Layout key; gets `page.layout.data`. A key with no component renders the Shell alone. */
     layouts?: Record<string, LayoutComponent>;
+    /** What <CmsBlocks> draws with; default the package's own. Pass the host's generated ones. */
+    catalog?: CatalogLike;
+    registry?: Registry;
 }
+
+type Registry = Parameters<typeof JSONUIProvider>[0]["registry"];
+
+const RenderContext = createContext<{ catalog: CatalogLike; registry: Registry }>({ catalog, registry });
 
 interface LayoutPageProps {
     page?: { layout?: LayoutProp | null };
@@ -31,14 +38,15 @@ interface LayoutPageProps {
 /** A blocks field of a layout (`data.header`), drawn like the page's own blocks. */
 export function CmsBlocks({ spec }: { spec: unknown }) {
     const { cms, isPreview } = usePage<LayoutPageProps>().props;
+    const render = useContext(RenderContext);
 
-    if (!isRenderSpec(spec)) {
+    if (!hasElements(spec)) {
         return null;
     }
 
     return (
-        <JSONUIProvider registry={registry}>
-            <CmsRenderer spec={spec} catalog={catalog} registry={registry} showErrors={isPreview === true || cms?.debug === true} />
+        <JSONUIProvider registry={render.registry}>
+            <CmsRenderer spec={spec} catalog={render.catalog} registry={render.registry} showErrors={isPreview === true || cms?.debug === true} />
         </JSONUIProvider>
     );
 }
@@ -64,9 +72,7 @@ function CmsLayoutFrame({ layouts, children }: { layouts: CmsLayouts; children: 
 
     const inner = Layout && layout ? <Layout data={layout.data}>{children}</Layout> : children;
 
-    return Shell && cms?.shell ? <Shell data={cms.shell.data}>{inner}</Shell> : <>{inner}</>;
-}
+    const framed = Shell && cms?.shell ? <Shell data={cms.shell.data}>{inner}</Shell> : <>{inner}</>;
 
-function isRenderSpec(value: unknown): value is RenderSpec {
-    return typeof value === "object" && value !== null && "root" in value && "elements" in value;
+    return <RenderContext.Provider value={{ catalog: layouts.catalog ?? catalog, registry: layouts.registry ?? registry }}>{framed}</RenderContext.Provider>;
 }
