@@ -1,5 +1,15 @@
 # Upgrading
 
+## Layout admin pages renamed
+
+The block-area editor `LayoutEditPage` is now `LayoutAreaEditPage`
+(config `tbtop-cms.admin.pages.layout_area_edit`, route
+`tbtop.cms.layout-area-edit-page`, path unchanged `layout/{slot}/edit`).
+`LayoutEditPage` (config `layout_edit`, path `layout/{layout}`) is now the
+page of one layout: its block areas and its fields. A host that overrode
+`admin.pages.layout_edit` with a subclass of the area editor moves it to
+`layout_area_edit`.
+
 ## The default Shell has fixed fields
 
 `DefaultShell` now has `header_links`, `footer_links` and `copyright`

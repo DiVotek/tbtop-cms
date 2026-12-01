@@ -9,7 +9,7 @@ use Tbtop\Admin\Dsl\S;
 use Tbtop\Cms\Block\Block;
 
 /**
- * Registered block for LayoutEditPage's per-block-tab tests: one required
+ * Registered block for LayoutAreaEditPage's per-block-tab tests: one required
  * field, so validation-gate tests (active block with an empty required field
  * rejected, inactive block with the same field left empty saves fine) have
  * something to fail on. The custom label() (differing from the kind's

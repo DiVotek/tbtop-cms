@@ -14,7 +14,7 @@ use Tbtop\Cms\Layout\Models\Layout;
 /**
  * Builds one Layouts-page card for a slot: header, its blocks in render
  * order, and a footer meta + edit-action row. Everything here is read-only
- * introspection of a Layout row — saving happens through LayoutForm/LayoutEditPage.
+ * introspection of a Layout row — saving happens through LayoutForm/LayoutAreaEditPage.
  */
 class LayoutSlotCard
 {
@@ -83,7 +83,7 @@ class LayoutSlotCard
     private static function footer(S $s, string $slot, ?Layout $layout): Node
     {
         $editAction = $s->action('edit-' . $slot)->label(__('tbtop-cms::layout.actions.edit'))->url(
-            route('tbtop.cms.layout-edit-page', ['slot' => $slot]),
+            route('tbtop.cms.layout-area-edit-page', ['slot' => $slot]),
         );
 
         $content = self::content($layout);

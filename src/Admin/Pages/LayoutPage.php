@@ -72,7 +72,7 @@ class LayoutPage extends AdminPage
             ])
             ->defaultSort('sort', 'asc')
             ->toolbar(false)
-            ->recordUrl(static fn (object $row): string => route('tbtop.cms.layout-fields-page', ['layout' => (string) ($row->layout_key ?? '')]));
+            ->recordUrl(static fn (object $row): string => route('tbtop.cms.layout-edit-page', ['layout' => (string) ($row->layout_key ?? '')]));
 
         return $s->stack([$table]);
     }

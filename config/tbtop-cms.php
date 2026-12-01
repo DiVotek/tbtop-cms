@@ -10,8 +10,8 @@ use Tbtop\Cms\Admin\Pages\DashboardPage;
 use Tbtop\Cms\Admin\Pages\FormSubmissionPage;
 use Tbtop\Cms\Admin\Pages\FormSubmissionsPage;
 use Tbtop\Cms\Admin\Pages\LanguagesPage;
+use Tbtop\Cms\Admin\Pages\LayoutAreaEditPage;
 use Tbtop\Cms\Admin\Pages\LayoutEditPage;
-use Tbtop\Cms\Admin\Pages\LayoutFieldsPage;
 use Tbtop\Cms\Admin\Pages\LayoutPage;
 use Tbtop\Cms\Admin\Pages\LoginPage;
 use Tbtop\Cms\Admin\Pages\MediaLibraryPage;
@@ -288,8 +288,8 @@ return [
             'settings_group' => SettingsGroupPage::class,
             'site_health' => SiteHealthPage::class,
             'layout' => LayoutPage::class,
+            'layout_area_edit' => LayoutAreaEditPage::class,
             'layout_edit' => LayoutEditPage::class,
-            'layout_fields' => LayoutFieldsPage::class,
             'shared_blocks' => SharedBlocksPage::class,
             'shared_block_edit' => SharedBlockEditPage::class,
             'blocks' => BlocksPage::class,

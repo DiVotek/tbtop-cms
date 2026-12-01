@@ -162,9 +162,9 @@ Source of truth: `src/Cms.php` (`Cms::frontendRoutes()`) for the frontend; `src/
 | SeoSettingsPage | `seo-settings` |
 | NotificationSettingsPage | `notification-settings` |
 | SiteHealthPage | `site-health` |
-| LayoutPage | `layout` (a table of the declared layouts; a row opens its LayoutFieldsPage) |
-| LayoutEditPage | `layout/{slot}/edit` (`{slot}` = a blocks field's area, `{layout}.{field}`) |
-| LayoutFieldsPage | `layout/{layout}/fields` (the layout: its blocks fields as cards, each opening LayoutEditPage, then its own fields form) |
+| LayoutPage | `layout` (a table of the declared layouts; a row opens its LayoutEditPage) |
+| LayoutAreaEditPage | `layout/{slot}/edit` (`{slot}` = a blocks field's area, `{layout}.{field}`) |
+| LayoutEditPage | `layout/{layout}` (the layout: its blocks fields as cards, each opening LayoutAreaEditPage, then its own fields form) |
 | CollectionEntriesPage | `collections` — every collection as a tab (`?tab[collections]={key}`), one menu item under Content (collections.md) |
 | CollectionEntryEditPage | `collections/{collection}/{entry}/edit` |
 | SharedBlocksPage | `shared-blocks` |
@@ -369,7 +369,7 @@ Source: `src/Admin/Support/CmsAbilities.php`. Gates are host-answered only when 
 | `tbtop-cms.submissions` | `src/Admin/Pages/FormSubmissionsPage.php`, `src/Admin/Pages/FormSubmissionPage.php` |
 | `tbtop-cms.redirects` | `src/Admin/Pages/RedirectsPage.php`, `src/Admin/Pages/NotFoundLogPage.php`, `src/Admin/Pages/SeoReportPage.php`; the API's 404 log and redirect routes (`Api/Http/Middleware/RequiresCmsRole.php`) |
 | `tbtop-cms.settings` | `src/Admin/Pages/SettingsPageBase.php` (inherited by `SiteSettingsPage`, `SeoSettingsPage`, `NotificationSettingsPage`), `src/Admin/Pages/SiteHealthPage.php` |
-| `tbtop-cms.design` | `src/Admin/Pages/BlocksPage.php`, `src/Admin/Pages/LayoutPage.php`, `src/Admin/Pages/LayoutEditPage.php`, `src/Admin/Pages/LayoutFieldsPage.php`, `src/Admin/Pages/SharedBlocksPage.php`, `src/Admin/Pages/SharedBlockEditPage.php` |
+| `tbtop-cms.design` | `src/Admin/Pages/BlocksPage.php`, `src/Admin/Pages/LayoutPage.php`, `src/Admin/Pages/LayoutAreaEditPage.php`, `src/Admin/Pages/LayoutEditPage.php`, `src/Admin/Pages/SharedBlocksPage.php`, `src/Admin/Pages/SharedBlockEditPage.php` |
 | `tbtop-cms.languages` | `src/Admin/Pages/LanguagesPage.php` |
 | `tbtop-cms.users` | `src/Admin/Pages/UsersPage.php` |
 | `tbtop-cms.audit` | `src/Admin/Pages/AuditLogPage.php`, `src/Admin/Pages/AuditActivityPage.php` |
@@ -377,7 +377,7 @@ Source: `src/Admin/Support/CmsAbilities.php`. Gates are host-answered only when 
 
 The media API routes (`tbtop.cms.media.*`, registered by tbtop/admin) are gated by `src/Admin/Http/Middleware/AuthorizeMediaApi.php` when roles are on: reading and adding needs any of `tbtop-cms.media`, `.pages`, `.settings`, `.design`; changing, replacing and deleting files and folders, and any unmapped media route, need `tbtop-cms.media` (map: `AuthorizeMediaApi::ROUTES`; see wiring.md#admin-access-and-roles).
 
-`DashboardPage` checks `Gate::allows('tbtop-cms.submissions')` to conditionally show a widget but declares no page-level ability itself. `PageEditPage` (under `tbtop-cms.pages`) shows and accepts a block's "Make shared" action (`pageBlockShare_{id}`) only when `tbtop-cms.design` also allows — it creates a shared block; a hand-made post without it is a 403. `PageEditPage` and `LayoutEditPage` show **Problem blocks (N)** (`pageProblemBlocks` / `layoutProblemBlocks`, a modal with one `…ProblemDelete_{rowId}` action per row) when the container has rows the site skips, under the page's own ability; lang keys `tbtop-cms::pages.problem_blocks.{action,title,description,reasons.{unregistered,shared_missing,shared_kind_mismatch},delete,delete_title,delete_confirm,deleted}` — see blocks.md#problem-blocks. `ProfilePage` and `LoginPage` declare none.
+`DashboardPage` checks `Gate::allows('tbtop-cms.submissions')` to conditionally show a widget but declares no page-level ability itself. `PageEditPage` (under `tbtop-cms.pages`) shows and accepts a block's "Make shared" action (`pageBlockShare_{id}`) only when `tbtop-cms.design` also allows — it creates a shared block; a hand-made post without it is a 403. `PageEditPage` and `LayoutAreaEditPage` show **Problem blocks (N)** (`pageProblemBlocks` / `layoutProblemBlocks`, a modal with one `…ProblemDelete_{rowId}` action per row) when the container has rows the site skips, under the page's own ability; lang keys `tbtop-cms::pages.problem_blocks.{action,title,description,reasons.{unregistered,shared_missing,shared_kind_mismatch},delete,delete_title,delete_confirm,deleted}` — see blocks.md#problem-blocks. `ProfilePage` and `LoginPage` declare none.
 
 ## 9. Database tables
 

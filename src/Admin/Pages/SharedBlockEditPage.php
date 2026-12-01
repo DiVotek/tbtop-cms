@@ -210,7 +210,7 @@ class SharedBlockEditPage extends Page
             $type === 'page' && Route::has('tbtop.cms.page-edit-page') => ctype_digit($key) && CmsPage::query()->whereKey((int) $key)->exists()
                 ? route('tbtop.cms.page-edit-page', ['page' => $key])
                 : null,
-            $type === 'layout' && Route::has('tbtop.cms.layout-edit-page') => route('tbtop.cms.layout-edit-page', ['slot' => $key]),
+            $type === 'layout' && Route::has('tbtop.cms.layout-area-edit-page') => route('tbtop.cms.layout-area-edit-page', ['slot' => $key]),
             default => null,
         };
     }
