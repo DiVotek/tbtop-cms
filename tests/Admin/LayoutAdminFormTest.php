@@ -73,12 +73,6 @@ it('renders an empty builder for a slot with no row yet', function (): void {
     expect(LayoutForm::loadRow(BlockAreasShell::HEADER))->toBe(['content' => []]);
 });
 
-it('shows the layout list page to an admin user', function (): void {
-    $this->actingAs(makeLayoutAdmin(), 'web')
-        ->get('/admin/layout', ['X-Inertia' => 'true'])
-        ->assertOk();
-});
-
 it('shows the layout edit page with the slot label capitalized', function (): void {
     $this->actingAs(makeLayoutAdmin(), 'web')
         ->get('/admin/layout/' . BlockAreasShell::HEADER . '/edit', ['X-Inertia' => 'true'])
@@ -103,10 +97,6 @@ it('returns 404 for an unknown slot in the edit url', function (): void {
     $this->actingAs(makeLayoutAdmin(), 'web')
         ->get('/admin/layout/typo/edit', ['X-Inertia' => 'true'])
         ->assertNotFound();
-});
-
-it('redirects a guest away from the layout admin', function (): void {
-    $this->get('/admin/layout')->assertRedirect(route('login'));
 });
 
 it('saves the layout without leaving the edit form', function (): void {

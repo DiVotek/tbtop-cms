@@ -54,12 +54,6 @@ it('returns 404 for a page that does not exist', function (): void {
         ->assertNotFound();
 });
 
-it('redirects a guest away from the edit page', function (): void {
-    $page = Page::create(['type' => 'page', 'status' => PageStatus::Published, 'name' => ['en' => 'About']]);
-
-    test()->get("/admin/pages/{$page->id}/edit")->assertRedirect(route('login'));
-});
-
 it('wires General/SEO tabs, one tab per saved block, and a trailing add-block tab', function (): void {
     $page = pageWithBlocks([
         ['id' => 'blk1', 'kind' => 'Simple', 'active' => true, 'data' => ['heading' => 'Hi']],

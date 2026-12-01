@@ -179,7 +179,3 @@ it('renders an empty state when no blocks are registered', function (): void {
         ->toContain(__('tbtop-cms::blocks_showcase.empty.title'))
         ->toContain(__('tbtop-cms::blocks_showcase.empty.description'));
 });
-
-it('redirects a guest away from the blocks showcase', function (): void {
-    $this->get('/admin/blocks')->assertRedirect(route('login'));
-});

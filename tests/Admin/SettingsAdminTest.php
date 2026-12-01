@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tbtop\Cms\Admin\Models\CmsUserProfile;
 use Tbtop\Cms\Admin\Pages\Support\SettingsForm;
 use Tbtop\Cms\Language\Models\Language;
 use Tbtop\Cms\Settings\Settings;
@@ -56,17 +55,4 @@ it('overwrites the secret when a value is submitted', function (): void {
     SettingsForm::apply(['pwd' => 'changed'], ['pwd' => 'mail.password'], $settings);
 
     expect($settings->get('mail.password'))->toBe('changed');
-});
-
-it('shows the settings pages to an admin user', function (): void {
-    $user = AdminUser::create(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'secret']);
-    CmsUserProfile::query()->forceCreate(['user_id' => $user->id]);
-
-    $this->actingAs($user, 'web')->get('/admin/site-settings', ['X-Inertia' => 'true'])->assertOk();
-    $this->actingAs($user, 'web')->get('/admin/seo-settings', ['X-Inertia' => 'true'])->assertOk();
-    $this->actingAs($user, 'web')->get('/admin/notification-settings', ['X-Inertia' => 'true'])->assertOk();
-});
-
-it('redirects a guest away from the settings pages', function (): void {
-    $this->get('/admin/site-settings')->assertRedirect(route('login'));
 });

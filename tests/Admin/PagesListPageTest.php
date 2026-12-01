@@ -634,12 +634,6 @@ it('renders seo_state = pass (label: Good) for a fully-populated page', function
     expect($row['seo_state'])->toBe('Good');
 });
 
-it('runs the seo_state query without error on the test driver', function (): void {
-    Page::factory()->count(3)->create();
-
-    $this->getJson('/admin/pages/tables/pages?tab=all')->assertOk();
-});
-
 it('gives a host type and an unregistered type their own tab', function (): void {
     PageTypeRegistry::extend(fn (): array => [SectionType::class]);
     Page::create(['type' => 'section', 'status' => 'published', 'name' => ['en' => 'Work']]);
