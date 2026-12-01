@@ -2,11 +2,9 @@ import { usePage } from "@inertiajs/react";
 import { JSONUIProvider } from "@json-render/react";
 import type { CSSProperties } from "react";
 import type { RenderSpec } from "./blockErrors";
-import { catalog } from "./catalog";
 import { CmsHead, type Seo } from "./CmsHead";
-import { CmsBlocks, type LayoutComponent, withCmsLayouts } from "./CmsLayout";
+import { CmsBlocks, type LayoutComponent, useCmsRender, withCmsLayouts } from "./CmsLayout";
 import { CmsRenderer } from "./CmsRenderer";
-import { registry } from "./registry";
 
 interface CmsPageProps {
     page?: { id: number | null; heading?: string | null };
@@ -31,6 +29,7 @@ const bannerStyle: CSSProperties = {
 /** The page itself, without layouts: wrap it with withCmsLayouts() for your own Shell and Layouts. */
 export function CmsPageContent() {
     const { page, render, seo, isPreview, cms } = usePage<CmsPageProps>().props;
+    const { catalog, registry } = useCmsRender();
     // A 404/500 with no error page in the database comes with no blocks, only a heading (FallbackProps).
     const fallbackHeading = page?.id === null ? page.heading : null;
 

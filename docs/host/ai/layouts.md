@@ -130,8 +130,9 @@ const Docs: LayoutComponent = ({ data, children }) => (
 export default withCmsLayouts(CmsPageContent, { shell: Shell, layouts: { docs: Docs } });
 ```
 
-`<CmsBlocks>` draws with the package's own catalog and registry; a host
-with its generated ones passes them:
+`CmsPageContent` and `<CmsBlocks>` draw with the package's own catalog and
+registry; a host with its generated ones passes them (`useCmsRender()` reads
+them in a host component):
 `withCmsLayouts(CmsPageContent, { shell, layouts, catalog, registry })`.
 
 The stock `@cms/CmsPage` default export is

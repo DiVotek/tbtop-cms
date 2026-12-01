@@ -228,7 +228,7 @@ A content row that cannot render — unregistered kind, missing shared block, sh
 | Import | Export | Purpose |
 |---|---|---|
 | `@cms/CmsPage` | default `CmsPage`, `CmsPageContent`, `DefaultShell` | The stock `Cms/Page` component: `CmsHead` + preview banner + `CmsRenderer`; the default export is `withCmsLayouts(CmsPageContent, { shell: DefaultShell })` |
-| `@cms/CmsLayout` | `withCmsLayouts(Page, { shell?, layouts?, catalog?, registry? })`, `CmsBlocks({ spec })`, types `LayoutComponent`, `LayoutProp`, `CmsLayouts` | Inertia persistent layout: Shell around the page type's Layout around the page; `CmsBlocks` draws a blocks field's spec — layouts.md |
+| `@cms/CmsLayout` | `withCmsLayouts(Page, { shell?, layouts?, catalog?, registry? })`, `CmsBlocks({ spec })`, `useCmsRender()`, types `LayoutComponent`, `LayoutProp`, `CmsLayouts` | Inertia persistent layout: Shell around the page type's Layout around the page; `CmsBlocks` draws a blocks field's spec — layouts.md |
 | `@cms/CmsRenderer` | `CmsRenderer({ spec, catalog, registry, showErrors })` | The renderer for pages and layout blocks: a block with no component, props failing its schema, or a component that throws renders nothing; `showErrors` only adds a developer `console.error` line — see blocks.md#client-side |
 | `@cms/blockErrors` | `dropBrokenBlocks(spec, catalog, registry) → {spec, dropped}`, types `RenderSpec` (= json-render `Spec`), `DroppedBlock`, `CatalogLike` | The pure spec filter behind `CmsRenderer`, for a host with its own render path |
 | `@cms/CmsHead` | `CmsHead({ seo })`, types `Seo`, `SeoAlternate` | The SEO `<Head>` block, key-matched with `head.blade.php` — render it from a host-owned `CmsPage.tsx` instead of copying the tags |

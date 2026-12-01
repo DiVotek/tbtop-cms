@@ -35,10 +35,15 @@ interface LayoutPageProps {
     [key: string]: unknown;
 }
 
+/** The catalog and registry withCmsLayouts was given, else the package's own. */
+export function useCmsRender(): { catalog: CatalogLike; registry: Registry } {
+    return useContext(RenderContext);
+}
+
 /** A blocks field of a layout (`data.header`), drawn like the page's own blocks. */
 export function CmsBlocks({ spec }: { spec: unknown }) {
     const { cms, isPreview } = usePage<LayoutPageProps>().props;
-    const render = useContext(RenderContext);
+    const render = useCmsRender();
 
     if (!hasElements(spec)) {
         return null;
