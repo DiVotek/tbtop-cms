@@ -172,17 +172,21 @@ least one required key is never empty and stays a plain `z.object()`.
 
 ## `Block` API
 
-`src/Block/Block.php`. Every block extends this class and implements two
-abstract methods:
+`src/Block/Block.php`. Every block extends this class and implements one
+abstract method:
 
-- **`kind(): string`** — the wire identifier stored in the envelope and
-  matched against the catalog/registry keys. Must be non-empty and unique
-  across the registry (a duplicate kind throws `InvalidArgumentException`, see
-  `tests/Block/BlockRegistryTest.php`).
 - **`form(S $s): array`** — the editor form, in tbtop/admin's field DSL. See
   [Form DSL for blocks](#form-dsl-for-blocks) below.
 
 Overridable, all with sane defaults:
+
+- **`kind(): string`** — the wire identifier stored in the envelope and
+  matched against the catalog/registry keys. Defaults to the class name
+  without a `Block` suffix (`NavLinksBlock` → `NavLinks`); an anonymous class
+  must override it. Renaming the class changes the derived kind and orphans
+  the stored rows, so return it explicitly once content exists and the class
+  may be renamed. Unique across the registry (a duplicate kind throws
+  `InvalidArgumentException`, see `tests/Block/BlockRegistryTest.php`).
 
 - **`label(): string`** — display name: the block's tab in the page and layout
   editors, its card in the add-block picker and the showcase. Defaults to
