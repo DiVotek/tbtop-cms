@@ -9,9 +9,15 @@
 #   bin/verify --all    every check, whatever changed
 #   --no-triage         stamp without the triage review (say so in the commit)
 #
-# Triage needs TRIAGE_URL and a `triage` binary on PATH (or at $TRIAGE_BIN);
-# without them verify fails unless --no-triage is passed. Its exit 1
-# (confirmed blocking finding) or 2 (no verdict) fails the gate; accept a finding with `triage ack <id> --reason …` and re-run.
+# Triage needs a `triage` binary on PATH (or at $TRIAGE_BIN); without it verify
+# fails unless --no-triage is passed. Its exit 1 (confirmed blocking finding) or
+# 2 (no verdict) fails the gate. Two CLIs exist and both are supported:
+#   - `triage local <range>` reviews on this machine; the model provider comes
+#     from ~/.triage/env. There is no server and no ack: fix the finding, or
+#     stamp with --no-triage and give the reason in the commit body.
+#   - the older `triage <range>` asks the triage server named in
+#     ~/.config/triage/config.json (TRIAGE_URL / TRIAGE_TOKEN override it);
+#     accept a finding with `triage ack <id> --reason …` and re-run.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -86,11 +92,19 @@ if $skip_triage; then
 elif [ "$base" = "$(git rev-parse HEAD)" ]; then
 	echo
 	echo "verify: no commits since origin/main, nothing for triage to review"
-elif [ -n "${TRIAGE_URL:-}" ] && [ -n "$triage" ]; then
+elif [ -n "$triage" ]; then
 	step "Triage: review of $base..HEAD"
-	"$triage" "$base..HEAD"
+	# The current CLI takes the range under a `local` subcommand; the older one
+	# takes it as its first argument and would read `local` as a range. The help
+	# is captured first: under pipefail, `grep -q` quitting early SIGPIPEs it.
+	help="$("$triage" --help 2>&1 || true)"
+	if grep -qE '^ +local ' <<<"$help"; then
+		"$triage" local "$base..HEAD"
+	else
+		"$triage" "$base..HEAD"
+	fi
 else
-	echo "verify: triage is not set up (TRIAGE_URL, triage on PATH or TRIAGE_BIN);" >&2
+	echo "verify: triage is not set up (triage on PATH or TRIAGE_BIN);" >&2
 	echo "        pass --no-triage to stamp without the review" >&2
 	exit 1
 fi
