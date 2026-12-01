@@ -56,6 +56,16 @@ abstract class Layout
         return (new FormResolver)->resolve(array_values($this->fieldMap()), $input, $ctx);
     }
 
+    /**
+     * False resolves on every request instead of once per locale, so
+     * resolve() may read the visitor (a cart, the signed-in user). Leave the
+     * cache on for anything the same for every visitor.
+     */
+    public function cache(): bool
+    {
+        return true;
+    }
+
     /** @return array<string, Field> top-level fields by name, layout containers looked through */
     final public function fieldMap(): array
     {

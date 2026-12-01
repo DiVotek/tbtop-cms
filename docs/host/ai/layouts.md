@@ -100,8 +100,11 @@ is the layout key (`docs`, `shell`).
 `data` is `resolve()`'s output. Each blocks field in it is a render spec
 `{root, elements}` like the page's `render`, so it goes straight into
 `<CmsBlocks spec={data.sidebar} />`. Both are cached per layout and locale
-(`layout:{key}:{locale}`, `rememberLive`) and invalidated by `LayoutSaved`;
-form blocks get `action` per request, bound to the current page or the home
+(`layout:{key}:{locale}`, `rememberLive`) and invalidated by `LayoutSaved`.
+A layout whose `resolve()` reads the visitor (a cart, the signed-in user)
+returns false from `cache()`: it resolves on every request instead. Loading
+such data in the React layout component from your own API works too.
+Form blocks get `action` per request, bound to the current page or the home
 page.
 
 ## React

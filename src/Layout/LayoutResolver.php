@@ -61,7 +61,7 @@ class LayoutResolver
     }
 
     /**
-     * Cached per layout and locale. Blocks are cached as arrays (a host's
+     * Cached per layout and locale unless the layout opts out. Blocks are cached as arrays (a host's
      * cache.serializable_classes may exclude ResolvedBlock) and form blocks
      * get `action` after the read, bound to $page: it differs per request
      * while the layout does not. rememberLive(): page links resolve against
@@ -74,15 +74,17 @@ class LayoutResolver
         $locale = (string) app()->getLocale();
         $blockFields = array_keys($layout->blockFields());
 
-        /** @var array<string, mixed> $cached */
-        $cached = $this->cache->rememberLive("layout:{$layout->key()}:{$locale}", function () use ($layout, $locale, $blockFields): array {
+        $compute = function () use ($layout, $locale, $blockFields): array {
             $data = $this->resolve($layout, $locale);
             foreach ($blockFields as $field) {
                 $data[$field] = array_map(static fn (ResolvedBlock $block): array => $block->toArray(), self::blocksIn($data[$field] ?? null));
             }
 
             return $data;
-        });
+        };
+
+        /** @var array<string, mixed> $cached */
+        $cached = $layout->cache() ? $this->cache->rememberLive("layout:{$layout->key()}:{$locale}", $compute) : $compute();
 
         foreach ($blockFields as $field) {
             $blocks = array_map(ResolvedBlock::fromArray(...), is_array($cached[$field] ?? null) ? $cached[$field] : []);
