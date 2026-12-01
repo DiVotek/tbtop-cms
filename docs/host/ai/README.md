@@ -45,6 +45,7 @@ frame, block, layout slot.
 | Meta tags, canonical, sitemap, robots, JSON-LD | already shipped — edit page/site SEO settings; only block-derived JSON-LD needs host code | [seo.md](./seo.md) |
 | A link an author picks (page, URL, email, phone) with its own text | `$s->link()` in the block form; read it back with `$ctx->link()` — store the value object, never a resolved href; `label` is per-locale and falls back to the page name | [blocks.md](./blocks.md) |
 | A form that sends somewhere | `HandlesFormSubmission` on the block; admin fan-out (mail/telegram/bell) is automatic | [blocks.md](./blocks.md#form-handling-blocks), [notifications.md](./notifications.md) |
+| Site-wide settings of the host's own (currency, an API key, a banner text) | a `SettingsGroup` class: its own admin page, `value()` in PHP, `cms.settings.{key}` on the site | [settings.md](./settings.md) |
 | A new notification type or channel | `Notifications::type()` / `::channel()` from a provider's `boot()` | [notifications.md](./notifications.md) |
 | Host wiring (routes, Vite entries, `<head>`, SSR, admin access) | the host's own files — `cms:install` prints the list, `cms:doctor` checks it | [wiring.md](./wiring.md) |
 | Another service writing articles (import, social) | the pages API: Sanctum, `tbtop-cms.api.enabled`, a token from `cms:api-token` limited to pages, trees or categories, actions and field groups; the same API reads the 404 log and manages redirects (`--site`) | [api.md](./api.md) |
@@ -63,8 +64,9 @@ If the table can't place it, ask.
 6. **[seo.md](./seo.md)** — what the `seo` prop contains and where each value is edited, structured data, sitemap, robots, GTM, the audit/checklist, 404 log.
 7. **[notifications.md](./notifications.md)** — submission lifecycle, the type/channel registry, built-in channels and their Settings keys, templates, where to register.
 8. **[recipes.md](./recipes.md)** — compositions real hosts built from existing parts, and what is verified absent with the least-bad workaround.
-9. **[api.md](./api.md)** — the token-authenticated pages API: turning it on, what a token reaches, endpoints and shapes, the 404 log and redirects, the field description.
-10. **[inventory.md](./inventory.md)** — every config key, command, route, Inertia prop, contract, event, Settings key, ability, table, facade method.
+9. **[settings.md](./settings.md)** — settings groups: declaring one, its admin page, reading it in PHP and on the site, secrets and defaults.
+10. **[api.md](./api.md)** — the token-authenticated pages API: turning it on, what a token reaches, endpoints and shapes, the 404 log and redirects, the field description.
+11. **[inventory.md](./inventory.md)** — every config key, command, route, Inertia prop, contract, event, Settings key, ability, table, facade method.
 
 ## Ground rules
 

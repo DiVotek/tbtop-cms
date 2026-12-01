@@ -22,6 +22,7 @@ use Tbtop\Cms\Admin\Pages\ProfilePage;
 use Tbtop\Cms\Admin\Pages\RedirectsPage;
 use Tbtop\Cms\Admin\Pages\SeoReportPage;
 use Tbtop\Cms\Admin\Pages\SeoSettingsPage;
+use Tbtop\Cms\Admin\Pages\SettingsGroupPage;
 use Tbtop\Cms\Admin\Pages\SharedBlockEditPage;
 use Tbtop\Cms\Admin\Pages\SharedBlocksPage;
 use Tbtop\Cms\Admin\Pages\SiteHealthPage;
@@ -154,6 +155,9 @@ return [
         'store' => null,
     ],
     'settings' => [
+        // SettingsGroup classes (Tbtop\Cms\Settings\Groups\SettingsGroup):
+        // each gets its own page under Settings. settings.md.
+        'groups' => [],
         'secret' => [
             'mail.password',
             'notifications.telegram.bot_token',
@@ -272,6 +276,7 @@ return [
             'site_settings' => SiteSettingsPage::class,
             'seo_settings' => SeoSettingsPage::class,
             'notification_settings' => NotificationSettingsPage::class,
+            'settings_group' => SettingsGroupPage::class,
             'site_health' => SiteHealthPage::class,
             'layout' => LayoutPage::class,
             'layout_edit' => LayoutEditPage::class,

@@ -17,6 +17,7 @@ use Tbtop\Cms\Language\Languages;
 use Tbtop\Cms\Layout\LayoutResolver;
 use Tbtop\Cms\Page\Models\Page;
 use Tbtop\Cms\Page\System\SystemPages;
+use Tbtop\Cms\Settings\Groups\SettingsGroups;
 use Tbtop\Cms\Settings\Settings;
 use Tbtop\Cms\Settings\SiteContacts;
 
@@ -30,6 +31,7 @@ class ShareCmsProps
         private readonly FormActionBinder $forms,
         private readonly CurrentPage $currentPage,
         private readonly SystemPages $systemPages,
+        private readonly SettingsGroups $settingsGroups,
     ) {}
 
     public function handle(Request $request, Closure $next): Response
@@ -41,7 +43,7 @@ class ShareCmsProps
         }
 
         Inertia::share('cms', fn (): array => [
-            'settings' => [...$this->settings->forFrontend(), ...$this->contacts()],
+            'settings' => [...$this->settings->forFrontend(), ...$this->contacts(), ...$this->settingsGroups->forFrontend()],
             'locale' => (string) app()->getLocale(),
             'defaultLocale' => $this->languages->defaultLocale(),
             'languages' => $this->frontendLanguages(),

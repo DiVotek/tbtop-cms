@@ -57,6 +57,7 @@ use Tbtop\Cms\Page\System\Commands\SyncSystemPagesCommand;
 use Tbtop\Cms\Page\System\SystemPages;
 use Tbtop\Cms\Redirect\RedirectResolver;
 use Tbtop\Cms\Seo\Commands\SnapshotSeoAuditCommand;
+use Tbtop\Cms\Settings\Groups\SettingsGroups;
 use Tbtop\Cms\Settings\Settings;
 use Tbtop\Cms\SharedBlock\SharedBlocks;
 use Tbtop\Cms\Support\Wiring\AdminWiring;
@@ -158,6 +159,7 @@ class CmsServiceProvider extends PackageServiceProvider
         $this->app->scoped(CurrentPage::class);
         $this->app->scoped(IndexNowSubmitter::class);
         $this->app->scoped(Settings::class);
+        $this->app->singleton(SettingsGroups::class);
         $this->app->scoped(CmsMailer::class);
         $this->app->scoped(Cms::class);
         $this->app->scoped(CmsCache::class);

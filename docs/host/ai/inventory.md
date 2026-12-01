@@ -42,6 +42,7 @@ Source of truth: `config/tbtop-cms.php` itself, published via `vendor:publish --
 | `cache.enabled` | `bool` | `true` | Turns on `CmsCache`'s cross-request cache for frontend content reads; admin reads always stay live | wiring.md |
 | `cache.ttl` | `int` | `3600` | Seconds a cached entry lives before recomputing (`Cache/CmsCache.php`) | wiring.md |
 | `cache.store` | `?string` | `null` | Named cache store to use; `null` uses the host's default store | wiring.md |
+| `settings.groups` | `list<class-string<SettingsGroup>>` | `[]` | Host settings groups, each with an admin page at `settings/{key}` (`Settings/Groups/SettingsGroups.php`) | settings.md |
 | `settings.secret` | `list<string>` | `['mail.password', 'notifications.telegram.bot_token']` | Dotted `Settings` keys that are always encrypted at rest and excluded from `forFrontend()` | §7 below |
 | `frontend.middleware` | `list<class-string>` | `[SetLanguage::class]` | Middleware stack applied to routes registered by `Cms::frontendRoutes()` | wiring.md |
 | `frontend.security_headers` | `array<string, ?string>` | `SecurityHeaders::DEFAULTS` | Response headers `SecurityHeaders` sets on every frontend response; a null value drops one (`Frontend/Http/Middleware/SecurityHeaders.php`) | wiring.md |
@@ -69,7 +70,7 @@ Source of truth: `config/tbtop-cms.php` itself, published via `vendor:publish --
 | `admin.guard` | `string` | `'web'` | Auth guard the admin panel, login, and `EnsureCmsAdmin` use | wiring.md |
 | `admin.locale` | `string` | `env('TBTOP_CMS_ADMIN_LOCALE', 'en')` | Default admin UI locale, one of the panel's `en`/`uk` (else `en`): an admin with no saved preference sees it, and staff mail and Telegram notifications are written in it (`Admin/CmsPanel.php`) | notifications.md |
 | `admin.model` | `class-string` | `'App\\Models\\User'` | Host user model class; read wherever the package needs the host's user type (`UserKeyColumn`, `AdminUsers`, `AuthorNames`, profiles) | wiring.md |
-| `admin.pages.*` | `array<string,class-string>` | 26 slots, one per built-in admin page (dashboard, profile, login, languages, pages, page_edit, collection_entries, collection_entry_edit, redirects, not_found, seo_report, media_library, site_settings, seo_settings, notification_settings, site_health, layout, layout_edit, shared_blocks, shared_block_edit, blocks, form_submissions, form_submission, users, audit_log, audit_activity) | Maps a logical admin page slot to the class that implements it; swap a value to override the built-in page | wiring.md |
+| `admin.pages.*` | `array<string,class-string>` | 27 slots, one per built-in admin page (dashboard, profile, login, languages, pages, page_edit, collection_entries, collection_entry_edit, redirects, not_found, seo_report, media_library, site_settings, seo_settings, notification_settings, settings_group, site_health, layout, layout_edit, shared_blocks, shared_block_edit, blocks, form_submissions, form_submission, users, audit_log, audit_activity) | Maps a logical admin page slot to the class that implements it; swap a value to override the built-in page | wiring.md |
 
 ## 2. Artisan commands
 
@@ -182,7 +183,7 @@ Source of truth: `src/Frontend/Http/Middleware/ShareCmsProps.php` for shared pro
 
 | Field | Type | Meaning |
 |---|---|---|
-| `settings` | `array<string,mixed>` | `Settings::forFrontend()` — public settings keyed dotted, media keys resolved to URLs, secrets excluded |
+| `settings` | `array<string,mixed>` | `Settings::forFrontend()` — public settings keyed dotted, media keys resolved to URLs, secrets excluded; plus each public settings group's `resolve()` under its undotted key (`settings.shop`) |
 | `locale` | `string` | current app locale |
 | `defaultLocale` | `string` | `Languages::defaultLocale()` |
 | `languages` | `list<{locale:string,name:string,is_default:bool}>` | frontend-active languages (`Languages::frontendActive()`) |
@@ -290,7 +291,7 @@ Caveat: `PagePublished`/`PageUnpublished` fire on the DB status transition at sa
 
 ## 7. Settings keys
 
-Source of truth: `src/Settings/Settings.php` (store + `forFrontend()` rules) and `src/Settings/Support/SettingCodec.php` (encode/decode), cross-checked against `config('tbtop-cms.settings.secret')`. A key is secret iff listed there (`mail.password`, `notifications.telegram.bot_token`) — secret values are always encrypted at rest and excluded from `forFrontend()`. A key is frontend-exposed iff it starts with `site.` or `seo.` and is not secret; `site.logo`, `site.favicon`, `seo.default_og_image`, `seo.identity.logo` are additionally resolved from a stored media id to a public URL.
+Source of truth: `src/Settings/Settings.php` (store + `forFrontend()` rules) and `src/Settings/Support/SettingCodec.php` (encode/decode), cross-checked against `config('tbtop-cms.settings.secret')`. A key is secret iff listed there (`mail.password`, `notifications.telegram.bot_token`) or is a settings group's `secret()` password field — secret values are always encrypted at rest and excluded from `forFrontend()`. A key is frontend-exposed iff it starts with `site.` or `seo.` and is not secret; `site.logo`, `site.favicon`, `seo.default_og_image`, `seo.identity.logo` are additionally resolved from a stored media id to a public URL.
 
 | Key | Edited on | Secret? | Frontend-exposed? |
 |---|---|---|---|
@@ -425,7 +426,7 @@ Source: `database/migrations/`. CREATE migrations target `tbtop_`-prefixed names
 | | `set(string $key, mixed $value): void` | Writes/upserts one setting, bumps the content cache |
 | | `forget(string $key): void` | Deletes one setting, bumps the content cache |
 | | `forFrontend(): array` | All non-secret `site.*`/`seo.*` settings, media-id keys resolved to public URLs |
-| | `isSecret(string $key): bool` | Whether a key is in `tbtop-cms.settings.secret` |
+| | `isSecret(string $key): bool` | Whether a key is in `tbtop-cms.settings.secret` or a settings group's secret field |
 | `Tbtop\Cms\Cache\CmsCache` | `remember(string $key, Closure $fn): mixed` | Cache-or-compute under the current content-cache version |
 | | `rememberLive(string $key, Closure $fn): mixed` | Like `remember()`, TTL capped to the next page schedule transition |
 | | `rememberWithTtl(string $key, Closure $ttlFor, Closure $fn): mixed` | Like `remember()`, TTL computed from the produced value |
