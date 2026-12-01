@@ -20,10 +20,8 @@ use Tbtop\Cms\Page\System\BuiltIn\Home;
 use Tbtop\Cms\Page\System\BuiltIn\ServerError;
 
 /**
- * The declared system pages and the rows that back them. A declaration
- * without a row is "missing": cms:doctor reports it and sync() (run by
- * cms:install and cms:system-pages) creates it. A row is never deleted
- * here — a key a host stops declaring keeps its page, which stays locked.
+ * Declared system pages and their rows; sync() creates the missing ones.
+ * Never deletes: an undeclared key keeps its page, still locked.
  */
 class SystemPages
 {
@@ -68,19 +66,14 @@ class SystemPages
         return $this->find(self::HOME);
     }
 
-    /**
-     * Root-relative URL of the live page behind $key in $locale (current by
-     * default), or null when it is missing, not live or has no URL.
-     */
+    /** Root-relative URL of the live page behind $key; null when missing, not live or URL-less. */
     public function url(string $key, ?string $locale = null): ?string
     {
         return $this->urls($locale)[$key] ?? null;
     }
 
     /**
-     * Every live system page that is served at a URL, keyed by its key —
-     * the `cms.systemPages` prop. Cached under the content version: one
-     * query per locale, not one per key per request.
+     * `cms.systemPages`: URL of every live system page that has one, by key.
      *
      * @return array<string, string>
      */
@@ -130,6 +123,27 @@ class SystemPages
         }
 
         return $created;
+    }
+
+    /**
+     * Declared pages sync() would fail on: type unregistered or needing a
+     * parent. cms:doctor reports them; boot does not throw on every request.
+     *
+     * @return list<string>
+     */
+    public function invalid(): array
+    {
+        $invalid = [];
+
+        foreach ($this->all() as $key => $page) {
+            $type = $page->type();
+
+            if (! $this->types->has($type) || $this->types->get($type)->requiresParent()) {
+                $invalid[] = "{$key} → {$type}";
+            }
+        }
+
+        return $invalid;
     }
 
     private function create(SystemPage $definition): void
@@ -194,27 +208,5 @@ class SystemPages
         }
 
         return $pages;
-    }
-
-    /**
-     * Declared pages whose type is unregistered or needs a parent — sync()
-     * would fail on them. Reported by cms:doctor rather than thrown at boot,
-     * which runs on every request.
-     *
-     * @return list<string>
-     */
-    public function invalid(): array
-    {
-        $invalid = [];
-
-        foreach ($this->all() as $key => $page) {
-            $type = $page->type();
-
-            if (! $this->types->has($type) || $this->types->get($type)->requiresParent()) {
-                $invalid[] = "{$key} → {$type}";
-            }
-        }
-
-        return $invalid;
     }
 }
