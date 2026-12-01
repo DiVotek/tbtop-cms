@@ -77,8 +77,7 @@ knows the static form). Each one is stored as its own block area, a
 `content` — the shape of `Page::$content`. Everything that worked on the old
 header/footer slots works on every area: shared blocks, problem blocks,
 form blocks (`FormBlockLocator` searches all areas), the `cms:doctor` row
-checks. `->placement('docs')` picks which blocks the picker offers (those
-whose `placements()` include it); default `Placement::LAYOUT`.
+checks. The picker offers every registered block.
 
 Only Layout and Shell forms support `blocks`: elsewhere nothing stores it
 and the admin client draws it as an unknown field.

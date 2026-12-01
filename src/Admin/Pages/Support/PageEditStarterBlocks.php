@@ -98,7 +98,7 @@ final class PageEditStarterBlocks
                 ]),
                 BlockPicker::build(
                     $s,
-                    $registry->forPlacement($type),
+                    $registry->all(),
                     static fn (string $kind): ActionBuilder => self::addAction($s, $page, $type, $kind),
                 ),
                 $s->flex([self::applyAction($s, $page, $type), $s->spacer()]),

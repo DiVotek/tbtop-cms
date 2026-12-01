@@ -45,7 +45,8 @@ goes where it first matches.
    drawn from `page.*` and `page.fields`. The page's blocks render in a slot
    inside it.
 6. **Optional sections an editor adds, removes or reorders per page →
-   blocks**, offered on the type with `placements()`.
+   blocks**. Every block is offered on every page: a block is reusable
+   anywhere, and what only one type has belongs to its layout or fields.
 7. **Content identical on every page → a block in the `header`/`footer`
    layout slot.** Identical on a set of pages the editor picks → a shared
    block placed on each. Fixed labels a template prints ("Specialists",

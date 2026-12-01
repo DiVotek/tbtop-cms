@@ -10,8 +10,6 @@ use Tbtop\Admin\Actions\Effects;
 use Tbtop\Admin\Dsl\ActionBuilder;
 use Tbtop\Admin\Dsl\S;
 use Tbtop\Cms\Block\BlockRegistry;
-use Tbtop\Cms\Block\Placement;
-use Tbtop\Cms\Layout\Layouts;
 use Tbtop\Cms\Layout\Models\Layout;
 
 /**
@@ -156,18 +154,10 @@ final class LayoutEditBlockTabs
             'label' => __('tbtop-cms::pages.tabs_edit.add_block'),
             'body' => BlockPicker::build(
                 $s,
-                $registry->forPlacement(self::placement($slot)),
+                $registry->all(),
                 static fn (string $kind): ActionBuilder => self::addAction($s, $slot, $kind),
             ),
         ];
-    }
-
-    /** The blocks field's placement(); Placement::LAYOUT for an area no longer declared. */
-    private static function placement(string $slot): string
-    {
-        $area = app(Layouts::class)->areas()[$slot] ?? null;
-
-        return $area === null ? Placement::LAYOUT : $area[0]->blockFields()[$area[1]]->placementKey();
     }
 
     private static function addAction(S $s, string $slot, string $kind): ActionBuilder

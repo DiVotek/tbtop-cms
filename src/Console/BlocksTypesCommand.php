@@ -146,9 +146,8 @@ class BlocksTypesCommand extends Command
             return null;
         }
 
-        // A block placeable nowhere is never drawn, so it needs no component.
         return (new RegistryEmitter)->emit(
-            array_values(array_filter($registry->all(), static fn (Block $block): bool => $block->placements() !== [])),
+            array_values($registry->all()),
             self::relativeModule(dirname($registryPath), $typesPath),
             $componentsImport,
             $componentsDir,

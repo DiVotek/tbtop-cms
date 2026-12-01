@@ -1,5 +1,16 @@
 # Upgrading
 
+## Blocks have no placements
+
+`Block::placements()`, `Tbtop\Cms\Block\Placement`,
+`BlockRegistry::forPlacement()`/`forPlacements()`, the `$placement` argument
+of `BlockContent::make()` and `Blocks::placement()` are gone. Every
+registered block is offered on every page and in every `blocks` field, and
+`cms:blocks:types` asks a component of every one. Delete your
+`placements()` overrides (with `#[\Override]` they no longer compile). What
+was a type-only block belongs to that type's layout or fields; a site-wide
+one (navigation, logo) to the Shell's fields.
+
 ## 0.10.0: Laravel 12 or 13 and tbtop/admin 0.8.1
 
 `tbtop/cms` now requires `tbtop/admin` `^0.8.1`, which dropped Laravel 11, so

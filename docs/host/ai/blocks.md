@@ -113,9 +113,7 @@ export const { registry } = defineRegistry(catalog, {
 });
 ```
 
-A block whose `placements()` is `[]` is placeable nowhere, so it is never
-drawn and the command asks no component of it. Every other registered block
-needs one: a missing component file is a command error — nothing is written — because the import would not resolve and leaving the
+Every registered block needs a component: a missing component file is a command error — nothing is written — because the import would not resolve and leaving the
 kind out would render nothing on the site. Without a component folder the
 command writes only the types file. `--check` covers both files; add the
 registry to `.prettierignore` too.
@@ -195,22 +193,6 @@ Overridable, all with sane defaults:
   add-block picker shows one headed group per category, uncategorized blocks
   last, and no heading when every offered block shares one group. `null`
   (default) leaves the block ungrouped.
-- **`placements(): array`** — where the block may be added: a list of
-  page-type keys (a subtype key included — see pages.md, "Subtypes and type
-  fields") and/or `Tbtop\Cms\Block\Placement::LAYOUT`. Default is
-  `[Placement::PAGES]`, a wildcard meaning every page type (including a
-  host-registered one). `BlockRegistry::forPlacement(string $placement): array`
-  filters `all()` down to blocks that match — a block matches when the
-  placement is in its list, or when the placement isn't `Placement::LAYOUT`
-  and `Placement::PAGES` is in its list.
-  `forPlacements(array $placements)` is the union over several keys. The
-  page editor calls `forPlacements([$page->type, $page->subtype])` (the
-  subtype only when set), the layout editor calls
-  `forPlacement(Placement::LAYOUT)`, both only for the "add block" picker —
-  this does not touch `resolve()`/rendering: existing content holding a kind
-  outside its current placements still resolves, renders, and keeps its own
-  edit tab (tabs are keyed by the block already saved on the page, looked up
-  via `has()`/`get()`, never filtered by placement).
 - **`resolve(array $input, ResolveContext $ctx): array`** — turns raw,
   already locale-flattened editor `data` into the props the React component
   receives. **Default: resolved by the form** (`Block\Support\FormResolver`),

@@ -154,9 +154,8 @@ package hook — it is the existing props composed in host code.
    blocks in two spots of the frame, split `render.elements[render.root].children`
    into two specs and render each with its own `CmsRenderer`.
 
-4. **Optional sections.** Blocks that make sense only on this type return
-   `['service']` from `placements()` (a subtype key works); the editor
-   gets them in "+ Add block" there and nowhere else.
+4. **Optional sections.** Blocks, offered in "+ Add block" on every page.
+   What only this type has is its layout's or its fields' job, not a block's.
 
 5. **Content.** Seed or import the description into `body`, the picture into
    `image`, the lead into `summary`; type fields only for the rest. Then

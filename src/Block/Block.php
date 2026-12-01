@@ -50,17 +50,6 @@ abstract class Block
     }
 
     /**
-     * Page-type keys and/or Placement::LAYOUT. Default (Placement::PAGES)
-     * means every page type; a layout-only block returns [Placement::LAYOUT].
-     *
-     * @return list<string>
-     */
-    public function placements(): array
-    {
-        return [Placement::PAGES];
-    }
-
-    /**
      * Props for the React component. Without an override the form decides:
      * every field is resolved by its kind (see FormResolver), and
      * cms:blocks:types derives the zod schema from the same rules. Override

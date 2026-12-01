@@ -555,9 +555,6 @@ final class ConcertType extends BasePageType
   default runs `FormResolver` over `fields()`, and the input is the flattened
   `fields` column. A throw is logged (`page.fields_resolve_failed`) and that
   type's fields drop out; in a strict render it propagates.
-- **Blocks.** `placements()` may name a subtype key: the block is then
-  offered in "+ Add block" on pages of that subtype only (a page is offered
-  the blocks placed on its `type` and on its `subtype`).
 - `BlockContentResolver::resolveWithFields()` is the render entry:
   `{blocks, fields}`; `resolve()` returns the blocks only.
 

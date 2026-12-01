@@ -366,7 +366,7 @@ final class PageEditBlockTabs
             'label' => __('tbtop-cms::pages.tabs_edit.add_block'),
             'body' => BlockPicker::build(
                 $s,
-                $registry->forPlacements(self::placements($page)),
+                $registry->all(),
                 static fn (string $kind): ActionBuilder => $shared->has($kind)
                     ? self::addChoiceAction($s, $page, $registry, $kind, $shared->get($kind)->all(), $usage)
                     : self::addAction($s, $page, $kind),
@@ -451,16 +451,6 @@ final class PageEditBlockTabs
 
         return Effects::make()->notify(__('tbtop-cms::pages.blocks.added'))
             ->redirect(route('tbtop.cms.page-edit-page', ['page' => $page->getKey()]));
-    }
-
-    /**
-     * A block may name the page's type or its subtype in placements().
-     *
-     * @return list<string>
-     */
-    private static function placements(Page $page): array
-    {
-        return is_string($page->subtype) && $page->subtype !== '' ? [$page->type, $page->subtype] : [$page->type];
     }
 
     /**
