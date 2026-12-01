@@ -71,6 +71,30 @@ class Layouts
     }
 
     /**
+     * Labels of the page types and system pages that name $layout; empty for
+     * the Shell, which wraps every page, and for a layout nothing names.
+     *
+     * @return list<string>
+     */
+    public function usedBy(Layout $layout): array
+    {
+        $class = $layout::class;
+        $labels = [];
+        foreach ($this->types->all() as $type) {
+            if ($type->layout() === $class) {
+                $labels[] = $type->label();
+            }
+        }
+        foreach ($this->systemPages->all() as $page) {
+            if ($page->layout() === $class) {
+                $labels[] = $page->name();
+            }
+        }
+
+        return $labels;
+    }
+
+    /**
      * Every blocks field's area address → [layout, field].
      *
      * @return array<string, array{0: Layout, 1: string}>

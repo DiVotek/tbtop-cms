@@ -14,6 +14,15 @@ return [
         'link' => 'Link',
         'copyright' => 'Copyright line',
     ],
+    'columns' => [
+        'layout' => 'Layout',
+        'description' => 'Description',
+        'used_by' => 'Used by',
+        'areas' => 'Block areas',
+        'updated' => 'Updated',
+    ],
+    'used_by_all' => 'Every page',
+    'areas_title' => 'Blocks',
     'blocks' => [
         'inactive_badge' => 'Off',
     ],
@@ -21,7 +30,6 @@ return [
     'updated_at' => 'Updated :time',
     'empty' => 'No blocks yet',
     'actions' => [
-        'edit_fields' => 'Edit fields',
         'edit' => 'Edit',
         'save' => 'Save',
         'saved' => 'Layout saved',

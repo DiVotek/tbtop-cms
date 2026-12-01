@@ -17,6 +17,7 @@ use Tbtop\Cms\Admin\Pages\Support\ProblemBlocks;
 use Tbtop\Cms\Admin\Pages\Support\ProblemBlocksAction;
 use Tbtop\Cms\Admin\Support\CmsAbilities;
 use Tbtop\Cms\Admin\Support\EditFooter;
+use Tbtop\Cms\Layout\Layout as CmsLayout;
 use Tbtop\Cms\Layout\Layouts;
 use Tbtop\Cms\Layout\Models\Layout;
 
@@ -45,7 +46,8 @@ class LayoutEditPage extends Page
     {
         return [
             ['label' => __('tbtop-cms::nav.groups.design')],
-            ['label' => __('tbtop-cms::nav.items.layout'), 'url' => $this->listUrl()],
+            ['label' => __('tbtop-cms::nav.items.layout'), 'url' => route('tbtop.cms.layout-page')],
+            ['label' => $this->cmsLayout()->label(), 'url' => $this->listUrl()],
             ['label' => $this->title()],
         ];
     }
@@ -114,8 +116,14 @@ class LayoutEditPage extends Page
         return Layout::query()->where('slot', $slot)->first();
     }
 
+    /** Back to the layout the area belongs to. */
     private function listUrl(): string
     {
-        return route('tbtop.cms.layout-page');
+        return route('tbtop.cms.layout-fields-page', ['layout' => $this->cmsLayout()->key()]);
+    }
+
+    private function cmsLayout(): CmsLayout
+    {
+        return app(Layouts::class)->areas()[$this->slot()][0];
     }
 }

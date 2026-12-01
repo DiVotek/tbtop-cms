@@ -162,9 +162,9 @@ Source of truth: `src/Cms.php` (`Cms::frontendRoutes()`) for the frontend; `src/
 | SeoSettingsPage | `seo-settings` |
 | NotificationSettingsPage | `notification-settings` |
 | SiteHealthPage | `site-health` |
-| LayoutPage | `layout` |
+| LayoutPage | `layout` (a table of the declared layouts; a row opens its LayoutFieldsPage) |
 | LayoutEditPage | `layout/{slot}/edit` (`{slot}` = a blocks field's area, `{layout}.{field}`) |
-| LayoutFieldsPage | `layout/{layout}/fields` (404 for a layout with only blocks fields) |
+| LayoutFieldsPage | `layout/{layout}/fields` (the layout: its blocks fields as cards, each opening LayoutEditPage, then its own fields form) |
 | CollectionEntriesPage | `collections` — every collection as a tab (`?tab[collections]={key}`), one menu item under Content (collections.md) |
 | CollectionEntryEditPage | `collections/{collection}/{entry}/edit` |
 | SharedBlocksPage | `shared-blocks` |

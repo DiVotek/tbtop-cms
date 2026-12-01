@@ -14,6 +14,15 @@ return [
         'link' => 'Посилання',
         'copyright' => 'Рядок копірайту',
     ],
+    'columns' => [
+        'layout' => 'Макет',
+        'description' => 'Опис',
+        'used_by' => 'Використовують',
+        'areas' => 'Блокові зони',
+        'updated' => 'Оновлено',
+    ],
+    'used_by_all' => 'Усі сторінки',
+    'areas_title' => 'Блоки',
     'blocks' => [
         'inactive_badge' => 'Вимк.',
     ],
@@ -21,7 +30,6 @@ return [
     'updated_at' => 'Оновлено :time',
     'empty' => 'Ще немає блоків',
     'actions' => [
-        'edit_fields' => 'Редагувати поля',
         'edit' => 'Редагувати',
         'save' => 'Зберегти',
         'saved' => 'Макет збережено',

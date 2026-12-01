@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace Tbtop\Cms\Admin\Pages;
 
+use Illuminate\Support\Carbon;
+use Tbtop\Admin\Dsl\Column;
 use Tbtop\Admin\Dsl\Node;
 use Tbtop\Admin\Dsl\S;
 use Tbtop\Admin\Pages\Page as AdminPage;
-use Tbtop\Cms\Admin\Pages\Support\LayoutSlotCard;
+use Tbtop\Cms\Admin\Pages\Support\LayoutsTableQuery;
 use Tbtop\Cms\Admin\Support\CmsAbilities;
-use Tbtop\Cms\Layout\Layouts;
 
 class LayoutPage extends AdminPage
 {
@@ -59,26 +60,20 @@ class LayoutPage extends AdminPage
 
     public function view(S $s): Node
     {
-        $sections = [];
-        foreach (app(Layouts::class)->all() as $layout) {
-            $cards = array_map(
-                static fn (string $field): Node => LayoutSlotCard::build($s, $layout->area($field)),
-                array_keys($layout->blockFields()),
-            );
+        $table = $s->table('layouts')
+            ->query(static fn () => LayoutsTableQuery::build())
+            ->columns([
+                Column::make('label')->label(__('tbtop-cms::layout.columns.layout'))->emphasized()->searchable(),
+                Column::make('description')->label(__('tbtop-cms::layout.columns.description'))->muted()->wrap(),
+                Column::make('used_by')->label(__('tbtop-cms::layout.columns.used_by'))->wrap(),
+                Column::make('areas')->label(__('tbtop-cms::layout.columns.areas')),
+                Column::make('updated_at')->label(__('tbtop-cms::layout.columns.updated'))->muted()
+                    ->formatUsing(static fn (mixed $value): string => is_string($value) && $value !== '' ? Carbon::parse($value)->diffForHumans() : '—'),
+            ])
+            ->defaultSort('sort', 'asc')
+            ->toolbar(false)
+            ->recordUrl(static fn (object $row): string => route('tbtop.cms.layout-fields-page', ['layout' => (string) ($row->layout_key ?? '')]));
 
-            $sections[] = $s->stack([
-                $s->flex([
-                    $s->displayText($layout->label())->variant('heading'),
-                    ...($layout->dataFields() === [] ? [] : [
-                        $s->action('fields-' . $layout->key())->label(__('tbtop-cms::layout.actions.edit_fields'))
-                            ->url(route('tbtop.cms.layout-fields-page', ['layout' => $layout->key()])),
-                    ]),
-                ], justify: 'between', align: 'center'),
-                ...($layout->description() === null ? [] : [$s->displayText($layout->description())->variant('muted')]),
-                ...($cards === [] ? [] : [$s->grid(['cols' => ['md' => 2], 'gap' => 4], $cards)]),
-            ], ['class' => 'gap-3']);
-        }
-
-        return $s->stack($sections, ['class' => 'gap-8']);
+        return $s->stack([$table]);
     }
 }

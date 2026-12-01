@@ -11,13 +11,14 @@ use Tbtop\Admin\Dsl\RecordDefaults;
 use Tbtop\Admin\Dsl\S;
 use Tbtop\Admin\Pages\Page;
 use Tbtop\Cms\Admin\Fields\Blocks;
+use Tbtop\Cms\Admin\Pages\Support\LayoutSlotCard;
 use Tbtop\Cms\Admin\Support\CmsAbilities;
 use Tbtop\Cms\Admin\Support\EditFooter;
 use Tbtop\Cms\Layout\Layout;
 use Tbtop\Cms\Layout\Layouts;
 use Tbtop\Cms\Layout\LayoutValues;
 
-/** A Layout's own fields; its blocks fields are edited on LayoutEditPage. */
+/** A Layout: cards of its blocks fields (each edited on LayoutEditPage), then its own fields. */
 class LayoutFieldsPage extends Page
 {
     public static function path(): string
@@ -80,7 +81,17 @@ class LayoutFieldsPage extends Page
                 return Effects::make()->notify(__('tbtop-cms::layout.actions.saved'));
             });
 
-        return $s->stack([$form]);
+        $areas = array_map(
+            static fn (string $field): Node => LayoutSlotCard::build($s, $layout->area($field)),
+            array_keys($layout->blockFields()),
+        );
+
+        return $s->stack([
+            ...($areas === [] ? [] : [$s->section(['title' => __('tbtop-cms::layout.areas_title')], [
+                $s->grid(['cols' => ['md' => 2], 'gap' => 4], $areas),
+            ])]),
+            ...($layout->dataFields() === [] ? [] : [$form]),
+        ], ['class' => 'gap-6']);
     }
 
     private function cmsLayout(): Layout
@@ -88,7 +99,7 @@ class LayoutFieldsPage extends Page
         $key = request()->route('layout');
         $layouts = app(Layouts::class);
 
-        abort_unless(is_string($key) && $layouts->has($key) && $layouts->get($key)->dataFields() !== [], 404);
+        abort_unless(is_string($key) && $layouts->has($key), 404);
 
         return $layouts->get($key);
     }

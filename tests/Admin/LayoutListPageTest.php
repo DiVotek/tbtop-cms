@@ -63,7 +63,7 @@ it('carries title and subtitle from translations', function (): void {
 });
 
 it('labels each slot row edit action from translations', function (): void {
-    $structure = test()->get('/admin/layout', ['X-Inertia' => 'true'])
+    $structure = test()->get('/admin/layout/shell/fields', ['X-Inertia' => 'true'])
         ->assertOk()
         ->json('props.structure');
 
@@ -97,7 +97,7 @@ it('renders blocks in stored content order, not alphabetical', function (): void
         ],
     ]);
 
-    $structure = test()->get('/admin/layout', ['X-Inertia' => 'true'])
+    $structure = test()->get('/admin/layout/shell/fields', ['X-Inertia' => 'true'])
         ->assertOk()
         ->json('props.structure');
 
@@ -123,7 +123,7 @@ it('shows an inactive block with its label and the inactive badge', function ():
         ],
     ]);
 
-    $structure = test()->get('/admin/layout', ['X-Inertia' => 'true'])
+    $structure = test()->get('/admin/layout/shell/fields', ['X-Inertia' => 'true'])
         ->assertOk()
         ->json('props.structure');
 
@@ -136,7 +136,7 @@ it('shows an inactive block with its label and the inactive badge', function ():
 });
 
 it('shows the empty state for slots with no saved layout row', function (): void {
-    $structure = test()->get('/admin/layout', ['X-Inertia' => 'true'])
+    $structure = test()->get('/admin/layout/shell/fields', ['X-Inertia' => 'true'])
         ->assertOk()
         ->json('props.structure');
 
