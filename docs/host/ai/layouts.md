@@ -37,10 +37,14 @@ Register it in `config('tbtop-cms.layout.layouts')`, then name it from a page
 type:
 
 ```php
-public function layout(): ?string { return 'docs'; }   // PageTypeInterface; BasePageType returns null
+final class DocPageType extends BasePageType
+{
+    protected ?string $layout = 'docs';
+}
 ```
 
-A subtype's `layout()` wins over its base type's; null on both means the
+`BasePageType::layout()` returns the property; a type that implements
+`PageTypeInterface` directly implements `layout()`. A subtype's layout wins over its base type's; null on both means the
 Shell alone. A key with no registered Layout, or `'shell'`, throws
 `InvalidArgumentException` when the page renders. A layout belongs to no
 type: any number of types may name it.

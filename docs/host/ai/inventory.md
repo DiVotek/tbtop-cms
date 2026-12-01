@@ -44,7 +44,7 @@ Source of truth: `config/tbtop-cms.php` itself, published via `vendor:publish --
 | `cache.store` | `?string` | `null` | Named cache store to use; `null` uses the host's default store | wiring.md |
 | `settings.groups` | `list<class-string<SettingsGroup>>` | `[]` | Host settings groups, each with an admin page at `settings/{key}` (`Settings/Groups/SettingsGroups.php`) | settings.md |
 | `layout.shell` | `class-string<Shell>` | `DefaultShell::class` | What wraps every page (`cms.shell`); `DefaultShell` has the `header`/`footer` blocks fields (`Layout/Layouts.php`) | layouts.md |
-| `layout.layouts` | `list<class-string<Layout>>` | `[]` | Layouts a page type names with `layout()` (`page.layout`) | layouts.md |
+| `layout.layouts` | `list<class-string<Layout>>` | `[]` | Layouts a page type names with `$layout` (`page.layout`) | layouts.md |
 | `settings.secret` | `list<string>` | `['mail.password', 'notifications.telegram.bot_token']` | Dotted `Settings` keys that are always encrypted at rest and excluded from `forFrontend()` | §7 below |
 | `frontend.middleware` | `list<class-string>` | `[SetLanguage::class]` | Middleware stack applied to routes registered by `Cms::frontendRoutes()` | wiring.md |
 | `frontend.security_headers` | `array<string, ?string>` | `SecurityHeaders::DEFAULTS` | Response headers `SecurityHeaders` sets on every frontend response; a null value drops one (`Frontend/Http/Middleware/SecurityHeaders.php`) | wiring.md |

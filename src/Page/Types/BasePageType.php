@@ -15,6 +15,9 @@ use Tbtop\Cms\Page\Models\Page;
 
 abstract class BasePageType implements PageTypeInterface
 {
+    /** Key of the Layout this type's pages render in, inside the Shell; null for the Shell alone. */
+    protected ?string $layout = null;
+
     public function label(): string
     {
         return ucfirst($this->key());
@@ -76,7 +79,7 @@ abstract class BasePageType implements PageTypeInterface
 
     public function layout(): ?string
     {
-        return null;
+        return $this->layout;
     }
 
     public function archiveOf(): ?string

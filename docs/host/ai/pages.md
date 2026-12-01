@@ -68,7 +68,8 @@ re-implements a frontend read path — `PageResolver` already applies it.
 `fields()`, `resolveFields()`, `childSubtype()` (see
 Subtypes and type fields and Page references), `toMarkdown()` (the type's
 part of the page's `.md`, seo.md → Markdown for agents), `layout()` (the
-Layout key its pages render in, null for the Shell alone — layouts.md), plus
+Layout key its pages render in, null for the Shell alone; `BasePageType`
+reads it from `protected ?string $layout` — layouts.md), plus
 the source-backed trio below. `BasePageType` (`src/Page/Types/BasePageType.php`)
 gives every method a content-only, leaf-type default (`allowedChildren()`
 `[]`, `requiresParent()` `false`, `maxDepth()` `1`, not source-backed) — a
@@ -721,7 +722,7 @@ old status or move the page in the tree. Every save keeps only the newest
 
 ## Layouts
 
-A page renders inside the Shell and, when its type's `layout()` names one,
+A page renders inside the Shell and, when its type names one (`protected ?string $layout = 'docs';`),
 a Layout — each with fields filled once in the admin. See
 [layouts.md](./layouts.md). Seed a blocks field with a plain
 `updateOrCreate` keyed by its area:
