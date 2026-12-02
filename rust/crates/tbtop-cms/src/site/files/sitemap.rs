@@ -1,13 +1,12 @@
 //! `sitemap.xml` (an index of chunks) and `sitemap-N.xml`. A port of PHP
-//! `SitemapEntryBuilder` and `SitemapXmlRenderer`; page images (media) and the empty-archive
-//! filter are not ported.
+//! `SitemapEntryBuilder` and `SitemapXmlRenderer`; the empty-archive filter is not ported.
 
 use std::collections::HashMap;
 
 use super::super::{Site, SiteError};
 use crate::locale::Locales;
 use crate::seo::atom;
-use crate::store::PageRow;
+use crate::store::{MediaRow, PageRow};
 
 const DEFAULT_PER_CHUNK: usize = 1000;
 const MAX_PER_CHUNK: usize = 50_000;
@@ -26,6 +25,8 @@ struct Entry {
     priority: String,
     /// `(locale, url)` in language order.
     alternates: Vec<(String, String)>,
+    /// The page's own image (no site default), absolute.
+    image: Option<String>,
 }
 
 impl Site {
@@ -86,6 +87,7 @@ impl Site {
         for language in languages.iter().filter(|l| l.is_frontend_active) {
             paths.push((language.locale.clone(), self.store.paths(&language.locale, &ids).await?));
         }
+        let images = self.sitemap_images(pages).await;
         let mut entries = Vec::new();
         for page in pages {
             let own: Vec<(&str, &String)> =
@@ -105,9 +107,26 @@ impl Site {
                 lastmod: lastmod.clone(),
                 priority: priority.clone(),
                 alternates: alternates.clone(),
+                image: images.get(&page.id).cloned(),
             }));
         }
         Ok(entries)
+    }
+
+    /// `page_id → absolute URL` of each page's own image, read in one store call.
+    async fn sitemap_images(&self, pages: &[PageRow]) -> HashMap<i64, String> {
+        let refs: Vec<(i64, i64)> = pages
+            .iter()
+            .filter_map(|p| Some((p.id, crate::media::media_id(&crate::seo::image::own_reference(p)?)?)))
+            .collect();
+        let ids: Vec<i64> = refs.iter().map(|(_, media)| *media).collect();
+        let rows: HashMap<i64, MediaRow> = self.media_rows(&ids).await.into_iter().map(|m| (m.id, m)).collect();
+        refs.into_iter()
+            .filter_map(|(page, media)| {
+                let url = self.media_url(rows.get(&media)?)?;
+                Some((page, self.absolute_media_url(&url)))
+            })
+            .collect()
     }
 }
 
@@ -141,6 +160,9 @@ fn url_xml(entry: &Entry, default: &str) -> String {
             escape(hreflang),
             escape(href)
         ));
+    }
+    if let Some(image) = &entry.image {
+        xml.push_str(&format!("<image:image><image:loc>{}</image:loc></image:image>", escape(image)));
     }
     xml.push_str("</url>");
     xml

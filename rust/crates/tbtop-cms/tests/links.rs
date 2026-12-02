@@ -14,8 +14,8 @@ use tbtop_cms::locale::Locales;
 use tbtop_cms::prelude::*;
 use tbtop_cms::registry::Registries;
 use tbtop_cms::store::{
-    ApiTokenRow, BellRow, Claim, ContentStore, LanguageRow, LayoutRow, MemoryStore, NotificationLogRow, PageChanges,
-    PageRow, RedirectRow, SlugRow, StoreError, SubmissionChange, SubmissionRow,
+    ApiTokenRow, BellRow, Claim, ContentStore, LanguageRow, LayoutRow, MediaRow, MemoryStore, NotificationLogRow,
+    PageChanges, PageRow, RedirectRow, SlugRow, StoreError, SubmissionChange, SubmissionRow,
 };
 use tbtop_cms::{Site, SiteConfig};
 
@@ -162,6 +162,9 @@ impl ContentStore for Counting {
         self.inner.delete_page(id, now).await
     }
 
+    async fn media(&self, ids: &[i64]) -> Result<Vec<MediaRow>, StoreError> {
+        self.inner.media(ids).await
+    }
     async fn api_token(&self, id: i64) -> Result<Option<ApiTokenRow>, StoreError> {
         self.inner.api_token(id).await
     }

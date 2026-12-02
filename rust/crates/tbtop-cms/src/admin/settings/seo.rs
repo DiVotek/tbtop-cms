@@ -14,7 +14,7 @@ pub struct SeoSettingsPage {
 }
 
 /// Field → store key of every field that is not per page type.
-const MAP: [(&str, &str); 17] = [
+const MAP: [(&str, &str); 18] = [
     ("seo_indexing_enabled", "seo.indexing_enabled"),
     ("seo_sitemap_per_chunk", "seo.sitemap_per_chunk"),
     ("seo_robots_extra", "seo.robots_extra"),
@@ -23,6 +23,7 @@ const MAP: [(&str, &str); 17] = [
     ("seo_title_separator", "seo.title_separator"),
     ("seo_default_description", "seo.default_description"),
     ("seo_twitter_card", "seo.twitter_card"),
+    ("seo_default_og_image", "seo.default_og_image"),
     ("seo_llms_txt_enabled", "seo.llms_txt.enabled"),
     ("seo_llms_txt_summary", "seo.llms_txt.summary"),
     ("seo_llms_txt_types", "seo.llms_txt.types"),
@@ -166,15 +167,20 @@ fn type_templates(s: &S, types: &[(String, String)]) -> Node {
 }
 
 fn social(s: &S) -> Node {
-    s.stack((s
-        .select("seo_twitter_card")
-        .label("Twitter card type")
-        .options([
-            FieldOption::new("auto", "Automatic"),
-            FieldOption::new("summary", "Summary"),
-            FieldOption::new("summary_large_image", "Summary with large image"),
-        ])
-        .helper_text("How links to this site are presented when shared on X (Twitter)."),))
+    s.stack((
+        s.media("seo_default_og_image")
+            .label("Default social image")
+            .accept("image/*")
+            .helper_text("Shared links show it when a page has no image of its own."),
+        s.select("seo_twitter_card")
+            .label("Twitter card type")
+            .options([
+                FieldOption::new("auto", "Automatic"),
+                FieldOption::new("summary", "Summary"),
+                FieldOption::new("summary_large_image", "Summary with large image"),
+            ])
+            .helper_text("How links to this site are presented when shared on X (Twitter)."),
+    ))
 }
 
 fn ai(s: &S, types: &[(String, String)]) -> Node {

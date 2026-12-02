@@ -6,7 +6,7 @@ use std::sync::RwLock;
 use chrono::NaiveDateTime;
 use serde_json::Value;
 
-use super::{ApiTokenRow, LanguageRow, LayoutRow, MemoryStore, PageRow, RedirectRow, SlugRow};
+use super::{ApiTokenRow, LanguageRow, LayoutRow, MediaRow, MemoryStore, PageRow, RedirectRow, SlugRow};
 
 fn json_col(v: &Value) -> Option<Value> {
     match v {
@@ -117,6 +117,18 @@ pub fn load(input: &Value) -> (MemoryStore, i64) {
             last_used_at: time_col(&r["last_used_at"]),
         })
         .collect();
+    let media = rows(input, "tbtop_media")
+        .map(|r| MediaRow {
+            id: r["id"].as_i64().unwrap_or(0),
+            disk: str_col(&r["disk"]).unwrap_or_else(|| "public".into()),
+            path: str_col(&r["path"]).unwrap_or_default(),
+            mime: str_col(&r["mime"]).unwrap_or_default(),
+            alt: str_col(&r["alt"]),
+            width: r["width"].as_i64(),
+            height: r["height"].as_i64(),
+            sizes: json_col(&r["sizes"]),
+        })
+        .collect();
     let settings =
         rows(input, "tbtop_settings").map(|r| (str_col(&r["key"]).unwrap_or_default(), str_col(&r["value"]))).collect();
     let store = MemoryStore {
@@ -130,6 +142,7 @@ pub fn load(input: &Value) -> (MemoryStore, i64) {
         notification_log: RwLock::default(),
         bells: RwLock::default(),
         api_tokens: RwLock::new(api_tokens),
+        media: RwLock::new(media),
     };
     (store, now)
 }

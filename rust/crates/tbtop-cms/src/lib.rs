@@ -29,6 +29,7 @@ pub mod links;
 mod loader;
 pub mod locale;
 pub mod markdown;
+pub mod media;
 pub mod notifications;
 pub mod page_refs;
 pub mod page_types;

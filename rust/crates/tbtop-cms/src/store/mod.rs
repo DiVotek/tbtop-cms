@@ -13,8 +13,8 @@ use serde_json::Value;
 
 pub use memory::MemoryStore;
 pub use rows::{
-    ApiTokenRow, BellRow, LanguageRow, LayoutRow, LeadStatus, NotificationLogRow, PageRow, RedirectRow, SlugRow,
-    SubmissionRow, SubmissionStatus,
+    ApiTokenRow, BellRow, LanguageRow, LayoutRow, LeadStatus, MediaRow, NotificationLogRow, PageRow, RedirectRow,
+    SlugRow, SubmissionRow, SubmissionStatus,
 };
 pub use sql::SqlStore;
 
@@ -35,6 +35,8 @@ pub struct PageChanges {
     pub seo: Value,
     /// The block envelope list (`{id, kind, active, sort, data}`).
     pub content: Value,
+    /// The page image's media id; `None` clears it.
+    pub image: Option<String>,
 }
 
 #[async_trait]
@@ -72,6 +74,8 @@ pub trait ContentStore: Send + Sync {
     async fn update_page(&self, row: &PageRow, now: i64) -> Result<(), StoreError>;
     /// Soft-deletes the page and drops its slugs.
     async fn delete_page(&self, id: i64, now: i64) -> Result<(), StoreError>;
+    /// The media rows among `ids` that exist, in any order.
+    async fn media(&self, ids: &[i64]) -> Result<Vec<MediaRow>, StoreError>;
     async fn api_token(&self, id: i64) -> Result<Option<ApiTokenRow>, StoreError>;
     /// Stores a new token (its `id` is ignored); returns the new id.
     async fn insert_api_token(&self, row: &ApiTokenRow, now: i64) -> Result<i64, StoreError>;

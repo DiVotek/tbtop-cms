@@ -45,6 +45,9 @@ pub struct SiteConfig {
     pub forms: FormsConfig,
     /// The admin panel's path, for links in notifications (`/admin`).
     pub admin_path: String,
+    /// `(disk, URL base)` for media files: `public` → `/storage` by default. An external
+    /// disk takes an absolute base (`https://cdn.example.com`).
+    pub media_disks: Vec<(String, String)>,
 }
 
 impl Default for SiteConfig {
@@ -57,6 +60,7 @@ impl Default for SiteConfig {
             allowed_external_hosts: Vec::new(),
             forms: FormsConfig::default(),
             admin_path: "/admin".into(),
+            media_disks: vec![("public".into(), "/storage".into())],
         }
     }
 }

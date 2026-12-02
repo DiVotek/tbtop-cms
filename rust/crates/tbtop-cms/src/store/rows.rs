@@ -260,3 +260,28 @@ pub struct BellRow {
     pub read_at: Option<i64>,
     pub created_at: Option<i64>,
 }
+
+/// A `tbtop_media` row (tbtop/admin's media library), the columns the site needs.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+pub struct MediaRow {
+    pub id: i64,
+    /// The storage disk the file is on (`public`).
+    #[serde(default = "public_disk")]
+    pub disk: String,
+    pub path: String,
+    #[serde(default)]
+    pub mime: String,
+    #[serde(default)]
+    pub alt: Option<String>,
+    #[serde(default)]
+    pub width: Option<i64>,
+    #[serde(default)]
+    pub height: Option<i64>,
+    /// The resized variants by profile: `{"thumb": {path, width, height}}`.
+    #[serde(default)]
+    pub sizes: Option<Value>,
+}
+
+fn public_disk() -> String {
+    "public".into()
+}

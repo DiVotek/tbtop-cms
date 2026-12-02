@@ -10,6 +10,8 @@ pub(crate) struct SchemaContext {
     pub name: String,
     pub description: String,
     pub url: String,
+    /// The og:image, absolute.
+    pub image: Option<String>,
     /// ISO 8601, only while the page is live.
     pub published: Option<String>,
     pub modified: Option<String>,
@@ -46,6 +48,9 @@ pub(crate) fn build(kind: &str, ctx: &SchemaContext, parts: Vec<Value>) -> Value
     let mut node = json!({ "@context": "https://schema.org", "@type": kind, "name": ctx.name, "url": ctx.url });
     if !ctx.description.is_empty() {
         node["description"] = json!(ctx.description);
+    }
+    if let Some(image) = &ctx.image {
+        node["image"] = json!(image);
     }
     if let Some(published) = &ctx.published {
         node["datePublished"] = json!(published);

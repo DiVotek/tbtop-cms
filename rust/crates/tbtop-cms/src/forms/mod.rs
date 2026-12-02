@@ -6,7 +6,7 @@
 //! through it; a kind that is neither registered nor built in logs and yields null. The
 //! fields of a form, and the rows of a repeater, resolve together, so their lookups batch.
 //!
-//! Not ported in the spike (each logs and resolves empty): `media` and `collection`.
+//! Not ported in the spike (logs and resolves empty): `collection`.
 
 mod erased;
 mod field_type;

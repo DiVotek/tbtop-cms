@@ -4,8 +4,8 @@ use std::sync::RwLock;
 use async_trait::async_trait;
 
 use super::{
-    ApiTokenRow, BellRow, Claim, ContentStore, LanguageRow, LayoutRow, NotificationLogRow, PageChanges, PageRow,
-    RedirectRow, SlugRow, StoreError, SubmissionChange, SubmissionRow,
+    ApiTokenRow, BellRow, Claim, ContentStore, LanguageRow, LayoutRow, MediaRow, NotificationLogRow, PageChanges,
+    PageRow, RedirectRow, SlugRow, StoreError, SubmissionChange, SubmissionRow,
 };
 
 /// Rows held in memory: a parity fixture's database, or a test's.
@@ -21,6 +21,7 @@ pub struct MemoryStore {
     pub notification_log: RwLock<Vec<NotificationLogRow>>,
     pub bells: RwLock<Vec<BellRow>>,
     pub api_tokens: RwLock<Vec<ApiTokenRow>>,
+    pub media: RwLock<Vec<MediaRow>>,
 }
 
 /// A bell entry `user` sees: theirs, or a panel-wide one.
@@ -117,6 +118,7 @@ impl ContentStore for MemoryStore {
         page.fields = Some(changes.fields.clone());
         page.seo = Some(changes.seo.clone());
         page.content = Some(changes.content.clone());
+        page.image = changes.image.clone();
         page.updated_at = Some(now);
         Ok(())
     }
@@ -164,6 +166,10 @@ impl ContentStore for MemoryStore {
         self.pages.write().expect("pages lock").retain(|p| p.id != id);
         self.page_slugs.write().expect("slugs lock").retain(|s| s.page_id != id);
         Ok(())
+    }
+
+    async fn media(&self, ids: &[i64]) -> Result<Vec<MediaRow>, StoreError> {
+        Ok(self.media.read().expect("media lock").iter().filter(|m| ids.contains(&m.id)).cloned().collect())
     }
 
     async fn api_token(&self, id: i64) -> Result<Option<ApiTokenRow>, StoreError> {
