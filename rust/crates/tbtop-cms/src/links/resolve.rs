@@ -1,29 +1,45 @@
 //! A stored link → `{href, type, label}` for the site. A port of PHP `LinkResolver`.
 
-use serde_json::{Value, json};
+use serde::Serialize;
+use serde_json::Value;
 
 use super::{LinkType, LinkValue};
 use crate::blocks::ResolveContext;
 use crate::store::PageRow;
 
+/// A resolved link, what the site renders.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct LinkProp {
+    pub href: String,
+    #[serde(rename = "type")]
+    pub kind: LinkType,
+    pub label: String,
+}
+
 impl ResolveContext {
-    /// The link's `{href, type, label}`; null when it is malformed, its page is not live or
-    /// has no path in this locale, or it has nothing to show as text.
+    /// [`Self::resolve_link`] of a raw stored value, as JSON; null when it is not a link.
     pub async fn link(&self, value: &Value) -> Value {
-        let Some(link) = LinkValue::parse(value).filter(LinkValue::is_well_formed) else { return Value::Null };
+        let Some(link) = LinkValue::parse(value) else { return Value::Null };
+        serde_json::to_value(self.resolve_link(&link).await).unwrap_or(Value::Null)
+    }
+
+    /// The link's `{href, type, label}`; `None` when it is malformed, its page is not live
+    /// or has no path in this locale, or it has nothing to show as text.
+    pub async fn resolve_link(&self, link: &LinkValue) -> Option<LinkProp> {
+        if !link.is_well_formed() {
+            return None;
+        }
         let (href, page) = match link.kind {
-            LinkType::Page => match self.page_link(&link).await {
-                Some((href, page)) => (href, Some(page)),
-                None => return Value::Null,
-            },
+            LinkType::Page => {
+                let (href, page) = self.page_link(link).await?;
+                (href, Some(page))
+            }
             LinkType::External => (link.value.clone().unwrap_or_default(), None),
             LinkType::Email => (format!("mailto:{}", link.value.as_deref().unwrap_or_default()), None),
             LinkType::Phone => (format!("tel:{}", link.tel_number()), None),
         };
-        match self.link_label(&link, page.as_ref()) {
-            Some(label) => json!({ "href": href, "type": link.kind.as_str(), "label": label }),
-            None => Value::Null,
-        }
+        let label = self.link_label(link, page.as_ref())?;
+        Some(LinkProp { href, kind: link.kind, label })
     }
 
     async fn page_link(&self, link: &LinkValue) -> Option<(String, PageRow)> {

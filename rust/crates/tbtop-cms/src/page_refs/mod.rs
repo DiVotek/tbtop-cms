@@ -12,40 +12,75 @@
 mod admin;
 
 use futures::future::join_all;
-use serde_json::{Value, json};
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::Value;
 use tbtop_admin::dsl::{FieldBuilder, S};
 
-use crate::blocks::ResolveContext;
-use crate::forms::{FIELD_MARKER, FieldResolver};
+use crate::admin::EditorContext;
+use crate::blocks::{ResolveContext, ResolveError};
+use crate::forms::{FieldType, field};
 use crate::store::PageRow;
-
-pub(crate) use admin::editor_field;
-
-/// The resolver key of a pages field (its wire kind is `select`).
-pub const KIND: &str = "pages";
 
 /// A pages field named `name`. Not translatable: one pick serves every locale.
 pub fn pages(name: impl Into<String>) -> FieldBuilder {
-    FieldBuilder::from(S::new().select(name).multiple().searchable()).set(FIELD_MARKER, KIND)
+    field::<Pages>(&S::new(), &name.into())
 }
 
-/// Resolves `pages` fields; the lookups batch with the request's other page reads.
-pub struct PagesResolver;
+/// The `pages` field type: a `select` on the wire, marked `cmsField: pages`. The lookups
+/// batch with the request's other page reads.
+#[derive(Default)]
+pub struct Pages;
 
-impl FieldResolver for PagesResolver {
-    async fn resolve(&self, value: Value, _field: &FieldBuilder, ctx: &ResolveContext) -> Value {
-        let items = join_all(ids(&value).into_iter().map(|id| item(id, ctx))).await;
-        Value::Array(items.into_iter().flatten().collect())
+impl FieldType for Pages {
+    const KIND: &'static str = "pages";
+    type Stored = PageIds;
+    type Prop = Vec<PageRef>;
+
+    fn field(s: &S, name: &str) -> FieldBuilder {
+        s.select(name).multiple().searchable().into()
+    }
+
+    async fn resolve(
+        &self,
+        value: Option<PageIds>,
+        _field: &FieldBuilder,
+        ctx: &ResolveContext,
+    ) -> Result<Vec<PageRef>, ResolveError> {
+        let ids = value.map(|v| v.0).unwrap_or_default();
+        let items = join_all(ids.into_iter().map(|id| item(id, ctx))).await;
+        Ok(items.into_iter().flatten().collect())
+    }
+
+    async fn editor(&self, field: FieldBuilder, ctx: &EditorContext) -> FieldBuilder {
+        admin::editor_field(field, ctx)
     }
 }
 
-async fn item(id: i64, ctx: &ResolveContext) -> Option<Value> {
-    let (page, url) = futures::join!(ctx.page(id), ctx.page_url(id));
-    let name = name(&page?, ctx)?;
-    Some(json!({ "id": id.to_string(), "name": name, "url": url? }))
+/// One picked page as the site gets it.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PageRef {
+    pub id: String,
+    pub name: String,
+    pub url: String,
 }
 
-/// Positive ids (numbers or digit strings), first occurrence kept.
+/// The stored pick: positive ids (numbers or digit strings), first occurrence kept. Any
+/// other item, or a value that is not a list, is skipped rather than rejected.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PageIds(pub Vec<i64>);
+
+impl<'de> Deserialize<'de> for PageIds {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self(ids(&Value::deserialize(deserializer)?)))
+    }
+}
+
+async fn item(id: i64, ctx: &ResolveContext) -> Option<PageRef> {
+    let (page, url) = futures::join!(ctx.page(id), ctx.page_url(id));
+    let name = name(&page?, ctx)?;
+    Some(PageRef { id: id.to_string(), name, url: url? })
+}
+
 fn ids(value: &Value) -> Vec<i64> {
     let mut out = Vec::new();
     for item in value.as_array().into_iter().flatten() {

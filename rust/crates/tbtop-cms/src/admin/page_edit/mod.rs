@@ -9,7 +9,7 @@ mod form;
 use serde_json::{Map, Value};
 use tbtop_admin::prelude::*;
 
-use super::wiring::FieldWiring;
+use super::EditorContext;
 use crate::site::Site;
 use crate::store::PageRow;
 
@@ -37,12 +37,11 @@ impl Page for PageEditPage {
         let rows = blocks::rows(page.content.as_ref());
         let reload = Self::url(&s.ctx, &[("page", &id)])?;
 
-        let wiring = FieldWiring::new(&self.site, reload.clone()).await?;
-        let wire = |field: FieldBuilder| wiring.wire(field);
+        let fields = EditorContext::new(&self.site, reload.clone()).await?;
 
         let editor = Editor { site: self.site.clone(), page: page.clone(), reload: reload.clone() };
         let mut tabs = vec![form::general(s, page_type), form::seo(s)];
-        tabs.extend(blocks::tabs(s, &rows, &self.site.registries, wire, |block| editor.remove_action(s, block)));
+        tabs.extend(blocks::tabs(s, &rows, &fields, |block| editor.remove_action(s, block)).await);
         tabs.push(s.tab("add_block", "+ Add block").schema(editor.add_actions(s)));
 
         let save = s.action("save").label("Save").color(Color::Primary).submit();

@@ -6,12 +6,12 @@
 //! ```
 
 mod driver;
+mod editor;
 mod page_edit;
 mod pages_index;
 mod redirects;
 mod settings;
 mod submissions;
-mod wiring;
 
 use std::sync::Arc;
 
@@ -20,6 +20,7 @@ use tbtop_admin::prelude::{QueryDriver, TabletopAdmin};
 use crate::site::Site;
 
 pub use driver::{CmsDriver, PAGES_SOURCE};
+pub use editor::EditorContext;
 pub use page_edit::PageEditPage;
 pub use pages_index::PagesIndexPage;
 pub use redirects::{REDIRECTS_SOURCE, RedirectsPage};

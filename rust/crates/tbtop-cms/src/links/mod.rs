@@ -12,29 +12,49 @@ mod admin;
 mod resolve;
 mod value;
 
-use serde_json::Value;
-use tbtop_admin::dsl::FieldBuilder;
+use tbtop_admin::dsl::{FieldBuilder, S};
 
-use crate::blocks::ResolveContext;
-use crate::forms::FieldResolver;
+use crate::admin::EditorContext;
+use crate::blocks::{ResolveContext, ResolveError};
+use crate::forms::{FieldType, field};
 
-pub(crate) use admin::{editor_field, with_page_options};
+pub(crate) use admin::with_page_options;
+pub use resolve::LinkProp;
 pub use value::{LinkType, LinkValue};
-
-/// The wire kind of a link field.
-pub const KIND: &str = "link";
 
 /// A link field named `name`. Not translatable: it stores one target for every locale,
 /// and the page path is localized when the page renders.
 pub fn link(name: impl Into<String>) -> FieldBuilder {
-    FieldBuilder::custom(KIND, name)
+    field::<Link>(&S::new(), &name.into())
 }
 
-/// Resolves `link` fields through [`ResolveContext::link`].
-pub struct LinkResolver;
+/// The `link` field type: resolves through [`ResolveContext::resolve_link`]; its editor
+/// searches pages.
+#[derive(Default)]
+pub struct Link;
 
-impl FieldResolver for LinkResolver {
-    async fn resolve(&self, value: Value, _field: &FieldBuilder, ctx: &ResolveContext) -> Value {
-        ctx.link(&value).await
+impl FieldType for Link {
+    const KIND: &'static str = "link";
+    type Stored = LinkValue;
+    type Prop = Option<LinkProp>;
+
+    fn field(_s: &S, name: &str) -> FieldBuilder {
+        FieldBuilder::custom(Self::KIND, name)
+    }
+
+    async fn resolve(
+        &self,
+        value: Option<LinkValue>,
+        _field: &FieldBuilder,
+        ctx: &ResolveContext,
+    ) -> Result<Option<LinkProp>, ResolveError> {
+        Ok(match value {
+            Some(link) => ctx.resolve_link(&link).await,
+            None => None,
+        })
+    }
+
+    async fn editor(&self, field: FieldBuilder, ctx: &EditorContext) -> FieldBuilder {
+        admin::editor_field(field, ctx)
     }
 }

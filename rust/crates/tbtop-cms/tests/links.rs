@@ -229,35 +229,6 @@ async fn the_links_of_every_block_on_a_page_load_in_one_batch() {
     assert_eq!(store.paths.load(Ordering::SeqCst), 1, "one paths query for six links");
 }
 
-/// A host's own field kind, resolved through the registry.
-struct Stars;
-
-impl FieldResolver for Stars {
-    async fn resolve(&self, value: Value, _field: &FieldBuilder, _ctx: &ResolveContext) -> Value {
-        json!(value.as_u64().unwrap_or(0).min(5))
-    }
-}
-
-struct Review;
-
-impl Block for Review {
-    fn form(&self, _s: &S) -> Vec<FieldBuilder> {
-        vec![FieldBuilder::custom("stars", "rating")]
-    }
-}
-
-#[tokio::test]
-async fn a_host_field_kind_resolves_through_its_registered_resolver() {
-    let site = site(store());
-    site.registries.fields.register("stars", Stars).unwrap();
-    site.registries.blocks.register("Review", Review).unwrap();
-    let content = [json!({ "id": "r", "kind": "Review", "data": { "rating": 9 } })];
-
-    let blocks = resolve_list(&content, &ctx(&site, "en")).await;
-
-    assert_eq!(blocks[0].props, json!({ "rating": 5 }));
-}
-
 /// A block with a pages field next to a link field.
 struct Related;
 

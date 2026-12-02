@@ -4,23 +4,19 @@
 use serde_json::{Value, json};
 use tbtop_admin::prelude::*;
 
+use crate::admin::EditorContext;
 use crate::site::Site;
 use crate::store::PageRow;
 
 /// How many pages one search returns.
 const SEARCH_LIMIT: u64 = 20;
 
-/// `field` (a renamed link field) wired to search pages; `page_url` is the editor's URL.
-pub(crate) fn editor_field(
-    field: FieldBuilder,
-    site: &Site,
-    page_url: &str,
-    locales: &[String],
-    default: &str,
-) -> FieldBuilder {
-    let endpoint = format!("{page_url}/select-options/{}", field.name());
-    let field = field.set("searchEndpoint", endpoint).set("locales", json!(locales)).set("defaultLocale", default);
-    with_page_options(field, site, default)
+/// `field` (a renamed link field) wired to search pages.
+pub(super) fn editor_field(field: FieldBuilder, ctx: &EditorContext) -> FieldBuilder {
+    let endpoint = format!("{}/select-options/{}", ctx.url, field.name());
+    let default = ctx.default_locale.as_str();
+    let field = field.set("searchEndpoint", endpoint).set("locales", json!(ctx.locales)).set("defaultLocale", default);
+    with_page_options(field, &ctx.site, default)
 }
 
 /// Answers the field's `select-options` requests with pages: a name search, and the

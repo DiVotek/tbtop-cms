@@ -7,7 +7,7 @@ these crates, and where to look at the public API, is [`../rust-demo`](../rust-d
 | Crate | What |
 |---|---|
 | `crates/tbtop-cms` | Blocks, page types, layouts, the site's page props, the content store, the admin pages |
-| `crates/tbtop-cms-macros` | `#[block]`, `#[page_type]`, `#[layout]`: register a struct at link time |
+| `crates/tbtop-cms-macros` | `#[block]`, `#[field_type]`, `#[page_type]`, `#[layout]`: register a struct at link time |
 
 `crates/tbtop-cms/src`, one module per feature:
 
@@ -16,9 +16,9 @@ these crates, and where to look at the public API, is [`../rust-demo`](../rust-d
 | `blocks/` | `Block`, its object-safe twin, `Input`, `ResolveContext`, the block list resolver, the built-in Hero and ContactForm |
 | `page_types/` | `PageType` and the built-in `page`, `category` and `article` types |
 | `layouts/` | `Layout`, the default Shell, `{key, data}` for the site |
-| `forms/` | Props from a form, one rule per field kind (PHP `FormResolver`); `FieldResolver` for kinds with their own resolver (`registries.fields`) |
-| `links/` | The `link` field: `link(name)`, `ctx.link(value)` → `{href, type, label}`, its page picker in the editor |
-| `page_refs/` | The `pages` field: `pages(name)` → `[{id, name, url}]`, a searchable multiple select in the editor |
+| `forms/` | Props from a form, one rule per field kind (PHP `FormResolver`); `FieldType` for kinds with their own stored form, resolve and editor wiring (`registries.fields`), `field::<T>(s, name)` |
+| `links/` | The `link` field type: `link(name)`, `ctx.resolve_link(&value)` → `{href, type, label}`, its page picker in the editor |
+| `page_refs/` | The `pages` field type: `pages(name)` → `[{id, name, url}]`, a searchable multiple select in the editor |
 | `richtext/` | Stored richtext (Lexical) → HTML for props, → markdown for twins |
 | `markdown/` | Markdown twins: negotiation, `MarkdownContext` for `Block::to_markdown` / `PageType::to_markdown`, text helpers |
 | `seo/` | The `seo` prop: templates, canonical and alternates, Open Graph, JSON-LD |
@@ -32,8 +32,41 @@ these crates, and where to look at the public API, is [`../rust-demo`](../rust-d
 | `store/` | `ContentStore` on `laravel::db` (`SqlStore`) or in memory, the golden fixture loader |
 | `admin/` | On tbtop-admin (`TabletopAdmin::cms(site)`): pages and the page editor, redirects, the form submissions inbox and a page per submission, Site and SEO settings, a page per settings group |
 
+## Field types
+
+A field kind with its own stored form is one `FieldType`: its admin builder, the stored
+value (`Stored`, deserialized), the prop (`Prop`, serialized) and, optionally, how the page
+editor shows it. `link`, `richtext` and `pages` are built in; a host adds its own without
+touching the cms:
+
+```rust
+#[derive(Default)]
+pub struct StarsField;
+
+#[field_type] // KIND = "stars"; or #[field_type(kind = "rating")]
+impl FieldType for StarsField {
+    type Stored = u64;
+    type Prop = u64;
+
+    fn field(s: &S, name: &str) -> FieldBuilder {
+        s.slider(name).into()
+    }
+
+    async fn resolve(&self, value: Option<u64>, _: &FieldBuilder, _: &ResolveContext) -> Result<u64, ResolveError> {
+        Ok(value.unwrap_or(0).min(5))
+    }
+}
+
+// in a block's form(): field::<StarsField>(s, "rating").label("Rating")
+```
+
+A stored value that does not deserialize, a resolve error, or a kind that is neither
+registered nor a built-in admin kind logs a warning and resolves to null; the block and the
+page still render. Scalar kinds (`text`, `number`, `select`, …) stay plain rules, and
+`repeater` / `blocks` recurse before the registry.
+
 ```bash
-cargo test --workspace      # registries, fields, redirects, settings, golden blog (18 + 4 forms) and closed-site (6) parity
+cargo test --workspace      # registries, field types, links, redirects, settings, golden blog (18 + 4 forms) and closed-site (6) parity
 cd ../rust-demo && cargo test   # golden landing parity (en, uk)
 ```
 

@@ -1,6 +1,6 @@
 [package]
 name = "tbtop-cms-macros"
-description = "Discovery attributes for tbtop-cms: #[block], #[page_type], #[layout]."
+description = "Discovery attributes for tbtop-cms: #[block], #[field_type], #[page_type], #[layout]."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
