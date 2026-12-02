@@ -1,11 +1,16 @@
 package tests
 
 import (
+	"net/http"
 	"net/url"
 	"testing"
 
+	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/webtest"
+
+	"demo/bootstrap"
 )
 
 func TestGuestsGoToTheHostsSignIn(t *testing.T) {
@@ -44,12 +49,48 @@ func TestTheFirstAdminIsTheOwnerAndKeepsAccess(t *testing.T) {
 	}
 }
 
-func TestSignInIsRateLimited(t *testing.T) {
+func TestSignInIsRateLimitedPerEmailAndIP(t *testing.T) {
 	client := newClient(t).WithoutRedirects()
+	wrong := url.Values{"email": {"a@example.com"}, "password": {"wrong"}}
 	for range 5 {
-		client.Post("/admin/login", url.Values{"email": {"a@example.com"}, "password": {"wrong"}}).AssertStatus(302)
+		client.Post("/admin/login", wrong).AssertInvalidMessage("email", "These credentials do not match our records.")
 	}
-	client.Post("/admin/login", url.Values{"email": {"a@example.com"}, "password": {"wrong"}}).AssertStatus(429)
+	client.Post("/admin/login", wrong).AssertInvalidMessage("email", "Too many login attempts. Please try again in ")
+	client.Post("/admin/login", url.Values{"email": {"b@example.com"}, "password": {"wrong"}}).
+		AssertInvalidMessage("email", "These credentials do not match our records.")
+}
+
+func TestASuccessfulSignInClearsTheFailures(t *testing.T) {
+	client := newClient(t)
+	adminUser(t, client, "owner@example.com")
+	browser := client.WithoutRedirects()
+	wrong := url.Values{"email": {"owner@example.com"}, "password": {"wrong"}}
+	for range 4 {
+		browser.Post("/admin/login", wrong).AssertInvalid("email")
+	}
+	browser.Post("/admin/login", url.Values{"email": {"owner@example.com"}, "password": {"secret-password"}}).
+		AssertValid().AssertAuthenticated()
+	browser.Post("/admin/logout", nil).AssertGuest()
+	for range 5 {
+		browser.Post("/admin/login", wrong).AssertInvalidMessage("email", "These credentials do not match our records.")
+	}
+}
+
+func TestAUserWithoutAccessCannotSignIn(t *testing.T) {
+	client := newClient(t)
+	adminUser(t, client, "owner@example.com")
+	client.Command("cms:admin:create visitor@example.com --password=secret-password").AssertSuccessful()
+	client.Command("cms:admin:revoke visitor@example.com").AssertSuccessful()
+	client.WithoutRedirects().Post("/admin/login", url.Values{"email": {"visitor@example.com"}, "password": {"secret-password"}}).
+		AssertInvalidMessage("email", "These credentials do not match our records.").AssertGuest()
+	client.WithoutRedirects().Get("/admin/cms/pages").AssertRedirect("/admin/login")
+}
+
+func TestAnAdminCreatedWithCapitalsCanSignIn(t *testing.T) {
+	client := newClient(t)
+	client.Command("cms:admin:create Owner@Example.com --password=secret-password").AssertSuccessful()
+	client.WithoutRedirects().Post("/admin/login", url.Values{"email": {"Owner@Example.com"}, "password": {"secret-password"}}).
+		AssertValid().AssertAuthenticated()
 }
 
 func insertUser(t *testing.T, client *laraveltest.Client, email string) {
@@ -57,4 +98,58 @@ func insertUser(t *testing.T, client *laraveltest.Client, email string) {
 	if err := db.Table("users").Insert(client.Context(), db.Values{"name": email, "email": email, "password": "x", "created_at": "2026-12-02 00:00:00", "updated_at": "2026-12-02 00:00:00"}); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestSignOutEndsTheSessionACopiedCookieHolds(t *testing.T) {
+	// The demo's session driver, not the tests' memory one.
+	client := laraveltest.New(t, bootstrap.Options(),
+		laraveltest.Env(map[string]string{
+			"APP_ENV": "testing", "DATABASE_URL": "sqlite:storage/testing.sqlite", "APP_URL": "http://localhost",
+			"CACHE_STORE": "memory", "SESSION_DRIVER": "database", "SESSION_COOKIE": "demo_session",
+		}),
+		laraveltest.RefreshDatabase,
+	)
+	adminUser(t, client, "owner@example.com")
+	browser := client.WithoutRedirects()
+	signedIn := browser.Post("/admin/login", url.Values{"email": {"owner@example.com"}, "password": {"secret-password"}}).AssertAuthenticated()
+	stolen := sessionCookie(t, signedIn, "demo_session")
+	before := client.NewBrowser().WithoutRedirects()
+	before.SetCookie("demo_session", stolen)
+	before.Get("/admin/cms/pages").AssertOK()
+	browser.Post("/admin/logout", nil).AssertGuest()
+
+	thief := client.NewBrowser().WithoutRedirects()
+	thief.SetCookie("demo_session", stolen)
+	thief.Get("/admin/cms/pages").AssertRedirect("/admin/login")
+}
+
+func TestTheDemoKeepsSessionsOnTheServer(t *testing.T) {
+	// A cookie session outlives sign-out in a copied cookie; a stored one ends.
+	env := config.NewEnv(map[string]string{})
+	cfg := config.FromEnv(env)
+	bootstrap.Options().Configure(cfg, env)
+	if cfg.Session.Driver != "database" {
+		t.Errorf("session driver %q, want database", cfg.Session.Driver)
+	}
+	env = config.NewEnv(map[string]string{"SESSION_DRIVER": "redis"})
+	cfg = config.FromEnv(env)
+	bootstrap.Options().Configure(cfg, env)
+	if cfg.Session.Driver != "redis" {
+		t.Errorf("session driver %q, want the host's redis", cfg.Session.Driver)
+	}
+}
+
+// sessionCookie is the raw (encrypted) value res set for cookie name.
+func sessionCookie(t *testing.T, res *webtest.Response, name string) string {
+	t.Helper()
+	for _, c := range (&http.Response{Header: res.Header}).Cookies() {
+		if c.Name == name {
+			v, _ := url.QueryUnescape(c.Value)
+
+			return v
+		}
+	}
+	t.Fatalf("no %s cookie", name)
+
+	return ""
 }

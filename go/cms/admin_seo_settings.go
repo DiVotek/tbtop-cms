@@ -129,8 +129,7 @@ func seoNotFound(s *admin.S, t func(string) string) admin.Node {
 			HelperText(t("settings.seo.helpers.not_found_enabled")),
 		s.Number("seo_not_found_retention_days").Label(t("settings.seo.fields.not_found_retention_days")).
 			Rules("integer", "min:1").Default(90).
-			HelperText("Rows not seen within this many days are deleted by the cms:not-found:prune command. "+
-				"The host must schedule it; it does not run on its own."),
+			HelperText(t("settings.seo.helpers.not_found_retention_days")),
 	)
 }
 

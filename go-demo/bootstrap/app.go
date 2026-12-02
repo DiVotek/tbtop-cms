@@ -8,8 +8,6 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/inertia"
-	"go.laravel.com/middleware"
-	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
@@ -56,6 +54,13 @@ func Options() laravel.Options {
 
 	return laravel.Options{
 		Packages: []laravel.Package{site, admin.New(Panel(site))},
+		Configure: func(cfg *config.Config, env *config.Env) {
+			// Sessions live in the database unless the host picks a store:
+			// a cookie session would outlive sign-out in a copied cookie.
+			if _, set := env.Lookup("SESSION_DRIVER"); !set {
+				cfg.Session.Driver = "database"
+			}
+		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			m.Web.Append(auth.Session[models.User]{})
 			m.Web.Append(inertia.Middleware{Version: func(*web.Request) string { return "" }})
@@ -76,10 +81,10 @@ func userOrNil(r *web.Request) any {
 	return nil
 }
 
-// hostRoutes is the host's sign-in, rate limited to 5 tries a minute per visitor.
+// hostRoutes is the host's sign-in; StoreLogin limits failures per email.
 func hostRoutes(route *routing.Router, _ *config.Config) {
 	route.Prefix("/admin").Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/login", handlers.ShowLogin).Name("login")
-		route.Middleware(middleware.Throttle{Limit: rate.PerMinute(5), Bucket: "login"}).Post("/login", handlers.StoreLogin)
+		route.Post("/login", handlers.StoreLogin)
 	})
 }
