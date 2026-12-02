@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 )
 
@@ -76,5 +77,18 @@ func TestSiteAnswersCarryTheSecurityHeaders(t *testing.T) {
 		if res.Header.Get("Content-Security-Policy-Report-Only") == "" {
 			t.Errorf("%s: no Content-Security-Policy-Report-Only", uri)
 		}
+	}
+}
+
+// A category only names its articles' llms.txt section: while it is noindex
+// they still list under its name, not under the generic Articles.
+func TestLlmsTxtTitlesArticlesByANoindexCategory(t *testing.T) {
+	client := blogClient(t)
+	if _, err := db.Table("tbtop_pages").WhereEq("id", 10).Update(client.Context(), db.Values{"is_indexable": false}); err != nil {
+		t.Fatal(err)
+	}
+	body := client.Get("/llms.txt").AssertOK().Body
+	if !strings.Contains(body, "## Blog\n- [First post]") {
+		t.Errorf("the article is not under its category:\n%s", body)
 	}
 }
