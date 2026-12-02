@@ -25,3 +25,15 @@ it("has no honeypot when the cms sets none, and does not post without an action"
     expect(result.current.processing).toBe(false);
     expect(result.current.isSent).toBe(false);
 });
+
+it("binds a checkbox to a boolean field", () => {
+    const { result } = renderHook(() => useCmsForm({ action: null }, { consent: false, phone: "" }));
+
+    expect(result.current.checkbox("consent")).toMatchObject({ name: "consent", type: "checkbox", checked: false });
+    act(() =>
+        result.current.checkbox("consent").onChange({ target: { checked: true } } as ChangeEvent<HTMLInputElement>),
+    );
+    expect(result.current.data.consent).toBe(true);
+    expect(result.current.checkbox("consent").checked).toBe(true);
+    expect(result.current.field("consent").value).toBe("");
+});

@@ -124,7 +124,7 @@ impl FormBlock for CallbackBlock {
 - Inbox labels: the labels the block's `rules` set, then `field_labels` over them
   (translations). A Request's own `#[validate(label = ..)]` is not readable yet (below).
 - The React side: `useCmsForm(props, initial)` from `@cms` posts to `action` with the
-  honeypot, and gives `field(name)`, `errors`, `formError`, `processing` and `isSent`;
+  honeypot, and gives `field(name)` (text), `checkbox(name)` (a boolean), `errors`, `formError`, `processing` and `isSent`;
   `ContactForm` is built on it.
 
 Validation: the Request goes through `request.validate::<T>()` (`authorize` → 403,
