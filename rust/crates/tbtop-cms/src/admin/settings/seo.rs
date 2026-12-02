@@ -184,7 +184,7 @@ fn social(s: &S) -> Node {
     s.stack((
         s.media("seo_default_og_image")
             .label(tr(ui, "settings.rust.default_social_image"))
-            .accept("image/*")
+            .accept(["image/*"])
             .helper_text(tr(ui, "settings.rust.shared_links_show_it_when")),
         s.select("seo_twitter_card")
             .label(tr(ui, "settings.seo.fields.twitter_card"))
