@@ -14,7 +14,7 @@ use serde_json::{Map, Value, json};
 
 use crate::blocks::{ResolvedBlock, SchemaContext as BlockSchemaContext};
 use crate::locale::Locales;
-use crate::site::{Site, SiteError};
+use crate::site::{Discovery, Site, SiteError};
 use crate::store::{LanguageRow, PageRow};
 
 /// What the resolver reads besides the page.
@@ -78,7 +78,7 @@ pub(crate) async fn resolve(site: &Site, page: &PageRow, input: SeoInput<'_>) ->
     json_ld.extend(blocks.iter().filter_map(|b| site.registries.blocks.get(&b.kind)?.schema(&b.props, &block_ctx)));
 
     let og_locale = |locale: &str| languages.iter().find(|l| l.locale == locale).and_then(|l| l.og_locale.clone());
-    let indexing = settings.get("seo.indexing.enabled").and_then(Value::as_bool).unwrap_or(true);
+    let indexing = Discovery::new(&settings).indexing;
     let twitter_card = match settings.get("seo.twitter_card").and_then(Value::as_str) {
         Some(card @ ("summary" | "summary_large_image")) => card.to_string(),
         _ => "summary".into(),
