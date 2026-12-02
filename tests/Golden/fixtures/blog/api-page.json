@@ -1,0 +1,75 @@
+{
+    "format": 1,
+    "request": {
+        "method": "GET",
+        "uri": "/api/cms/v1/pages/11",
+        "headers": {
+            "Authorization": "Bearer 1|golden-token",
+            "Accept": "application/json"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "cache-control": "no-cache, private"
+        },
+        "body": {
+            "id": 11,
+            "parent_id": 10,
+            "type": "article",
+            "subtype": null,
+            "child_type": null,
+            "status": "published",
+            "display_state": "published",
+            "published_at": "2026-01-10T09:00:00+00:00",
+            "unpublish_at": null,
+            "is_indexable": true,
+            "image": null,
+            "og_image": null,
+            "translations": {
+                "en": {
+                    "name": "First post",
+                    "slug": "first-post",
+                    "heading": null,
+                    "summary": "How we started",
+                    "body": "<p>It began in a garage.</p>",
+                    "seo": {
+                        "title": "Our first post",
+                        "description": "The story of how Acme started",
+                        "focus_keyword": null,
+                        "og_title": null,
+                        "og_description": null,
+                        "canonical": null
+                    }
+                },
+                "uk": {
+                    "name": "Перший допис",
+                    "slug": "persii-dopis",
+                    "heading": null,
+                    "summary": "Як ми почали",
+                    "body": "<p>Усе почалося в гаражі.</p>",
+                    "seo": {
+                        "title": null,
+                        "description": null,
+                        "focus_keyword": null,
+                        "og_title": null,
+                        "og_description": null,
+                        "canonical": null
+                    }
+                }
+            },
+            "fields": [],
+            "url": {
+                "en": "http://localhost/blog/first-post",
+                "uk": "http://localhost/uk/blog/persii-dopis"
+            },
+            "preview_url": {
+                "en": null,
+                "uk": null
+            },
+            "created_at": "2026-01-15T10:00:00+00:00",
+            "updated_at": "2026-01-15T10:00:00+00:00"
+        }
+    }
+}

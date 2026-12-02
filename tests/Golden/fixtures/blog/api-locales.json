@@ -1,0 +1,25 @@
+{
+    "format": 1,
+    "request": {
+        "method": "GET",
+        "uri": "/api/cms/v1/locales",
+        "headers": {
+            "Authorization": "Bearer 1|golden-token",
+            "Accept": "application/json"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "cache-control": "no-cache, private"
+        },
+        "body": {
+            "default": "en",
+            "active": [
+                "en",
+                "uk"
+            ]
+        }
+    }
+}

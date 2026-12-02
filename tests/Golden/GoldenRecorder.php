@@ -34,13 +34,32 @@ final class GoldenRecorder
 
     public function __construct(private readonly string $scenario) {}
 
-    /** Snapshot of every non-empty tbtop_ table, rows ordered by their first column. */
-    public function input(string $now): void
+    /**
+     * Snapshot of every non-empty tbtop_ table plus the host tables named in $hostTables (users, Sanctum tokens).
+     *
+     * @param  list<string>  $hostTables
+     */
+    public function input(string $now, array $hostTables = []): void
+    {
+        $this->files['input.json'] = $this->encode(['format' => self::FORMAT, 'now' => $now, 'tables' => $this->tables(null, $hostTables)]);
+    }
+
+    /**
+     * Rows ordered by their first column: every non-empty tbtop_ table, or only $only.
+     *
+     * @param  list<string>|null  $only
+     * @param  list<string>  $hostTables
+     * @return array<string, list<array<string, mixed>>>
+     */
+    private function tables(?array $only, array $hostTables = []): array
     {
         $tables = [];
         foreach (Schema::getTableListing() as $table) {
             $table = str_contains($table, '.') ? substr($table, strrpos($table, '.') + 1) : $table;
-            if (! str_starts_with($table, 'tbtop_') || in_array($table, self::SKIP_TABLES, true)) {
+            $wanted = $only === null
+                ? (str_starts_with($table, 'tbtop_') && ! in_array($table, self::SKIP_TABLES, true)) || in_array($table, $hostTables, true)
+                : in_array($table, $only, true);
+            if (! $wanted) {
                 continue;
             }
             $query = DB::table($table)->orderBy(Schema::getColumnListing($table)[0]);
@@ -49,21 +68,22 @@ final class GoldenRecorder
                 $query->where('key', 'not like', 'internal.%');
             }
             $rows = $query->get()->map(static fn (object $row): array => (array) $row)->all();
-            if ($rows !== []) {
+            if ($rows !== [] || $only !== null) {
                 $tables[$table] = $rows;
             }
         }
         ksort($tables);
 
-        $this->files['input.json'] = $this->encode(['format' => self::FORMAT, 'now' => $now, 'tables' => $tables]);
+        return $tables;
     }
 
     /**
      * @param  array<string, string>  $headers  request headers that matter (Accept, X-Inertia, Authorization)
      * @param  array<string, mixed>|null  $body
      * @param  TestResponse<Response>  $response
+     * @param  list<string>  $after  tables whose rows the request changed: saved under `db` as they are after it
      */
-    public function capture(string $case, string $method, string $uri, array $headers, ?array $body, TestResponse $response): void
+    public function capture(string $case, string $method, string $uri, array $headers, ?array $body, TestResponse $response, array $after = []): void
     {
         if ($response->getStatusCode() >= 500) {
             throw new RuntimeException("{$case}: {$method} {$uri} failed: " . $response->exception?->getMessage());
@@ -77,6 +97,7 @@ final class GoldenRecorder
                 'headers' => $this->headers($response),
                 'body' => $this->body($response),
             ],
+            ...($after === [] ? [] : ['db' => $this->tables($after)]),
         ]);
     }
 
@@ -131,6 +152,11 @@ final class GoldenRecorder
     /** @param  TestResponse<Response>  $response */
     private function body(TestResponse $response): mixed
     {
+        // A redirect's body is the framework's meta-refresh page; `location` carries the answer.
+        if ($response->isRedirection()) {
+            return '';
+        }
+
         $content = (string) $response->getContent();
         $type = (string) $response->headers->get('content-type');
 

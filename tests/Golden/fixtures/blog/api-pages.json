@@ -1,0 +1,313 @@
+{
+    "format": 1,
+    "request": {
+        "method": "GET",
+        "uri": "/api/cms/v1/pages",
+        "headers": {
+            "Authorization": "Bearer 1|golden-token",
+            "Accept": "application/json"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "cache-control": "no-cache, private"
+        },
+        "body": {
+            "data": [
+                {
+                    "id": 10,
+                    "parent_id": null,
+                    "type": "category",
+                    "subtype": null,
+                    "child_type": "article",
+                    "status": "published",
+                    "display_state": "published",
+                    "published_at": "2026-01-10T09:00:00+00:00",
+                    "unpublish_at": null,
+                    "is_indexable": true,
+                    "image": null,
+                    "og_image": null,
+                    "translations": {
+                        "en": {
+                            "name": "Blog",
+                            "slug": "blog",
+                            "heading": null,
+                            "summary": "Notes from the team",
+                            "body": null,
+                            "seo": {
+                                "title": null,
+                                "description": null,
+                                "focus_keyword": null,
+                                "og_title": null,
+                                "og_description": null,
+                                "canonical": null
+                            }
+                        },
+                        "uk": {
+                            "name": "Блог",
+                            "slug": "blog",
+                            "heading": null,
+                            "summary": "Нотатки команди",
+                            "body": null,
+                            "seo": {
+                                "title": null,
+                                "description": null,
+                                "focus_keyword": null,
+                                "og_title": null,
+                                "og_description": null,
+                                "canonical": null
+                            }
+                        }
+                    },
+                    "fields": [],
+                    "url": {
+                        "en": "http://localhost/blog",
+                        "uk": "http://localhost/uk/blog"
+                    },
+                    "preview_url": {
+                        "en": null,
+                        "uk": null
+                    },
+                    "created_at": "2026-01-15T10:00:00+00:00",
+                    "updated_at": "2026-01-15T10:00:00+00:00"
+                },
+                {
+                    "id": 11,
+                    "parent_id": 10,
+                    "type": "article",
+                    "subtype": null,
+                    "child_type": null,
+                    "status": "published",
+                    "display_state": "published",
+                    "published_at": "2026-01-10T09:00:00+00:00",
+                    "unpublish_at": null,
+                    "is_indexable": true,
+                    "image": null,
+                    "og_image": null,
+                    "translations": {
+                        "en": {
+                            "name": "First post",
+                            "slug": "first-post",
+                            "heading": null,
+                            "summary": "How we started",
+                            "body": "<p>It began in a garage.</p>",
+                            "seo": {
+                                "title": "Our first post",
+                                "description": "The story of how Acme started",
+                                "focus_keyword": null,
+                                "og_title": null,
+                                "og_description": null,
+                                "canonical": null
+                            }
+                        },
+                        "uk": {
+                            "name": "Перший допис",
+                            "slug": "persii-dopis",
+                            "heading": null,
+                            "summary": "Як ми почали",
+                            "body": "<p>Усе почалося в гаражі.</p>",
+                            "seo": {
+                                "title": null,
+                                "description": null,
+                                "focus_keyword": null,
+                                "og_title": null,
+                                "og_description": null,
+                                "canonical": null
+                            }
+                        }
+                    },
+                    "fields": [],
+                    "url": {
+                        "en": "http://localhost/blog/first-post",
+                        "uk": "http://localhost/uk/blog/persii-dopis"
+                    },
+                    "preview_url": {
+                        "en": null,
+                        "uk": null
+                    },
+                    "created_at": "2026-01-15T10:00:00+00:00",
+                    "updated_at": "2026-01-15T10:00:00+00:00"
+                },
+                {
+                    "id": 12,
+                    "parent_id": 10,
+                    "type": "article",
+                    "subtype": null,
+                    "child_type": null,
+                    "status": "published",
+                    "display_state": "published",
+                    "published_at": "2026-01-12T09:00:00+00:00",
+                    "unpublish_at": null,
+                    "is_indexable": false,
+                    "image": null,
+                    "og_image": null,
+                    "translations": {
+                        "en": {
+                            "name": "Second post",
+                            "slug": "second-post",
+                            "heading": null,
+                            "summary": null,
+                            "body": null,
+                            "seo": {
+                                "title": null,
+                                "description": null,
+                                "focus_keyword": null,
+                                "og_title": null,
+                                "og_description": null,
+                                "canonical": null
+                            }
+                        },
+                        "uk": {
+                            "name": "Другий допис",
+                            "slug": "drugii-dopis",
+                            "heading": null,
+                            "summary": null,
+                            "body": null,
+                            "seo": {
+                                "title": null,
+                                "description": null,
+                                "focus_keyword": null,
+                                "og_title": null,
+                                "og_description": null,
+                                "canonical": null
+                            }
+                        }
+                    },
+                    "fields": [],
+                    "url": {
+                        "en": "http://localhost/blog/second-post",
+                        "uk": "http://localhost/uk/blog/drugii-dopis"
+                    },
+                    "preview_url": {
+                        "en": null,
+                        "uk": null
+                    },
+                    "created_at": "2026-01-15T10:00:00+00:00",
+                    "updated_at": "2026-01-15T10:00:00+00:00"
+                },
+                {
+                    "id": 13,
+                    "parent_id": 10,
+                    "type": "article",
+                    "subtype": null,
+                    "child_type": null,
+                    "status": "draft",
+                    "display_state": "draft",
+                    "published_at": null,
+                    "unpublish_at": null,
+                    "is_indexable": true,
+                    "image": null,
+                    "og_image": null,
+                    "translations": {
+                        "en": {
+                            "name": "Draft post",
+                            "slug": "draft-post",
+                            "heading": null,
+                            "summary": null,
+                            "body": null,
+                            "seo": {
+                                "title": null,
+                                "description": null,
+                                "focus_keyword": null,
+                                "og_title": null,
+                                "og_description": null,
+                                "canonical": null
+                            }
+                        },
+                        "uk": {
+                            "name": null,
+                            "slug": "draft-post",
+                            "heading": null,
+                            "summary": null,
+                            "body": null,
+                            "seo": {
+                                "title": null,
+                                "description": null,
+                                "focus_keyword": null,
+                                "og_title": null,
+                                "og_description": null,
+                                "canonical": null
+                            }
+                        }
+                    },
+                    "fields": [],
+                    "url": {
+                        "en": "http://localhost/blog/draft-post",
+                        "uk": "http://localhost/uk/blog/draft-post"
+                    },
+                    "preview_url": {
+                        "en": "http://localhost/blog/draft-post?expires=1768730400&signature=4030bd90df3e98b7a1ef1bf029a789da2158ebf62e3d12b54d3c1d6664951b89",
+                        "uk": "http://localhost/uk/blog/draft-post?expires=1768730400&signature=4ae3aa5f3749f1211c1f83da26b1e762dcc6daf3884cf4dbb62362c13bf05b08"
+                    },
+                    "created_at": "2026-01-15T10:00:00+00:00",
+                    "updated_at": "2026-01-15T10:00:00+00:00"
+                },
+                {
+                    "id": 14,
+                    "parent_id": 10,
+                    "type": "article",
+                    "subtype": null,
+                    "child_type": null,
+                    "status": "published",
+                    "display_state": "scheduled",
+                    "published_at": "2026-02-01T09:00:00+00:00",
+                    "unpublish_at": null,
+                    "is_indexable": true,
+                    "image": null,
+                    "og_image": null,
+                    "translations": {
+                        "en": {
+                            "name": "Future post",
+                            "slug": "future-post",
+                            "heading": null,
+                            "summary": null,
+                            "body": null,
+                            "seo": {
+                                "title": null,
+                                "description": null,
+                                "focus_keyword": null,
+                                "og_title": null,
+                                "og_description": null,
+                                "canonical": null
+                            }
+                        },
+                        "uk": {
+                            "name": null,
+                            "slug": "future-post",
+                            "heading": null,
+                            "summary": null,
+                            "body": null,
+                            "seo": {
+                                "title": null,
+                                "description": null,
+                                "focus_keyword": null,
+                                "og_title": null,
+                                "og_description": null,
+                                "canonical": null
+                            }
+                        }
+                    },
+                    "fields": [],
+                    "url": {
+                        "en": "http://localhost/blog/future-post",
+                        "uk": "http://localhost/uk/blog/future-post"
+                    },
+                    "preview_url": {
+                        "en": "http://localhost/blog/future-post?expires=1768730400&signature=a4d062b456a7b91f103f43f04bc11dcc356f7c8036a9749d28197752a6b5a23d",
+                        "uk": "http://localhost/uk/blog/future-post?expires=1768730400&signature=7f19f36bba679026e0ccb2e755e636e58654d3c29101b1c632997b16cc16fa34"
+                    },
+                    "created_at": "2026-01-15T10:00:00+00:00",
+                    "updated_at": "2026-01-15T10:00:00+00:00"
+                }
+            ],
+            "meta": {
+                "current_page": 1,
+                "last_page": 1,
+                "per_page": 50,
+                "total": 5
+            }
+        }
+    }
+}

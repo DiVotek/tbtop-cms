@@ -1,0 +1,15 @@
+{
+    "format": 1,
+    "request": {
+        "method": "GET",
+        "uri": "/sitemap-1.xml"
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/xml",
+            "cache-control": "no-cache, private"
+        },
+        "body": "<?xml version=\"1.0\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:xhtml=\"http://www.w3.org/1999/xhtml\" xmlns:image=\"http://www.google.com/schemas/sitemap-image/1.1\"><url><loc>http://localhost</loc><lastmod>2026-01-15T10:00:00+00:00</lastmod><priority>1.0</priority><xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"http://localhost\"/><xhtml:link rel=\"alternate\" hreflang=\"uk\" href=\"http://localhost/uk\"/><xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"http://localhost\"/></url><url><loc>http://localhost/uk</loc><lastmod>2026-01-15T10:00:00+00:00</lastmod><priority>1.0</priority><xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"http://localhost\"/><xhtml:link rel=\"alternate\" hreflang=\"uk\" href=\"http://localhost/uk\"/><xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"http://localhost\"/></url><url><loc>http://localhost/blog</loc><lastmod>2026-01-15T10:00:00+00:00</lastmod><priority>0.8</priority><xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"http://localhost/blog\"/><xhtml:link rel=\"alternate\" hreflang=\"uk\" href=\"http://localhost/uk/blog\"/><xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"http://localhost/blog\"/></url><url><loc>http://localhost/uk/blog</loc><lastmod>2026-01-15T10:00:00+00:00</lastmod><priority>0.8</priority><xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"http://localhost/blog\"/><xhtml:link rel=\"alternate\" hreflang=\"uk\" href=\"http://localhost/uk/blog\"/><xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"http://localhost/blog\"/></url><url><loc>http://localhost/blog/first-post</loc><lastmod>2026-01-15T10:00:00+00:00</lastmod><priority>0.6</priority><xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"http://localhost/blog/first-post\"/><xhtml:link rel=\"alternate\" hreflang=\"uk\" href=\"http://localhost/uk/blog/persii-dopis\"/><xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"http://localhost/blog/first-post\"/></url><url><loc>http://localhost/uk/blog/persii-dopis</loc><lastmod>2026-01-15T10:00:00+00:00</lastmod><priority>0.6</priority><xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"http://localhost/blog/first-post\"/><xhtml:link rel=\"alternate\" hreflang=\"uk\" href=\"http://localhost/uk/blog/persii-dopis\"/><xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"http://localhost/blog/first-post\"/></url></urlset>\n"
+    }
+}

@@ -1,0 +1,15 @@
+{
+    "format": 1,
+    "request": {
+        "method": "GET",
+        "uri": "/robots.txt"
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "text/plain; charset=utf-8",
+            "cache-control": "no-cache, private"
+        },
+        "body": "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /login\n\nSitemap: http://localhost/sitemap.xml\n"
+    }
+}

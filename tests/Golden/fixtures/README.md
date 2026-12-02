@@ -37,7 +37,8 @@ seeds the rows and names the cases.
   column, values exactly as SQLite stores them: JSON columns are JSON
   **strings**, booleans are `0`/`1`, timestamps `Y-m-d H:i:s` in UTC.
   Left out: `tbtop_page_revisions` (history, never read to render) and the
-  `internal.*` settings rows (migration bookkeeping).
+  `internal.*` settings rows (migration bookkeeping). A scenario that needs
+  host tables adds them (`users`, Sanctum's `personal_access_tokens`).
 
 ## `<case>.json`
 
@@ -45,17 +46,22 @@ seeds the rows and names the cases.
 {
   "format": 1,
   "request": { "method": "GET", "uri": "/uk/pro-nas", "headers": { "X-Inertia": "true" }, "body": {…} },
-  "response": { "status": 200, "headers": { "content-type": "…" }, "body": … }
+  "response": { "status": 200, "headers": { "content-type": "…" }, "body": … },
+  "db": { "tbtop_form_submissions": [ {…row…} ] }
 }
 ```
 
 - `response.headers` keeps only `content-type`, `location`, `link`,
-  `x-robots-tag` and `cache-control`.
+  `x-robots-tag` and `cache-control`. A redirect keeps an empty body: `location` is the answer.
 - `response.body` is the decoded JSON for a JSON response (an Inertia
   visit: `{component, props, url, version, sharedProps}`), otherwise the
   raw text (markdown, XML, `llms.txt`).
 - Compare JSON structurally, but keep empty objects (`{}`) apart from empty
   lists (`[]`): the client tells them apart.
+- `db` (only on a request that writes): the named tables in full after
+  the request, same encoding as `input.json`. Cases run in file order
+  within a scenario, on one database, so a write shows up in later cases.
+  The order is the order of the scenario's Pest file.
 - Base URL is `http://localhost`.
 
 ## The host
@@ -75,4 +81,5 @@ port needs its equivalent:
 
 | Scenario | Covers |
 |---|---|
+| `blog` | home (system page `home`) with Hero + ContactForm; category `blog` with a published, a noindex, a draft and a scheduled article; a redirect; en + uk. Pages, three 404s, the redirect, `.md` and `Accept: text/markdown`, sitemap index + chunk, robots.txt, llms.txt, a form submission (valid with the stored row, invalid 422) and the pages API (token, list, show, locales, type fields, create). API token: `Authorization: Bearer 1\|golden-token` (category 10, every action) |
 | `landing` | one page of a type with a Layout, en + uk: Inertia page props (incl. shared `cms`, `errors`), Hero/FAQ/inactive/unknown blocks, layout and Shell data, SEO + JSON-LD; the page's markdown |

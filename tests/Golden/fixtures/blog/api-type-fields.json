@@ -1,0 +1,111 @@
+{
+    "format": 1,
+    "request": {
+        "method": "GET",
+        "uri": "/api/cms/v1/types/article/fields",
+        "headers": {
+            "Authorization": "Bearer 1|golden-token",
+            "Accept": "application/json"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "cache-control": "no-cache, private"
+        },
+        "body": [
+            {
+                "key": "name",
+                "label": "Name",
+                "kind": "text",
+                "required": true,
+                "translatable": true
+            },
+            {
+                "key": "slug",
+                "label": "Slug",
+                "kind": "text",
+                "required": false,
+                "translatable": true
+            },
+            {
+                "key": "heading",
+                "label": "Heading",
+                "kind": "text",
+                "required": false,
+                "translatable": true
+            },
+            {
+                "key": "summary",
+                "label": "Summary",
+                "kind": "textarea",
+                "required": false,
+                "translatable": true
+            },
+            {
+                "key": "body",
+                "label": "Content",
+                "kind": "richtext",
+                "required": false,
+                "translatable": true
+            },
+            {
+                "key": "seo.title",
+                "label": "Meta title",
+                "kind": "text",
+                "required": false,
+                "translatable": true
+            },
+            {
+                "key": "seo.description",
+                "label": "Meta description",
+                "kind": "textarea",
+                "required": false,
+                "translatable": true
+            },
+            {
+                "key": "seo.focus_keyword",
+                "label": "Focus keyword",
+                "kind": "text",
+                "required": false,
+                "translatable": true
+            },
+            {
+                "key": "seo.og_title",
+                "label": "OG title",
+                "kind": "text",
+                "required": false,
+                "translatable": true
+            },
+            {
+                "key": "seo.og_description",
+                "label": "OG description",
+                "kind": "textarea",
+                "required": false,
+                "translatable": true
+            },
+            {
+                "key": "seo.canonical",
+                "label": "Canonical URL override",
+                "kind": "text",
+                "required": false,
+                "translatable": true
+            },
+            {
+                "key": "image",
+                "label": "Image",
+                "kind": "media",
+                "required": false,
+                "translatable": false
+            },
+            {
+                "key": "og_image",
+                "label": "OG image",
+                "kind": "media",
+                "required": false,
+                "translatable": false
+            }
+        ]
+    }
+}

@@ -1,0 +1,15 @@
+{
+    "format": 1,
+    "request": {
+        "method": "GET",
+        "uri": "/llms.txt"
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "text/plain; charset=utf-8",
+            "cache-control": "no-cache, private"
+        },
+        "body": "# Acme\n\n## Pages\n- [Welcome](http://localhost/index.md)\n\n## Categories\n- [Blog](http://localhost/blog.md): Notes from the team\n\n## Blog\n- [First post](http://localhost/blog/first-post.md): The story of how Acme started\n\n## Optional\n- [Sitemap](http://localhost/sitemap.xml): Every indexable URL of the site\n- [Українська](http://localhost/uk/llms.txt): This file in another language\n"
+    }
+}

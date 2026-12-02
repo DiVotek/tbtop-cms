@@ -1,0 +1,19 @@
+{
+    "format": 1,
+    "request": {
+        "method": "GET",
+        "uri": "/blog/first-post",
+        "headers": {
+            "Accept": "text/markdown"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "text/markdown; charset=utf-8",
+            "link": "<http://localhost/blog/first-post>; rel=\"canonical\"",
+            "cache-control": "no-cache, private"
+        },
+        "body": "---\ntitle: \"Our first post\"\ndescription: \"The story of how Acme started\"\nurl: \"http://localhost/blog/first-post\"\nlang: \"en\"\nalternates:\n  \"uk\": \"http://localhost/uk/blog/persii-dopis\"\n---\n\n# Our first post\n\nHow we started\n\nIt began in a garage.\n\n```json\n[\n    {\n        \"@context\": \"https://schema.org\",\n        \"@type\": \"WebSite\",\n        \"name\": \"Acme\",\n        \"url\": \"http://localhost\"\n    },\n    {\n        \"@context\": \"https://schema.org\",\n        \"@type\": \"BreadcrumbList\",\n        \"itemListElement\": [\n            {\n                \"@type\": \"ListItem\",\n                \"position\": 1,\n                \"name\": \"Home\",\n                \"item\": \"http://localhost\"\n            },\n            {\n                \"@type\": \"ListItem\",\n                \"position\": 2,\n                \"name\": \"Blog\",\n                \"item\": \"http://localhost/blog\"\n            },\n            {\n                \"@type\": \"ListItem\",\n                \"position\": 3,\n                \"name\": \"First post\",\n                \"item\": \"http://localhost/blog/first-post\"\n            }\n        ]\n    },\n    {\n        \"@context\": \"https://schema.org\",\n        \"@type\": \"Article\",\n        \"name\": \"First post\",\n        \"url\": \"http://localhost/blog/first-post\",\n        \"description\": \"The story of how Acme started\",\n        \"datePublished\": \"2026-01-10T09:00:00+00:00\",\n        \"dateModified\": \"2026-01-15T10:00:00+00:00\",\n        \"headline\": \"First post\",\n        \"mainEntityOfPage\": {\n            \"@type\": \"WebPage\",\n            \"@id\": \"http://localhost/blog/first-post\"\n        }\n    }\n]\n```\n"
+    }
+}

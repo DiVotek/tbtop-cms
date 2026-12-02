@@ -1,0 +1,35 @@
+{
+    "format": 1,
+    "request": {
+        "method": "POST",
+        "uri": "/_cms/forms/en/1/01JGOLDEN00000000000FORM01",
+        "headers": {
+            "Accept": "application/json"
+        },
+        "body": {
+            "name": "",
+            "email": "not-an-email"
+        }
+    },
+    "response": {
+        "status": 422,
+        "headers": {
+            "content-type": "application/json",
+            "cache-control": "no-cache, private"
+        },
+        "body": {
+            "message": "The name field is required. (and 2 more errors)",
+            "errors": {
+                "name": [
+                    "The name field is required."
+                ],
+                "email": [
+                    "The email field must be a valid email address."
+                ],
+                "message": [
+                    "The message field is required."
+                ]
+            }
+        }
+    }
+}
