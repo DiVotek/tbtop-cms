@@ -9,8 +9,10 @@ import (
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 
 	"demo/bootstrap"
+	"demo/models"
 )
 
 const hero = "01JGOLDEN00000000000HERO01"
@@ -24,8 +26,27 @@ func landingAdmin(t *testing.T) (*laraveltest.Client, *admintest.Panel) {
 	client := newClient(t)
 	client.TravelTo(now)
 	seed(t, client, input)
+	client = client.ActingAs(adminUser(t, client, "admin@example.com"))
 
 	return client, admintest.New(t, client.Client, "/admin")
+}
+
+// adminUser creates a user with cms admin access through cms:admin:create.
+func adminUser(t *testing.T, client *laraveltest.Client, email string) *models.User {
+	t.Helper()
+	client.Command("cms:admin:create " + email + " --password=secret-password").AssertSuccessful()
+
+	return user(t, client, email)
+}
+
+func user(t *testing.T, client *laraveltest.Client, email string) *models.User {
+	t.Helper()
+	u, err := model.Query[models.User]().WhereEq("email", email).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return &u
 }
 
 // column is one stored column of one row, JSON-decoded when it holds JSON.

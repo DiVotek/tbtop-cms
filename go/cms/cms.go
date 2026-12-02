@@ -298,6 +298,7 @@ func (c *CMS) addPageType(t PageType) error {
 func (c *CMS) Register(app *laravel.Registrar) error {
 	app.Services(c)
 	app.Migrations(Migrations()...)
+	app.Commands(&adminCreateCommand{}, adminGrantCommand{}, adminRevokeCommand{})
 	app.Web(func(route *routing.Router, cfg *config.Config) {
 		c.appURL = strings.TrimRight(cfg.App.URL, "/")
 		c.appDebug = cfg.App.Debug

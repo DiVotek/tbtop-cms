@@ -3,16 +3,23 @@ package bootstrap
 import (
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/inertia"
+	"go.laravel.com/middleware"
+	"go.laravel.com/rate"
+	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
 	"github.com/DiVotek/tbtop-cms/go/cms"
 	"github.com/DiVotek/tbtop-cms/go/cms/blocks"
 
+	"demo/database"
+	"demo/handlers"
 	"demo/host"
+	"demo/models"
 	"demo/resources"
 )
 
@@ -31,11 +38,12 @@ func CMS() *cms.CMS {
 	})
 }
 
-// Panel is the admin with the cms pages; guests may use it until the demo
-// has sign-in.
+// Panel is the admin with the cms pages, behind the host's sign-in.
 func Panel(site *cms.CMS) *admin.Panel {
 	return site.Admin(&admin.Panel{
-		ID: "admin", Prefix: "/admin", Brand: "tbtop cms", AllowGuests: true,
+		ID: "admin", Prefix: "/admin", Brand: "tbtop cms", LoginPath: "/admin/login",
+		User:    func(r *web.Request) any { return userOrNil(r) },
+		Logout:  auth.Logout,
 		Locales: []string{"en", "uk"}, Locale: "en", ContentLocales: []string{"en", "uk"},
 		Driver: admin.SQLDriver{},
 	})
@@ -47,9 +55,29 @@ func Options() laravel.Options {
 	return laravel.Options{
 		Packages: []laravel.Package{site, admin.New(Panel(site))},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			m.Web.Append(auth.Session[models.User]{})
 			m.Web.Append(inertia.Middleware{Version: func(*web.Request) string { return "" }})
 		},
-		Views:   resources.Views,
-		Drivers: []db.Driver{sqlite.Driver},
+		Routes:     laravel.Routes{Web: hostRoutes},
+		Migrations: database.Migrations,
+		Views:      resources.Views,
+		Drivers:    []db.Driver{sqlite.Driver},
 	}
+}
+
+// userOrNil keeps a nil *User a nil any, so the panel sees a guest.
+func userOrNil(r *web.Request) any {
+	if u := models.CurrentUser(r.Context()); u != nil {
+		return u
+	}
+
+	return nil
+}
+
+// hostRoutes is the host's sign-in, rate limited to 5 tries a minute per visitor.
+func hostRoutes(route *routing.Router, _ *config.Config) {
+	route.Prefix("/admin").Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
+		route.Get("/login", handlers.ShowLogin).Name("login")
+		route.Middleware(middleware.Throttle{Limit: rate.PerMinute(5), Bucket: "login"}).Post("/login", handlers.StoreLogin)
+	})
 }

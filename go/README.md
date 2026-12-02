@@ -30,6 +30,13 @@ panel := site.Admin(&admin.Panel{Prefix: "/admin", Driver: admin.SQLDriver{}, ..
 laravel.Options{Packages: []laravel.Package{site, admin.New(panel)}}
 ```
 
+The host owns its users and the sign-in (`auth.Session`, `Panel.User`,
+`Panel.LoginPath`); the cms lets in only users with a `tbtop_user_profiles`
+row and answers 403 to anyone else. `cms:admin:create EMAIL [--name] [--password]`,
+`cms:admin:grant EMAIL` and `cms:admin:revoke EMAIL` manage them on
+`Config.UsersTable`; the first admin is the owner and is never revoked.
+`go-demo` shows the sign-in, rate limited to 5 tries a minute.
+
 | Package | What |
 |---|---|
 | `cms` | registries, migrations, the site route (pages, markdown twins, robots.txt, sitemap, llms.txt), SEO |

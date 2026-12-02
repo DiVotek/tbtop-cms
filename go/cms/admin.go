@@ -36,6 +36,7 @@ func (c *CMS) Admin(p *admin.Panel) *admin.Panel {
 		p.Pages = append(p.Pages, c.settingsGroupPage(g, i))
 	}
 	c.addNavGroups(p)
+	p.Middleware = append(p.Middleware, adminGate{c: c, logout: c.cfg.AdminPath + "/logout"})
 	if p.Fields == nil {
 		p.Fields = map[string]func(string) admin.Field{}
 	}
