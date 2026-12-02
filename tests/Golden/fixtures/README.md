@@ -1,0 +1,78 @@
+# Golden fixtures
+
+What the PHP package answers for a known database, captured so a port in
+another language (the Rust spike first) can prove it answers the same. PHP
+stays the source of truth: a port loads `input.json`, replays each request
+and compares its response with the captured one.
+
+Regenerate after an intended change and review the diff:
+
+```bash
+UPDATE_GOLDEN=1 vendor/bin/pest tests/Golden
+```
+
+A plain `vendor/bin/pest tests/Golden` (and the full suite) fails when a
+fixture is stale. Captured on SQLite only; the MySQL run skips them.
+
+## Layout
+
+```
+fixtures/<scenario>/
+  input.json      the database the scenario starts from
+  <case>.json     one request and its response
+```
+
+One scenario = one Pest file `tests/Golden/<Scenario>GoldenTest.php`, which
+seeds the rows and names the cases.
+
+## `input.json`
+
+```json
+{ "format": 1, "now": "2026-01-15T10:00:00+00:00", "tables": { "tbtop_pages": [ {…row…} ] } }
+```
+
+- `now`: the frozen clock every request ran at. Use it as "now" when
+  replaying (live/scheduled checks, `dateModified`).
+- `tables`: every non-empty `tbtop_*` table, rows ordered by their first
+  column, values exactly as SQLite stores them: JSON columns are JSON
+  **strings**, booleans are `0`/`1`, timestamps `Y-m-d H:i:s` in UTC.
+  Left out: `tbtop_page_revisions` (history, never read to render) and the
+  `internal.*` settings rows (migration bookkeeping).
+
+## `<case>.json`
+
+```json
+{
+  "format": 1,
+  "request": { "method": "GET", "uri": "/uk/pro-nas", "headers": { "X-Inertia": "true" }, "body": {…} },
+  "response": { "status": 200, "headers": { "content-type": "…" }, "body": … }
+}
+```
+
+- `response.headers` keeps only `content-type`, `location`, `link`,
+  `x-robots-tag` and `cache-control`.
+- `response.body` is the decoded JSON for a JSON response (an Inertia
+  visit: `{component, props, url, version, sharedProps}`), otherwise the
+  raw text (markdown, XML, `llms.txt`).
+- Compare JSON structurally, but keep empty objects (`{}`) apart from empty
+  lists (`[]`): the client tells them apart.
+- Base URL is `http://localhost`.
+
+## The host
+
+The scenarios run on one host app (`tests/Golden/GoldenTestCase.php`); a
+port needs its equivalent:
+
+| What | PHP | Notes |
+|---|---|---|
+| Locales | rows in `tbtop_languages` | `en` default, `uk` second |
+| Blocks | `Tbtop\Cms\Block\Blocks\HeroBlock` (`Hero`), `ContactForm`, `Workbench\App\Blocks\FaqBlock` (`faq`) | an unknown kind is dropped, an inactive block too |
+| Page types | built-in `page`, `category`, `article` + `tests/Golden/Host/LandingType.php` (`landing`) | `landing` names the `promo` layout |
+| Layout | `tests/Golden/Host/PromoLayout.php` (`promo`) | `tagline` translatable text + `banner` blocks field (row `promo.banner`) |
+| Shell | `Tbtop\Cms\Layout\BuiltIn\DefaultShell` | `header_links`, `footer_links`, `copyright` |
+
+## Scenarios
+
+| Scenario | Covers |
+|---|---|
+| `landing` | one page of a type with a Layout, en + uk: Inertia page props (incl. shared `cms`, `errors`), Hero/FAQ/inactive/unknown blocks, layout and Shell data, SEO + JSON-LD; the page's markdown |

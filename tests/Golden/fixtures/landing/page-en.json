@@ -1,0 +1,238 @@
+{
+    "format": 1,
+    "request": {
+        "method": "GET",
+        "uri": "/about-us",
+        "headers": {
+            "X-Inertia": "true"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "link": "<http://localhost/about-us.md>; rel=\"alternate\"; type=\"text/markdown\"",
+            "cache-control": "no-cache, private"
+        },
+        "body": {
+            "component": "Cms/Page",
+            "props": {
+                "cms": {
+                    "settings": {
+                        "site.name": "Acme",
+                        "seo.markdown.enabled": true,
+                        "site.contacts.phones": [],
+                        "site.contacts.emails": [],
+                        "site.contacts.socials": []
+                    },
+                    "locale": "en",
+                    "defaultLocale": "en",
+                    "languages": [
+                        {
+                            "locale": "en",
+                            "name": "English",
+                            "is_default": true
+                        },
+                        {
+                            "locale": "uk",
+                            "name": "Українська",
+                            "is_default": false
+                        }
+                    ],
+                    "shell": {
+                        "key": "shell",
+                        "data": {
+                            "header_links": [],
+                            "footer_links": [],
+                            "copyright": "© 2026 Acme"
+                        }
+                    },
+                    "layout": [],
+                    "systemPages": [],
+                    "debug": false,
+                    "strings": {
+                        "previewBanner": "Draft preview — this page is not published."
+                    }
+                },
+                "errors": {},
+                "page": {
+                    "id": 1,
+                    "type": "landing",
+                    "subtype": null,
+                    "status": "published",
+                    "name": "About us",
+                    "title": "About us",
+                    "heading": null,
+                    "summary": "Who we are",
+                    "body": "",
+                    "image": null,
+                    "fields": {},
+                    "layout": {
+                        "key": "promo",
+                        "data": {
+                            "tagline": "Built to last",
+                            "banner": {
+                                "root": "$root",
+                                "elements": {
+                                    "01JGOLDEN0000000000BANNER1": {
+                                        "type": "Hero",
+                                        "props": {
+                                            "title": "Spring sale",
+                                            "subtitle": null,
+                                            "image": null,
+                                            "cta": {
+                                                "label": "Shop",
+                                                "href": "/shop"
+                                            }
+                                        }
+                                    },
+                                    "$root": {
+                                        "type": "Fragment",
+                                        "props": {},
+                                        "children": [
+                                            "01JGOLDEN0000000000BANNER1"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "render": {
+                    "root": "$root",
+                    "elements": {
+                        "01JGOLDEN00000000000HERO01": {
+                            "type": "Hero",
+                            "props": {
+                                "title": "We build sites",
+                                "subtitle": "Fast and simple",
+                                "image": null,
+                                "cta": {
+                                    "label": "Contact us",
+                                    "href": "https://example.com/contact"
+                                }
+                            }
+                        },
+                        "01JGOLDEN000000000000FAQ01": {
+                            "type": "faq",
+                            "props": {
+                                "heading": "Questions",
+                                "items": [
+                                    {
+                                        "question": "How long?",
+                                        "answer": "Two weeks."
+                                    },
+                                    {
+                                        "question": "",
+                                        "answer": ""
+                                    },
+                                    {
+                                        "question": "How much?",
+                                        "answer": "It depends."
+                                    }
+                                ]
+                            }
+                        },
+                        "$root": {
+                            "type": "Fragment",
+                            "props": {},
+                            "children": [
+                                "01JGOLDEN00000000000HERO01",
+                                "01JGOLDEN000000000000FAQ01"
+                            ]
+                        }
+                    }
+                },
+                "seo": {
+                    "title": "About us",
+                    "description": "Who we are",
+                    "canonical": "http://localhost/about-us",
+                    "ogImage": null,
+                    "ogImageAlt": null,
+                    "ogImageType": null,
+                    "ogImageWidth": null,
+                    "ogImageHeight": null,
+                    "ogTitle": "About us",
+                    "ogDescription": "Who we are",
+                    "noindex": false,
+                    "siteName": "Acme",
+                    "ogType": "website",
+                    "ogUrl": "http://localhost/about-us",
+                    "ogLocale": "en_US",
+                    "ogLocaleAlternates": [
+                        "uk_UA"
+                    ],
+                    "articlePublishedTime": null,
+                    "articleModifiedTime": null,
+                    "articleAuthor": null,
+                    "twitterCard": "summary",
+                    "alternates": [
+                        {
+                            "locale": "en",
+                            "url": "http://localhost/about-us"
+                        },
+                        {
+                            "locale": "uk",
+                            "url": "http://localhost/uk/pro-nas"
+                        }
+                    ],
+                    "xDefault": "http://localhost/about-us",
+                    "ownTitle": "About us",
+                    "ownDescription": "Who we are",
+                    "favicon": null,
+                    "verificationGoogle": null,
+                    "verificationBing": null,
+                    "jsonLd": [
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "WebSite",
+                            "name": "Acme",
+                            "url": "http://localhost"
+                        },
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "WebPage",
+                            "name": "About us",
+                            "url": "http://localhost/about-us",
+                            "description": "Who we are",
+                            "datePublished": "2026-01-15T10:00:00+00:00",
+                            "dateModified": "2026-01-15T10:00:00+00:00"
+                        },
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "FAQPage",
+                            "mainEntityOfPage": "http://localhost/about-us",
+                            "mainEntity": [
+                                {
+                                    "@type": "Question",
+                                    "name": "How long?",
+                                    "acceptedAnswer": {
+                                        "@type": "Answer",
+                                        "text": "Two weeks."
+                                    }
+                                },
+                                {
+                                    "@type": "Question",
+                                    "name": "How much?",
+                                    "acceptedAnswer": {
+                                        "@type": "Answer",
+                                        "text": "It depends."
+                                    }
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "breadcrumbs": [],
+                "path": "about-us",
+                "isPreview": false
+            },
+            "url": "/about-us",
+            "version": "",
+            "sharedProps": [
+                "cms",
+                "errors"
+            ]
+        }
+    }
+}

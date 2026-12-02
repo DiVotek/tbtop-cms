@@ -6,10 +6,11 @@ use Illuminate\Support\Facades\Artisan;
 use Tbtop\Cms\Tests\Fixtures\ApiTestCase;
 use Tbtop\Cms\Tests\Fixtures\FreshInstallTestCase;
 use Tbtop\Cms\Tests\Fixtures\HostAuthTestCase;
+use Tbtop\Cms\Tests\Golden\GoldenTestCase;
 use Tbtop\Cms\Tests\TestCase;
 
 /*
- * Four applications, so four bindings. Pest rejects overlapping in() paths,
+ * Five applications, so five bindings. Pest rejects overlapping in() paths,
  * so the default case is bound to everything except the directories that need
  * another one — listed by exclusion rather than by enumerating the rest, so a
  * new test directory keeps working without touching this file.
@@ -17,12 +18,14 @@ use Tbtop\Cms\Tests\TestCase;
 $hostIntegration = __DIR__ . '/HostIntegration';
 $freshInstall = __DIR__ . '/FreshInstall';
 $api = __DIR__ . '/Api';
+$golden = __DIR__ . '/Golden';
 
 $default = array_values(array_filter(
     glob(__DIR__ . '/*') ?: [],
     fn (string $path): bool => $path !== $hostIntegration
         && $path !== $freshInstall
         && $path !== $api
+        && $path !== $golden
         && (is_dir($path) || str_ends_with($path, 'Test.php')),
 ));
 
@@ -36,6 +39,9 @@ uses(FreshInstallTestCase::class)->in($freshInstall);
 
 // Sanctum installed and the pages API on — see the test case.
 uses(ApiTestCase::class)->in($api);
+
+// The golden-fixture host — see tests/Golden/fixtures/README.md.
+uses(GoldenTestCase::class)->in($golden);
 
 /*
  * Structure-tree walkers shared by more than one admin test file. They live
