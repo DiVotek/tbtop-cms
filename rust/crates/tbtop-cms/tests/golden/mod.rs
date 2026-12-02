@@ -1,7 +1,10 @@
 //! Replays a PHP golden scenario (`tests/Golden/fixtures/<scenario>`) against the Rust site.
 //!
 //! Known differences, stripped from the PHP side before comparing: `cms.layout` and the
-//! `site.contacts.*` settings, dropped on purpose.
+//! `site.contacts.*` settings, dropped on purpose. Forms: a block's `handle` saves the
+//! submission (`ctx.save`) and an error after the save marks the row `Failed` while the
+//! visitor sees success; PHP stores before `handle` and shows the error. The fixtures do not
+//! cover a failing handler, so no case differs.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -68,4 +71,32 @@ pub async fn replay(scenario: &str, case: &str) {
         }
         Answer::Redirect { .. } => {}
     }
+}
+
+/// A form post: its target from `/_cms/forms/{locale}/{page}/{block}` and the HTTP request with
+/// `body` as its loaded JSON input.
+#[allow(dead_code, reason = "only the form tests post")]
+pub async fn form_post(uri: &str, body: &Value) -> (tbtop_cms::submissions::SubmitTarget, laravel::http::Request) {
+    let segments: Vec<&str> = uri.trim_start_matches("/_cms/forms/").split('/').collect();
+    let target = tbtop_cms::submissions::SubmitTarget {
+        locale: segments[0].into(),
+        page: segments[1].into(),
+        block: segments[2].into(),
+    };
+    let http = laravel::axum::http::Request::builder()
+        .method("POST")
+        .uri(uri)
+        .header("content-type", "application/json")
+        .header("accept", "application/json")
+        .body(laravel::axum::body::Body::from(body.to_string()))
+        .unwrap();
+    let mut request = laravel::http::Request::from_http(http);
+    request.load_input().await.unwrap();
+    (target, request)
+}
+
+/// The fixture's form post.
+#[allow(dead_code, reason = "only the form tests post")]
+pub async fn fixture_post(expected: &Value) -> (tbtop_cms::submissions::SubmitTarget, laravel::http::Request) {
+    form_post(expected["request"]["uri"].as_str().unwrap(), &expected["request"]["body"]).await
 }

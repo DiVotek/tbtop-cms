@@ -5,9 +5,8 @@ use laravel::http::{IntoResponse, Redirect, Request, Response};
 use laravel::routing::Params;
 use laravel::task;
 use laravel::validation::InvalidInput;
-use serde_json::{Map, Value};
 
-use super::{SubmitAnswer, SubmitRequest};
+use super::{SubmitAnswer, SubmitTarget};
 use crate::site::Site;
 
 /// `POST /_cms/forms/{locale}/{page}/{block}`. Register it in the host's `web` group (it
@@ -22,9 +21,8 @@ pub async fn submit(
     Params((locale, page, block)): Params<(String, String, String)>,
     request: Request,
 ) -> laravel::Result<Response> {
-    let input: Map<String, Value> = request.parse()?;
     let now = laravel::now().timestamp().as_second();
-    let answer = site.submit(&SubmitRequest { locale, page, block, input }, now).await;
+    let answer = site.submit(&request, &SubmitTarget { locale, page, block }, now).await;
     match answer.map_err(|e| laravel::Error::msg(e.to_string()))? {
         SubmitAnswer::NotFound => laravel::abort!(404),
         SubmitAnswer::Accepted { submission } => {
@@ -37,8 +35,9 @@ pub async fn submit(
             }
             Ok(Redirect::back().into_response())
         }
+        SubmitAnswer::Forbidden => laravel::abort!(403),
         SubmitAnswer::Invalid(errors) => Err(errors.into()),
-        SubmitAnswer::Failed { message, .. } => {
+        SubmitAnswer::Failed { message } => {
             Ok(Redirect::back().with_errors(InvalidInput::new().with("form", message)).into_response())
         }
     }

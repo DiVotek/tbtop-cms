@@ -2,8 +2,19 @@
 //! rows it stores. A port of PHP `HandlesFormSubmission`, `FormSubmitController`,
 //! `FormBlockLocator` and `FormActionBinder`.
 //!
+//! A form block names its typed Request, like a Laravel form request: the fields, their
+//! rules and labels are declared once. Without more, the block validates and saves:
+//!
 //! ```ignore
-//! #[block]
+//! #[laravel::input]
+//! #[validate(anyone)]
+//! #[derive(Serialize)]
+//! pub struct StoreCallback {
+//!     #[validate(required, max_length(40))]
+//!     pub phone: String,
+//! }
+//!
+//! #[block(request = StoreCallback)]
 //! #[derive(Default)]
 //! pub struct CallbackBlock;
 //!
@@ -11,145 +22,97 @@
 //!     fn form(&self, s: &S) -> Vec<FieldBuilder> {
 //!         fields![s.text("heading").translatable()]
 //!     }
-//!
-//!     fn as_form(&self) -> Option<&dyn AnyFormBlock> {
-//!         Some(self)
-//!     }
 //! }
+//! ```
 //!
+//! To do more, write the `impl FormBlock` yourself and mark the block `#[block(form)]`:
+//!
+//! ```ignore
 //! impl FormBlock for CallbackBlock {
-//!     fn rules(&self, _data: &Input, _ctx: &SubmitContext) -> SubmitRules {
-//!         SubmitRules::new().field("phone", [Rule::required(), Rule::max_length(40)])
+//!     type Request = StoreCallback;
+//!
+//!     async fn handle(&self, input: StoreCallback, _: &Input, ctx: &SubmitContext) -> Result<(), SubmitError> {
+//!         let submission = ctx.save(&input).await?; // first: an error after it is not the visitor's
+//!         Crm::dispatch(&input).await?;
+//!         submission.mark(LeadStatus::Processed).await
 //!     }
 //! }
 //! ```
 
 mod bind;
+mod context;
+mod erased;
 mod handler;
 mod lead;
 mod notify;
+mod payload;
 mod submit;
+mod validation;
 
 use std::future::Future;
 
-use laravel::validation::{IntoRules, Rules};
-use serde_json::{Map, Value};
+use laravel::validation::ValidatesRequest;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 
-use crate::BoxFuture;
 use crate::blocks::{Block, Input};
-use crate::store::PageRow;
 
 pub(crate) use bind::bind_actions;
+pub use context::{Submission, SubmitContext};
+#[doc(hidden)]
+pub use erased::FormOf;
+pub use erased::{AnyFormBlock, Rejection};
 pub use handler::submit;
 pub use lead::{lead_contact, lead_label, lead_name};
 pub use notify::{FORM_SUBMISSION, FormSubmissionPayload, FormSubmissionType, RetryOutcome, STALE_AFTER};
-pub use submit::{SubmitAnswer, SubmitRequest};
+pub use payload::Payload;
+pub use submit::{SubmitAnswer, SubmitTarget};
+pub use validation::SubmitRules;
 
-/// A block whose form visitors submit. Opt in from the block with
-/// `fn as_form(&self) -> Option<&dyn AnyFormBlock> { Some(self) }`; its props then get
-/// `action` (where to POST) and `honeypotField`.
+/// A block whose form visitors submit. Register it with `#[block(request = ..)]`, or with
+/// `#[block(form)]` next to your own `impl FormBlock`; a block registered at runtime returns
+/// `Some(self)` from [`Block::as_form`]. Its props then get `action` (where to POST) and
+/// `honeypotField`.
 pub trait FormBlock: Block {
-    /// The rules a submission must pass, from the block's stored values in the submit locale.
-    /// Only the fields named here are stored and handed to [`FormBlock::handle`].
-    fn rules(&self, data: &Input, ctx: &SubmitContext) -> SubmitRules;
+    /// What a submission decodes into: a `#[laravel::input]` struct with its rules, labels,
+    /// `transform`, `authorize` and `ValidatesRequest::rules`, or [`Payload`] for fields known
+    /// only at runtime. What it serializes to is what [`SubmitContext::save`] stores; hide a
+    /// field with `#[serde(skip_serializing)]`.
+    type Request: ValidatesRequest + DeserializeOwned + Serialize + Send + Sync + 'static;
 
-    /// Field name → label in `locale`, for the inbox and notifications (PHP
-    /// `HasFieldLabels`). A field without one shows its name. Default: none.
+    /// More rules, from the block's stored values in the submit locale (a form builder reads
+    /// its fields by `formId` here). `rules` already holds the Request's rules. A [`Payload`]
+    /// form keeps only the fields named here. Default: `rules` as they are.
+    fn rules(
+        &self,
+        _data: &Input,
+        _ctx: &SubmitContext,
+        rules: SubmitRules,
+    ) -> impl Future<Output = Result<SubmitRules, SubmitError>> + Send {
+        async move { Ok(rules) }
+    }
+
+    /// Field name → label in `locale` for the inbox and notifications, over the labels the
+    /// block's [`rules`](FormBlock::rules) set: translations, dynamic fields. A field without
+    /// one shows its name. Default: none.
     fn field_labels(&self, _data: &Input, _locale: &str) -> Vec<(String, String)> {
         Vec::new()
     }
 
-    /// What happens to a stored, valid submission: forward it to a CRM, queue a job. The
-    /// team's notifications are not this: the cms sends those. An error fails the submission
-    /// and the visitor sees a generic message. Default: nothing.
+    /// A valid submission. Default: [`SubmitContext::save`] and nothing else. An error before
+    /// `save` shows the visitor a generic error and keeps nothing; an error after it marks the
+    /// stored row `Failed` (an admin can retry it) and the visitor sees success. The team's
+    /// notifications are not this: the cms sends those for a saved submission.
     fn handle(
         &self,
-        _payload: &Map<String, Value>,
+        input: Self::Request,
         _data: &Input,
-        _ctx: &SubmitContext,
+        ctx: &SubmitContext,
     ) -> impl Future<Output = Result<(), SubmitError>> + Send {
-        async { Ok(()) }
-    }
-}
-
-/// [`FormBlock`] behind a pointer, what [`Block::as_form`] returns. Every `FormBlock` is one.
-pub trait AnyFormBlock: Send + Sync {
-    fn rules(&self, data: &Input, ctx: &SubmitContext) -> SubmitRules;
-    fn field_labels(&self, data: &Input, locale: &str) -> Vec<(String, String)>;
-    fn handle<'a>(
-        &'a self,
-        payload: &'a Map<String, Value>,
-        data: &'a Input,
-        ctx: &'a SubmitContext,
-    ) -> BoxFuture<'a, Result<(), SubmitError>>;
-}
-
-impl<T: FormBlock> AnyFormBlock for T {
-    fn rules(&self, data: &Input, ctx: &SubmitContext) -> SubmitRules {
-        FormBlock::rules(self, data, ctx)
-    }
-
-    fn field_labels(&self, data: &Input, locale: &str) -> Vec<(String, String)> {
-        FormBlock::field_labels(self, data, locale)
-    }
-
-    fn handle<'a>(
-        &'a self,
-        payload: &'a Map<String, Value>,
-        data: &'a Input,
-        ctx: &'a SubmitContext,
-    ) -> BoxFuture<'a, Result<(), SubmitError>> {
-        Box::pin(FormBlock::handle(self, payload, data, ctx))
-    }
-}
-
-/// Where a submission came from.
-#[derive(Clone, Debug)]
-pub struct SubmitContext {
-    pub locale: String,
-    pub default_locale: String,
-    pub page: PageRow,
-}
-
-/// A form's rules ([`laravel::validation::Rule`]s per field), and which fields it keeps.
-pub struct SubmitRules {
-    names: Vec<String>,
-    rules: Rules,
-}
-
-impl Default for SubmitRules {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl SubmitRules {
-    pub fn new() -> Self {
-        Self { names: Vec::new(), rules: Rules::new() }
-    }
-
-    /// Adds rules for a field, after any it already has.
-    pub fn field<M>(mut self, name: impl Into<String>, rules: impl IntoRules<M>) -> Self {
-        let name = name.into();
-        if !self.names.contains(&name) {
-            self.names.push(name.clone());
+        async move {
+            ctx.save(&input).await?;
+            Ok(())
         }
-        self.rules = self.rules.field(name, rules);
-        self
-    }
-
-    /// The field's name in messages (`:attribute`).
-    pub fn label(mut self, name: impl Into<String>, label: impl Into<String>) -> Self {
-        self.rules = self.rules.label(name, label);
-        self
-    }
-
-    pub fn names(&self) -> &[String] {
-        &self.names
-    }
-
-    pub(crate) fn rules(&self) -> &Rules {
-        &self.rules
     }
 }
 

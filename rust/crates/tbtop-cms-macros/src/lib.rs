@@ -5,7 +5,9 @@
 //! service provider collects them at boot into registries that also take entries at runtime.
 //!
 //! - `#[block]`: kind = struct name without a `Block` suffix (`NavLinksBlock` -> `NavLinks`),
-//!   like PHP `Block::kind()`. Override with `#[block(kind = "faq")]`.
+//!   like PHP `Block::kind()`. Override with `#[block(kind = "faq")]`. A form block adds
+//!   `request = StoreCallback` (writes `impl FormBlock` with that Request) or `form` (next to
+//!   its own `impl FormBlock`); either registers it as a form, no `as_form` needed.
 //! - `#[page_type]`: key = struct name without a `Type` suffix, snake_case
 //!   (`ArticleType` -> `article`). Override with `key = ".."`; name a layout with
 //!   `layout = LandingLayout`.
@@ -30,7 +32,9 @@ use syn::{
 struct Args {
     name: Option<String>,
     layout: Option<Path>,
+    request: Option<Path>,
     shell: bool,
+    form: bool,
 }
 
 fn parse_args(attr: TokenStream, name_key: &str) -> syn::Result<Args> {
@@ -39,6 +43,7 @@ fn parse_args(attr: TokenStream, name_key: &str) -> syn::Result<Args> {
     for meta in metas {
         match &meta {
             Meta::Path(p) if p.is_ident("shell") => args.shell = true,
+            Meta::Path(p) if p.is_ident("form") => args.form = true,
             Meta::NameValue(nv) if nv.path.is_ident(name_key) => {
                 let Expr::Lit(ExprLit { lit: Lit::Str(s), .. }) = &nv.value else {
                     return Err(syn::Error::new_spanned(&nv.value, "expected a string literal"));
@@ -50,6 +55,12 @@ fn parse_args(attr: TokenStream, name_key: &str) -> syn::Result<Args> {
                     return Err(syn::Error::new_spanned(&nv.value, "expected a layout type"));
                 };
                 args.layout = Some(p.path.clone());
+            }
+            Meta::NameValue(nv) if nv.path.is_ident("request") => {
+                let Expr::Path(p) = &nv.value else {
+                    return Err(syn::Error::new_spanned(&nv.value, "expected a request type"));
+                };
+                args.request = Some(p.path.clone());
             }
             other => return Err(syn::Error::new_spanned(other, "unknown argument")),
         }
@@ -89,16 +100,28 @@ pub fn block(attr: TokenStream, item: TokenStream) -> TokenStream {
     let item = parse_macro_input!(item as ItemStruct);
     let ident = &item.ident;
     let kind = args.name.unwrap_or_else(|| strip_suffix(&ident.to_string(), "Block"));
+    let form_block = args.request.as_ref().map(|request| {
+        quote! {
+            impl ::tbtop_cms::submissions::FormBlock for #ident {
+                type Request = #request;
+            }
+        }
+    });
+    let block = quote! { <#ident as ::core::default::Default>::default() };
+    let make = if args.form || args.request.is_some() {
+        quote! { ::std::sync::Arc::new(::tbtop_cms::__private::FormOf(#block)) }
+    } else {
+        quote! { ::std::sync::Arc::new(#block) }
+    };
     quote! {
         #item
         impl #ident {
             /// Stored on every content row; renaming it orphans them.
             pub const KIND: &'static str = #kind;
         }
+        #form_block
         ::tbtop_cms::__private::inventory::submit! {
-            ::tbtop_cms::__private::BlockEntry::new(#kind, ::core::env!("CARGO_CRATE_NAME"), || {
-                ::std::sync::Arc::new(<#ident as ::core::default::Default>::default())
-            })
+            ::tbtop_cms::__private::BlockEntry::new(#kind, ::core::env!("CARGO_CRATE_NAME"), || { #make })
         }
     }
     .into()

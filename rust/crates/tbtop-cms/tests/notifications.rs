@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use tbtop_cms::notifications::{Channel, ChannelContext, Format, Recipient, Rendered};
 use tbtop_cms::registry::{Discover, Registries};
 use tbtop_cms::store::{MemoryStore, SubmissionStatus};
-use tbtop_cms::submissions::{RetryOutcome, STALE_AFTER, SubmitAnswer, SubmitRequest};
+use tbtop_cms::submissions::{RetryOutcome, STALE_AFTER, SubmitAnswer};
 use tbtop_cms::{Site, SiteConfig};
 
 /// A host channel that records what it got and fails while `fail` is set.
@@ -46,16 +46,8 @@ impl Channel for Pager {
 }
 
 async fn submitted(site: &Site, now: i64) -> i64 {
-    let expected = fixture("blog", "form-submit.json");
-    let uri = expected["request"]["uri"].as_str().unwrap();
-    let segments: Vec<&str> = uri.trim_start_matches("/_cms/forms/").split('/').collect();
-    let request = SubmitRequest {
-        locale: segments[0].into(),
-        page: segments[1].into(),
-        block: segments[2].into(),
-        input: expected["request"]["body"].as_object().unwrap().clone(),
-    };
-    let SubmitAnswer::Accepted { submission: Some(id) } = site.submit(&request, now).await.unwrap() else {
+    let (target, request) = golden::fixture_post(&fixture("blog", "form-submit.json")).await;
+    let SubmitAnswer::Accepted { submission: Some(id) } = site.submit(&request, &target, now).await.unwrap() else {
         panic!("not accepted");
     };
     id

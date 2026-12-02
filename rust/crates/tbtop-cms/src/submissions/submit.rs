@@ -3,26 +3,27 @@
 
 use std::sync::Arc;
 
-use laravel::validation::{InvalidInput, ValidationError};
+use laravel::http::Request;
+use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 use tbtop_admin::dsl::S;
 
-use super::SubmitContext;
+use super::context::Origin;
+use super::{Rejection, SubmitContext};
 use crate::blocks::{AnyBlock, Input};
 use crate::forms::translatable_paths;
 use crate::locale::Locales;
 use crate::site::{Site, SiteError};
 use crate::store::{PageRow, SubmissionChange, SubmissionRow, SubmissionStatus};
 
-/// A visitor's submit: the route's segments and the request's input.
+/// Which form a submit is for: the route's segments.
 #[derive(Clone, Debug, Default)]
-pub struct SubmitRequest {
+pub struct SubmitTarget {
     pub locale: String,
     /// The page's id, as the URL has it.
     pub page: String,
     /// The placed block's id.
     pub block: String,
-    pub input: Map<String, Value>,
 }
 
 /// What the route answers.
@@ -30,13 +31,17 @@ pub struct SubmitRequest {
 pub enum SubmitAnswer {
     /// 404: no live page of that id, or no active form block of that id on it or in a layout.
     NotFound,
-    /// Back to the form: the submission is stored (`None` when storing is off, or a bot
-    /// tripped the honeypot and nothing was kept).
+    /// Back to the form, as a success: the submission is saved (`None` when storing is off,
+    /// the block keeps it elsewhere, or a bot tripped the honeypot). The row may be `Failed`
+    /// when the block's handler failed after saving it.
     Accepted { submission: Option<i64> },
     /// Back to the form with the field errors (a JSON request gets them as a 422).
     Invalid(InvalidInput),
-    /// The block's handler failed: back to the form with `message` under `form`.
-    Failed { submission: Option<i64>, message: String },
+    /// The Request's `authorize` refused: 403.
+    Forbidden,
+    /// The block's handler failed before anything was saved: back to the form with
+    /// `message` under `form`.
+    Failed { message: String },
 }
 
 /// A form block found for a submit.
@@ -47,59 +52,90 @@ pub(super) struct Located {
 }
 
 impl Site {
-    /// Answers a submit at `now` (Unix seconds). The team's notifications are not sent
-    /// here: run [`Site::deliver_submission`] after the response, as PHP does on terminate.
-    pub async fn submit(&self, request: &SubmitRequest, now: i64) -> Result<SubmitAnswer, SiteError> {
+    /// Answers a submit at `now` (Unix seconds). `request` is the HTTP request with its input
+    /// loaded (a route handler's `Request` is). The team's notifications are not sent here: run
+    /// [`Site::deliver_submission`] after the response, as PHP does on terminate.
+    pub async fn submit(&self, request: &Request, submit: &SubmitTarget, now: i64) -> Result<SubmitAnswer, SiteError> {
         let languages = self.store.languages().await?;
         let default = languages.iter().find(|l| l.is_default).map(|l| l.locale.clone()).unwrap_or_default();
-        let active = languages.iter().any(|l| l.is_frontend_active && l.locale == request.locale);
-        let locale = if active { request.locale.clone() } else { default.clone() };
+        let active = languages.iter().any(|l| l.is_frontend_active && l.locale == submit.locale);
+        let locale = if active { submit.locale.clone() } else { default.clone() };
         let locales = Locales { locale, fallback: default, all: languages.iter().map(|l| l.locale.clone()).collect() };
 
-        let page = match request.page.parse::<i64>() {
+        let page = match submit.page.parse::<i64>() {
             Ok(id) => self.store.page(id).await?.filter(|p| p.is_live(now)),
             Err(_) => None,
         };
         let Some(page) = page else { return Ok(SubmitAnswer::NotFound) };
-        let Some(located) = self.locate(&page, &request.block, &locales).await? else {
+        let Some(located) = self.locate(&page, &submit.block, &locales).await? else {
             return Ok(SubmitAnswer::NotFound);
         };
-        if self.tripped_honeypot(&request.input) {
+        let input: Map<String, Value> = request.parse().map_err(|e| SiteError::Submit(e.to_string()))?;
+        if self.tripped_honeypot(&input) {
             // Looks exactly like success, so a bot learns nothing; nothing is kept.
-            tracing::debug!(page = page.id, block = %request.block, "form.submit.honeypot_tripped");
+            tracing::debug!(page = page.id, block = %submit.block, "form.submit.honeypot_tripped");
             return Ok(SubmitAnswer::Accepted { submission: None });
         }
         let form = located.block.as_form().expect("located blocks are forms");
-        let ctx = SubmitContext { locale: locales.locale.clone(), default_locale: locales.fallback.clone(), page };
-        let rules = form.rules(&located.data, &ctx);
-        match rules.rules().validate(&request.input).await {
-            Ok(()) => {}
-            Err(ValidationError::Invalid(errors)) => return Ok(SubmitAnswer::Invalid(errors)),
-            Err(ValidationError::Failed(e)) => return Err(SiteError::Submit(e.to_string())),
-        }
-        let payload: Map<String, Value> = rules
-            .names()
-            .iter()
-            .filter_map(|name| request.input.get(name).map(|value| (name.clone(), value.clone())))
-            .collect();
-        let submission = self.store_submission(&ctx, &request.block, &located.kind, &payload, now).await?;
+        let ctx = SubmitContext::submit(self.origin(page, &locales, &submit.block, &located.kind, now));
+        let taken = form.take(request, &input, &located.data, &ctx).await;
+        self.settle(&ctx, taken, now).await
+    }
 
-        match form.handle(&payload, &located.data, &ctx).await {
-            Ok(()) => {
-                let handled = SubmissionChange { handled: true, ..SubmissionChange::default() };
-                self.change_submission(submission, &handled, now).await?;
-                Ok(SubmitAnswer::Accepted { submission })
-            }
-            Err(e) => {
-                tracing::error!(page = ctx.page.id, block = %request.block, error = %e, "form.submit.failed");
-                let failed = SubmissionChange {
+    /// The answer, and the stored row's state, after the block's `handle`: a saved submission
+    /// is the visitor's success even when `handle` failed after the save.
+    async fn settle(
+        &self,
+        ctx: &SubmitContext,
+        taken: Result<(), Rejection>,
+        now: i64,
+    ) -> Result<SubmitAnswer, SiteError> {
+        let error = match taken {
+            Ok(()) => None,
+            Err(Rejection::Forbidden) => return Ok(SubmitAnswer::Forbidden),
+            Err(Rejection::Invalid(errors)) => return Ok(SubmitAnswer::Invalid(errors)),
+            Err(Rejection::Failed(e)) => return Err(SiteError::Submit(e)),
+            Err(Rejection::Handler(e)) => Some(e.to_string()),
+        };
+        let Some(submission) = ctx.saved() else {
+            let Some(error) = error else { return Ok(SubmitAnswer::Accepted { submission: None }) };
+            tracing::error!(page = ctx.page.id, block = ctx.block_id(), %error, "form.submit.failed");
+            return Ok(SubmitAnswer::Failed { message: submit_failed(&ctx.locale).to_string() });
+        };
+        let change = match &error {
+            None => SubmissionChange { handled: true, ..SubmissionChange::default() },
+            Some(error) => {
+                tracing::error!(page = ctx.page.id, block = ctx.block_id(), %error, "form.submit.failed_after_save");
+                SubmissionChange {
                     status: Some(SubmissionStatus::Failed),
-                    error: Some(Some(e.to_string())),
+                    error: Some(Some(error.clone())),
                     ..SubmissionChange::default()
-                };
-                self.change_submission(submission, &failed, now).await?;
-                Ok(SubmitAnswer::Failed { submission, message: submit_failed(&ctx.locale).to_string() })
+                }
             }
+        };
+        if let Some(id) = submission {
+            self.store.update_submissions(&[id], &change, None, now).await?;
+        }
+        Ok(SubmitAnswer::Accepted { submission })
+    }
+
+    /// The parts of a [`SubmitContext`] for a form block on `page`.
+    pub(super) fn origin<'a>(
+        &'a self,
+        page: PageRow,
+        locales: &Locales,
+        block_id: &'a str,
+        kind: &'a str,
+        now: i64,
+    ) -> Origin<'a> {
+        Origin {
+            site: self,
+            page,
+            locale: locales.locale.clone(),
+            default_locale: locales.fallback.clone(),
+            block_id,
+            kind,
+            now,
         }
     }
 
@@ -119,7 +155,9 @@ impl Site {
         let locales = self.locales_for(locale).await?;
         let Some(located) = self.locate(&page, &row.block_id, &locales).await? else { return Ok(Vec::new()) };
         let form = located.block.as_form().expect("located blocks are forms");
-        Ok(form.field_labels(&located.data, locale))
+        // Reading the form only: nothing is written, so the time does not matter.
+        let ctx = SubmitContext::inspect(self.origin(page, &locales, &row.block_id, &located.kind, 0));
+        Ok(form.labels(&located.data, &ctx).await)
     }
 
     /// `locale` with the site's default as its fallback.
@@ -165,35 +203,6 @@ impl Site {
             Some(Value::Null) | None => false,
             Some(_) => true,
         }
-    }
-
-    async fn store_submission(
-        &self,
-        ctx: &SubmitContext,
-        block_id: &str,
-        kind: &str,
-        payload: &Map<String, Value>,
-        now: i64,
-    ) -> Result<Option<i64>, SiteError> {
-        if !self.config.forms.store {
-            return Ok(None);
-        }
-        let row = SubmissionRow {
-            page_id: Some(ctx.page.id),
-            block_id: block_id.to_string(),
-            kind: kind.to_string(),
-            locale: ctx.locale.clone(),
-            payload: payload.clone(),
-            ..SubmissionRow::default()
-        };
-        Ok(Some(self.store.insert_submission(&row, now).await?))
-    }
-
-    async fn change_submission(&self, id: Option<i64>, change: &SubmissionChange, now: i64) -> Result<(), SiteError> {
-        if let Some(id) = id {
-            self.store.update_submissions(&[id], change, None, now).await?;
-        }
-        Ok(())
     }
 }
 

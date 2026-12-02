@@ -11,7 +11,8 @@ pub use crate::forms::{FieldType, blocks, field};
 pub use crate::links::link;
 pub use crate::markdown::MarkdownContext;
 pub use crate::page_refs::pages;
-pub use crate::submissions::{AnyFormBlock, FormBlock, SubmitContext, SubmitError, SubmitRules};
+pub use crate::store::LeadStatus;
+pub use crate::submissions::{AnyFormBlock, FormBlock, Payload, Submission, SubmitContext, SubmitError, SubmitRules};
 pub use crate::{
     Block, Input, Layout, PageType, ResolveContext, ResolveError, SchemaContext, SettingsGroup, block, field_type,
     layout, page_type, settings_group,
