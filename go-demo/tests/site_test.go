@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"go.laravel.com/laraveltest"
 )
 
 // A first visit gets the page's SEO in the server-rendered <head>: title,
@@ -26,6 +28,53 @@ func TestAFirstVisitRendersTheSeoHead(t *testing.T) {
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the page head lacks %s", want)
+		}
+	}
+}
+
+func blogClient(t *testing.T) *laraveltest.Client {
+	t.Helper()
+	var input goldenInput
+	readJSON(t, fixtures+"/blog/input.json", &input)
+	now, _ := time.Parse(time.RFC3339, input.Now)
+	client := newClient(t)
+	client.TravelTo(now)
+	seed(t, client, input)
+
+	return client
+}
+
+// A duplicate spelling of a URL, and a path under the default locale's
+// prefix, answer 301 to the one URL (PHP CanonicalizeUrl and SetLanguage).
+func TestDuplicateUrlsRedirectToTheCanonicalOne(t *testing.T) {
+	client := blogClient(t)
+	for uri, want := range map[string]string{
+		"/blog/first-post/":          "/blog/first-post",
+		"/uk/blog/persii-dopis/?a=1": "/uk/blog/persii-dopis?a=1",
+		"/index.php/blog/first-post": "/blog/first-post",
+		"/index.php":                 "/",
+		"//evil.example/":            "/evil.example",
+		"/en/blog/first-post?a=1":    "http://localhost/blog/first-post?a=1",
+		"/en":                        "http://localhost",
+		"/en//evil.example":          "http://localhost/evil.example",
+	} {
+		res := client.WithoutRedirects().Get(uri)
+		if res.Status != 301 || res.Header.Get("Location") != want {
+			t.Errorf("%s: %d to %q, want 301 to %q", uri, res.Status, res.Header.Get("Location"), want)
+		}
+	}
+}
+
+// Every site answer carries the security headers, a 404 and robots.txt too.
+func TestSiteAnswersCarryTheSecurityHeaders(t *testing.T) {
+	client := blogClient(t)
+	for _, uri := range []string{"/blog/first-post", "/missing", "/robots.txt"} {
+		res := client.Get(uri)
+		if got := res.Header.Get("Strict-Transport-Security"); got != "max-age=31536000" {
+			t.Errorf("%s: Strict-Transport-Security = %q", uri, got)
+		}
+		if res.Header.Get("Content-Security-Policy-Report-Only") == "" {
+			t.Errorf("%s: no Content-Security-Policy-Report-Only", uri)
 		}
 	}
 }
