@@ -1,6 +1,6 @@
 //! `/admin/cms/collections`: a tab per collection (the built-ins first), each with its
 //! entries table and an "Add" modal; `/admin/cms/collections/{collection}/{entry}/edit`: the
-//! entry editor. A port of PHP `CollectionEntriesPage`, `CollectionTable` and
+//! entry editor. The "New" modal and the editor build the entry's fields with one function. A port of PHP `CollectionEntriesPage`, `CollectionTable` and
 //! `CollectionEntryEditPage` (no audit, no related-entries table on a page editor).
 
 use std::sync::Arc;
@@ -10,6 +10,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tbtop_admin::prelude::*;
 
+use crate::admin::EditorContext;
 use crate::collections::{AnyCollection, EntryForm};
 use crate::site::Site;
 use crate::store::EntryRow;
@@ -67,16 +68,23 @@ impl Page for CollectionsPage {
 
     async fn structure(&self, s: &S) -> Result<Node, AdminError> {
         let edit = CollectionEntryPage::url(&s.ctx, &[("collection", &"__key__"), ("entry", &"__id__")])?;
+        let editor = EditorContext::new(&self.site, Self::url(&s.ctx, &[])?).await?;
         let registry = &self.site.registries.collections;
-        let tabs = registry.keys().into_iter().filter_map(|key| {
-            let collection = registry.get(&key)?;
+        let mut tabs = Vec::new();
+        for key in registry.keys() {
+            let Some(collection) = registry.get(&key) else { continue };
             let edit = edit.replace("__key__", &key);
-            Some(s.tab(key.clone(), collection.label()).schema((
-                s.flex().justify(Justify::End).schema((s.spacer(), self.create_action(s, &key, &collection, &edit))),
-                self.table(s, &key, edit),
-            )))
-        });
-        Ok(s.stack((s.tabs().persist_in_url(TABS).tabs(tabs.collect::<Vec<_>>()),)))
+            let fields = entry_fields(s, collection.as_ref(), &editor).await;
+            tabs.push(
+                s.tab(key.clone(), collection.label()).schema((
+                    s.flex()
+                        .justify(Justify::End)
+                        .schema((s.spacer(), self.create_action(s, &key, &collection, fields, &edit))),
+                    self.table(s, &key, edit),
+                )),
+            );
+        }
+        Ok(s.stack((s.tabs().persist_in_url(TABS).tabs(tabs),)))
     }
 }
 
@@ -110,7 +118,14 @@ impl CollectionsPage {
             .row_actions([self.delete_action(s, key, &name)])
     }
 
-    fn create_action(&self, s: &S, key: &str, collection: &Arc<dyn AnyCollection>, edit: &str) -> ActionBuilder {
+    fn create_action(
+        &self,
+        s: &S,
+        key: &str,
+        collection: &Arc<dyn AnyCollection>,
+        fields: Node,
+        edit: &str,
+    ) -> ActionBuilder {
         let suffix = format!("_{}", key.replace('-', "_"));
         let title = format!("New {}", collection.singular_label());
         let (site, key_owned, target, edit) =
@@ -131,7 +146,7 @@ impl CollectionsPage {
             .on_click(|_| async { Ok(Effects::new().close_modal()) });
         let footer = s.flex().justify(Justify::End).gap(2).schema((s.spacer(), cancel, create));
         let body = s
-            .form(format!("entryCreate{suffix}"), (entry_fields(s, collection.as_ref()), footer))
+            .form(format!("entryCreate{suffix}"), (fields, footer))
             .record(Map::from_iter([("status".to_string(), json!(EntryRow::PUBLISHED))]));
         s.action(format!("entryCreate{suffix}")).label(title.clone()).icon("plus").color(Color::Primary).modal(
             title,
@@ -161,14 +176,20 @@ impl CollectionsPage {
     }
 }
 
-/// The collection's fields under their own names, then the status switch.
-fn entry_fields(s: &S, collection: &dyn AnyCollection) -> Node {
+/// The entry form's fields, the same in the "New" modal and the entry editor: the
+/// collection's fields under their own names, each as its field type shows it in an editor
+/// (a `pages` field searches pages), then the status switch.
+async fn entry_fields(s: &S, collection: &dyn AnyCollection, editor: &EditorContext) -> Node {
+    let mut fields = Vec::new();
+    for field in collection.fields(s) {
+        fields.push(editor.field(field).await);
+    }
     let status = s
         .select("status")
         .label("Status")
         .required()
         .options([FieldOption::new(EntryRow::PUBLISHED, "Published"), FieldOption::new(EntryRow::DRAFT, "Draft")]);
-    s.stack((s.stack(collection.fields(s)), status))
+    s.stack((s.stack(fields), status))
 }
 
 #[async_trait]
@@ -192,16 +213,8 @@ impl Page for CollectionEntryPage {
         let reload = Self::url(&s.ctx, &[("collection", &key), ("entry", &id)])?;
         let list = format!("{}?tab[{TABS}]={key}", CollectionsPage::url(&s.ctx, &[])?);
 
-        let fields = crate::admin::EditorContext::new(&self.site, reload.clone()).await?;
-        let mut edited = Vec::new();
-        for field in collection.fields(s) {
-            edited.push(fields.field(field).await);
-        }
-        let status = s
-            .select("status")
-            .label("Status")
-            .required()
-            .options([FieldOption::new(EntryRow::PUBLISHED, "Published"), FieldOption::new(EntryRow::DRAFT, "Draft")]);
+        let editor = EditorContext::new(&self.site, reload.clone()).await?;
+        let fields = entry_fields(s, collection.as_ref(), &editor).await;
         let save = s.action("save").label("Save").color(Color::Primary).submit();
         let back = s.action("back").label("Back").url(list);
         let heading = match entry.title.as_str() {
@@ -212,12 +225,7 @@ impl Page for CollectionEntryPage {
         let form = s
             .form(
                 "entryEditor",
-                (
-                    s.number("lock_version").into_node().meta_entry("hidden", true),
-                    s.stack(edited),
-                    status,
-                    s.actions_row([back, save]),
-                ),
+                (s.number("lock_version").into_node().meta_entry("hidden", true), fields, s.actions_row([back, save])),
             )
             .record(EntryForm::record(&entry))
             .on_submit(move |ctx: FormSubmitCtx| {
@@ -236,35 +244,4 @@ impl Page for CollectionEntryPage {
             });
         Ok(s.stack((s.heading(heading), form)))
     }
-}
-
-/// `POST {admin}/entry-search`: the `collection` field's picker. `{collection, search}` →
-/// the first 20 entries by the editor's order whose title holds `search`; `{collection,
-/// ids}` → those entries in the order given. Drafts are offered and marked.
-pub async fn entry_search(
-    site: laravel::container::Inject<Site>,
-    request: laravel::http::Request,
-) -> laravel::Result<laravel::http::Response> {
-    use laravel::http::{IntoResponse, Json};
-
-    let body: Map<String, Value> = request.parse()?;
-    let key = body.get("collection").and_then(Value::as_str).unwrap_or_default();
-    if !site.registries.collections.has(key) {
-        return Ok(Json(json!({ "options": [] })).into_response());
-    }
-    let option = |e: &EntryRow| {
-        let label = if e.title.is_empty() { format!("#{}", e.id) } else { e.title.clone() };
-        json!({ "value": e.id.to_string(), "label": label, "draft": !e.is_published() })
-    };
-    let options: Vec<Value> = if let Some(ids) = body.get("ids") {
-        let ids = crate::collections::pick_ids(ids);
-        let entries = site.store.entries(key, true).await.map_err(|e| laravel::Error::msg(e.to_string()))?;
-        ids.iter().filter_map(|id| entries.iter().find(|e| e.id == *id)).map(option).collect()
-    } else {
-        let term = body.get("search").and_then(crate::forms::php_string).unwrap_or_default();
-        let found =
-            site.store.search_entries(key, term.trim(), 20).await.map_err(|e| laravel::Error::msg(e.to_string()))?;
-        found.iter().map(option).collect()
-    };
-    Ok(Json(json!({ "options": options })).into_response())
 }

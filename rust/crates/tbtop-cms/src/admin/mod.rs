@@ -1,7 +1,6 @@
 //! The cms admin on tbtop-admin: pages and their editor, collections, redirects, the 404 log, form
-//! submissions, site and SEO settings, and a page per host settings group. The host mounts
-//! the `collection` field's picker, [`entry_search`], at `POST {admin}/entry-search` in its
-//! `web` routes.
+//! submissions, site and SEO settings, and a page per host settings group, plus the
+//! `collection` field's picker at `POST {panel}/entry-search` behind the panel's sign-in.
 //!
 //! ```ignore
 //! let admin = TabletopAdmin::new(PanelConfig::new("admin", "/admin"))
@@ -14,6 +13,7 @@
 mod collections;
 mod driver;
 mod editor;
+mod entry_search;
 mod not_found;
 mod page_edit;
 mod pages_index;
@@ -26,7 +26,7 @@ use tbtop_admin::prelude::TabletopAdmin;
 
 use crate::site::Site;
 
-pub use collections::{CollectionEntryPage, CollectionsPage, entry_search};
+pub use collections::{CollectionEntryPage, CollectionsPage};
 pub use driver::PAGES_SOURCE;
 pub use editor::EditorContext;
 pub use not_found::{NOT_FOUND_SOURCE, NotFoundLogPage};
@@ -39,7 +39,9 @@ pub use submissions::{SUBMISSIONS_SOURCE, SubmissionPage, SubmissionsPage};
 
 /// Adds the cms pages to a panel.
 pub trait CmsAdmin {
-    /// Pages and their editor, redirects, form submissions, notification and site settings.
+    /// Pages and their editor, collections, redirects, form submissions, notification and
+    /// site settings, and the panel routes they call. The pages link to the admin under the
+    /// panel's own prefix.
     fn cms(self, site: &Site) -> Self;
 }
 
@@ -50,7 +52,15 @@ impl CmsAdmin for TabletopAdmin {
 }
 
 fn install(admin: TabletopAdmin, site: &Site) -> TabletopAdmin {
+    let mut site = site.clone();
+    site.config.admin_path = admin.prefix().to_string();
+    let site = &site;
+    let search = site.clone();
     let mut admin = admin
+        .routes(move |route| {
+            let site = search.clone();
+            route.post("/entry-search", move |request| entry_search::entry_search(site.clone(), request));
+        })
         .page(PagesIndexPage)
         .page(CollectionsPage { site: site.clone() })
         .page(CollectionEntryPage { site: site.clone() })

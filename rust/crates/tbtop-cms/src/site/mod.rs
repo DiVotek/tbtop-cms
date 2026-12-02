@@ -43,7 +43,8 @@ pub struct SiteConfig {
     /// Hosts an editor may redirect to (`tbtop-cms.redirects.allowed_external_hosts`).
     pub allowed_external_hosts: Vec<String>,
     pub forms: FormsConfig,
-    /// The admin panel's path, for links in notifications (`/admin`).
+    /// The admin panel's path, for links in notifications (`/admin`). `TabletopAdmin::cms`
+    /// gives its pages the panel's own prefix instead.
     pub admin_path: String,
     /// `(disk, URL base)` for media files: `public` → `/storage` by default. An external
     /// disk takes an absolute base (`https://cdn.example.com`).
