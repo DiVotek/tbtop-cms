@@ -241,3 +241,15 @@ function issueApiToken(int ...$parentIds): string
 
     return (string) end($lines);
 }
+
+/**
+ * What `cms:doctor` prints. Laravel 13.45's fake console output no longer counts
+ * expectsOutputToContain() as an assertion, so a test that checks only the
+ * output reads it and asserts on the string.
+ */
+function doctorOutput(): string
+{
+    Artisan::call('cms:doctor');
+
+    return Artisan::output();
+}
