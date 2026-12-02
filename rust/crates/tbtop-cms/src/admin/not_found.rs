@@ -164,7 +164,7 @@ impl NotFoundLogPage {
                 s.select("status_code")
                     .label(tr(ui, "not-found.fields.status_code"))
                     .required()
-                    .options(form::statuses()),
+                    .options(form::statuses(ui)),
                 s.flex().justify(Justify::End).gap(2).schema((s.spacer(), cancel, save)),
             ),
         );

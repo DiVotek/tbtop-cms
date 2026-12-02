@@ -138,3 +138,56 @@ async fn the_panel_speaks_the_admins_locale() {
     let editor = text(&structure(&app, "/cp/cms/pages/5/edit?locale=uk").await);
     assert!(editor.contains("+ Додати блок"), "{editor}");
 }
+
+#[tokio::test]
+async fn table_cells_speak_the_admins_locale() {
+    let (app, _) = app().await;
+    // The redirects table reads `tbtop_redirects` through SQL, not the memory store.
+    app.scope(async || {
+        use tbtop_cms::store::{ContentStore, RedirectRow, SqlStore};
+        for status_code in [301, 302] {
+            let row = RedirectRow {
+                from_path: format!("/old-{status_code}"),
+                to_path: "/services".into(),
+                status_code,
+                ..RedirectRow::default()
+            };
+            SqlStore.save_redirect(&row, 1_764_000_000).await.unwrap();
+        }
+    })
+    .await;
+    let rows = |url: &'static str| {
+        let app = &app;
+        async move {
+            let res = app.get(url).acting_as(&editor()).await;
+            res.assert_ok();
+            res.json()["data"]["data"].as_array().unwrap().clone()
+        }
+    };
+    let cells = |rows: &[Value], column: &str| rows.iter().map(|r| r[column].clone()).collect::<Vec<_>>();
+
+    let en = rows("/cp/cms/redirects/tables/cms_redirects").await;
+    assert_eq!(cells(&en, "status_code"), [json!("301 Permanent"), json!("302 Temporary")], "{en:?}");
+    assert_eq!(cells(&en, "locale"), [json!("All locales"), json!("All locales")], "{en:?}");
+    let uk = rows("/cp/cms/redirects/tables/cms_redirects?locale=uk").await;
+    assert_eq!(cells(&uk, "status_code"), [json!("301 Постійне"), json!("302 Тимчасове")], "{uk:?}");
+    assert_eq!(cells(&uk, "locale"), [json!("Всі мови"), json!("Всі мови")], "{uk:?}");
+
+    // The create modal's status select.
+    let tree = structure(&app, "/cp/cms/redirects?locale=uk").await.to_string();
+    assert!(tree.contains("302 Тимчасове") && !tree.contains("302 Temporary"), "{tree}");
+
+    let shell = |rows: Vec<Value>| {
+        rows.iter().find(|r| r["label"] == "Shell").cloned().unwrap_or_else(|| panic!("the shell row: {rows:?}"))
+    };
+    assert_eq!(shell(rows("/cp/cms/layouts/tables/layouts").await)["used_by"], "Every page");
+    assert_eq!(shell(rows("/cp/cms/layouts/tables/layouts?locale=uk").await)["used_by"], "Усі сторінки");
+}
+
+#[tokio::test]
+async fn media_fields_send_accept_as_a_list() {
+    let (app, _) = app().await;
+    let tree = structure(&app, "/cp/cms/pages/5/edit").await;
+    let og = find(&tree, "media", "og_image").unwrap_or_else(|| panic!("the og_image field: {tree}"));
+    assert_eq!(og["options"]["accept"], json!(["image/*"]), "{og}");
+}

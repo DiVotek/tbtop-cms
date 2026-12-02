@@ -30,13 +30,18 @@ pub(in crate::admin) fn fields(s: &S, locales: &[FieldOption]) -> Node {
         s.select("status_code")
             .label(tr(ui, "redirects.columns.status"))
             .required()
-            .options(statuses())
+            .options(statuses(ui))
             .default_value("301"),
     ))
 }
 
-pub(in crate::admin) fn statuses() -> [FieldOption; 2] {
-    [FieldOption::new("301", "301 Permanent"), FieldOption::new("302", "302 Temporary")]
+pub(in crate::admin) fn statuses(ui: &str) -> [FieldOption; 2] {
+    [301, 302].map(|code| FieldOption::new(code.to_string(), status_label(ui, code)))
+}
+
+/// "301 Permanent", "302 Temporary" in the panel's locale (PHP's `redirects.statuses.*`).
+pub(in crate::admin) fn status_label(ui: &str, code: i64) -> String {
+    tr(ui, &format!("redirects.statuses.{code}"))
 }
 
 /// "All locales", then each frontend language.
@@ -48,12 +53,12 @@ pub(in crate::admin) async fn locale_options(s: &S, site: &Site) -> Result<Vec<F
     Ok(options)
 }
 
-pub(super) async fn load(site: &Site, id: Option<i64>) -> Result<Value, AdminError> {
+pub(super) async fn load(site: &Site, id: Option<i64>, ui: &str) -> Result<Value, AdminError> {
     let row = match id {
         Some(id) => site.store.redirect_by_id(id).await.map_err(AdminError::internal)?,
         None => None,
     };
-    let row = row.ok_or_else(|| AdminError::not_found("No redirect."))?;
+    let row = row.ok_or_else(|| AdminError::not_found(tr(ui, "redirects.rust.no_redirect")))?;
     Ok(json!({
         "from_path": row.from_path,
         "to_path": row.to_path,
