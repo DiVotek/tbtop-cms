@@ -94,14 +94,8 @@ impl SubmissionPage {
             let (site, reload) = (site.clone(), reload.clone());
             async move {
                 let now = laravel::now().timestamp().as_second();
-                let effects = match site.retry_submission(id, now).await.map_err(internal)? {
-                    RetryOutcome::Handled => Effects::new().notify("Submission retried successfully"),
-                    RetryOutcome::Failed(error) => Effects::new().notify(format!("Retry failed: {error}")),
-                    RetryOutcome::NotRetryable => {
-                        Effects::new().notify("This submission is already being retried or no longer needs a retry")
-                    }
-                };
-                Ok(effects.redirect(reload))
+                let outcome = site.retry_submission(id, now).await.map_err(internal)?;
+                Ok(retry_effects(outcome).redirect(reload))
             }
         })
     }
@@ -187,4 +181,32 @@ fn meta_row(s: &S, label: &str, value: Node) -> Node {
 
 fn internal(e: impl std::error::Error + Send + Sync + 'static) -> AdminError {
     AdminError::internal(e)
+}
+
+/// The toast of a retry: success only when the retry ran and went through.
+fn retry_effects(outcome: RetryOutcome) -> Effects {
+    match outcome {
+        RetryOutcome::Handled => Effects::new().notify("Submission retried successfully"),
+        RetryOutcome::Failed(error) => {
+            Effects::new().notify_level(format!("Retry failed: {error}"), NotifyLevel::Error)
+        }
+        RetryOutcome::NotRetryable => Effects::new()
+            .notify_level("This submission is already being retried or no longer needs a retry", NotifyLevel::Warning),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn level(outcome: RetryOutcome) -> Value {
+        retry_effects(outcome).to_value()[0]["level"].clone()
+    }
+
+    #[test]
+    fn only_a_retry_that_went_through_is_a_success_toast() {
+        assert_eq!(level(RetryOutcome::Handled), "success");
+        assert_eq!(level(RetryOutcome::Failed("smtp down".into())), "error");
+        assert_eq!(level(RetryOutcome::NotRetryable), "warning");
+    }
 }

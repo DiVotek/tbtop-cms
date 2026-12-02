@@ -27,7 +27,7 @@ What the host writes, by file:
 | `src/app.rs` | `CmsServiceProvider` and the admin panel |
 | `src/admin.rs` | The panel: `TabletopAdmin::in_memory(config).cms(site)`, the cms `BellStore`, a header with the bell, the media library on `tbtop_media` with files on the `public` disk |
 | `src/routes/api.rs` | The pages API: `route.any("/cms/v1/{*path}", tbtop_cms::api::handle)` in the `api` group, throttled |
-| `src/routes/web.rs` | The `collection` field's picker (`POST /admin/entry-search`), the form submit route (`tbtop_cms::submissions::submit`, throttled) and `route.fallback(tbtop_cms::site::show)`, under the site's Inertia middleware |
+| `src/routes/web.rs` | The form submit route (`tbtop_cms::submissions::submit`, throttled) and `route.fallback(tbtop_cms::site::show)`, under the site's Inertia middleware |
 | `database/seeders/` | `db:seed` loads the golden `landing` rows |
 | `resources/js/` | The site's React side: `Cms/Page`, its layouts, the block catalog (the cms `ContactForm` from `@cms`); `admin.tsx` |
 
