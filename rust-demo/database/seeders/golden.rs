@@ -8,13 +8,7 @@ const TABLES: [&str; 5] = ["tbtop_languages", "tbtop_pages", "tbtop_page_slugs",
 /// It empties the cms tables first, so it runs only in the local and testing environments.
 #[seeder(default)]
 pub async fn database() -> laravel::Result<()> {
-    let env = &laravel::config().app.env;
-    if !env.is_local() && env.as_str() != "testing" {
-        return Err(laravel::Error::msg(format!(
-            "the demo seeder replaces all cms content; refusing in `{}`",
-            env.as_str()
-        )));
-    }
+    super::local_only("the demo seeder replaces all cms content")?;
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/Golden/fixtures/landing/input.json");
     let input: Value = serde_json::from_str(&std::fs::read_to_string(path)?)?;
     for table in TABLES {

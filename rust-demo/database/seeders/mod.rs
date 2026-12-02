@@ -6,3 +6,12 @@ mod users;
 
 pub use golden::database;
 pub use users::users;
+
+/// Refuses outside the local and testing environments.
+fn local_only(why: &str) -> laravel::Result<()> {
+    let env = &laravel::config().app.env;
+    if env.is_local() || env.as_str() == "testing" {
+        return Ok(());
+    }
+    Err(laravel::Error::msg(format!("{why}; refusing in `{}`", env.as_str())))
+}
