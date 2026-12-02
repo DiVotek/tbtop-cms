@@ -383,6 +383,15 @@ pub struct SharedBlockRow {
     pub updated_at: Option<i64>,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+/// What a layout save writes into a `tbtop_layouts` row.
+pub enum LayoutWrite {
+    /// A block list: the row of an area (`{layout}.{field}`).
+    Content(Value),
+    /// A layout's own values: the row keyed by the layout.
+    Data(Value),
+}
+
 /// Where a shared block is placed: a page (soft-deleted ones too) or a layout slot.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SharedPlacement {

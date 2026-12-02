@@ -8,9 +8,9 @@ use laravel::time::Timestamp;
 use serde_json::{Map, Value};
 
 use super::{
-    ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, LeadStatus, MediaRow, NotFoundFilter,
-    NotFoundHit, NotFoundRow, NotificationLogRow, PageChanges, PageRow, RedirectRow, SharedBlockRow, SharedPlacement,
-    SlugRow, StoreError, SubmissionChange, SubmissionRow, SubmissionStatus, shared_refs,
+    ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, LayoutWrite, LeadStatus, MediaRow,
+    NotFoundFilter, NotFoundHit, NotFoundRow, NotificationLogRow, PageChanges, PageRow, RedirectRow, SharedBlockRow,
+    SharedPlacement, SlugRow, StoreError, SubmissionChange, SubmissionRow, SubmissionStatus, shared_refs,
 };
 
 fn err(e: impl std::fmt::Display) -> StoreError {
@@ -588,6 +588,22 @@ impl ContentStore for SqlStore {
         let rows: Vec<LayoutRecord> =
             db::table("tbtop_layouts").select(["slot", "content", "data"]).get().await.map_err(err)?;
         Ok(rows.into_iter().map(|r| LayoutRow { slot: r.slot, content: r.content, data: r.data }).collect())
+    }
+
+    async fn save_layout(&self, slot: &str, write: LayoutWrite, now: i64) -> Result<(), StoreError> {
+        let now = Timestamp::from_second(now).map_err(err)?;
+        let (column, value) = match write {
+            LayoutWrite::Content(value) => ("content", value.to_string()),
+            LayoutWrite::Data(value) => ("data", value.to_string()),
+        };
+        let row = db::Values::new()
+            .set("slot", slot.to_string())
+            .set(column, value.clone())
+            .set("created_at", now)
+            .set("updated_at", now);
+        let updates = db::Values::new().set(column, value).set("updated_at", now);
+        db::table("tbtop_layouts").upsert(row, ["slot"], updates).await.map_err(err)?;
+        Ok(())
     }
 
     async fn settings(&self) -> Result<Vec<(String, Option<String>)>, StoreError> {

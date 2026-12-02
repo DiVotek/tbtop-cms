@@ -14,9 +14,9 @@ use tbtop_cms::locale::Locales;
 use tbtop_cms::prelude::*;
 use tbtop_cms::registry::Registries;
 use tbtop_cms::store::{
-    ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, MediaRow, MemoryStore, NotFoundFilter,
-    NotFoundHit, NotFoundRow, NotificationLogRow, PageChanges, PageRow, RedirectRow, SharedBlockRow, SharedPlacement,
-    SlugRow, StoreError, SubmissionChange, SubmissionRow,
+    ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, LayoutWrite, MediaRow, MemoryStore,
+    NotFoundFilter, NotFoundHit, NotFoundRow, NotificationLogRow, PageChanges, PageRow, RedirectRow, SharedBlockRow,
+    SharedPlacement, SlugRow, StoreError, SubmissionChange, SubmissionRow,
 };
 use tbtop_cms::{Site, SiteConfig};
 
@@ -75,6 +75,9 @@ impl ContentStore for Counting {
     }
     async fn layouts(&self) -> Result<Vec<LayoutRow>, StoreError> {
         self.inner.layouts().await
+    }
+    async fn save_layout(&self, slot: &str, write: LayoutWrite, now: i64) -> Result<(), StoreError> {
+        self.inner.save_layout(slot, write, now).await
     }
     async fn settings(&self) -> Result<Vec<(String, Option<String>)>, StoreError> {
         self.inner.settings().await

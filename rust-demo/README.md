@@ -43,6 +43,9 @@ To try the API: `cargo run -- cms:api-token --pages=1` prints a bearer once; the
 To try collections: Content → Collections → Reviews → "New Review", tie it to a page under
 "About", then add a "Reviews" block to that page and pick "Related to the page".
 
+To try layouts: Design → Layouts → Promo, change the tagline or the Banner area's blocks,
+then open About us (a landing page).
+
 To try shared blocks: Design → Shared blocks → "New shared block", fill it, then place it
 from a page's "+ Add block" tab; "Detach" turns it back into the page's own copy.
 

@@ -17,7 +17,7 @@ use crate::registry::Registries;
 use crate::store::{SharedBlockRow, shared_ref};
 
 /// The stored envelope rows (`{id, kind, active, sort, data}`) in display order.
-pub(super) fn rows(content: Option<&Value>) -> Vec<Map<String, Value>> {
+pub(in crate::admin) fn rows(content: Option<&Value>) -> Vec<Map<String, Value>> {
     let mut rows: Vec<Map<String, Value>> =
         content.and_then(Value::as_array).into_iter().flatten().filter_map(|r| r.as_object().cloned()).collect();
     rows.sort_by_key(|r| r.get("sort").and_then(Value::as_i64).unwrap_or(i64::MAX));
@@ -37,7 +37,7 @@ fn key(id: &str, field: &str) -> String {
 }
 
 /// `block_{id}_*` record values of every editable row.
-pub(super) fn record(rows: &[Map<String, Value>], registries: &Registries) -> Map<String, Value> {
+pub(in crate::admin) fn record(rows: &[Map<String, Value>], registries: &Registries) -> Map<String, Value> {
     let mut values = Map::new();
     for (index, row) in rows.iter().enumerate() {
         let Some(block) = registries.blocks.get(kind(row)) else { continue };

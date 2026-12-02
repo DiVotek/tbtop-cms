@@ -1,5 +1,5 @@
-//! The cms admin on tbtop-admin: pages and their editor, collections, redirects, the 404 log, form
-//! submissions, site and SEO settings, and a page per host settings group. The host mounts
+//! The cms admin on tbtop-admin: pages and their editor, collections, redirects, the 404 log, layouts,
+//! shared blocks, form submissions, site and SEO settings, and a page per host settings group. The host mounts
 //! the `collection` field's picker, [`entry_search`], at `POST {admin}/entry-search` in its
 //! `web` routes.
 //!
@@ -14,6 +14,7 @@
 mod collections;
 mod driver;
 mod editor;
+mod layouts;
 mod not_found;
 mod page_edit;
 mod pages_index;
@@ -29,6 +30,7 @@ use crate::site::Site;
 pub use collections::{CollectionEntryPage, CollectionsPage, entry_search};
 pub use driver::PAGES_SOURCE;
 pub use editor::EditorContext;
+pub use layouts::{LayoutAreaEditPage, LayoutEditPage, LayoutsPage};
 pub use not_found::{NOT_FOUND_SOURCE, NotFoundLogPage};
 pub use page_edit::PageEditPage;
 pub use pages_index::PagesIndexPage;
@@ -57,6 +59,9 @@ fn install(admin: TabletopAdmin, site: &Site) -> TabletopAdmin {
         .page(PageEditPage { site: site.clone() })
         .page(RedirectsPage { site: site.clone() })
         .page(NotFoundLogPage { site: site.clone() })
+        .page(LayoutsPage { site: site.clone() })
+        .page(LayoutEditPage { site: site.clone() })
+        .page(LayoutAreaEditPage { site: site.clone() })
         .page(SharedBlocksPage { site: site.clone() })
         .page(SharedBlockEditPage { site: site.clone() })
         .page(SubmissionsPage { site: site.clone() })

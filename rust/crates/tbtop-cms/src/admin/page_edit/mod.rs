@@ -1,9 +1,10 @@
 //! `/admin/cms/pages/{page}/edit`: the page editor. General and SEO tabs, one tab per
 //! block, an "Add block" tab; save, add and remove write the page and reload the editor.
 //! A port of the spike-sized part of PHP `PageEditPage` (no revisions, locking, subtypes or
-//! slugs). Shared blocks: insert one, detach one, make an inline block shared.
+//! slugs). Shared blocks: insert one, detach one, make an inline block shared. The block
+//! tabs also edit a layout's block list ([`Target::Area`]).
 
-mod blocks;
+pub(in crate::admin) mod blocks;
 mod form;
 
 use std::collections::HashMap;
@@ -14,7 +15,7 @@ use tbtop_admin::prelude::*;
 use super::EditorContext;
 use crate::admin::shared_blocks::kind_label;
 use crate::site::Site;
-use crate::store::{PageRow, SharedBlockRow};
+use crate::store::{LayoutWrite, PageRow, SharedBlockRow};
 
 pub struct PageEditPage {
     pub(super) site: Site,
@@ -42,19 +43,10 @@ impl Page for PageEditPage {
 
         let fields = EditorContext::new(&self.site, reload.clone()).await?;
 
-        let editor = Editor { site: self.site.clone(), page: page.clone(), reload: reload.clone() };
-        let shared: Vec<SharedBlockRow> = self.site.store.shared_blocks().await.map_err(internal)?;
-        let by_id: HashMap<i64, SharedBlockRow> = shared.iter().map(|b| (b.id, b.clone())).collect();
+        let editor =
+            Editor { site: self.site.clone(), target: Target::Page(Box::new(page.clone())), reload: reload.clone() };
         let mut tabs = vec![form::general(s, page_type), form::seo(s)];
-        tabs.extend(blocks::tabs(s, &rows, &fields, &editor, &by_id).await?);
-        let mut add = vec![s.actions_row(editor.add_actions(s)).into_node()];
-        if !shared.is_empty() {
-            add.push(s.display_text("Or place a shared block:").variant(TextVariant::Muted).into_node());
-            add.push(
-                s.actions_row(shared.iter().map(|b| editor.add_shared_action(s, b)).collect::<Vec<_>>()).into_node(),
-            );
-        }
-        tabs.push(s.tab("add_block", "+ Add block").schema(s.stack(add)));
+        tabs.extend(editor.block_tabs(s, &rows, &fields).await?);
 
         let save = s.action("save").label("Save").color(Color::Primary).submit();
         let form = s
@@ -69,16 +61,28 @@ impl Page for PageEditPage {
     }
 }
 
-/// What the save, add and remove handlers share: they all write the page and reload.
+/// What the block tabs edit.
 #[derive(Clone)]
-struct Editor {
-    site: Site,
-    page: PageRow,
-    reload: String,
+pub(in crate::admin) enum Target {
+    Page(Box<PageRow>),
+    /// A layout's block list field, stored in the `tbtop_layouts` row `slot`.
+    Area {
+        slot: String,
+        label: String,
+        content: Option<Value>,
+    },
+}
+
+/// What the save, add and remove handlers share: they all write the target and reload.
+#[derive(Clone)]
+pub(in crate::admin) struct Editor {
+    pub(in crate::admin) site: Site,
+    pub(in crate::admin) target: Target,
+    pub(in crate::admin) reload: String,
 }
 
 /// A change to the block list on top of the submitted values.
-enum BlockChange {
+pub(in crate::admin) enum BlockChange {
     Add(String),
     AddShared(i64),
     Remove(String),
@@ -89,9 +93,41 @@ enum BlockChange {
 }
 
 impl Editor {
-    async fn save(&self, data: &Map<String, Value>, change: Option<BlockChange>) -> Result<Effects, AdminError> {
+    fn content(&self) -> Option<&Value> {
+        match &self.target {
+            Target::Page(page) => page.content.as_ref(),
+            Target::Area { content, .. } => content.as_ref(),
+        }
+    }
+
+    /// The block tabs of `rows` (the target's stored blocks) and the "Add block" tab.
+    pub(in crate::admin) async fn block_tabs(
+        &self,
+        s: &S,
+        rows: &[Map<String, Value>],
+        fields: &EditorContext,
+    ) -> Result<Vec<TabPanel>, AdminError> {
+        let shared: Vec<SharedBlockRow> = self.site.store.shared_blocks().await.map_err(internal)?;
+        let by_id: HashMap<i64, SharedBlockRow> = shared.iter().map(|b| (b.id, b.clone())).collect();
+        let mut tabs = blocks::tabs(s, rows, fields, self, &by_id).await?;
+        let mut add = vec![s.actions_row(self.add_actions(s)).into_node()];
+        if !shared.is_empty() {
+            add.push(s.display_text("Or place a shared block:").variant(TextVariant::Muted).into_node());
+            add.push(
+                s.actions_row(shared.iter().map(|b| self.add_shared_action(s, b)).collect::<Vec<_>>()).into_node(),
+            );
+        }
+        tabs.push(s.tab("add_block", "+ Add block").schema(s.stack(add)));
+        Ok(tabs)
+    }
+
+    pub(in crate::admin) async fn save(
+        &self,
+        data: &Map<String, Value>,
+        change: Option<BlockChange>,
+    ) -> Result<Effects, AdminError> {
         let registries = &self.site.registries;
-        let mut content = blocks::apply(&blocks::rows(self.page.content.as_ref()), data, registries);
+        let mut content = blocks::apply(&blocks::rows(self.content()), data, registries);
         let message = match change {
             None => "Saved.",
             Some(BlockChange::Add(kind)) => {
@@ -121,7 +157,7 @@ impl Editor {
                 let row = row.as_object_mut().expect("block rows are objects");
                 row.remove("shared");
                 row.insert("data".into(), Value::Object(source.map(|s| s.data).unwrap_or_default()));
-                "Detached: the block is this page's own now."
+                "Detached: this copy is edited here now."
             }
             Some(BlockChange::Share(id)) => {
                 let Some(row) = content.iter_mut().find(|r| r.get("id").and_then(Value::as_str) == Some(id.as_str()))
@@ -130,7 +166,7 @@ impl Editor {
                 };
                 let kind = row.get("kind").and_then(Value::as_str).unwrap_or_default().to_string();
                 let data = row.get("data").and_then(Value::as_object).cloned().unwrap_or_default();
-                let name = format!("{} ({})", kind_label(&self.site, &kind), self.page_name());
+                let name = format!("{} ({})", kind_label(&self.site, &kind), self.target_name());
                 let shared = SharedBlockRow { name, kind, data, ..SharedBlockRow::default() };
                 let now = laravel::now().timestamp().as_second();
                 let shared = self.site.store.insert_shared_block(&shared, now).await.map_err(internal)?;
@@ -140,9 +176,17 @@ impl Editor {
                 "Shared: edit it on its own page from now on."
             }
         };
-        let changes = form::changes(data, &self.page, content);
         let now = laravel::now().timestamp().as_second();
-        self.site.store.save_page(self.page.id, &changes, now).await.map_err(internal)?;
+        match &self.target {
+            Target::Page(page) => {
+                let changes = form::changes(data, page, content);
+                self.site.store.save_page(page.id, &changes, now).await.map_err(internal)?;
+            }
+            Target::Area { slot, .. } => {
+                let write = LayoutWrite::Content(Value::Array(content));
+                self.site.store.save_layout(slot, write, now).await.map_err(internal)?;
+            }
+        }
         Ok(Effects::new().notify(message).redirect(self.reload.clone()))
     }
 
@@ -164,8 +208,14 @@ impl Editor {
             .collect()
     }
 
-    fn page_name(&self) -> String {
-        self.page.translations("name").values().find_map(Value::as_str).unwrap_or("page").to_string()
+    /// The page's name or the area's label: what "Make shared" names the new block after.
+    fn target_name(&self) -> String {
+        match &self.target {
+            Target::Page(page) => {
+                page.translations("name").values().find_map(Value::as_str).unwrap_or("page").to_string()
+            }
+            Target::Area { label, .. } => label.clone(),
+        }
     }
 
     fn add_shared_action(&self, s: &S, block: &SharedBlockRow) -> ActionBuilder {
@@ -180,7 +230,10 @@ impl Editor {
         let (editor, id) = (self.clone(), id.to_string());
         s.action(format!("detachShared_{id}"))
             .label("Detach")
-            .confirm("Detach this block?", Some("The page gets its own copy; later edits to the shared block skip it."))
+            .confirm(
+                "Detach this block?",
+                Some("This place gets its own copy; later edits to the shared block skip it."),
+            )
             .on_form(move |ctx: ActionCtx| {
                 let (editor, id) = (editor.clone(), id.clone());
                 async move { editor.save(&ctx.form, Some(BlockChange::Detach(id))).await }
@@ -208,7 +261,7 @@ impl Editor {
         s.action(format!("removeBlock_{id}"))
             .label("Remove block")
             .color(Color::Danger)
-            .confirm("Remove this block?", Some("Unsaved changes on the page are saved with it."))
+            .confirm("Remove this block?", Some("Unsaved changes here are saved with it."))
             .on_form(move |ctx: ActionCtx| {
                 let (editor, id) = (editor.clone(), id.clone());
                 async move { editor.save(&ctx.form, Some(BlockChange::Remove(id))).await }

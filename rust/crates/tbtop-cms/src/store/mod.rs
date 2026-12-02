@@ -13,9 +13,9 @@ use serde_json::Value;
 
 pub use memory::MemoryStore;
 pub use rows::{
-    ApiTokenRow, BellRow, EntryRow, LanguageRow, LayoutRow, LeadStatus, MediaRow, NotFoundFilter, NotFoundHit,
-    NotFoundRow, NotificationLogRow, PageRow, RedirectRow, SharedBlockRow, SharedPlacement, SlugRow, SubmissionRow,
-    SubmissionStatus, shared_ref, shared_refs,
+    ApiTokenRow, BellRow, EntryRow, LanguageRow, LayoutRow, LayoutWrite, LeadStatus, MediaRow, NotFoundFilter,
+    NotFoundHit, NotFoundRow, NotificationLogRow, PageRow, RedirectRow, SharedBlockRow, SharedPlacement, SlugRow,
+    SubmissionRow, SubmissionStatus, shared_ref, shared_refs,
 };
 pub use sql::SqlStore;
 
@@ -60,6 +60,8 @@ pub trait ContentStore: Send + Sync {
     /// The redirect from `from` in `locale`; `None` locale matches the any-locale rows only.
     async fn redirect(&self, from: &str, locale: Option<&str>) -> Result<Option<RedirectRow>, StoreError>;
     async fn layouts(&self) -> Result<Vec<LayoutRow>, StoreError>;
+    /// Upserts the `tbtop_layouts` row of `slot` with `write`; the other column stays.
+    async fn save_layout(&self, slot: &str, write: LayoutWrite, now: i64) -> Result<(), StoreError>;
     /// `tbtop_settings` as `(key, raw JSON value)`, in id order.
     async fn settings(&self) -> Result<Vec<(String, Option<String>)>, StoreError>;
     /// Writes the editor's changes; `updated_at` becomes `now` (Unix seconds).

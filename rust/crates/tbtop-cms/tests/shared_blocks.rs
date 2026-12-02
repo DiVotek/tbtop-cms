@@ -61,7 +61,8 @@ fn site() -> Site {
             slot: "footer".into(),
             content: Some(json!([{ "id": "f", "kind": "other", "shared": 2 }])),
             data: None,
-        }],
+        }]
+        .into(),
         ..MemoryStore::default()
     };
     let registries = Registries::default();

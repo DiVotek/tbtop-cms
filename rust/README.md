@@ -35,7 +35,7 @@ these crates, and where to look at the public API, is [`../rust-demo`](../rust-d
 | `store/` | `ContentStore` on `laravel::db` (`SqlStore`) or in memory, the golden fixture loader |
 | `notifications/` | `NotificationType` + `Channel` registries (`mail`, `telegram`, `bell` built in), `Site::notify` with the `tbtop_notification_log`, `BellStore` for the panel's bell. `submissions/notify.rs`: `form.submission` (templates, recipients from settings), delivery after the submit, `retry_submission` |
 | `api/` | The pages API under `/api/cms/v1` (one handler, `tbtop_cms::api::handle`): Sanctum-shaped tokens in `personal_access_tokens`, `TokenScope` (pages, parents, trees, types, actions, field groups), list / show / create / update / publish / delete, type fields, locales, the restricted HTML a richtext takes, the 404 log and redirects (`notfound:*`, `redirects:*`; a token deletes only its own redirects), `cms:api-token` |
-| `admin/` | On tbtop-admin (`TabletopAdmin::cms(site)`): pages and the page editor, redirects, the 404 log (create a redirect from a row, ignore, delete), collections (a tab per collection, the entry editor, `entry_search` for the field's picker), shared blocks (a list, an editor with where each is placed; in the page editor: place one, detach to a copy, make a block shared), the form submissions inbox and a page per submission (with Retry), Site, SEO and Notifications settings, a page per settings group. Each cms table brings its own driver, so the panel's driver stays the host's |
+| `admin/` | On tbtop-admin (`TabletopAdmin::cms(site)`): pages and the page editor, redirects, the 404 log (create a redirect from a row, ignore, delete), collections (a tab per collection, the entry editor, `entry_search` for the field's picker), layouts (a card per layout, its own fields, each block area in the page editor's block tabs), shared blocks (a list, an editor with where each is placed; in the page editor: place one, detach to a copy, make a block shared), the form submissions inbox and a page per submission (with Retry), Site, SEO and Notifications settings, a page per settings group. Each cms table brings its own driver, so the panel's driver stays the host's |
 
 ## Field types
 
@@ -159,8 +159,7 @@ bell until the panel has users), forms addressed by name (`HasForm`), submission
 system pages, the contacts props and llms.txt lines the built-in collections feed, the
 layout cache, canonical overrides, `{date}` in title templates, the empty-archive filter, paged archives, previews, the `tbtop-cms.seo.*` config
 keys (settings only), `robots.txt` config and extensions, UI string localization (en/uk
-strings are inline); in the editor: slugs, revisions, locking, subtypes, the layout
-editor, link shape validation on save; in settings: the SEO identity, integrations and IndexNow
+strings are inline); in the editor: slugs, revisions, locking, subtypes, link shape validation on save; in settings: the SEO identity, integrations and IndexNow
 tabs; the audit of 404 log and redirect changes.
 
 Dropped on purpose (agreed): `cms.layout` (pre-layouts block lists) and the

@@ -136,7 +136,7 @@ pub fn load(input: &Value) -> (MemoryStore, i64) {
         languages: languages.into_iter().map(|(_, _, l)| l).collect(),
         pages: RwLock::new(pages),
         page_slugs: RwLock::new(page_slugs),
-        layouts,
+        layouts: RwLock::new(layouts),
         redirects: RwLock::new(redirects),
         settings: RwLock::new(settings),
         submissions: RwLock::default(),

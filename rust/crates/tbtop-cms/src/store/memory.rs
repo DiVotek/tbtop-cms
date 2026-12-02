@@ -4,9 +4,9 @@ use std::sync::RwLock;
 use async_trait::async_trait;
 
 use super::{
-    ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, MediaRow, NotFoundFilter, NotFoundHit,
-    NotFoundRow, NotificationLogRow, PageChanges, PageRow, RedirectRow, SharedBlockRow, SharedPlacement, SlugRow,
-    StoreError, SubmissionChange, SubmissionRow, shared_refs,
+    ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, LayoutWrite, MediaRow, NotFoundFilter,
+    NotFoundHit, NotFoundRow, NotificationLogRow, PageChanges, PageRow, RedirectRow, SharedBlockRow, SharedPlacement,
+    SlugRow, StoreError, SubmissionChange, SubmissionRow, shared_refs,
 };
 
 /// Rows held in memory: a parity fixture's database, or a test's.
@@ -15,7 +15,7 @@ pub struct MemoryStore {
     pub languages: Vec<LanguageRow>,
     pub pages: RwLock<Vec<PageRow>>,
     pub page_slugs: RwLock<Vec<SlugRow>>,
-    pub layouts: Vec<LayoutRow>,
+    pub layouts: RwLock<Vec<LayoutRow>>,
     pub redirects: RwLock<Vec<RedirectRow>>,
     pub settings: RwLock<Vec<(String, Option<String>)>>,
     pub submissions: RwLock<Vec<SubmissionRow>>,
@@ -109,7 +109,23 @@ impl ContentStore for MemoryStore {
     }
 
     async fn layouts(&self) -> Result<Vec<LayoutRow>, StoreError> {
-        Ok(self.layouts.clone())
+        Ok(self.layouts.read().expect("layouts lock").clone())
+    }
+
+    async fn save_layout(&self, slot: &str, write: LayoutWrite, _now: i64) -> Result<(), StoreError> {
+        let mut layouts = self.layouts.write().expect("layouts lock");
+        let index = match layouts.iter().position(|l| l.slot == slot) {
+            Some(index) => index,
+            None => {
+                layouts.push(LayoutRow { slot: slot.to_string(), ..LayoutRow::default() });
+                layouts.len() - 1
+            }
+        };
+        match write {
+            LayoutWrite::Content(content) => layouts[index].content = Some(content),
+            LayoutWrite::Data(data) => layouts[index].data = Some(data),
+        }
+        Ok(())
     }
 
     async fn settings(&self) -> Result<Vec<(String, Option<String>)>, StoreError> {
@@ -424,7 +440,7 @@ impl ContentStore for MemoryStore {
                 out.push(SharedPlacement::Page { id: page.id, name: page.name.clone(), shared });
             }
         }
-        for layout in &self.layouts {
+        for layout in self.layouts.read().expect("layouts lock").iter() {
             for shared in shared_refs(layout.content.as_ref()) {
                 out.push(SharedPlacement::Layout { slot: layout.slot.clone(), shared });
             }

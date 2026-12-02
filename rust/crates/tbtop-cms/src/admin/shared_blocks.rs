@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use serde_json::{Map, Value, json};
 use tbtop_admin::prelude::*;
 
-use super::{EditorContext, PageEditPage};
+use super::{EditorContext, LayoutAreaEditPage, PageEditPage};
 use crate::site::Site;
 use crate::store::{SharedBlockRow, SharedPlacement};
 
@@ -306,18 +306,32 @@ impl SharedBlockEditPage {
             items.push(match placement {
                 SharedPlacement::Page { id: page, name, .. } => {
                     let url = PageEditPage::url(&s.ctx, &[("page", page)])?;
-                    s.action(format!("usagePage_{page}"))
-                        .label(page_name(name.as_ref(), *page))
-                        .link()
-                        .url(url)
-                        .into_node()
+                    let link =
+                        s.action(format!("usagePage_{page}")).label(page_name(name.as_ref(), *page)).link().url(url);
+                    s.actions_row([link]).into_node()
                 }
-                SharedPlacement::Layout { slot, .. } => s.display_text(format!("Layout: {slot}")).into_node(),
+                SharedPlacement::Layout { slot, .. } => match slot.split_once('.') {
+                    Some((layout, area)) => {
+                        let url = LayoutAreaEditPage::url(&s.ctx, &[("layout", &layout), ("area", &area)])?;
+                        let name = self
+                            .site
+                            .registries
+                            .layouts
+                            .get(layout)
+                            .map_or(layout.to_string(), |l| l.label().to_string());
+                        let label = format!("Layout {name} · {area}");
+                        s.actions_row([s.action(format!("usageLayout_{layout}_{area}")).label(label).link().url(url)])
+                            .into_node()
+                    }
+                    None => s.display_text(format!("Layout: {slot}")).into_node(),
+                },
             });
         }
         let section = s.section().title("Placed on");
         Ok(match items.is_empty() {
-            true => section.description("Nowhere yet: add it from a page's \"+ Add block\" tab.").into_node(),
+            true => section
+                .description("Nowhere yet: add it from a page's or a layout area's \"+ Add block\" tab.")
+                .into_node(),
             false => section.schema(s.stack(items)).into_node(),
         })
     }
