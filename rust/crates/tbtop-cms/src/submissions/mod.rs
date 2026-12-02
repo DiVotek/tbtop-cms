@@ -80,9 +80,11 @@ pub trait FormBlock: Block {
     /// field with `#[serde(skip_serializing)]`.
     type Request: ValidatesRequest + DeserializeOwned + Serialize + Send + Sync + 'static;
 
-    /// More rules, from the block's stored values in the submit locale (a form builder reads
-    /// its fields by `formId` here). `rules` already holds the Request's rules. A [`Payload`]
-    /// form keeps only the fields named here. Default: `rules` as they are.
+    /// The block's own rules, from its stored values in the submit locale (a form builder
+    /// reads its fields by `formId` here). They run after the Request passed
+    /// `request.validate` (its `authorize`, `transform` and rules), on the submitted values
+    /// with the Request's fields as it transformed them; both errors are shown together. A
+    /// [`Payload`] form keeps only the fields named here. Default: none.
     fn rules(
         &self,
         _data: &Input,

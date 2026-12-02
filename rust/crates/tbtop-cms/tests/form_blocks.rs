@@ -122,6 +122,11 @@ const FORM: &str = "01JGOLDEN00000000000FORM01";
 
 /// The golden `blog` site with the home page's form block swapped for `kind` with `data`.
 fn site(kind: &str, data: Value) -> (Site, Arc<MemoryStore>, i64) {
+    site_with(kind, data, |_| {})
+}
+
+/// [`site`], and `extend` registers more.
+fn site_with(kind: &str, data: Value, extend: impl FnOnce(&Registries)) -> (Site, Arc<MemoryStore>, i64) {
     let mut input = fixture("blog", "input.json");
     let home = input["tables"]["tbtop_pages"].as_array_mut().unwrap().iter_mut().find(|p| p["id"] == 1).unwrap();
     let mut blocks: Value = serde_json::from_str(home["content"].as_str().unwrap()).unwrap();
@@ -134,6 +139,7 @@ fn site(kind: &str, data: Value) -> (Site, Arc<MemoryStore>, i64) {
     let store = Arc::new(store);
     let registries = Registries::default();
     registries.discover(&Discover::Crates(vec!["tbtop_cms".into(), "form_blocks".into()])).unwrap();
+    extend(&registries);
     let config = SiteConfig { base_url: Some("http://localhost".into()), ..SiteConfig::default() };
     (Site { registries: Arc::new(registries), store: store.clone(), config }, store, now)
 }
@@ -231,5 +237,91 @@ async fn storing_off_and_an_error_after_save_shows_the_error() {
     site.config.forms.store = false;
     let answer = submit(&site, json!({ "phone": "123", "consent": true }), now).await;
     assert!(matches!(answer, SubmitAnswer::Failed { .. }), "nothing to retry, so the visitor may resend: {answer:?}");
+    assert_eq!(rows(&store), 0);
+}
+
+/// A topic picked from a list, lowercased by the Request before any rule sees it.
+#[laravel::input]
+#[validate(anyone)]
+#[derive(Serialize)]
+pub struct PickTopic {
+    #[transform(lowercase)]
+    #[validate(required, one_of("sales", "support"))]
+    pub topic: String,
+}
+
+/// The same list again as a block rule from its data.
+#[block(request = PickTopic)]
+#[derive(Default)]
+pub struct PickBlock;
+
+impl Block for PickBlock {
+    fn form(&self, _: &S) -> Vec<FieldBuilder> {
+        Vec::new()
+    }
+}
+
+/// Checks the transformed value against the editor's list.
+#[derive(Default)]
+pub struct ListedPickBlock;
+
+impl Block for ListedPickBlock {
+    fn form(&self, _: &S) -> Vec<FieldBuilder> {
+        Vec::new()
+    }
+}
+
+impl FormBlock for ListedPickBlock {
+    type Request = PickTopic;
+
+    async fn rules(&self, data: &Input, _: &SubmitContext, rules: SubmitRules) -> Result<SubmitRules, SubmitError> {
+        Ok(rules.field("topic", [Rule::one_of(data.strings("topics"))]))
+    }
+}
+
+#[tokio::test]
+async fn the_request_transforms_before_its_rules_and_the_blocks() {
+    let (site, _, now) = site("Pick", json!({}));
+    let answer = submit(&site, json!({ "topic": "Sales" }), now).await;
+    let SubmitAnswer::Accepted { submission: Some(id) } = answer else { panic!("{answer:?}") };
+    assert_eq!(Value::Object(site.store.submission(id).await.unwrap().unwrap().payload), json!({ "topic": "sales" }));
+
+    let (site, _, now) = site_with("ListedPick", json!({ "topics": ["sales"] }), |r| {
+        r.blocks.register_form("ListedPick", ListedPickBlock).unwrap();
+    });
+    assert!(matches!(submit(&site, json!({ "topic": "Sales" }), now).await, SubmitAnswer::Accepted { .. }));
+    let SubmitAnswer::Invalid(errors) = submit(&site, json!({ "topic": "Support" }), now).await else { panic!() };
+    assert_eq!(errors.errors()["topic"], vec!["The selected topic is invalid.".to_string()], "one message, not two");
+}
+
+/// Only members (an `X-Member` header) may send it.
+#[laravel::input]
+#[derive(Serialize)]
+pub struct MembersOnly {
+    #[validate(required)]
+    pub note: String,
+}
+
+impl laravel::validation::ValidatesRequest for MembersOnly {
+    async fn authorize(request: &laravel::http::Request) -> laravel::Result<bool> {
+        Ok(request.header("x-member").is_some())
+    }
+}
+
+#[block(request = MembersOnly)]
+#[derive(Default)]
+pub struct MembersBlock;
+
+impl Block for MembersBlock {
+    fn form(&self, _: &S) -> Vec<FieldBuilder> {
+        Vec::new()
+    }
+}
+
+#[tokio::test]
+async fn a_refused_authorize_is_forbidden_and_keeps_nothing() {
+    let (site, store, now) = site("Members", json!({}));
+    let answer = submit(&site, json!({ "note": "hi" }), now).await;
+    assert!(matches!(answer, SubmitAnswer::Forbidden), "{answer:?}");
     assert_eq!(rows(&store), 0);
 }

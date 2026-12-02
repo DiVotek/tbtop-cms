@@ -10,18 +10,21 @@
 //! 2. The field names: `Rules` cannot be walked. [`SubmitRules`] records the names a block
 //!    adds, which is what a [`Payload`](super::Payload) form keeps.
 //! 3. Typed validation with added rules: `Request::validate::<T>()` takes `T`'s rules only and
-//!    `Rules::validate_decoded` is crate-private. [`validate`] decodes `T` with
-//!    `Request::parse`, runs the rules on the raw input (`Rules::validate`: rules that read the
-//!    request, such as `unique` with `ignore = user`, cannot run), and merges both errors.
+//!    `Rules::validate_decoded` is crate-private. [`validate`] runs `Request::validate` for
+//!    the Request, then the block's rules with `Rules::validate` (no request: rules that read
+//!    it, such as `unique` with `ignore = user`, cannot be block rules) on the transformed
+//!    values, and merges the errors.
 
 use laravel::http::Request;
+use laravel::http::StatusCode;
 use laravel::validation::{FromInput, IntoRules, InvalidInput, Rules, ValidatesRequest, ValidationError};
+use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::erased::Rejection;
 
-/// A form's rules ([`laravel::validation::Rule`]s per field), as [`FormBlock::rules`]
-/// receives them (the Request's rules) and returns them.
+/// A block's own rules ([`laravel::validation::Rule`]s per field), what [`FormBlock::rules`]
+/// builds. The Request's rules are not in it: they run first, on their own.
 ///
 /// [`FormBlock::rules`]: super::FormBlock::rules
 pub struct SubmitRules {
@@ -88,54 +91,54 @@ impl SubmitRules {
     }
 }
 
-/// The Request's `authorize`, its rules plus the block's (`extend`), then the input as `T`.
-/// Also returns the rules' recorded names.
+/// The Request as `request.validate::<T>()` checks it (`authorize`, decoding, `transform`,
+/// its rules), then the block's rules (`extend`) on the submitted values with the Request's
+/// transformed fields over them, both errors merged. Also returns the block rules' names.
 pub(super) async fn validate<T, F>(
     request: &Request,
     input: &Map<String, Value>,
     extend: impl FnOnce(SubmitRules) -> F,
 ) -> Result<(T, Vec<String>), Rejection>
 where
-    T: ValidatesRequest + FromInput + Send,
+    T: ValidatesRequest + FromInput + Serialize + Send,
     F: Future<Output = Result<SubmitRules, String>>,
 {
-    match T::authorize(request).await {
-        Ok(true) => {}
-        Ok(false) => return Err(Rejection::Forbidden),
-        Err(e) => return Err(Rejection::Failed(e.to_string())),
-    }
-    let decoded = decode::<T>(request);
-    let declared = match &decoded {
-        Ok(value) => value.rules(request, T::declared_rules()).await.map_err(|e| Rejection::Failed(e.to_string()))?,
-        Err(_) => T::declared_rules(),
-    };
-    let rules = extend(declared.into()).await.map_err(Rejection::Failed)?;
-    let names = rules.names().to_vec();
-    let mut errors = match rules.into_rules().validate(input).await {
-        Ok(()) => InvalidInput::new(),
-        Err(ValidationError::Invalid(errors)) => errors,
+    let (value, mut errors) = match request.validate::<T>().await {
+        Ok(value) => (Some(value), InvalidInput::new()),
+        Err(ValidationError::Invalid(errors)) => (None, errors),
+        Err(ValidationError::Failed(e)) if e.status() == StatusCode::FORBIDDEN => return Err(Rejection::Forbidden),
         Err(ValidationError::Failed(e)) => return Err(Rejection::Failed(e.to_string())),
     };
-    let value = match decoded {
-        Ok(value) if errors.is_empty() => return Ok((value, names)),
-        Ok(_) => None,
-        Err(decode) => Some(decode),
-    };
-    // A field the rules already reject keeps their message; decoding adds the rest.
-    for (field, messages) in value.iter().flat_map(|decode| decode.errors()) {
-        if !errors.errors().contains_key(field) {
-            for message in messages {
+    let rules = extend(SubmitRules::new()).await.map_err(Rejection::Failed)?;
+    let names = rules.names().to_vec();
+    match rules.into_rules().validate(&checked(input, value.as_ref())).await {
+        Ok(()) => {}
+        Err(ValidationError::Invalid(block)) => merge(&mut errors, &block),
+        Err(ValidationError::Failed(e)) => return Err(Rejection::Failed(e.to_string())),
+    }
+    match value {
+        Some(value) if errors.is_empty() => Ok((value, names)),
+        _ => Err(Rejection::Invalid(errors.for_form(T::form()))),
+    }
+}
+
+/// What the block's rules see: the submitted values, with the Request's own fields as it
+/// decoded and transformed them (a `skip_serializing` field keeps its submitted value).
+fn checked<T: Serialize>(input: &Map<String, Value>, value: Option<&T>) -> Map<String, Value> {
+    let mut checked = input.clone();
+    if let Some(Value::Object(fields)) = value.and_then(|v| serde_json::to_value(v).ok()) {
+        checked.extend(fields);
+    }
+    checked
+}
+
+/// Adds the block's errors after the Request's, without repeating a message.
+fn merge(errors: &mut InvalidInput, block: &InvalidInput) {
+    for (field, messages) in block.errors() {
+        for message in messages {
+            if !errors.errors().get(field).is_some_and(|known| known.contains(message)) {
                 errors.add(field.clone(), message.clone());
             }
         }
     }
-    Err(Rejection::Invalid(errors.for_form(T::form())))
-}
-
-/// The request's input as `T`: text to numbers and `transform`, as `Request::parse` reads it.
-fn decode<T: FromInput>(request: &Request) -> Result<T, InvalidInput> {
-    request.parse::<T>().map_err(|e| match e.downcast_ref::<InvalidInput>() {
-        Some(invalid) => invalid.clone(),
-        None => InvalidInput::new().with("form", e.to_string()),
-    })
 }

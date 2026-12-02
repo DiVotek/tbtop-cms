@@ -4,7 +4,7 @@
 use std::any::Any;
 
 use laravel::http::Request;
-use laravel::validation::{InvalidInput, Validate};
+use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 use tbtop_admin::dsl::{FieldBuilder, S};
 
@@ -88,8 +88,7 @@ impl<T: FormBlock> AnyFormBlock for T {
 
     fn labels<'a>(&'a self, data: &'a Input, ctx: &'a SubmitContext) -> BoxFuture<'a, Vec<(String, String)>> {
         Box::pin(async move {
-            let declared = SubmitRules::from(<T::Request as Validate>::declared_rules());
-            let mut labels = match FormBlock::rules(self, data, ctx, declared).await {
+            let mut labels = match FormBlock::rules(self, data, ctx, SubmitRules::new()).await {
                 Ok(rules) => rules.labels().to_vec(),
                 Err(e) => {
                     tracing::warn!(kind = ctx.kind(), error = %e, "form.labels.rules_failed");

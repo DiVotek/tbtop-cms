@@ -96,7 +96,8 @@ To do more, write `impl FormBlock` and mark the block `#[block(form)]`:
 impl FormBlock for CallbackBlock {
     type Request = StoreCallback;
 
-    // More rules from the block's data; `rules` already holds the Request's.
+    // The block's own rules, from its data. They run after the Request's, on the
+    // transformed values.
     async fn rules(&self, data: &Input, _: &SubmitContext, rules: SubmitRules) -> Result<SubmitRules, SubmitError> {
         Ok(rules.field("topic", [Rule::required(), Rule::one_of(data.strings("topics"))]).label("topic", "Topic"))
     }
@@ -125,11 +126,13 @@ impl FormBlock for CallbackBlock {
   honeypot, and gives `field(name)`, `errors`, `formError`, `processing` and `isSent`;
   `ContactForm` is built on it.
 
-Workarounds until `laravel::validation` exposes them (`submissions/validation.rs`): a
-Request's labels and field names cannot be read from `Rules`, and `Request::validate` cannot
-take the block's extra rules, so the rules run on the raw input without the request (rules
-that read the request, such as `unique` with `ignore = user`, cannot be used in a form block)
-and decoding runs as `Request::parse`.
+Validation: the Request goes through `request.validate::<T>()` (`authorize` → 403,
+decoding, `transform`, its rules) as in any handler; the block's `rules` then run on the
+submitted values with the Request's fields as it transformed them, and both errors are shown
+together. Workarounds until `laravel::validation` exposes them (`submissions/validation.rs`):
+a Request's labels and field names cannot be read from `Rules`, and the block's rules run
+through `Rules::validate` without the request (rules that read the request, such as `unique`
+with `ignore = user`, cannot be block rules).
 
 ```bash
 cargo test --workspace      # registries, field types, links, redirects, settings, notifications, form blocks, the API, golden blog (18 + 4 forms + 6 API) and closed-site (6) parity
