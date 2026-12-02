@@ -17,7 +17,7 @@ impl Site {
         if url_path == "/" { self.config.base_url() } else { format!("{}{url_path}", self.config.base_url()) }
     }
 
-    pub(super) fn markdown_url(&self, path: &str, locale: &str, default: &str) -> String {
+    pub(crate) fn markdown_url(&self, path: &str, locale: &str, default: &str) -> String {
         let path = if path.is_empty() { "index" } else { path };
         self.absolute(&format!("{}.md", self.url_path(path, locale, default)))
     }

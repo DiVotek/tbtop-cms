@@ -61,4 +61,17 @@ impl Block for HeroBlock {
         };
         Ok(serde_json::to_value(props)?)
     }
+
+    /// The title as H2, the subtitle, and the call to action as a link.
+    fn to_markdown(&self, props: &Value, ctx: &MarkdownContext) -> Option<String> {
+        let cta = &props["cta"];
+        let cta = if cta.is_object() {
+            ctx.link(cta["label"].as_str().unwrap_or_default(), cta["href"].as_str().unwrap_or_default())
+        } else {
+            String::new()
+        };
+        let parts =
+            [ctx.heading(props["title"].as_str().unwrap_or_default(), 2), ctx.text(props["subtitle"].as_str()), cta];
+        Some(parts.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join("\n\n"))
+    }
 }

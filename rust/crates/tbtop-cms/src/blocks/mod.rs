@@ -12,6 +12,7 @@ use tbtop_admin::dsl::{FieldBuilder, S};
 
 use crate::BoxFuture;
 use crate::forms;
+use crate::markdown::MarkdownContext;
 
 pub use context::{ResolveContext, SchemaContext};
 pub use hero::HeroBlock;
@@ -59,6 +60,13 @@ pub trait Block: Send + Sync + 'static {
     fn schema(&self, _props: &Value, _ctx: &SchemaContext) -> Option<Value> {
         None
     }
+
+    /// The block in the page's markdown twin, from its resolved props. `None` keeps the
+    /// default (the text of its translatable fields); `Some("")` leaves the block out. Use
+    /// the `ctx` helpers so stored text cannot break the markup; a block's heading is H2.
+    fn to_markdown(&self, _props: &Value, _ctx: &MarkdownContext) -> Option<String> {
+        None
+    }
 }
 
 /// [`Block`] behind a pointer: what the registry holds. Every `Block` is one.
@@ -67,6 +75,7 @@ pub trait AnyBlock: Send + Sync {
     fn label(&self) -> Option<&str>;
     fn resolve<'a>(&'a self, input: Input, ctx: &'a ResolveContext) -> BoxFuture<'a, Result<Value, ResolveError>>;
     fn schema(&self, props: &Value, ctx: &SchemaContext) -> Option<Value>;
+    fn to_markdown(&self, props: &Value, ctx: &MarkdownContext) -> Option<String>;
 }
 
 impl<T: Block> AnyBlock for T {
@@ -84,6 +93,10 @@ impl<T: Block> AnyBlock for T {
 
     fn schema(&self, props: &Value, ctx: &SchemaContext) -> Option<Value> {
         Block::schema(self, props, ctx)
+    }
+
+    fn to_markdown(&self, props: &Value, ctx: &MarkdownContext) -> Option<String> {
+        Block::to_markdown(self, props, ctx)
     }
 }
 

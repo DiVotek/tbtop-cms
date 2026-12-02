@@ -4,7 +4,7 @@ use serde_json::{Map, Value, json};
 use tbtop_admin::dsl::S;
 
 use super::{Site, SiteError, spec};
-use crate::blocks::{ResolveContext, resolve_list};
+use crate::blocks::{ResolveContext, ResolvedBlock, resolve_list};
 use crate::forms::translatable_paths;
 use crate::layouts;
 use crate::locale::{Locales, is_blank};
@@ -13,7 +13,37 @@ use crate::richtext;
 use crate::seo;
 use crate::store::{LanguageRow, PageRow};
 
+/// A page resolved for one request.
+pub(super) struct ResolvedPage {
+    /// The page's context: the page and its type fields set.
+    pub ctx: ResolveContext,
+    pub blocks: Vec<ResolvedBlock>,
+    pub trail: Value,
+    pub seo: Value,
+}
+
 impl Site {
+    /// The page's blocks, type fields and SEO: what both the HTML props and the markdown
+    /// twin are built from.
+    pub(super) async fn resolve_page(
+        &self,
+        page: &PageRow,
+        request: &ResolveContext,
+        languages: &[LanguageRow],
+    ) -> Result<ResolvedPage, SiteError> {
+        let (locales, now) = (&request.locales, request.now);
+        let mut ctx = request.for_page(Some(page.clone()));
+        if let Some(t) = self.registries.page_types.get(&page.page_type) {
+            ctx.fields = type_fields(t.page_type.as_ref(), page, &ctx).await;
+        }
+        let content = page.content.as_ref().and_then(Value::as_array).cloned().unwrap_or_default();
+        let blocks = resolve_list(&content, &ctx).await;
+        let trail = self.breadcrumbs(page, locales, now).await?;
+        let input = seo::SeoInput { locales, languages, blocks: &blocks, trail: &trail, now };
+        let seo = seo::resolve(self, page, input).await?;
+        Ok(ResolvedPage { ctx, blocks, trail, seo })
+    }
+
     pub(super) async fn page_props(
         &self,
         page: &PageRow,
@@ -21,16 +51,10 @@ impl Site {
         path: &str,
         languages: &[LanguageRow],
     ) -> Result<Map<String, Value>, SiteError> {
-        let (locales, now) = (&request.locales, request.now);
-        let registered = self.registries.page_types.get(&page.page_type);
-        let mut ctx = request.for_page(Some(page.clone()));
-        if let Some(t) = &registered {
-            ctx.fields = type_fields(t.page_type.as_ref(), page, &ctx).await;
-        }
-        let content = page.content.as_ref().and_then(Value::as_array).cloned().unwrap_or_default();
-        let blocks = resolve_list(&content, &ctx).await;
-
-        let layout = match registered.as_ref().and_then(|t| t.layout.clone()) {
+        let locales = &request.locales;
+        let ResolvedPage { ctx, blocks, trail, seo } = self.resolve_page(page, request, languages).await?;
+        let layout_key = self.registries.page_types.get(&page.page_type).and_then(|t| t.layout.clone());
+        let layout = match layout_key {
             Some(key) => self.layout(&key, request).await?,
             None => Value::Null,
         };
@@ -54,9 +78,7 @@ impl Site {
         let mut out = Map::new();
         out.insert("page".into(), page_json);
         out.insert("render".into(), spec::assemble(&blocks, &self.config.root_kind));
-        let trail = self.breadcrumbs(page, locales, now).await?;
-        let input = seo::SeoInput { locales, languages, blocks: &blocks, trail: &trail, now };
-        out.insert("seo".into(), seo::resolve(self, page, input).await?);
+        out.insert("seo".into(), seo);
         out.insert("breadcrumbs".into(), trail);
         out.insert("path".into(), json!(path));
         out.insert("isPreview".into(), json!(false));

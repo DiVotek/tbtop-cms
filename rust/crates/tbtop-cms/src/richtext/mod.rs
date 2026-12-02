@@ -4,6 +4,7 @@
 //!
 //! Not ported: HTML strings (legacy values) converted to nodes; one renders as `""`.
 
+mod markdown;
 mod node;
 
 use serde_json::Value;
@@ -19,6 +20,11 @@ pub const KIND: &str = "richtext";
 /// Whether a link may point here: relative URLs, and http(s)/mailto/tel.
 pub fn is_safe_url(url: &str) -> bool {
     node::allowed_url(url)
+}
+
+/// The markdown of a stored richtext value; `""` when there is nothing to render.
+pub fn to_markdown(value: &Value) -> String {
+    root(value).map(|root| markdown::Markdown::default().blocks(&root, 0).trim().to_string()).unwrap_or_default()
 }
 
 /// The HTML of a stored richtext value: an editor state (`{root}`), its JSON text or plain
@@ -50,7 +56,7 @@ fn root(value: &Value) -> Option<Value> {
 }
 
 /// `<tag` at the start, as PHP `RichtextState::isHtml`.
-fn looks_like_html(text: &str) -> bool {
+pub(crate) fn looks_like_html(text: &str) -> bool {
     let rest = text.trim_start().strip_prefix('<').unwrap_or_default();
     let tag: String = rest.chars().take_while(char::is_ascii_alphanumeric).collect();
     tag.starts_with(|c: char| c.is_ascii_alphabetic())

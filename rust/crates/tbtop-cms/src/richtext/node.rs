@@ -2,8 +2,8 @@
 
 use serde_json::Value;
 
-const MAX_DEPTH: usize = 64;
-const MAX_NODES: usize = 10_000;
+pub(super) const MAX_DEPTH: usize = 64;
+pub(super) const MAX_NODES: usize = 10_000;
 
 /// Text format bits and their tags, innermost first.
 const FORMATS: [(i64, &str); 7] =

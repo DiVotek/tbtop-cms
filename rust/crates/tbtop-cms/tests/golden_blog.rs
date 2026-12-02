@@ -65,6 +65,11 @@ fn request(expected: &Value) -> SiteRequest {
     }
 }
 
+/// Drops the workbench `ContactForm` block's part from a markdown twin.
+fn without_contact_form_markdown(body: &str) -> String {
+    body.replace("## Write to us\n\nThis page has a contact form.\n\n", "")
+}
+
 async fn replay(case: &str) {
     let (site, now) = site();
     let expected = fixture(&format!("{case}.json"));
@@ -83,7 +88,7 @@ async fn replay(case: &str) {
         }
         Answer::Text(text) => {
             assert_eq!(Some(text.content_type), response["headers"]["content-type"].as_str(), "{case}");
-            assert_eq!(text.body, response["body"].as_str().unwrap(), "{case}");
+            assert_eq!(text.body, without_contact_form_markdown(response["body"].as_str().unwrap()), "{case}");
         }
         Answer::Redirect { .. } => {}
     }
@@ -157,4 +162,32 @@ async fn sitemap_chunk() {
 #[tokio::test]
 async fn llms_txt() {
     replay("llms").await;
+}
+
+#[tokio::test]
+async fn article_md_suffix() {
+    replay("article-en-md").await;
+}
+
+#[tokio::test]
+async fn article_md_accept() {
+    replay("article-en-accept-md").await;
+}
+
+#[tokio::test]
+async fn home_md() {
+    replay("home-md").await;
+}
+
+/// Not captured by PHP: the category twin lists its live articles (a draft and a
+/// scheduled one are left out, the noindex one too).
+#[tokio::test]
+async fn category_md_lists_children() {
+    let (site, now) = site();
+    let Answer::Text(text) = site.answer(&SiteRequest::get("/blog.md"), now).await.unwrap() else {
+        panic!("not markdown");
+    };
+    let section = text.body.split("## In this section\n\n").nth(1).expect("children section");
+    let list: Vec<&str> = section.lines().take_while(|l| l.starts_with("- ")).collect();
+    assert_eq!(list, ["- [First post](http://localhost/blog/first-post.md): The story of how Acme started"]);
 }

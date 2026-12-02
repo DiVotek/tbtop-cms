@@ -9,6 +9,7 @@ use tbtop_admin::dsl::{FieldBuilder, S};
 use crate::BoxFuture;
 use crate::blocks::{ResolveContext, ResolveError};
 use crate::forms;
+use crate::markdown::MarkdownContext;
 
 pub trait PageType: Send + Sync + 'static {
     /// Label in the admin; `None` = the key.
@@ -35,6 +36,11 @@ pub trait PageType: Send + Sync + 'static {
     ) -> impl Future<Output = Result<Map<String, Value>, ResolveError>> + Send {
         async move { Ok(forms::resolve(&self.fields(&S::new()), input, ctx).await) }
     }
+
+    /// This type's part of a page's markdown twin, after the blocks; `None` adds nothing.
+    fn to_markdown(&self, _ctx: &MarkdownContext) -> impl Future<Output = Option<String>> + Send {
+        async { None }
+    }
 }
 
 /// [`PageType`] behind a pointer: what the registry holds.
@@ -47,6 +53,7 @@ pub trait AnyPageType: Send + Sync {
         input: &'a Map<String, Value>,
         ctx: &'a ResolveContext,
     ) -> BoxFuture<'a, Result<Map<String, Value>, ResolveError>>;
+    fn to_markdown<'a>(&'a self, ctx: &'a MarkdownContext) -> BoxFuture<'a, Option<String>>;
 }
 
 impl<T: PageType> AnyPageType for T {
@@ -69,6 +76,10 @@ impl<T: PageType> AnyPageType for T {
     ) -> BoxFuture<'a, Result<Map<String, Value>, ResolveError>> {
         Box::pin(PageType::resolve(self, input, ctx))
     }
+
+    fn to_markdown<'a>(&'a self, ctx: &'a MarkdownContext) -> BoxFuture<'a, Option<String>> {
+        Box::pin(PageType::to_markdown(self, ctx))
+    }
 }
 
 /// The plain `page` type every site has. The built-in types are registered in
@@ -85,6 +96,19 @@ pub struct CategoryType;
 impl PageType for CategoryType {
     fn schema_types(&self) -> &[&'static str] {
         &["CollectionPage"]
+    }
+
+    /// `## In this section` with the live, indexable children.
+    async fn to_markdown(&self, ctx: &MarkdownContext) -> Option<String> {
+        let mut items = Vec::new();
+        for child in ctx.children(ctx.per_type).await {
+            items.extend(ctx.page_item(&child).await);
+        }
+        if items.is_empty() {
+            return None;
+        }
+        let heading = if ctx.locale() == "uk" { "У цьому розділі" } else { "In this section" };
+        Some(format!("{}\n\n{}", ctx.heading(heading, 2), ctx.list(&items)))
     }
 }
 

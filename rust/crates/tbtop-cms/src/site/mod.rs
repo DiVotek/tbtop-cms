@@ -12,6 +12,7 @@ mod redirects;
 mod shared;
 pub(crate) mod spec;
 mod system_pages;
+mod twin;
 mod urls;
 
 use std::sync::Arc;
@@ -86,6 +87,10 @@ impl Site {
         }
         let ctx = self.ctx(&locales, None, now);
 
+        let suffix = if discovery.markdown { crate::markdown::suffix_path(&path) } else { None };
+        let wants_markdown = suffix.is_some()
+            || (discovery.markdown && crate::markdown::accepts(request.accept.as_deref(), request.inertia));
+        let path = suffix.unwrap_or(path);
         let page = self.live_page(&locales.locale, &path, now).await?;
         let Some(page) = page else {
             if let Some(redirect) = self.redirect(&path, &locales, request.query()).await? {
@@ -94,6 +99,9 @@ impl Site {
             return Ok(Answer::Page(self.not_found(request, &ctx, &languages).await?));
         };
 
+        if wants_markdown {
+            return self.markdown_answer(&page, &ctx, &languages, &discovery).await;
+        }
         let mut props = Map::new();
         props.insert("cms".into(), self.shared(&ctx, &languages).await?);
         props.insert("errors".into(), json!({}));
