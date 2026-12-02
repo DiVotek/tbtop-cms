@@ -386,8 +386,16 @@ pub struct SharedBlockRow {
     pub updated_at: Option<i64>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+/// A page as the health checks scan it: soft-deleted pages too.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PageScan {
+    pub id: i64,
+    pub page_type: String,
+    pub content: Option<Value>,
+}
+
 /// What a layout save writes into a `tbtop_layouts` row.
+#[derive(Clone, Debug, PartialEq)]
 pub enum LayoutWrite {
     /// A block list: the row of an area (`{layout}.{field}`).
     Content(Value),

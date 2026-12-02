@@ -44,7 +44,7 @@ mod context;
 mod erased;
 mod handler;
 mod lead;
-mod notify;
+pub(crate) mod notify;
 mod payload;
 mod submit;
 mod validation;

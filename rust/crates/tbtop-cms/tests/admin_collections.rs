@@ -41,7 +41,7 @@ async fn app() -> (laravel::Application, tbtop_cms::Site) {
 
 fn store() -> MemoryStore {
     MemoryStore {
-        languages: vec![language()],
+        languages: vec![language()].into(),
         pages: vec![PageRow {
             id: 5,
             page_type: "page".into(),

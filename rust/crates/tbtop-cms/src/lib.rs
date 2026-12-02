@@ -25,6 +25,9 @@ pub mod api;
 pub mod blocks;
 pub mod collections;
 pub mod forms;
+pub mod health;
+pub mod install;
+pub mod lang;
 pub mod layouts;
 pub mod links;
 mod loader;
@@ -67,4 +70,4 @@ pub mod __private {
 }
 
 /// A boxed `Send` future: what the object-safe registry traits return.
-pub(crate) type BoxFuture<'a, T> = std::pin::Pin<Box<dyn std::future::Future<Output = T> + Send + 'a>>;
+pub type BoxFuture<'a, T> = std::pin::Pin<Box<dyn std::future::Future<Output = T> + Send + 'a>>;

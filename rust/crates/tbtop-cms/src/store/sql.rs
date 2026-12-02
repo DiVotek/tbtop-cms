@@ -9,8 +9,9 @@ use serde_json::{Map, Value};
 
 use super::{
     ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, LayoutWrite, LeadStatus, MediaRow,
-    NotFoundFilter, NotFoundHit, NotFoundRow, NotificationLogRow, PageChanges, PageRow, RedirectRow, SharedBlockRow,
-    SharedPlacement, SlugRow, StoreError, SubmissionChange, SubmissionRow, SubmissionStatus, shared_refs,
+    NotFoundFilter, NotFoundHit, NotFoundRow, NotificationLogRow, PageChanges, PageRow, PageScan, RedirectRow,
+    SharedBlockRow, SharedPlacement, SlugRow, StoreError, SubmissionChange, SubmissionRow, SubmissionStatus,
+    shared_refs,
 };
 
 fn err(e: impl std::fmt::Display) -> StoreError {
@@ -193,6 +194,15 @@ struct ContentRecord {
     id: i64,
     #[db(json)]
     name: Option<Value>,
+    #[db(json)]
+    content: Option<Value>,
+}
+
+#[derive(db::FromRow)]
+struct ScanRecord {
+    id: i64,
+    #[db(rename = "type")]
+    page_type: String,
     #[db(json)]
     content: Option<Value>,
 }
@@ -503,6 +513,32 @@ impl ContentStore for SqlStore {
                 is_frontend_active: r.is_frontend_active,
             })
             .collect())
+    }
+
+    async fn insert_language(&self, row: &LanguageRow, sort_order: i64, now: i64) -> Result<bool, StoreError> {
+        // The locale column is unique, so a soft-deleted row counts as existing too.
+        let existing: Option<LanguageRecord> = db::table("tbtop_languages")
+            .select(["name", "locale", "og_locale", "is_default", "is_admin_active", "is_frontend_active"])
+            .filter(col("locale").eq(row.locale.clone()))
+            .first()
+            .await
+            .map_err(err)?;
+        if existing.is_some() {
+            return Ok(false);
+        }
+        let now = Timestamp::from_second(now).map_err(err)?;
+        let values = db::Values::new()
+            .set("name", row.name.clone())
+            .set("locale", row.locale.clone())
+            .set("og_locale", row.og_locale.clone())
+            .set("is_default", row.is_default)
+            .set("is_admin_active", row.is_admin_active)
+            .set("is_frontend_active", row.is_frontend_active)
+            .set("sort_order", sort_order)
+            .set("created_at", now)
+            .set("updated_at", now);
+        db::table("tbtop_languages").insert(values).await.map_err(err)?;
+        Ok(true)
     }
 
     async fn page_id_by_path(&self, locale: &str, path: &str) -> Result<Option<i64>, StoreError> {
@@ -1050,6 +1086,12 @@ impl ContentStore for SqlStore {
             }
         }
         Ok(out)
+    }
+
+    async fn page_scan(&self) -> Result<Vec<PageScan>, StoreError> {
+        let rows: Vec<ScanRecord> =
+            db::table("tbtop_pages").select(["id", "type", "content"]).order_by("id").get().await.map_err(err)?;
+        Ok(rows.into_iter().map(|r| PageScan { id: r.id, page_type: r.page_type, content: r.content }).collect())
     }
 
     async fn prune_not_found(&self, before: i64) -> Result<u64, StoreError> {

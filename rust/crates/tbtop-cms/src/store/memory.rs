@@ -5,14 +5,14 @@ use async_trait::async_trait;
 
 use super::{
     ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, LayoutWrite, MediaRow, NotFoundFilter,
-    NotFoundHit, NotFoundRow, NotificationLogRow, PageChanges, PageRow, RedirectRow, SharedBlockRow, SharedPlacement,
-    SlugRow, StoreError, SubmissionChange, SubmissionRow, shared_refs,
+    NotFoundHit, NotFoundRow, NotificationLogRow, PageChanges, PageRow, PageScan, RedirectRow, SharedBlockRow,
+    SharedPlacement, SlugRow, StoreError, SubmissionChange, SubmissionRow, shared_refs,
 };
 
 /// Rows held in memory: a parity fixture's database, or a test's.
 #[derive(Debug, Default)]
 pub struct MemoryStore {
-    pub languages: Vec<LanguageRow>,
+    pub languages: RwLock<Vec<LanguageRow>>,
     pub pages: RwLock<Vec<PageRow>>,
     pub page_slugs: RwLock<Vec<SlugRow>>,
     pub layouts: RwLock<Vec<LayoutRow>>,
@@ -47,7 +47,16 @@ impl MemoryStore {
 #[async_trait]
 impl ContentStore for MemoryStore {
     async fn languages(&self) -> Result<Vec<LanguageRow>, StoreError> {
-        Ok(self.languages.clone())
+        Ok(self.languages.read().expect("languages lock").clone())
+    }
+
+    async fn insert_language(&self, row: &LanguageRow, _: i64, _: i64) -> Result<bool, StoreError> {
+        let mut languages = self.languages.write().expect("languages lock");
+        if languages.iter().any(|l| l.locale == row.locale) {
+            return Ok(false);
+        }
+        languages.push(row.clone());
+        Ok(true)
     }
 
     async fn page_id_by_path(&self, locale: &str, path: &str) -> Result<Option<i64>, StoreError> {
@@ -446,6 +455,18 @@ impl ContentStore for MemoryStore {
                 out.push(SharedPlacement::Layout { slot: layout.slot.clone(), shared });
             }
         }
+        Ok(out)
+    }
+
+    async fn page_scan(&self) -> Result<Vec<PageScan>, StoreError> {
+        let mut out: Vec<PageScan> = self
+            .pages
+            .read()
+            .expect("pages lock")
+            .iter()
+            .map(|p| PageScan { id: p.id, page_type: p.page_type.clone(), content: p.content.clone() })
+            .collect();
+        out.sort_by_key(|p| p.id);
         Ok(out)
     }
 

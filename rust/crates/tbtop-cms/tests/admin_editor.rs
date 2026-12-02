@@ -34,7 +34,7 @@ fn store() -> MemoryStore {
         { "id": "gone", "kind": "note", "active": true, "sort": 1, "shared": 99 },
     ]);
     MemoryStore {
-        languages: vec![language()],
+        languages: vec![language()].into(),
         pages: vec![PageRow {
             id: 5,
             page_type: "page".into(),

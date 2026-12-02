@@ -15,8 +15,8 @@ use tbtop_cms::prelude::*;
 use tbtop_cms::registry::Registries;
 use tbtop_cms::store::{
     ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, LayoutWrite, MediaRow, MemoryStore,
-    NotFoundFilter, NotFoundHit, NotFoundRow, NotificationLogRow, PageChanges, PageRow, RedirectRow, SharedBlockRow,
-    SharedPlacement, SlugRow, StoreError, SubmissionChange, SubmissionRow,
+    NotFoundFilter, NotFoundHit, NotFoundRow, NotificationLogRow, PageChanges, PageRow, PageScan, RedirectRow,
+    SharedBlockRow, SharedPlacement, SlugRow, StoreError, SubmissionChange, SubmissionRow,
 };
 use tbtop_cms::{Site, SiteConfig};
 
@@ -42,6 +42,9 @@ struct Counting {
 impl ContentStore for Counting {
     async fn languages(&self) -> Result<Vec<LanguageRow>, StoreError> {
         self.inner.languages().await
+    }
+    async fn insert_language(&self, row: &LanguageRow, sort_order: i64, now: i64) -> Result<bool, StoreError> {
+        self.inner.insert_language(row, sort_order, now).await
     }
     async fn page_id_by_path(&self, locale: &str, path: &str) -> Result<Option<i64>, StoreError> {
         self.inner.page_id_by_path(locale, path).await
@@ -75,6 +78,9 @@ impl ContentStore for Counting {
     }
     async fn layouts(&self) -> Result<Vec<LayoutRow>, StoreError> {
         self.inner.layouts().await
+    }
+    async fn page_scan(&self) -> Result<Vec<PageScan>, StoreError> {
+        self.inner.page_scan().await
     }
     async fn save_layout(&self, slot: &str, write: LayoutWrite, now: i64) -> Result<(), StoreError> {
         self.inner.save_layout(slot, write, now).await

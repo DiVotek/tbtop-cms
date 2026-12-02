@@ -51,6 +51,8 @@ pub struct SiteConfig {
     pub media_disks: Vec<(String, String)>,
     /// Path fragments the 404 log drops as scanner noise (`tbtop-cms.not_found.ignore`).
     pub not_found_ignore: Vec<String>,
+    /// The languages `cms:install` seeds (PHP `tbtop-cms.languages.seed`), in sort order.
+    pub languages: Vec<crate::store::LanguageRow>,
 }
 
 impl Default for SiteConfig {
@@ -65,6 +67,7 @@ impl Default for SiteConfig {
             admin_path: "/admin".into(),
             media_disks: vec![("public".into(), "/storage".into())],
             not_found_ignore: crate::not_found::DEFAULT_IGNORE.iter().map(|s| s.to_string()).collect(),
+            languages: crate::install::default_languages(),
         }
     }
 }

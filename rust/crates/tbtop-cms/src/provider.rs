@@ -42,6 +42,9 @@ impl ServiceProvider for CmsServiceProvider {
         app.migrations().add(laravel::db::migrations!("database/migrations"));
         app.commands().add::<crate::api::api_token>();
         app.commands().add::<crate::not_found::prune_not_found>();
+        app.commands().add::<crate::health::doctor>();
+        app.commands().add::<crate::install::install>();
+        app.commands().add::<crate::install::system_pages>();
         let site = self.site.clone();
         app.singleton(move |_| {
             let site = site.clone();

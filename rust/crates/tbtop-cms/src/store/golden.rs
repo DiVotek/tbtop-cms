@@ -134,7 +134,7 @@ pub fn load(input: &Value) -> (MemoryStore, i64) {
     let settings =
         rows(input, "tbtop_settings").map(|r| (str_col(&r["key"]).unwrap_or_default(), str_col(&r["value"]))).collect();
     let store = MemoryStore {
-        languages: languages.into_iter().map(|(_, _, l)| l).collect(),
+        languages: languages.into_iter().map(|(_, _, l)| l).collect::<Vec<_>>().into(),
         pages: RwLock::new(pages),
         page_slugs: RwLock::new(page_slugs),
         layouts: RwLock::new(layouts),

@@ -57,7 +57,8 @@ fn site(pages: Vec<PageRow>, settings: Vec<(&str, &str)>) -> Site {
             is_default: true,
             is_admin_active: true,
             is_frontend_active: true,
-        }],
+        }]
+        .into(),
         pages: pages.into(),
         page_slugs: slugs.into(),
         settings: settings.into_iter().map(|(k, v)| (k.to_string(), Some(v.to_string()))).collect::<Vec<_>>().into(),

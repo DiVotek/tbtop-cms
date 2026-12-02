@@ -94,7 +94,8 @@ fn site() -> Site {
             is_default: true,
             is_admin_active: true,
             is_frontend_active: true,
-        }],
+        }]
+        .into(),
         pages: pages.into(),
         page_slugs: slugs.into(),
         entries: vec![

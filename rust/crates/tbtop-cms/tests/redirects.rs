@@ -21,7 +21,7 @@ fn language(locale: &str, is_default: bool) -> LanguageRow {
 
 fn site() -> Site {
     let store = MemoryStore {
-        languages: vec![language("en", true), language("uk", false)],
+        languages: vec![language("en", true), language("uk", false)].into(),
         pages: vec![PageRow { id: 1, page_type: "page".into(), status: "published".into(), ..PageRow::default() }]
             .into(),
         page_slugs: vec![SlugRow { page_id: 1, locale: "en".into(), path: "about".into(), ..SlugRow::default() }]

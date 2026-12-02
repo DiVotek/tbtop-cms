@@ -1,0 +1,52 @@
+{
+    "en": {
+        "health": {
+            "checks": {
+                "default_language": {
+                    "label": "Default language",
+                    "ok": "The default language \":locale\" is active on the site.",
+                    "missing": "No language is both the default and active on the site.",
+                    "hints": {
+                        "missing": "Mark one row of tbtop_languages as is_default and is_frontend_active: every page answer falls back to it."
+                    }
+                },
+                "page_types": {
+                    "label": "Page types",
+                    "ok": "Every page's type is registered.",
+                    "warning": "Pages whose type is not registered: :pairs.",
+                    "hints": {
+                        "warning": "Such a page answers 404. Register the page type again (#[page_type]), or move the pages to a registered type."
+                    }
+                }
+            },
+            "console": {
+                "title": "cms:doctor"
+            }
+        }
+    },
+    "uk": {
+        "health": {
+            "checks": {
+                "default_language": {
+                    "label": "Мова за замовчуванням",
+                    "ok": "Мова за замовчуванням \":locale\" активна на сайті.",
+                    "missing": "Немає мови, яка водночас за замовчуванням і активна на сайті.",
+                    "hints": {
+                        "missing": "Позначте один рядок tbtop_languages як is_default і is_frontend_active: на неї спираються всі відповіді сторінок."
+                    }
+                },
+                "page_types": {
+                    "label": "Типи сторінок",
+                    "ok": "Тип кожної сторінки зареєстрований.",
+                    "warning": "Сторінки з незареєстрованим типом: :pairs.",
+                    "hints": {
+                        "warning": "Така сторінка відповідає 404. Зареєструйте тип сторінки знову (#[page_type]) або перенесіть сторінки на зареєстрований тип."
+                    }
+                }
+            },
+            "console": {
+                "title": "cms:doctor"
+            }
+        }
+    }
+}

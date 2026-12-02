@@ -140,7 +140,7 @@ fn recipients(enabled: &[String], settings: &SettingsMap) -> Recipients {
 }
 
 /// A list setting: a JSON array (the tags field), or text split on `,`, `;` and new lines.
-fn list_setting(value: Option<&Value>) -> Vec<String> {
+pub(crate) fn list_setting(value: Option<&Value>) -> Vec<String> {
     let pieces: Vec<String> = match value {
         Some(Value::Array(items)) => items.iter().filter_map(Value::as_str).map(str::to_string).collect(),
         Some(Value::String(text)) => text.split([',', ';', '\n', '\r']).map(str::to_string).collect(),
@@ -149,13 +149,13 @@ fn list_setting(value: Option<&Value>) -> Vec<String> {
     pieces.into_iter().map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect()
 }
 
-fn is_email(text: &str) -> bool {
+pub(crate) fn is_email(text: &str) -> bool {
     let Some((local, domain)) = text.split_once('@') else { return false };
     !local.is_empty() && domain.contains('.') && !domain.starts_with('.') && !text.contains(char::is_whitespace)
 }
 
 /// Chat ids, each maybe labelled after `#` (`123456789 # Dima`); a group id is negative.
-fn chat_ids(value: Option<&Value>) -> Vec<String> {
+pub(crate) fn chat_ids(value: Option<&Value>) -> Vec<String> {
     let mut ids = Vec::new();
     for piece in list_setting(value) {
         let id = piece.split('#').next().unwrap_or_default().trim().to_string();

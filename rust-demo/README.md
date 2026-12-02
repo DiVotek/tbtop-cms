@@ -52,4 +52,8 @@ from a page's "+ Add block" tab; "Detach" turns it back into the page's own copy
 A path nothing answers lands in Content → 404 log (after the response); `cargo run --
 cms:not-found:prune` deletes rows past the retention set in Settings → SEO → 404 log.
 
+`cargo run -- cms:doctor` checks the install and the content (`--locale uk` for the report
+in Ukrainian; exit 1 on an error). On an empty database, `cargo run -- cms:install` runs the
+migrations, seeds English and creates the home page instead of the golden seed.
+
 The panel has no sign-in yet, as in the admin's own Rust demo.

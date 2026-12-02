@@ -14,8 +14,8 @@ use serde_json::Value;
 pub use memory::MemoryStore;
 pub use rows::{
     ApiTokenRow, BellRow, EntryRow, LanguageRow, LayoutRow, LayoutWrite, LeadStatus, MediaRow, NotFoundFilter,
-    NotFoundHit, NotFoundRow, NotificationLogRow, PageRow, RedirectRow, SharedBlockRow, SharedPlacement, SlugRow,
-    SubmissionRow, SubmissionStatus, shared_ref, shared_refs,
+    NotFoundHit, NotFoundRow, NotificationLogRow, PageRow, PageScan, RedirectRow, SharedBlockRow, SharedPlacement,
+    SlugRow, SubmissionRow, SubmissionStatus, shared_ref, shared_refs,
 };
 pub use sql::SqlStore;
 
@@ -44,6 +44,8 @@ pub struct PageChanges {
 pub trait ContentStore: Send + Sync {
     /// Languages ordered by `sort_order`, then id; soft-deleted ones left out.
     async fn languages(&self) -> Result<Vec<LanguageRow>, StoreError>;
+    /// Adds `row` unless a language with its locale exists; `true` when it was added.
+    async fn insert_language(&self, row: &LanguageRow, sort_order: i64, now: i64) -> Result<bool, StoreError>;
     async fn page_id_by_path(&self, locale: &str, path: &str) -> Result<Option<i64>, StoreError>;
     async fn page(&self, id: i64) -> Result<Option<PageRow>, StoreError>;
     /// The pages among `ids` that exist, in any order.
@@ -134,6 +136,8 @@ pub trait ContentStore: Send + Sync {
     async fn delete_shared_block(&self, id: i64) -> Result<(), StoreError>;
     /// Every placement of a shared block in a page (soft-deleted too) or a layout.
     async fn shared_placements(&self) -> Result<Vec<SharedPlacement>, StoreError>;
+    /// Every page (soft-deleted too) with its type and blocks, by id: what health checks scan.
+    async fn page_scan(&self) -> Result<Vec<PageScan>, StoreError>;
     /// Upserts settings: `(key, raw JSON value)`.
     async fn save_settings(&self, values: &[(String, String)]) -> Result<(), StoreError>;
     /// Stores a form submission (its `id` is ignored) at `now`; returns the new id.
