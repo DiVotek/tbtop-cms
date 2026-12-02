@@ -35,7 +35,10 @@ The host owns its users and the sign-in (`auth.Session`, `Panel.User`,
 row and answers 403 to anyone else. `cms:admin:create EMAIL [--name] [--password]`,
 `cms:admin:grant EMAIL` and `cms:admin:revoke EMAIL` manage them on
 `Config.UsersTable`; the first admin is the owner and is never revoked.
-`go-demo` shows the sign-in, rate limited to 5 tries a minute.
+`go-demo` shows the host's sign-in as PHP's `LoginPage` does it: 5 failures a
+minute per email and IP (a success clears them), a user without access gets
+the wrong-password error and stays a guest, sessions in the database so
+sign-out ends a copied cookie too.
 
 | Package | What |
 |---|---|
