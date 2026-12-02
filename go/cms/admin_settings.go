@@ -1,7 +1,11 @@
 package cms
 
 import (
+	"slices"
+	"strings"
+
 	"github.com/DiVotek/tbtop/packages/go/admin"
+	"go.laravel.com/crypt"
 )
 
 /* Settings pages: the site's own (name, logo, favicon), SEO, and one per
@@ -15,6 +19,9 @@ type settingsForm struct {
 	fields [][2]string
 	// defaults are what a field shows until its key is saved.
 	defaults map[string]any
+	// secrets are fields stored encrypted: shown empty, and left empty they
+	// keep the saved value.
+	secrets []string
 }
 
 // view is the page: fields, then Save, in a form named name.
@@ -25,6 +32,9 @@ func (f settingsForm) view(s *admin.S, ctx *admin.PageCtx, name string, fields a
 	}
 	record := map[string]any{}
 	for _, pair := range f.fields {
+		if slices.Contains(f.secrets, pair[0]) {
+			continue
+		}
 		if v, ok := stored[pair[1]]; ok {
 			record[pair[0]] = v
 		} else if v, ok := f.defaults[pair[0]]; ok {
@@ -37,9 +47,22 @@ func (f settingsForm) view(s *admin.S, ctx *admin.PageCtx, name string, fields a
 		OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
 			values := map[string]any{}
 			for _, pair := range f.fields {
-				if v, ok := in[pair[0]]; ok {
-					values[pair[1]] = v
+				v, ok := in[pair[0]]
+				if !ok {
+					continue
 				}
+				if slices.Contains(f.secrets, pair[0]) {
+					plain, _ := v.(string)
+					if plain == "" {
+						continue
+					}
+					sealed, err := crypt.EncryptString(actx, plain)
+					if err != nil {
+						return nil, err
+					}
+					v = sealed
+				}
+				values[pair[1]] = v
 			}
 			if err := f.c.store.saveSettings(actx, values); err != nil {
 				return nil, err
@@ -92,4 +115,56 @@ func (c *CMS) settingsGroupPage(g SettingsGroup, index int) *admin.Page {
 			return form.view(s, ctx, "settingsGroup", s.Stack(append(children, nodes...)...))
 		},
 	}
+}
+
+func (c *CMS) notificationSettingsPage() *admin.Page {
+	return &admin.Page{
+		Path: "cms/notification-settings", Name: "cms.notification-settings", Title: "Notifications",
+		TitleFn: trFn("settings.notifications.title"),
+		Nav: &admin.NavEntry{
+			Label: "Notifications", LabelFn: navFn("nav.items.notification_settings"), Group: "Settings", Icon: "bell", Order: 40,
+		},
+		View: c.notificationSettingsView,
+	}
+}
+
+// channelsField is a type's channels field: form.submission → channels_form_submission.
+func channelsField(typeKey string) string {
+	return "channels_" + strings.ReplaceAll(typeKey, ".", "_")
+}
+
+// notificationSettingsView is which channels each type uses, the mail
+// recipients and the Telegram bot. A port of PHP NotificationSettingsPage
+// without the template editor, SMTP settings, test sends and the invite flow.
+func (c *CMS) notificationSettingsView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
+	var options []admin.Choice
+	for _, key := range c.channelKeys {
+		options = append(options, admin.Opt(key, c.channels[key].Label()))
+	}
+	form := settingsForm{c: c, defaults: map[string]any{}, secrets: []string{"telegram_bot_token"}, fields: [][2]string{
+		{"mail_recipients", "notifications.mail.recipients"},
+		{"telegram_bot_token", "notifications.telegram.bot_token"},
+		{"telegram_chat_ids", "notifications.telegram.chat_ids"},
+	}}
+	var typeFields []admin.Node
+	for _, key := range c.typeKeys {
+		t := c.notificationTypes[key]
+		field := channelsField(key)
+		form.fields = append(form.fields, [2]string{field, "notifications." + key + ".channels"})
+		form.defaults[field] = typeDefaultChannels(t)
+		typeFields = append(typeFields, s.CheckboxList(field).Label(t.Label(ui(ctx.Ctx))).Options(options...))
+	}
+	types := s.Section(typeFields...).Title(tr(ctx.Ctx, "settings.notifications.fields.channels")).Variant("card")
+	mail := s.Section(
+		s.Tags("mail_recipients").Label(tr(ctx.Ctx, "settings.notifications.fields.recipients")).
+			HelperText(tr(ctx.Ctx, "settings.notifications.helpers.recipients")),
+	).Title(tr(ctx.Ctx, "settings.port.mail")).Variant("card")
+	telegram := s.Section(
+		s.Password("telegram_bot_token").Label(tr(ctx.Ctx, "settings.notifications.fields.telegram_bot_token")).
+			Rules("max:255").HelperText(tr(ctx.Ctx, "settings.port.token_from_botfather_stored_encrypted")),
+		s.Tags("telegram_chat_ids").Label(tr(ctx.Ctx, "settings.notifications.fields.telegram_chat_ids")).
+			HelperText(tr(ctx.Ctx, "settings.port.chat_ids_helper")),
+	).Title(tr(ctx.Ctx, "settings.notifications.sections.telegram")).Variant("card")
+
+	return form.view(s, ctx, "notificationSettings", s.Stack(types, mail, telegram))
 }

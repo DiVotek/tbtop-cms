@@ -63,6 +63,12 @@ type Config struct {
 	MediaDisks map[string]string
 	// Forms configures the form blocks' submit endpoint.
 	Forms FormsConfig
+	// NotificationTypes are the host's notification types, after the cms's
+	// form.submission.
+	NotificationTypes []NotificationType
+	// Channels are the host's delivery channels, after mail, telegram and
+	// bell; a host channel with a built-in key replaces it.
+	Channels []Channel
 	// NotFoundIgnore are path fragments the 404 log drops as scanner noise.
 	NotFoundIgnore []string
 	// Languages are what cms:install seeds, in sort order.
@@ -149,9 +155,14 @@ type CMS struct {
 	// layoutOrder is the shell first, then the host's layouts as registered.
 	layoutOrder []string
 	groups      []SettingsGroup
-	appURL      string
-	appDebug    bool
-	store       store
+	// notificationTypes and channels are by key, with their keys in order.
+	notificationTypes map[string]NotificationType
+	typeKeys          []string
+	channels          map[string]Channel
+	channelKeys       []string
+	appURL            string
+	appDebug          bool
+	store             store
 }
 
 // New returns the package for laravel.Options.Packages. It panics on a
@@ -222,6 +233,9 @@ func build(cfg Config) (*CMS, error) {
 		if err := c.addPageType(t); err != nil {
 			return nil, err
 		}
+	}
+	if err := c.addNotifications(cfg); err != nil {
+		return nil, err
 	}
 
 	return c, nil

@@ -31,12 +31,15 @@ func (c *CMS) Admin(p *admin.Panel) *admin.Panel {
 		c.layoutsPage(), c.layoutEditPage(), c.layoutAreaPage(),
 		c.sharedBlocksPage(), c.sharedBlockEditPage(),
 		c.submissionsPage(), c.submissionPage(),
-		c.siteSettingsPage(), c.seoSettingsPage(),
+		c.siteSettingsPage(), c.seoSettingsPage(), c.notificationSettingsPage(),
 	)
 	for i, g := range c.groups {
 		p.Pages = append(p.Pages, c.settingsGroupPage(g, i))
 	}
 	c.addNavGroups(p)
+	if p.Notifications == nil {
+		p.Notifications = &admin.Notifications{Store: BellStore{}}
+	}
 	p.Middleware = append(p.Middleware, adminGate{c: c, logout: c.cfg.AdminPath + "/logout"})
 	if p.Fields == nil {
 		p.Fields = map[string]func(string) admin.Field{}

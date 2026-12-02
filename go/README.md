@@ -48,6 +48,12 @@ A form block embeds `cms.Accepts[R]`, R being a laravel-go form (json tags,
 block's own checks, `FieldLabels` names the fields, and `cms.Payload` is the R
 of a form built at runtime.
 
+A saved submission rings the admin bell, and mails or sends to Telegram as set
+on Settings → Notifications (the bot token is stored encrypted with the app
+key); a failed delivery is retried from the submission's page. A host adds its
+own `cms.NotificationType`s and `cms.Channel`s in `Config` and calls
+`site.Notify(ctx, key, payload, recipients)`.
+
 | Package | What |
 |---|---|
 | `cms` | registries, migrations, the site route (pages, markdown twins, robots.txt, sitemap, llms.txt), SEO |

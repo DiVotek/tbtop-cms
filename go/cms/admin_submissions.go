@@ -8,9 +8,9 @@ import (
 	"go.laravel.com/db"
 )
 
-/* The inbox of form submissions and a page per submission. A port of PHP
-FormSubmissionsPage and FormSubmissionPage without comments and the audit
-log; the retry comes with the notifications. */
+/* The inbox of form submissions and a page per submission, with the retry.
+A port of PHP FormSubmissionsPage and FormSubmissionPage without comments
+and the audit log. */
 
 // submissionsTable is the inbox table's name.
 const submissionsTable = "cms_submissions"
@@ -280,9 +280,37 @@ func (c *CMS) submissionMeta(s *admin.S, ctx *admin.PageCtx, row *SubmissionRow)
 	if row.Status == SubmissionFailed && row.Error != nil {
 		rows = append(rows, metaRow(s, tr(ctx.Ctx, "form-submissions.port.error"), s.DisplayValue(*row.Error)))
 	}
+	if IsRetryable(row, now(ctx)) {
+		rows = append(rows, s.ActionsRow(c.retryAction(s, ctx, row.ID)))
+	}
 	title := tr(ctx.Ctx, "form-submissions.port.submission_number", "id", strconv.FormatInt(row.ID, 10))
 
 	return s.Section(rows...).Title(title).Variant("card"), nil
+}
+
+// retryAction runs the handler (unless it went through) and the
+// notifications again.
+func (c *CMS) retryAction(s *admin.S, ctx *admin.PageCtx, id int64) *admin.ActionBuilder {
+	reload := ctx.URL("cms.submissions.show", id)
+
+	return s.Action("retrySubmission").Label(tr(ctx.Ctx, "form-submissions.actions.retry")).Icon("refresh-cw").
+		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
+			outcome, err := c.RetrySubmission(actx, id)
+			if err != nil {
+				return nil, err
+			}
+			effects := admin.NewEffects()
+			switch {
+			case !outcome.Retried:
+				effects.Notify(tr(actx.Ctx, "form-submissions.actions.already_retrying"), "warning")
+			case outcome.Error != "":
+				effects.Notify(tr(actx.Ctx, "form-submissions.port.retry_failed", "error", outcome.Error), "error")
+			default:
+				effects.Notify(tr(actx.Ctx, "form-submissions.actions.retried"))
+			}
+
+			return effects.Redirect(reload), nil
+		})
 }
 
 // submissionValues are the submitted fields under the labels the block that

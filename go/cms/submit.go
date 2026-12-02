@@ -241,24 +241,3 @@ func (c *CMS) SubmissionLabels(ctx context.Context, row *SubmissionRow, locale s
 
 	return labeler.FieldLabels(found.data, locale), nil
 }
-
-// DeliverSubmission sends a stored submission's notifications and marks it
-// handled, or failed with the channels' errors. A row another run claimed
-// is left alone. The submit route runs it after the response.
-func (c *CMS) DeliverSubmission(ctx context.Context, id int64) error {
-	claimed, err := c.store.claimSubmission(ctx, id, SubmissionPending, nil)
-	if err != nil || !claimed {
-		return err
-	}
-	// The notification channels come with slice 5; nothing to send yet.
-	return c.releaseSubmission(ctx, id, "")
-}
-
-// releaseSubmission ends a delivery: handled, or failed with message.
-func (c *CMS) releaseSubmission(ctx context.Context, id int64, message string) error {
-	if message == "" {
-		return c.store.updateSubmissions(ctx, []int64{id}, db.Values{"status": SubmissionHandled, "error": nil})
-	}
-
-	return c.store.updateSubmissions(ctx, []int64{id}, db.Values{"status": SubmissionFailed, "error": message})
-}
