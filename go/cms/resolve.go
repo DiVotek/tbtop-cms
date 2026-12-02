@@ -74,7 +74,7 @@ func (rc *ResolveContext) Field(name string) any { return rc.Fields[name] }
 
 // ResolveFields is the default resolve of a form's nodes, for a block that
 // resolves itself and adjusts the result (PHP parent::resolve).
-func (rc *ResolveContext) ResolveFields(nodes []any, in Input) map[string]any {
+func (rc *ResolveContext) ResolveFields(nodes []admin.Node, in Input) map[string]any {
 	return resolveForm(rc, nodes, in)
 }
 
@@ -280,7 +280,7 @@ func (rc *ResolveContext) resolveOne(raw map[string]any) (resolvedBlock, bool) {
 	return resolvedBlock{ID: id, Kind: kind, Props: props}, true
 }
 
-func (rc *ResolveContext) resolveBlock(entry *blockEntry, nodes []any, input Input) (Props, error) {
+func (rc *ResolveContext) resolveBlock(entry *blockEntry, nodes []admin.Node, input Input) (Props, error) {
 	if entry.resolver == nil {
 		return resolveForm(rc, nodes, input), nil
 	}

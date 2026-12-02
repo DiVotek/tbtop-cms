@@ -14,7 +14,7 @@ import (
 type PageType interface {
 	Key() string
 	// Fields are the type fields; nil for none.
-	Fields(s *admin.S) []any
+	Fields(s *admin.S) []admin.Node
 }
 
 // InLayout names the layout (a Layout key) a page type renders in.
@@ -65,15 +65,15 @@ func builtInPageTypes() []PageType { return []PageType{BasicPage{}, CategoryType
 // BasicPage is the plain page type every site has.
 type BasicPage struct{}
 
-func (BasicPage) Key() string           { return "page" }
-func (BasicPage) Fields(*admin.S) []any { return nil }
+func (BasicPage) Key() string                  { return "page" }
+func (BasicPage) Fields(*admin.S) []admin.Node { return nil }
 
 // CategoryType is a section of articles (a blog, news), possibly nested.
 type CategoryType struct{}
 
-func (CategoryType) Key() string           { return "category" }
-func (CategoryType) Fields(*admin.S) []any { return nil }
-func (CategoryType) SchemaTypes() []string { return []string{"CollectionPage"} }
+func (CategoryType) Key() string                  { return "category" }
+func (CategoryType) Fields(*admin.S) []admin.Node { return nil }
+func (CategoryType) SchemaTypes() []string        { return []string{"CollectionPage"} }
 
 // Markdown is "## In this section" with the live, indexable children.
 func (CategoryType) Markdown(mc *MarkdownContext) (string, bool) {
@@ -93,8 +93,8 @@ func (CategoryType) Markdown(mc *MarkdownContext) (string, bool) {
 // ArticleType is a post under a category.
 type ArticleType struct{}
 
-func (ArticleType) Key() string           { return "article" }
-func (ArticleType) Fields(*admin.S) []any { return nil }
+func (ArticleType) Key() string                  { return "article" }
+func (ArticleType) Fields(*admin.S) []admin.Node { return nil }
 func (ArticleType) SchemaTypes() []string {
 	return []string{"Article", "NewsArticle", "BlogPosting"}
 }

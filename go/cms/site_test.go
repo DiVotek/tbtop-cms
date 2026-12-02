@@ -59,7 +59,7 @@ func TestVerificationToken(t *testing.T) {
 type resolvingBlock struct{}
 
 func (resolvingBlock) Kind() string                                { return "x" }
-func (resolvingBlock) Form(*admin.S) []any                         { return nil }
+func (resolvingBlock) Form(*admin.S) []admin.Node                  { return nil }
 func (resolvingBlock) Resolve(*ResolveContext, Input) (any, error) { return nil, nil }
 
 func TestABlockWithResolveMustBeWrapped(t *testing.T) {

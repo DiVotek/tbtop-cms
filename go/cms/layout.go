@@ -16,7 +16,7 @@ const ShellKey = "shell"
 type Layout interface {
 	Key() string
 	Label() string
-	Fields(s *admin.S) []any
+	Fields(s *admin.S) []admin.Node
 }
 
 // LayoutResolver computes the site's data from the stored values (in the
@@ -32,12 +32,12 @@ type DefaultShell struct{}
 func (DefaultShell) Key() string   { return ShellKey }
 func (DefaultShell) Label() string { return "Shell" }
 
-func (DefaultShell) Fields(s *admin.S) []any {
+func (DefaultShell) Fields(s *admin.S) []admin.Node {
 	links := func(name, label string) admin.Field {
 		return s.Repeater(name).Label(label).Fields(Field[Link](s, "link").(*admin.CustomField).Label("Link"))
 	}
 
-	return []any{
+	return []admin.Node{
 		links("header_links", "Header links"),
 		links("footer_links", "Footer links"),
 		s.Text("copyright").Label("Copyright").Translatable(),

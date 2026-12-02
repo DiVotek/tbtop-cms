@@ -14,7 +14,7 @@ import (
 type Landing struct{}
 
 func (Landing) Key() string           { return "landing" }
-func (Landing) Fields(*admin.S) []any { return nil }
+func (Landing) Fields(*admin.S) []admin.Node { return nil }
 func (Landing) Layout() string        { return "promo" }
 
 // Promo is a layout with a tagline and a banner block list.
@@ -22,8 +22,8 @@ type Promo struct{}
 
 func (Promo) Key() string   { return "promo" }
 func (Promo) Label() string { return "Promo" }
-func (Promo) Fields(s *admin.S) []any {
-	return []any{
+func (Promo) Fields(s *admin.S) []admin.Node {
+	return []admin.Node{
 		s.Text("tagline").Translatable(),
 		cms.Blocks("banner"),
 	}
@@ -51,8 +51,8 @@ func (Faq) Description() string {
 	return "A list of questions and answers; publishes a FAQPage schema.org node."
 }
 
-func (Faq) Form(s *admin.S) []any {
-	return []any{
+func (Faq) Form(s *admin.S) []admin.Node {
+	return []admin.Node{
 		s.Text("heading").Label("Heading").Translatable(),
 		s.Repeater("items").Label("Questions").Fields(
 			s.Text("question").Label("Question").Translatable(),

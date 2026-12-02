@@ -98,11 +98,21 @@ func anyList(v any) []any {
 }
 
 // formFields are the fields a form's nodes submit, in order.
-func formFields(nodes []any) []admin.Field { return admin.SubmittedFields(nodes) }
+func formFields(nodes []admin.Node) []admin.Field { return admin.SubmittedFields(nodeList(nodes)) }
+
+// nodeList is nodes as the admin's tree walkers take them.
+func nodeList(nodes []admin.Node) []any {
+	out := make([]any, len(nodes))
+	for i, n := range nodes {
+		out[i] = n
+	}
+
+	return out
+}
 
 // translatablePaths are the dotted paths of translatable fields, repeater
 // rows included (items.question).
-func translatablePaths(nodes []any) []string {
+func translatablePaths(nodes []admin.Node) []string {
 	out := []string{}
 	collectPaths(formFields(nodes), "", false, &out)
 
@@ -127,7 +137,7 @@ func collectPaths(fields []admin.Field, prefix string, parentTranslatable bool, 
 // PHP FormResolver: input is untrusted editor data already in the page's
 // locale; every rule checks the value's type and yields null (or an empty
 // list) instead of passing junk through.
-func resolveForm(rc *ResolveContext, nodes []any, input map[string]any) map[string]any {
+func resolveForm(rc *ResolveContext, nodes []admin.Node, input map[string]any) map[string]any {
 	return resolveFields(rc, formFields(nodes), input)
 }
 
@@ -321,7 +331,7 @@ func stringList(value any) []any {
 }
 
 // allPaths are the dotted paths of every field, in form order.
-func allPaths(nodes []any) []string {
+func allPaths(nodes []admin.Node) []string {
 	out := []string{}
 	var walk func(fields []admin.Field, prefix string)
 	walk = func(fields []admin.Field, prefix string) {

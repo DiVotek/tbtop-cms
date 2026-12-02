@@ -53,8 +53,8 @@ func (ContactForm) Description() string {
 	return "Anonymous contact form. You edit the copy; the name, email, and message fields are built in. Submissions mail the global notification recipients."
 }
 
-func (ContactForm) Form(s *admin.S) []any {
-	return []any{
+func (ContactForm) Form(s *admin.S) []admin.Node {
+	return []admin.Node{
 		s.Text("heading").Label("Heading").Translatable(),
 		s.Text("submitLabel").Label("Submit button label").Translatable(),
 		s.Textarea("successMessage").Label("Success message").Translatable(),

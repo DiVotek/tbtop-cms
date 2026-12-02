@@ -2,6 +2,8 @@ github.com/DiVotek/tbtop v0.9.1/go.mod h1:2e53qRC4XlPEauNrlzD/vIBigmYSZcSxOhQQU1
 github.com/DiVotek/tbtop v0.9.2-0.20261202224125-1e7b8cfa42f3 h1:kcj79U2JdVF80EQTofkTz1T0NUX47dKLnp6f0Oc8Mm0=
 github.com/DiVotek/tbtop/packages/go v0.0.0-20261202224125-1e7b8cfa42f3 h1:35ZMWVlzEAtDfSafzW9u5GMbVL3wXJdOK1Br7xq90iA=
 github.com/DiVotek/tbtop/packages/go v0.0.0-20261202224125-1e7b8cfa42f3/go.mod h1:jgzz7hg8czdkmiL6C5LaPf1+UcDkLZXncp1fM4Eh6+0=
+github.com/DiVotek/tbtop/packages/go v0.0.0-20261202230112-b6f77c6fcb84 h1:ZDmAsTiHI3cR2vA/gL9uarSU20eQD9+g+vbICnIB0t4=
+github.com/DiVotek/tbtop/packages/go v0.0.0-20261202230112-b6f77c6fcb84/go.mod h1:jgzz7hg8czdkmiL6C5LaPf1+UcDkLZXncp1fM4Eh6+0=
 github.com/aymerick/douceur v0.2.0 h1:Mv+mAeH1Q+n9Fr+oyamOlAkUNPWPlA8PPGR0QAaYuPk=
 github.com/aymerick/douceur v0.2.0/go.mod h1:wlT5vV2O3h55X9m7iVYN0TBM0NH/MmbLnd30/FjWUq4=
 github.com/cenkalti/backoff/v5 v5.0.3 h1:ZN+IMa753KfX5hd8vVaMixjnqRZ3y8CuJKRKj1xcsSM=

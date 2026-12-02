@@ -16,7 +16,7 @@ import (
 //
 //	func (Faq) Kind() string { return "faq" }
 //
-//	func (Faq) Form(s *admin.S) []any {
+//	func (Faq) Form(s *admin.S) []admin.Node {
 //		return []any{s.Text("heading").Translatable()}
 //	}
 //
@@ -28,7 +28,7 @@ type Block interface {
 	// Kind is the block's key in stored content and the React component's name.
 	Kind() string
 	// Form is the editor form. Without a resolver it also decides the props.
-	Form(s *admin.S) []any
+	Form(s *admin.S) []admin.Node
 }
 
 // BlockResolver is a block with its own props: the stored values (already in
@@ -165,4 +165,4 @@ func (e *blockEntry) label() string {
 	return e.kind
 }
 
-func (e *blockEntry) fields(s *admin.S) []any { return e.block.Form(s) }
+func (e *blockEntry) fields(s *admin.S) []admin.Node { return e.block.Form(s) }

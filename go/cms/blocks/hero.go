@@ -35,8 +35,8 @@ func (Hero) Description() string {
 	return "Full-width intro section: a headline, optional subtitle, image, and a call-to-action button."
 }
 
-func (Hero) Form(s *admin.S) []any {
-	return []any{
+func (Hero) Form(s *admin.S) []admin.Node {
+	return []admin.Node{
 		s.Text("title").Label("Title").Translatable().Required(),
 		s.Textarea("subtitle").Label("Subtitle").Translatable(),
 		s.Text("image").Label("Image URL"),
