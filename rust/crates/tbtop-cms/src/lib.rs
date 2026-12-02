@@ -23,6 +23,7 @@ extern crate self as tbtop_cms;
 pub mod admin;
 pub mod api;
 pub mod blocks;
+pub mod collections;
 pub mod forms;
 pub mod layouts;
 pub mod links;
@@ -45,19 +46,22 @@ pub mod store;
 pub mod submissions;
 
 pub use blocks::{Block, Input, ResolveContext, ResolveError, ResolvedBlock, SchemaContext};
+pub use collections::Collection;
 pub use layouts::Layout;
 pub use page_types::PageType;
 pub use provider::CmsServiceProvider;
 pub use registry::Registries;
 pub use settings::SettingsGroup;
 pub use site::{Site, SiteConfig};
-pub use tbtop_cms_macros::{block, field_type, layout, page_type, settings_group};
+pub use tbtop_cms_macros::{block, collection, field_type, layout, page_type, settings_group};
 
 #[doc(hidden)]
 pub mod __private {
     pub use inventory;
 
-    pub use crate::registry::{BlockEntry, FieldTypeEntry, LayoutEntry, PageTypeEntry, SettingsGroupEntry};
+    pub use crate::registry::{
+        BlockEntry, CollectionEntry, FieldTypeEntry, LayoutEntry, PageTypeEntry, SettingsGroupEntry,
+    };
 }
 
 /// A boxed `Send` future: what the object-safe registry traits return.

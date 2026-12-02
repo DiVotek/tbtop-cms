@@ -143,6 +143,7 @@ pub fn load(input: &Value) -> (MemoryStore, i64) {
         bells: RwLock::default(),
         api_tokens: RwLock::new(api_tokens),
         media: RwLock::new(media),
+        entries: RwLock::default(),
     };
     (store, now)
 }

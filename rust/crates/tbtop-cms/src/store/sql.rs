@@ -8,8 +8,9 @@ use laravel::time::Timestamp;
 use serde_json::{Map, Value};
 
 use super::{
-    ApiTokenRow, BellRow, Claim, ContentStore, LanguageRow, LayoutRow, LeadStatus, MediaRow, NotificationLogRow,
-    PageChanges, PageRow, RedirectRow, SlugRow, StoreError, SubmissionChange, SubmissionRow, SubmissionStatus,
+    ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, LeadStatus, MediaRow,
+    NotificationLogRow, PageChanges, PageRow, RedirectRow, SlugRow, StoreError, SubmissionChange, SubmissionRow,
+    SubmissionStatus,
 };
 
 fn err(e: impl std::fmt::Display) -> StoreError {
@@ -235,6 +236,37 @@ struct LayoutRecord {
 
 /// What a token's `tokenable_type` says: the port has no user model of its own yet.
 const TOKENABLE_TYPE: &str = "tbtop-cms";
+
+#[derive(db::FromRow)]
+struct EntryRecord {
+    id: i64,
+    collection: String,
+    #[db(json)]
+    data: Option<Value>,
+    title: Option<String>,
+    status: String,
+    sort_order: i64,
+    lock_version: i64,
+    updated_at: Option<Timestamp>,
+}
+
+impl From<EntryRecord> for EntryRow {
+    fn from(r: EntryRecord) -> Self {
+        Self {
+            id: r.id,
+            collection: r.collection,
+            data: r.data.and_then(|d| d.as_object().cloned()).unwrap_or_default(),
+            title: r.title.unwrap_or_default(),
+            status: r.status,
+            sort_order: r.sort_order,
+            lock_version: r.lock_version,
+            updated_at: r.updated_at.map(|t| t.as_second()),
+        }
+    }
+}
+
+const ENTRY_COLUMNS: [&str; 8] =
+    ["id", "collection", "data", "title", "status", "sort_order", "lock_version", "updated_at"];
 
 #[derive(db::FromRow)]
 struct MediaRecord {
@@ -517,6 +549,78 @@ impl ContentStore for SqlStore {
             .await
             .map_err(err)?;
         db::table("tbtop_page_slugs").filter(col("page_id").eq(id)).delete().await.map_err(err)?;
+        Ok(())
+    }
+
+    async fn entries(&self, collection: &str, drafts: bool) -> Result<Vec<EntryRow>, StoreError> {
+        let mut query = db::table("tbtop_entries").select(ENTRY_COLUMNS).filter(col("collection").eq(collection));
+        if !drafts {
+            query = query.filter(col("status").eq(EntryRow::PUBLISHED));
+        }
+        let rows: Vec<EntryRecord> =
+            query.order_by(col("sort_order").asc()).order_by(col("id").asc()).get().await.map_err(err)?;
+        Ok(rows.into_iter().map(EntryRow::from).collect())
+    }
+
+    async fn entry(&self, id: i64) -> Result<Option<EntryRow>, StoreError> {
+        let row: Option<EntryRecord> =
+            db::table("tbtop_entries").select(ENTRY_COLUMNS).filter(col("id").eq(id)).first().await.map_err(err)?;
+        Ok(row.map(EntryRow::from))
+    }
+
+    async fn search_entries(&self, collection: &str, term: &str, limit: u64) -> Result<Vec<EntryRow>, StoreError> {
+        let rows: Vec<EntryRecord> = db::table("tbtop_entries")
+            .select(ENTRY_COLUMNS)
+            .filter(col("collection").eq(collection))
+            .filter(col("title").like(format!("%{term}%")))
+            .order_by(col("sort_order").asc())
+            .order_by(col("id").asc())
+            .limit(limit)
+            .get()
+            .await
+            .map_err(err)?;
+        Ok(rows.into_iter().map(EntryRow::from).collect())
+    }
+
+    async fn insert_entry(&self, row: &EntryRow, now: i64) -> Result<i64, StoreError> {
+        let now = Timestamp::from_second(now).map_err(err)?;
+        let last: Option<(i64,)> = db::table("tbtop_entries")
+            .select(["sort_order"])
+            .filter(col("collection").eq(row.collection.as_str()))
+            .order_by(col("sort_order").desc())
+            .first()
+            .await
+            .map_err(err)?;
+        let values = db::Values::new()
+            .set("collection", row.collection.clone())
+            .set("data", Value::Object(row.data.clone()).to_string())
+            .set("title", row.title.clone())
+            .set("status", row.status.clone())
+            .set("sort_order", last.map_or(0, |(s,)| s + 1))
+            .set("lock_version", 0)
+            .set("created_at", now)
+            .set("updated_at", now);
+        db::table("tbtop_entries").insert_get_id(values, "id").await.map_err(err)
+    }
+
+    async fn update_entry(&self, row: &EntryRow, now: i64) -> Result<bool, StoreError> {
+        let now = Timestamp::from_second(now).map_err(err)?;
+        let values = db::Values::new()
+            .set("data", Value::Object(row.data.clone()).to_string())
+            .set("title", row.title.clone())
+            .set("status", row.status.clone())
+            .set("lock_version", row.lock_version + 1)
+            .set("updated_at", now);
+        let changed = db::table("tbtop_entries")
+            .filter(col("id").eq(row.id) & col("lock_version").eq(row.lock_version))
+            .update(values)
+            .await
+            .map_err(err)?;
+        Ok(changed > 0)
+    }
+
+    async fn delete_entry(&self, id: i64) -> Result<(), StoreError> {
+        db::table("tbtop_entries").filter(col("id").eq(id)).delete().await.map_err(err)?;
         Ok(())
     }
 

@@ -19,13 +19,15 @@ What the host writes, by file:
 | File | What |
 |---|---|
 | `src/cms/blocks/faq.rs` | A block: `#[block]`, its form, `async fn resolve`, a schema.org node |
+| `src/cms/collections/reviews.rs` | A collection: `#[collection]`, its fields with a `pages` field to relate a review to services |
+| `src/cms/blocks/reviews.rs` | A block that lists reviews through a `collection` field |
 | `src/cms/layouts/promo.rs` | A layout with a tagline and a block list |
 | `src/cms/page_types/landing.rs` | A page type rendered in that layout |
 | `src/cms/settings/announcement.rs` | A settings group: `#[settings_group]`, its own admin page, `cms.settings.announcement` (the bar in `Cms/Page.tsx`) |
 | `src/app.rs` | `CmsServiceProvider` and the admin panel |
-| `src/admin.rs` | The panel: `TabletopAdmin::in_memory(config).cms(site)`, the cms `BellStore`, a header with the bell |
+| `src/admin.rs` | The panel: `TabletopAdmin::in_memory(config).cms(site)`, the cms `BellStore`, a header with the bell, the media library on `tbtop_media` with files on the `public` disk |
 | `src/routes/api.rs` | The pages API: `route.any("/cms/v1/{*path}", tbtop_cms::api::handle)` in the `api` group, throttled |
-| `src/routes/web.rs` | The form submit route (`tbtop_cms::submissions::submit`, throttled) and `route.fallback(tbtop_cms::site::show)`, under the site's Inertia middleware |
+| `src/routes/web.rs` | The `collection` field's picker (`POST /admin/entry-search`), the form submit route (`tbtop_cms::submissions::submit`, throttled) and `route.fallback(tbtop_cms::site::show)`, under the site's Inertia middleware |
 | `database/seeders/` | `db:seed` loads the golden `landing` rows |
 | `resources/js/` | The site's React side: `Cms/Page`, its layouts, the block catalog (the cms `ContactForm` from `@cms`); `admin.tsx` |
 
@@ -37,5 +39,8 @@ delivery shows its error and a Retry button on the submission's page.
 To try the API: `cargo run -- cms:api-token --pages=1` prints a bearer once; then
 `curl -H "Authorization: Bearer …" localhost:8000/api/cms/v1/pages/1`. A token with
 `--parents={category id}` creates articles there (`POST /api/cms/v1/pages`).
+
+To try collections: Content → Collections → Reviews → "New Review", tie it to a page under
+"About", then add a "Reviews" block to that page and pick "Related to the page".
 
 The panel has no sign-in yet, as in the admin's own Rust demo.

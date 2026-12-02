@@ -7,7 +7,7 @@ these crates, and where to look at the public API, is [`../rust-demo`](../rust-d
 | Crate | What |
 |---|---|
 | `crates/tbtop-cms` | Blocks, page types, layouts, the site's page props, the content store, the admin pages |
-| `crates/tbtop-cms-macros` | `#[block]`, `#[field_type]`, `#[page_type]`, `#[layout]`: register a struct at link time |
+| `crates/tbtop-cms-macros` | `#[block]`, `#[field_type]`, `#[page_type]`, `#[layout]`, `#[settings_group]`, `#[collection]`: register a struct at link time |
 
 `crates/tbtop-cms/src`, one module per feature:
 
@@ -19,6 +19,8 @@ these crates, and where to look at the public API, is [`../rust-demo`](../rust-d
 | `forms/` | Props from a form, one rule per field kind (PHP `FormResolver`); `FieldType` for kinds with their own stored form, resolve and editor wiring (`registries.fields`), `field::<T>(s, name)` |
 | `links/` | The `link` field type: `link(name)`, `ctx.resolve_link(&value)` → `{href, type, label}`, its page picker in the editor |
 | `page_refs/` | The `pages` field type: `pages(name)` → `[{id, name, url}]`, a searchable multiple select in the editor |
+| `media/` | The `media` field type and the library on tbtop-admin's `tbtop_media`: URLs by disk (`SiteConfig.media_disks`), `ctx.media_image` with a srcset, the page image, og:image, favicon, sitemap images |
+| `collections/` | `Collection` + `#[collection]` (built in: phones, emails, socials), entries in `tbtop_entries`, the `collection` field type (all, latest, related to the page, picked by hand; `single`, `max`), loaded once per request (`ctx.collection(key)`) |
 | `richtext/` | Stored richtext (Lexical) → HTML for props, → markdown for twins; HTML → nodes (`from_html`, PHP `RichtextHtmlToNodes`) |
 | `markdown/` | Markdown twins: negotiation, `MarkdownContext` for `Block::to_markdown` / `PageType::to_markdown`, text helpers |
 | `seo/` | The `seo` prop: templates, canonical and alternates, Open Graph, JSON-LD |
@@ -32,13 +34,13 @@ these crates, and where to look at the public API, is [`../rust-demo`](../rust-d
 | `store/` | `ContentStore` on `laravel::db` (`SqlStore`) or in memory, the golden fixture loader |
 | `notifications/` | `NotificationType` + `Channel` registries (`mail`, `telegram`, `bell` built in), `Site::notify` with the `tbtop_notification_log`, `BellStore` for the panel's bell. `submissions/notify.rs`: `form.submission` (templates, recipients from settings), delivery after the submit, `retry_submission` |
 | `api/` | The pages API under `/api/cms/v1` (one handler, `tbtop_cms::api::handle`): Sanctum-shaped tokens in `personal_access_tokens`, `TokenScope` (pages, parents, trees, types, actions, field groups), list / show / create / update / publish / delete, type fields, locales, the restricted HTML a richtext takes, `cms:api-token` |
-| `admin/` | On tbtop-admin (`TabletopAdmin::cms(site)`): pages and the page editor, redirects, the form submissions inbox and a page per submission (with Retry), Site, SEO and Notifications settings, a page per settings group. Each cms table brings its own driver, so the panel's driver stays the host's |
+| `admin/` | On tbtop-admin (`TabletopAdmin::cms(site)`): pages and the page editor, redirects, collections (a tab per collection, the entry editor, `entry_search` for the field's picker), the form submissions inbox and a page per submission (with Retry), Site, SEO and Notifications settings, a page per settings group. Each cms table brings its own driver, so the panel's driver stays the host's |
 
 ## Field types
 
 A field kind with its own stored form is one `FieldType`: its admin builder, the stored
 value (`Stored`, deserialized), the prop (`Prop`, serialized) and, optionally, how the page
-editor shows it. `link`, `richtext` and `pages` are built in; a host adds its own without
+editor shows it. `link`, `richtext`, `pages`, `media` and `collection` are built in; a host adds its own without
 touching the cms:
 
 ```rust
@@ -81,19 +83,17 @@ the API cases: the token, locales, the list, one page, the article type's fields
 
 ## Not ported in the spike
 
-Media (the library: `media` fields resolve empty, no image URLs), collections (`collection`
-fields resolve empty), notification templates edited in the admin, the merchant's SMTP settings (mail uses the
+Notification templates edited in the admin, the merchant's SMTP settings (mail uses the
 app's mailer), test sends and the Telegram invite flow, per-admin bells (one panel-wide
 bell until the panel has users), forms addressed by name (`HasForm`), submission comments, in the API: media upload, the 404 log
 and redirects endpoints, the token's user (no users yet: no admin check, revisions, audit or
 `created_by`), the auto redirect on a slug change; shared blocks, host-declared
-system pages, contacts collections (and their llms.txt lines), the
-layout cache, canonical overrides, `{date}` in title templates, page images in the
-sitemap, the empty-archive filter, paged archives, previews, the `tbtop-cms.seo.*` config
+system pages, the contacts props and llms.txt lines the built-in collections feed, the
+layout cache, canonical overrides, `{date}` in title templates, the empty-archive filter, paged archives, previews, the `tbtop-cms.seo.*` config
 keys (settings only), `robots.txt` config and extensions, UI string localization (en/uk
 strings are inline); in the editor: slugs, revisions, locking, subtypes, the layout
 editor, link shape validation on save; in settings: the SEO identity, integrations, 404 log and
-IndexNow tabs, the site logo and favicon (media).
+IndexNow tabs.
 
 Dropped on purpose (agreed): `cms.layout` (pre-layouts block lists) and the
 `site.contacts.*` lists in `cms.settings`.

@@ -4,8 +4,8 @@ use std::sync::RwLock;
 use async_trait::async_trait;
 
 use super::{
-    ApiTokenRow, BellRow, Claim, ContentStore, LanguageRow, LayoutRow, MediaRow, NotificationLogRow, PageChanges,
-    PageRow, RedirectRow, SlugRow, StoreError, SubmissionChange, SubmissionRow,
+    ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, MediaRow, NotificationLogRow,
+    PageChanges, PageRow, RedirectRow, SlugRow, StoreError, SubmissionChange, SubmissionRow,
 };
 
 /// Rows held in memory: a parity fixture's database, or a test's.
@@ -22,6 +22,7 @@ pub struct MemoryStore {
     pub bells: RwLock<Vec<BellRow>>,
     pub api_tokens: RwLock<Vec<ApiTokenRow>>,
     pub media: RwLock<Vec<MediaRow>>,
+    pub entries: RwLock<Vec<EntryRow>>,
 }
 
 /// A bell entry `user` sees: theirs, or a panel-wide one.
@@ -165,6 +166,53 @@ impl ContentStore for MemoryStore {
     async fn delete_page(&self, id: i64, _now: i64) -> Result<(), StoreError> {
         self.pages.write().expect("pages lock").retain(|p| p.id != id);
         self.page_slugs.write().expect("slugs lock").retain(|s| s.page_id != id);
+        Ok(())
+    }
+
+    async fn entries(&self, collection: &str, drafts: bool) -> Result<Vec<EntryRow>, StoreError> {
+        let entries = self.entries.read().expect("entries lock");
+        let mut found: Vec<EntryRow> =
+            entries.iter().filter(|e| e.collection == collection && (drafts || e.is_published())).cloned().collect();
+        found.sort_by_key(|e| (e.sort_order, e.id));
+        Ok(found)
+    }
+
+    async fn entry(&self, id: i64) -> Result<Option<EntryRow>, StoreError> {
+        Ok(self.entries.read().expect("entries lock").iter().find(|e| e.id == id).cloned())
+    }
+
+    async fn search_entries(&self, collection: &str, term: &str, limit: u64) -> Result<Vec<EntryRow>, StoreError> {
+        let term = term.to_lowercase();
+        let mut found = self.entries(collection, true).await?;
+        found.retain(|e| e.title.to_lowercase().contains(&term));
+        found.truncate(limit as usize);
+        Ok(found)
+    }
+
+    async fn insert_entry(&self, row: &EntryRow, now: i64) -> Result<i64, StoreError> {
+        let mut entries = self.entries.write().expect("entries lock");
+        let id = entries.iter().map(|e| e.id).max().unwrap_or(0) + 1;
+        let last = entries.iter().filter(|e| e.collection == row.collection).map(|e| e.sort_order).max();
+        let sort_order = last.map_or(0, |s| s + 1);
+        entries.push(EntryRow { id, sort_order, lock_version: 0, updated_at: Some(now), ..row.clone() });
+        Ok(id)
+    }
+
+    async fn update_entry(&self, row: &EntryRow, now: i64) -> Result<bool, StoreError> {
+        let mut entries = self.entries.write().expect("entries lock");
+        let Some(entry) = entries.iter_mut().find(|e| e.id == row.id && e.lock_version == row.lock_version) else {
+            return Ok(false);
+        };
+        entry.data = row.data.clone();
+        entry.title = row.title.clone();
+        entry.status = row.status.clone();
+        entry.lock_version += 1;
+        entry.updated_at = Some(now);
+        Ok(true)
+    }
+
+    async fn delete_entry(&self, id: i64) -> Result<(), StoreError> {
+        self.entries.write().expect("entries lock").retain(|e| e.id != id);
         Ok(())
     }
 

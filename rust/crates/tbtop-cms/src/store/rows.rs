@@ -285,3 +285,35 @@ pub struct MediaRow {
 fn public_disk() -> String {
     "public".into()
 }
+
+/// A `tbtop_entries` row: one entry of a collection.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+pub struct EntryRow {
+    /// 0 for a row not stored yet.
+    #[serde(default)]
+    pub id: i64,
+    pub collection: String,
+    /// Field values by name; translatable ones as locale maps.
+    #[serde(default)]
+    pub data: Map<String, Value>,
+    /// The title field in the default locale, for the admin list and the pickers.
+    #[serde(default)]
+    pub title: String,
+    /// `draft` or `published`.
+    pub status: String,
+    #[serde(default)]
+    pub sort_order: i64,
+    #[serde(default)]
+    pub lock_version: i64,
+    #[serde(default)]
+    pub updated_at: Option<i64>,
+}
+
+impl EntryRow {
+    pub const DRAFT: &'static str = "draft";
+    pub const PUBLISHED: &'static str = "published";
+
+    pub fn is_published(&self) -> bool {
+        self.status == Self::PUBLISHED
+    }
+}

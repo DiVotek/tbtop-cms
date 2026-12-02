@@ -14,8 +14,8 @@ use tbtop_cms::locale::Locales;
 use tbtop_cms::prelude::*;
 use tbtop_cms::registry::Registries;
 use tbtop_cms::store::{
-    ApiTokenRow, BellRow, Claim, ContentStore, LanguageRow, LayoutRow, MediaRow, MemoryStore, NotificationLogRow,
-    PageChanges, PageRow, RedirectRow, SlugRow, StoreError, SubmissionChange, SubmissionRow,
+    ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, MediaRow, MemoryStore,
+    NotificationLogRow, PageChanges, PageRow, RedirectRow, SlugRow, StoreError, SubmissionChange, SubmissionRow,
 };
 use tbtop_cms::{Site, SiteConfig};
 
@@ -34,6 +34,7 @@ struct Counting {
     inner: MemoryStore,
     pages: AtomicUsize,
     paths: AtomicUsize,
+    entries: AtomicUsize,
 }
 
 #[async_trait]
@@ -162,6 +163,25 @@ impl ContentStore for Counting {
         self.inner.delete_page(id, now).await
     }
 
+    async fn entries(&self, collection: &str, drafts: bool) -> Result<Vec<EntryRow>, StoreError> {
+        self.entries.fetch_add(1, Ordering::SeqCst);
+        self.inner.entries(collection, drafts).await
+    }
+    async fn entry(&self, id: i64) -> Result<Option<EntryRow>, StoreError> {
+        self.inner.entry(id).await
+    }
+    async fn search_entries(&self, collection: &str, term: &str, limit: u64) -> Result<Vec<EntryRow>, StoreError> {
+        self.inner.search_entries(collection, term, limit).await
+    }
+    async fn insert_entry(&self, row: &EntryRow, now: i64) -> Result<i64, StoreError> {
+        self.inner.insert_entry(row, now).await
+    }
+    async fn update_entry(&self, row: &EntryRow, now: i64) -> Result<bool, StoreError> {
+        self.inner.update_entry(row, now).await
+    }
+    async fn delete_entry(&self, id: i64) -> Result<(), StoreError> {
+        self.inner.delete_entry(id).await
+    }
     async fn media(&self, ids: &[i64]) -> Result<Vec<MediaRow>, StoreError> {
         self.inner.media(ids).await
     }
@@ -320,6 +340,36 @@ async fn a_pages_field_keeps_the_picked_order_and_drops_what_cannot_render() {
     );
     assert_eq!(uk[0].props["posts"], json!([{ "id": "1", "name": "Про нас", "url": "/uk/pro-nas" }]));
     assert_eq!(store.pages.load(Ordering::SeqCst), 2, "one pages query per request, the link included");
+}
+
+/// Two collection fields on the same collection.
+struct Phonebook;
+
+impl Block for Phonebook {
+    fn form(&self, _s: &S) -> Vec<FieldBuilder> {
+        fields![collection("all", "phones"), collection("first", "phones").single(),]
+    }
+}
+
+#[tokio::test]
+async fn a_collection_loads_once_per_request() {
+    let store = store();
+    store.inner.entries.write().unwrap().push(EntryRow {
+        id: 1,
+        collection: "phones".into(),
+        data: json!({ "number": "+380" }).as_object().unwrap().clone(),
+        status: EntryRow::PUBLISHED.into(),
+        ..EntryRow::default()
+    });
+    let site = site(store.clone());
+    site.registries.blocks.register("Phonebook", Phonebook).unwrap();
+    let block = |id: &str| json!({ "id": id, "kind": "Phonebook", "data": {} });
+
+    let blocks = resolve_list(&[block("a"), block("b")], &ctx(&site, "en")).await;
+
+    assert_eq!(blocks[1].props["all"], json!([{ "id": 1, "number": "+380" }]));
+    assert_eq!(blocks[1].props["first"]["number"], "+380");
+    assert_eq!(store.entries.load(Ordering::SeqCst), 1, "one entries query for four fields");
 }
 
 #[test]

@@ -12,13 +12,16 @@ use std::sync::{Arc, RwLock};
 use indexmap::IndexMap;
 
 use crate::blocks::{AnyBlock, Block};
+use crate::collections::{AnyCollection, Collection};
 use crate::forms::{AnyFieldType, FieldType};
 use crate::layouts::{AnyLayout, Layout};
 use crate::notifications::{AnyChannel, Channel, NotificationType};
 use crate::page_types::{AnyPageType, PageType};
 use crate::settings::{self, SettingsGroup};
 
-pub use discover::{BlockEntry, Discover, FieldTypeEntry, LayoutEntry, PageTypeEntry, SettingsGroupEntry};
+pub use discover::{
+    BlockEntry, CollectionEntry, Discover, FieldTypeEntry, LayoutEntry, PageTypeEntry, SettingsGroupEntry,
+};
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum RegistryError {
@@ -117,6 +120,22 @@ impl Registry<dyn SettingsGroup> {
     }
 }
 
+impl Registry<dyn AnyCollection> {
+    /// Adds a collection; its key is stored with each entry and used in admin URLs.
+    pub fn register(&self, key: impl Into<String>, collection: impl Collection) -> Result<(), RegistryError> {
+        self.insert_collection(key.into(), Arc::new(collection))
+    }
+
+    fn insert_collection(&self, key: String, collection: Arc<dyn AnyCollection>) -> Result<(), RegistryError> {
+        crate::collections::check(&key, collection.as_ref()).map_err(|reason| RegistryError::Invalid {
+            what: self.what,
+            key: key.clone(),
+            reason,
+        })?;
+        self.insert(key, collection)
+    }
+}
+
 impl Registry<dyn NotificationType> {
     /// Adds a notification type, such as `form.submission`.
     pub fn register(&self, key: impl Into<String>, kind: impl NotificationType) -> Result<(), RegistryError> {
@@ -151,6 +170,8 @@ pub struct Registries {
     pub notification_types: Registry<dyn NotificationType>,
     /// Delivery channels by key; `mail`, `telegram` and `bell` are built in.
     pub channels: Registry<dyn AnyChannel>,
+    /// Collections by key: `phones`, `emails` and `socials` first, then the host's.
+    pub collections: Registry<dyn AnyCollection>,
 }
 
 impl Default for Registries {
@@ -163,11 +184,17 @@ impl Default for Registries {
             settings_groups: Registry::new("Settings group"),
             notification_types: Registry::new("Notification type"),
             channels: Registry::new("Notification channel"),
+            collections: Registry::new("Collection"),
         };
         registries.fields.register(crate::links::Link).expect("empty registry");
         registries.fields.register(crate::richtext::Richtext).expect("empty registry");
         registries.fields.register(crate::page_refs::Pages).expect("empty registry");
         registries.fields.register(crate::media::Media).expect("empty registry");
+        registries.fields.register(crate::collections::CollectionField).expect("empty registry");
+        let collections = &registries.collections;
+        collections.register(crate::collections::Phones::KEY, crate::collections::Phones).expect("empty registry");
+        collections.register(crate::collections::Emails::KEY, crate::collections::Emails).expect("empty registry");
+        collections.register(crate::collections::Socials::KEY, crate::collections::Socials).expect("empty registry");
         let types = &registries.page_types;
         types.register("page", crate::page_types::BasicPage, None).expect("empty registry");
         types.register("category", crate::page_types::CategoryType, None).expect("empty registry");

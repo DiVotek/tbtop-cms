@@ -1,9 +1,11 @@
-//! Link-time registrations from `#[block]`, `#[field_type]`, `#[page_type]` and `#[layout]`.
+//! Link-time registrations from `#[block]`, `#[field_type]`, `#[page_type]`, `#[layout]`,
+//! `#[settings_group]` and `#[collection]`.
 
 use std::sync::Arc;
 
 use super::{RegisteredType, Registries, RegistryError};
 use crate::blocks::AnyBlock;
+use crate::collections::AnyCollection;
 use crate::forms::AnyFieldType;
 use crate::layouts::AnyLayout;
 use crate::page_types::AnyPageType;
@@ -73,6 +75,19 @@ impl LayoutEntry {
     }
 }
 
+/// A `#[collection]` registration (built by the macro).
+pub struct CollectionEntry {
+    key: &'static str,
+    crate_name: &'static str,
+    make: fn() -> Arc<dyn AnyCollection>,
+}
+
+impl CollectionEntry {
+    pub const fn new(key: &'static str, crate_name: &'static str, make: fn() -> Arc<dyn AnyCollection>) -> Self {
+        Self { key, crate_name, make }
+    }
+}
+
 /// A `#[settings_group]` registration (built by the macro).
 pub struct SettingsGroupEntry {
     key: &'static str,
@@ -89,6 +104,7 @@ impl SettingsGroupEntry {
 inventory::collect!(BlockEntry);
 inventory::collect!(FieldTypeEntry);
 inventory::collect!(SettingsGroupEntry);
+inventory::collect!(CollectionEntry);
 inventory::collect!(PageTypeEntry);
 inventory::collect!(LayoutEntry);
 
@@ -134,6 +150,13 @@ impl Registries {
             self.page_types.insert(entry.key.into(), Arc::new(registered))?;
         }
         self.discover_layouts(which)?;
+        // Link order is not stable: host collections list by key, after the built-ins.
+        let mut collections: Vec<&CollectionEntry> =
+            inventory::iter::<CollectionEntry>.into_iter().filter(|e| which.includes(e.crate_name)).collect();
+        collections.sort_by_key(|e| e.key);
+        for entry in collections {
+            self.collections.insert_collection(entry.key.into(), (entry.make)())?;
+        }
         self.discover_settings_groups(which)
     }
 

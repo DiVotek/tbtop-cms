@@ -1,9 +1,14 @@
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use futures::FutureExt;
+use futures::future::Shared;
 
 use serde_json::{Map, Value};
 use tbtop_admin::dsl::FieldBuilder;
 
 use super::Input;
+use crate::BoxFuture;
 use crate::forms;
 use crate::loader::Loaders;
 use crate::locale::Locales;
@@ -24,12 +29,17 @@ pub struct ResolveContext {
     /// Unix seconds the request renders at (publish windows).
     pub(crate) now: i64,
     loaders: Arc<Loaders>,
+    /// Collections resolved in this request, by key.
+    collections: CollectionMemo,
 }
+
+/// Each collection's entries, loaded once per request.
+type CollectionMemo = Arc<Mutex<HashMap<String, Shared<BoxFuture<'static, Arc<Vec<Map<String, Value>>>>>>>>;
 
 impl ResolveContext {
     pub fn new(site: &Site, locales: Locales, page: Option<PageRow>, now: i64) -> Self {
         let loaders = Arc::new(Loaders::new(site.store.clone(), &locales.locale));
-        Self { locales, page, fields: Map::new(), site: site.clone(), now, loaders }
+        Self { locales, page, fields: Map::new(), site: site.clone(), now, loaders, collections: Arc::default() }
     }
 
     /// The same request (locale, loaders) for another page, or for none (a layout).
@@ -62,6 +72,27 @@ impl ResolveContext {
             None
         });
         found.filter(|p| p.is_live(self.now))
+    }
+
+    /// The published entries of a collection, each `{id, ...fields}` in this locale, in the
+    /// editor's order; empty for an unknown key. Read once per request and key.
+    pub async fn collection(&self, key: &str) -> Arc<Vec<Map<String, Value>>> {
+        let pending = {
+            let mut memo = self.collections.lock().expect("collections lock");
+            memo.entry(key.to_string())
+                .or_insert_with(|| {
+                    // Its own memo: an entry's own collection fields do not hold this one.
+                    let ctx = Self { collections: Arc::default(), ..self.for_page(None) };
+                    let key = key.to_string();
+                    let load: BoxFuture<'static, _> = Box::pin(async move {
+                        let Some(collection) = ctx.registries().collections.get(&key) else { return Arc::default() };
+                        Arc::new(crate::collections::load(&key, collection.as_ref(), &ctx).await)
+                    });
+                    load.shared()
+                })
+                .clone()
+        };
+        pending.await
     }
 
     /// The media URL of a stored reference (`12` or `"12"`); `None` for a missing or

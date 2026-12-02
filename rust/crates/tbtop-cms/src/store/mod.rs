@@ -13,8 +13,8 @@ use serde_json::Value;
 
 pub use memory::MemoryStore;
 pub use rows::{
-    ApiTokenRow, BellRow, LanguageRow, LayoutRow, LeadStatus, MediaRow, NotificationLogRow, PageRow, RedirectRow,
-    SlugRow, SubmissionRow, SubmissionStatus,
+    ApiTokenRow, BellRow, EntryRow, LanguageRow, LayoutRow, LeadStatus, MediaRow, NotificationLogRow, PageRow,
+    RedirectRow, SlugRow, SubmissionRow, SubmissionStatus,
 };
 pub use sql::SqlStore;
 
@@ -74,6 +74,17 @@ pub trait ContentStore: Send + Sync {
     async fn update_page(&self, row: &PageRow, now: i64) -> Result<(), StoreError>;
     /// Soft-deletes the page and drops its slugs.
     async fn delete_page(&self, id: i64, now: i64) -> Result<(), StoreError>;
+    /// A collection's entries by `sort_order`, then id; drafts only with `drafts`.
+    async fn entries(&self, collection: &str, drafts: bool) -> Result<Vec<EntryRow>, StoreError>;
+    async fn entry(&self, id: i64) -> Result<Option<EntryRow>, StoreError>;
+    /// The first `limit` entries of a collection whose title contains `term`, drafts included.
+    async fn search_entries(&self, collection: &str, term: &str, limit: u64) -> Result<Vec<EntryRow>, StoreError>;
+    /// Inserts `row` (its `id` is ignored) last in its collection; returns the new id.
+    async fn insert_entry(&self, row: &EntryRow, now: i64) -> Result<i64, StoreError>;
+    /// Writes `data`, `title` and `status` when the stored `lock_version` is the row's, and
+    /// bumps it; `false` when another save came first.
+    async fn update_entry(&self, row: &EntryRow, now: i64) -> Result<bool, StoreError>;
+    async fn delete_entry(&self, id: i64) -> Result<(), StoreError>;
     /// The media rows among `ids` that exist, in any order.
     async fn media(&self, ids: &[i64]) -> Result<Vec<MediaRow>, StoreError>;
     async fn api_token(&self, id: i64) -> Result<Option<ApiTokenRow>, StoreError>;

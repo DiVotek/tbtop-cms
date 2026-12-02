@@ -1,5 +1,7 @@
-//! The cms admin on tbtop-admin: pages and their editor, redirects, form submissions, site
-//! and SEO settings, and a page per host settings group.
+//! The cms admin on tbtop-admin: pages and their editor, collections, redirects, form
+//! submissions, site and SEO settings, and a page per host settings group. The host mounts
+//! the `collection` field's picker, [`entry_search`], at `POST {admin}/entry-search` in its
+//! `web` routes.
 //!
 //! ```ignore
 //! let admin = TabletopAdmin::new(PanelConfig::new("admin", "/admin"))
@@ -9,6 +11,7 @@
 //!
 //! The cms tables bring their own drivers, so the panel's driver stays the host's.
 
+mod collections;
 mod driver;
 mod editor;
 mod page_edit;
@@ -21,6 +24,7 @@ use tbtop_admin::prelude::TabletopAdmin;
 
 use crate::site::Site;
 
+pub use collections::{CollectionEntryPage, CollectionsPage, entry_search};
 pub use driver::PAGES_SOURCE;
 pub use editor::EditorContext;
 pub use page_edit::PageEditPage;
@@ -44,6 +48,8 @@ impl CmsAdmin for TabletopAdmin {
 fn install(admin: TabletopAdmin, site: &Site) -> TabletopAdmin {
     let mut admin = admin
         .page(PagesIndexPage)
+        .page(CollectionsPage { site: site.clone() })
+        .page(CollectionEntryPage { site: site.clone() })
         .page(PageEditPage { site: site.clone() })
         .page(RedirectsPage { site: site.clone() })
         .page(SubmissionsPage { site: site.clone() })
