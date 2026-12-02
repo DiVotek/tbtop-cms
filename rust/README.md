@@ -14,29 +14,41 @@ these crates, and where to look at the public API, is [`../rust-demo`](../rust-d
 | Module | What |
 |---|---|
 | `blocks/` | `Block`, its object-safe twin, `Input`, `ResolveContext`, the block list resolver, the built-in Hero |
-| `page_types/` | `PageType` and the built-in `page` type |
+| `page_types/` | `PageType` and the built-in `page`, `category` and `article` types |
 | `layouts/` | `Layout`, the default Shell, `{key, data}` for the site |
 | `forms/` | Props from a form, one rule per field kind (PHP `FormResolver`); `FieldResolver` for kinds with their own resolver (`registries.fields`) |
 | `links/` | The `link` field: `link(name)`, `ctx.link(value)` → `{href, type, label}`, its page picker in the editor |
+| `page_refs/` | The `pages` field: `pages(name)` → `[{id, name, url}]`, a searchable multiple select in the editor |
+| `richtext/` | Stored richtext (Lexical) → HTML for props, → markdown for twins |
+| `markdown/` | Markdown twins: negotiation, `MarkdownContext` for `Block::to_markdown` / `PageType::to_markdown`, text helpers |
+| `seo/` | The `seo` prop: templates, canonical and alternates, Open Graph, JSON-LD |
 | `loader/` | Per-request batching: lookups made while a page's blocks resolve together are one store call per entity |
 | `locale/` | Locale maps flattened to one locale, blank values |
 | `registry/` | The registries (fillable at runtime) and link-time discovery |
-| `site/` | `Site::page()`: the Inertia props of `Cms/Page`, its route handler, SEO, breadcrumbs |
+| `site/` | `Site::answer()`: a page (Inertia `Cms/Page`), a 404 page, a redirect, a markdown twin, `robots.txt`, `sitemap.xml`, `llms.txt`; the route handler, breadcrumbs |
 | `store/` | `ContentStore` on `laravel::db` (`SqlStore`) or in memory, the golden fixture loader |
 | `admin/` | The pages table and the page editor on tbtop-admin (`TabletopAdmin::cms(site)`) |
 
 ```bash
-cargo test --workspace      # registries, runtime blocks
+cargo test --workspace      # registries, fields, golden blog parity (18 cases)
 cd ../rust-demo && cargo test   # golden landing parity (en, uk)
 ```
 
+The blog golden test (`crates/tbtop-cms/tests/golden_blog.rs`) replays every page, file and
+redirect case of `tests/Golden/fixtures/blog`: status, `Link` / `X-Robots-Tag` /
+`Location`, and the props or body. Known differences there: the workbench `ContactForm`
+block (forms) is not ported, so it is stripped from PHP's answer.
+
 ## Not ported in the spike
 
-Richtext → HTML, media URLs, pages/collection fields, link shape validation on save,
-shared blocks, system pages,
-settings groups, contacts collections, the layout cache, SEO beyond the default path,
-markdown/llms.txt/sitemap, forms, the API, UI string localization; in the editor: slugs,
-revisions, locking, subtypes, the layout editor.
+Media (the library: `media` fields resolve empty, no image URLs), collections (`collection`
+fields resolve empty), forms and notifications, the API, shared blocks, host-declared
+system pages, settings groups, contacts collections (and their llms.txt lines), the
+layout cache, canonical overrides, `{date}` in title templates, page images in the
+sitemap, the empty-archive filter, paged archives, previews, the `tbtop-cms.seo.*` config
+keys (settings only), `robots.txt` config and extensions, UI string localization (en/uk
+strings are inline); in the editor: slugs, revisions, locking, subtypes, the layout
+editor, link shape validation on save.
 
 Dropped on purpose (agreed): `cms.layout` (pre-layouts block lists) and the
 `site.contacts.*` lists in `cms.settings`.

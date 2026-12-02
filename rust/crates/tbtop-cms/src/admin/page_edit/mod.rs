@@ -9,9 +9,9 @@ mod form;
 use serde_json::{Map, Value};
 use tbtop_admin::prelude::*;
 
-use crate::{forms, links, page_refs};
 use crate::site::Site;
 use crate::store::PageRow;
+use crate::{forms, links, page_refs};
 
 pub struct PageEditPage {
     pub(super) site: Site,

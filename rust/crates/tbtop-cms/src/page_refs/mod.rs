@@ -51,7 +51,9 @@ fn ids(value: &Value) -> Vec<i64> {
     for item in value.as_array().into_iter().flatten() {
         let id = match item {
             Value::Number(n) => n.as_i64(),
-            Value::String(s) if !s.is_empty() && s.len() <= 18 && s.bytes().all(|b| b.is_ascii_digit()) => s.parse().ok(),
+            Value::String(s) if !s.is_empty() && s.len() <= 18 && s.bytes().all(|b| b.is_ascii_digit()) => {
+                s.parse().ok()
+            }
             _ => None,
         };
         if let Some(id) = id.filter(|id| *id > 0 && !out.contains(id)) {
