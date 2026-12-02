@@ -88,7 +88,11 @@ impl Registries {
         for entry in inventory::iter::<BlockEntry>.into_iter().filter(|e| which.includes(e.crate_name)) {
             self.blocks.insert(entry.kind.into(), (entry.make)())?;
         }
-        for entry in inventory::iter::<PageTypeEntry>.into_iter().filter(|e| which.includes(e.crate_name)) {
+        // Link order is not stable: host page types list by key, after the built-ins.
+        let mut types: Vec<&PageTypeEntry> =
+            inventory::iter::<PageTypeEntry>.into_iter().filter(|e| which.includes(e.crate_name)).collect();
+        types.sort_by_key(|e| e.key);
+        for entry in types {
             let registered = RegisteredType {
                 key: entry.key.into(),
                 layout: entry.layout.map(str::to_string),

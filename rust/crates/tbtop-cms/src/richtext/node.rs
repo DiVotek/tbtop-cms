@@ -95,7 +95,7 @@ fn link(node: &Value, children: String) -> String {
 }
 
 /// Relative URLs, and http(s)/mailto/tel.
-fn allowed_url(url: &str) -> bool {
+pub(crate) fn allowed_url(url: &str) -> bool {
     let url: String = url.chars().filter(|c| !matches!(c, '\t' | '\r' | '\n')).collect();
     let url = url.trim_matches(|c: char| c <= ' ');
     let Some(first) = url.chars().next() else { return false };

@@ -12,7 +12,9 @@ use tbtop_cms::blocks::resolve_list;
 use tbtop_cms::locale::Locales;
 use tbtop_cms::prelude::*;
 use tbtop_cms::registry::Registries;
-use tbtop_cms::store::{ContentStore, LanguageRow, LayoutRow, MemoryStore, PageChanges, PageRow, RedirectRow, SlugRow, StoreError};
+use tbtop_cms::store::{
+    ContentStore, LanguageRow, LayoutRow, MemoryStore, PageChanges, PageRow, RedirectRow, SlugRow, StoreError,
+};
 use tbtop_cms::{Site, SiteConfig};
 
 /// A block with two link fields, resolved by the default resolve.

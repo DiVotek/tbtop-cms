@@ -15,9 +15,8 @@ const MAX_PER_CHUNK: usize = 50_000;
 /// `sitemap-7.xml` → 7; numbered from 1, no leading zero.
 pub(super) fn chunk_number(path: &str) -> Option<usize> {
     let digits = path.strip_prefix("sitemap-")?.strip_suffix(".xml")?;
-    let valid = (1..=9).contains(&digits.len())
-        && !digits.starts_with('0')
-        && digits.bytes().all(|b| b.is_ascii_digit());
+    let valid =
+        (1..=9).contains(&digits.len()) && !digits.starts_with('0') && digits.bytes().all(|b| b.is_ascii_digit());
     valid.then(|| digits.parse().ok()).flatten()
 }
 
@@ -93,9 +92,12 @@ impl Site {
                 paths.iter().filter_map(|(locale, map)| map.get(&page.id).map(|p| (locale.as_str(), p))).collect();
             let alternates: Vec<(String, String)> = own
                 .iter()
-                .map(|(locale, path)| (locale.to_string(), self.absolute(&self.url_path(path, locale, &locales.fallback))))
+                .map(|(locale, path)| {
+                    (locale.to_string(), self.absolute(&self.url_path(path, locale, &locales.fallback)))
+                })
                 .collect();
-            let default_path = own.iter().find(|(l, _)| *l == locales.fallback).or(own.first()).map(|(_, p)| p.as_str());
+            let default_path =
+                own.iter().find(|(l, _)| *l == locales.fallback).or(own.first()).map(|(_, p)| p.as_str());
             let priority = priority(default_path);
             let lastmod = page.updated_at.and_then(atom);
             entries.extend(alternates.iter().map(|(_, loc)| Entry {

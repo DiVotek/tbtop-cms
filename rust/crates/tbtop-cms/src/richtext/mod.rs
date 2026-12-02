@@ -16,6 +16,11 @@ use crate::locale::is_blank;
 /// The wire kind of a richtext field.
 pub const KIND: &str = "richtext";
 
+/// Whether a link may point here: relative URLs, and http(s)/mailto/tel.
+pub fn is_safe_url(url: &str) -> bool {
+    node::allowed_url(url)
+}
+
 /// The HTML of a stored richtext value: an editor state (`{root}`), its JSON text or plain
 /// text (one paragraph); `""` for anything else.
 pub fn to_html(value: &Value) -> String {

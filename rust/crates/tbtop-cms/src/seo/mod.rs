@@ -5,7 +5,7 @@
 //! Not ported: OG images and the favicon (media), verification tokens, the site identity
 //! node (Organization/Person), canonical overrides, `{date}` in templates.
 
-mod own;
+pub(crate) mod own;
 mod schema;
 mod text;
 

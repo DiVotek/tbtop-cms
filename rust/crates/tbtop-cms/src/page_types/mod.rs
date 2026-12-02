@@ -71,15 +71,14 @@ impl<T: PageType> AnyPageType for T {
     }
 }
 
-/// The plain `page` type every site has.
-#[crate::page_type(key = "page")]
+/// The plain `page` type every site has. The built-in types are registered in
+/// [`Registries::default`](crate::registry::Registries), in this order.
 #[derive(Default)]
 pub struct BasicPage;
 
 impl PageType for BasicPage {}
 
 /// A section of articles (a blog, news), possibly nested.
-#[crate::page_type(key = "category")]
 #[derive(Default)]
 pub struct CategoryType;
 
@@ -90,7 +89,6 @@ impl PageType for CategoryType {
 }
 
 /// A post under a category.
-#[crate::page_type(key = "article")]
 #[derive(Default)]
 pub struct ArticleType;
 

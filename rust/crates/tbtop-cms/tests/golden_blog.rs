@@ -13,8 +13,8 @@ use std::sync::Arc;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use tbtop_cms::registry::{Discover, Registries};
-use tbtop_cms::store::golden;
 use tbtop_cms::site::{Answer, SiteRequest};
+use tbtop_cms::store::golden;
 use tbtop_cms::{Site, SiteConfig};
 
 fn fixture(name: &str) -> Value {
@@ -152,4 +152,9 @@ async fn sitemap_index() {
 #[tokio::test]
 async fn sitemap_chunk() {
     replay("sitemap-1").await;
+}
+
+#[tokio::test]
+async fn llms_txt() {
+    replay("llms").await;
 }

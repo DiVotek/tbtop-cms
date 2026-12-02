@@ -1,6 +1,7 @@
 //! The site's files: `robots.txt`, `sitemap.xml` and its chunks, `llms.txt`. In PHP they
 //! are routes of their own; here the site route answers them before looking a page up.
 
+mod llms;
 mod robots;
 mod sitemap;
 
@@ -24,6 +25,11 @@ impl Site {
         if !discovery.indexing {
             return Ok(None);
         }
+        if discovery.llms && path.rsplit('/').next() == Some("llms.txt") && llms_locale(path, locales) {
+            let languages = self.store.languages().await?;
+            let body = self.llms_txt(locales, &languages, discovery, now).await?;
+            return Ok(Some(text("text/plain; charset=utf-8", body)));
+        }
         if path == "sitemap.xml" {
             return Ok(Some(text("application/xml", self.sitemap_index(now).await?)));
         }
@@ -32,6 +38,12 @@ impl Site {
         }
         Ok(None)
     }
+}
+
+/// `/llms.txt` for the default locale, `/uk/llms.txt` for another.
+fn llms_locale(path: &str, locales: &Locales) -> bool {
+    let prefix = if locales.locale == locales.fallback { String::new() } else { format!("{}/", locales.locale) };
+    path == format!("{prefix}llms.txt")
 }
 
 fn text(content_type: &'static str, body: String) -> Answer {

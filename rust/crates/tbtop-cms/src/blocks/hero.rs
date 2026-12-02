@@ -50,7 +50,7 @@ impl Block for HeroBlock {
         let fields = ctx.resolve_fields(&self.form(&S::new()), &input).await;
         let text = |key: &str| fields.get(key).and_then(Value::as_str).map(str::to_string);
         let cta = match (text("ctaLabel"), text("ctaHref")) {
-            (Some(label), Some(href)) if safe_href(&href) => Some(Cta { label, href }),
+            (Some(label), Some(href)) if crate::richtext::is_safe_url(&href) => Some(Cta { label, href }),
             _ => None,
         };
         let props = HeroProps {
@@ -61,15 +61,4 @@ impl Block for HeroBlock {
         };
         Ok(serde_json::to_value(props)?)
     }
-}
-
-/// An href a browser will not run as script: no scheme, or http(s)/mailto/tel.
-fn safe_href(href: &str) -> bool {
-    let parsed: String =
-        href.trim_start_matches(|c: char| c <= ' ').chars().filter(|c| !matches!(c, '\t' | '\n' | '\r')).collect();
-    let Some((scheme, _)) = parsed.split_once(':') else { return true };
-    let mut chars = scheme.chars();
-    let is_scheme = chars.next().is_some_and(|c| c.is_ascii_alphabetic())
-        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '.' | '-'));
-    !is_scheme || matches!(scheme.to_ascii_lowercase().as_str(), "http" | "https" | "mailto" | "tel")
 }

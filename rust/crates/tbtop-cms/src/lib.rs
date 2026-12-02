@@ -27,6 +27,7 @@ pub mod layouts;
 pub mod links;
 mod loader;
 pub mod locale;
+pub mod markdown;
 pub mod page_types;
 pub mod prelude;
 mod provider;

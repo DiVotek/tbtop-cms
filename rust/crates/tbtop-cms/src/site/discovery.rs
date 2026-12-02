@@ -27,7 +27,8 @@ impl Discovery {
         let on = |key: &str, default: bool| settings.get(key).filter(|v| !v.is_null()).map_or(default, truthy);
         let indexing = on("seo.indexing_enabled", true);
         let signals = on("seo.content_signals.enabled", false).then(|| {
-            let parts = SIGNALS.map(|(name, key, default)| format!("{name}={}", if on(key, default) { "yes" } else { "no" }));
+            let parts =
+                SIGNALS.map(|(name, key, default)| format!("{name}={}", if on(key, default) { "yes" } else { "no" }));
             parts.join(", ")
         });
         Self {

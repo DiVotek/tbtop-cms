@@ -201,12 +201,8 @@ impl ContentStore for SqlStore {
         let live = col("status").eq("published")
             & (col("published_at").is_null() | col("published_at").le(now))
             & (col("unpublish_at").is_null() | col("unpublish_at").gt(now));
-        let rows: Vec<PageRecord> = pages!()
-            .filter(live & col("is_indexable").eq(true))
-            .order_by(col("id").asc())
-            .get()
-            .await
-            .map_err(err)?;
+        let rows: Vec<PageRecord> =
+            pages!().filter(live & col("is_indexable").eq(true)).order_by(col("id").asc()).get().await.map_err(err)?;
         Ok(rows.into_iter().map(PageRow::from).collect())
     }
 
