@@ -31,6 +31,8 @@ func CMS() *cms.CMS {
 			cms.WithResolve(blocks.Hero{}),
 			cms.WithResolve(blocks.ContactForm{}),
 			cms.WithResolve(host.Faq{}),
+			host.Callback{},
+			host.Survey{},
 		},
 		PageTypes:      []cms.PageType{host.Landing{}},
 		Layouts:        []cms.Layout{host.Promo{}},

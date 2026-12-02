@@ -4,6 +4,8 @@ import (
 	"strings"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
 
 	"github.com/DiVotek/tbtop-cms/go/cms"
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
@@ -19,9 +21,17 @@ type ContactForm struct {
 
 // ContactRequest is what the contact form submits.
 type ContactRequest struct {
-	Name    string `json:"name" form:"name" validate:"required|string|max:200"`
-	Email   string `json:"email" form:"email" validate:"required|email|max:200"`
-	Message string `json:"message" form:"message" validate:"required|string|max:5000"`
+	Name    string `json:"name"`
+	Email   string `json:"email"`
+	Message string `json:"message"`
+}
+
+func (f *ContactRequest) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(200)),
+		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(200)),
+		rule.Field(&f.Message, rule.Required, rule.Max(5000)),
+	)
 }
 
 // ContactField is one of the form's built-in fields, as the frontend renders it.
@@ -77,6 +87,16 @@ func (ContactForm) Resolve(rc *cms.ResolveContext, in cms.Input) (any, error) {
 		SuccessMessage: copyOr("successMessage", "success"),
 		Fields:         FieldLabels(locale),
 	}, nil
+}
+
+// FieldLabels names the built-in fields in the inbox and notifications.
+func (ContactForm) FieldLabels(_ cms.Input, locale string) []cms.FieldLabel {
+	out := make([]cms.FieldLabel, len(contactFields))
+	for i, f := range FieldLabels(locale) {
+		out[i] = cms.FieldLabel{Name: f.Name, Label: f.Label}
+	}
+
+	return out
 }
 
 // FieldLabels are the built-in fields with their labels in locale.

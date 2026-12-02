@@ -23,7 +23,7 @@ import (
 // A block that computes its own props implements [BlockResolver] and is
 // registered wrapped: cms.WithResolve(Gallery{}). Other optional interfaces:
 // [Labeled], [Described], [Categorized], [SchemaBlock], [MarkdownBlock], and
-// [FormBlock] through an embedded [Accepts].
+// a form block through an embedded [Accepts].
 type Block interface {
 	// Kind is the block's key in stored content and the React component's name.
 	Kind() string

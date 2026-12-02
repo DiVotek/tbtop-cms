@@ -6,6 +6,7 @@ package tests
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -18,6 +19,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/schema"
+	"go.laravel.com/webtest"
 
 	"demo/bootstrap"
 )
@@ -26,8 +28,7 @@ const fixtures = "../../tests/Golden/fixtures"
 
 // pending are cases a later slice ports, by prefix.
 var pending = map[string]string{
-	"form-": "slice 4 (forms)",
-	"api-":  "slice 6 (API)",
+	"api-": "slice 6 (API)",
 }
 
 // comparedHeaders are the response headers a case pins (cache-control is
@@ -44,12 +45,16 @@ type goldenCase struct {
 		Method  string            `json:"method"`
 		URI     string            `json:"uri"`
 		Headers map[string]string `json:"headers"`
+		Body    map[string]any    `json:"body"`
 	} `json:"request"`
 	Response struct {
 		Status  int               `json:"status"`
 		Headers map[string]string `json:"headers"`
 		Body    any               `json:"body"`
 	} `json:"response"`
+	// DB are the rows the request leaves, by table: only the columns listed
+	// are compared.
+	DB map[string][]map[string]any `json:"db"`
 }
 
 func TestGoldenBlog(t *testing.T)    { replay(t, "blog") }
@@ -153,10 +158,20 @@ func check(t *testing.T, client *laraveltest.Client, c goldenCase) {
 	for k, v := range c.Request.Headers {
 		req = req.WithHeader(k, v)
 	}
-	if c.Request.Method != "GET" {
+	var res *webtest.Response
+	switch c.Request.Method {
+	case "GET":
+		res = req.Get(c.Request.URI)
+	case "POST":
+		form := url.Values{}
+		for k, v := range c.Request.Body {
+			form.Set(k, fmt.Sprint(v))
+		}
+		res = req.Post(c.Request.URI, form)
+	default:
 		t.Skipf("method %s is not replayed yet", c.Request.Method)
 	}
-	res := req.Get(c.Request.URI)
+	defer checkDB(t, client, c.DB)
 	if res.Status != c.Response.Status {
 		t.Errorf("status %d, want %d\n%s", res.Status, c.Response.Status, truncate(res.Body))
 	}
@@ -191,6 +206,54 @@ func check(t *testing.T, client *laraveltest.Client, c goldenCase) {
 			t.Error(d)
 		}
 	}
+}
+
+// checkDB compares the rows a case pins with the database.
+func checkDB(t *testing.T, client *laraveltest.Client, tables map[string][]map[string]any) {
+	t.Helper()
+	ctx := client.Context()
+	for table, rows := range tables {
+		count, err := db.Table(table).Count(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if int(count) != len(rows) {
+			t.Errorf("%s: %d rows, want %d", table, count, len(rows))
+		}
+		for _, want := range rows {
+			for col, value := range want {
+				got, err := db.Table(table).WhereEq("id", want["id"]).Value[any](ctx, col)
+				if err != nil {
+					t.Errorf("%s #%v.%s: %v", table, want["id"], col, err)
+
+					continue
+				}
+				if g := dbValue(got); !reflect.DeepEqual(g, value) {
+					t.Errorf("%s #%v.%s = %#v, want %#v", table, want["id"], col, g, value)
+				}
+			}
+		}
+	}
+}
+
+// dbValue is a column value as the fixture's JSON has it.
+func dbValue(v any) any {
+	switch x := v.(type) {
+	case []byte:
+		return string(x)
+	case time.Time:
+		return x.UTC().Format(time.DateTime)
+	case int64:
+		return float64(x)
+	case bool:
+		if x {
+			return float64(1)
+		}
+
+		return float64(0)
+	}
+
+	return v
 }
 
 // diff lists where got and want part, by JSON path; {} and [] differ.

@@ -1,0 +1,162 @@
+package tests
+
+import (
+	"encoding/json"
+	"net/url"
+	"testing"
+
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/webtest"
+)
+
+// formClient is the blog with a callback form (block cb1, blocking 555) and a
+// survey (block sv1) on page 1.
+func formClient(t *testing.T) *laraveltest.Client {
+	t.Helper()
+	client := blogClient(t)
+	addBlocks(t, client, 1,
+		map[string]any{"id": "cb1", "kind": "callback", "data": map[string]any{"blocked": "555"}},
+		map[string]any{"id": "sv1", "kind": "survey", "data": map[string]any{"questions": []any{"Why?", "When?"}}},
+	)
+
+	return client
+}
+
+func addBlocks(t *testing.T, client *laraveltest.Client, pageID int64, blocks ...map[string]any) {
+	t.Helper()
+	ctx := client.Context()
+	raw, err := db.Table("tbtop_pages").WhereEq("id", pageID).Value[string](ctx, "content")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var content []any
+	_ = json.Unmarshal([]byte(raw), &content)
+	for _, b := range blocks {
+		content = append(content, b)
+	}
+	encoded, _ := json.Marshal(content)
+	if _, err := db.Table("tbtop_pages").WhereEq("id", pageID).Update(ctx, db.Values{"content": string(encoded)}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func submissions(t *testing.T, client *laraveltest.Client) int {
+	t.Helper()
+	n, err := db.Table("tbtop_form_submissions").Count(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return n
+}
+
+// payload is the stored payload text of block's submission.
+func payload(t *testing.T, client *laraveltest.Client, block string) string {
+	t.Helper()
+	raw, err := db.Table("tbtop_form_submissions").WhereEq("block_id", block).Value[string](client.Context(), "payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return raw
+}
+
+func post(client *laraveltest.Client, block string, form url.Values) *webtest.Response {
+	return client.WithoutRedirects().From("http://localhost/blog/first-post").Post("/_cms/forms/en/1/"+block, form)
+}
+
+// A filled honeypot looks like success and keeps nothing.
+func TestAFilledHoneypotIsDroppedQuietly(t *testing.T) {
+	client := formClient(t)
+	post(client, "01JGOLDEN00000000000FORM01", url.Values{
+		"name": {"Bot"}, "email": {"bot@example.test"}, "message": {"spam"}, "website": {"http://spam.example"},
+	}).AssertRedirect("http://localhost/blog/first-post")
+	if n := submissions(t, client); n != 0 {
+		t.Errorf("%d submissions stored, want none", n)
+	}
+}
+
+// A missing page, block, or a block that is not a form answers 404.
+func TestAnUnknownFormIsNotFound(t *testing.T) {
+	client := formClient(t)
+	for _, uri := range []string{"/_cms/forms/en/999/cb1", "/_cms/forms/en/1/nope", "/_cms/forms/en/x/cb1"} {
+		client.Post(uri, url.Values{"phone": {"1"}}).AssertNotFound()
+	}
+}
+
+// The handler's own save is the stored row; marking it moves the lead.
+func TestAHandlerSavesAndMarksItsSubmission(t *testing.T) {
+	client := formClient(t)
+	post(client, "cb1", url.Values{"phone": {"123"}, "note": {"call after 6"}}).
+		AssertRedirect("http://localhost/blog/first-post")
+	if got := payload(t, client, "cb1"); got != `{"phone":"123"}` {
+		t.Errorf("payload = %v, want only the phone (the note is json:\"-\")", got)
+	}
+	if got := column(t, client, "tbtop_form_submissions", "lead_status", "block_id", "cb1"); got != "processed" {
+		t.Errorf("lead_status = %v, want processed", got)
+	}
+	if got := column(t, client, "tbtop_form_submissions", "status", "block_id", "cb1"); got != "handled" {
+		t.Errorf("status = %v, want handled", got)
+	}
+}
+
+// A failure after the save is the visitor's success and the row's failure.
+func TestAFailureAfterTheSaveMarksTheRowFailed(t *testing.T) {
+	client := formClient(t)
+	post(client, "cb1", url.Values{"phone": {"000"}}).AssertRedirectBackWithoutErrors()
+	if got := column(t, client, "tbtop_form_submissions", "status", "block_id", "cb1"); got != "failed" {
+		t.Errorf("status = %v, want failed", got)
+	}
+	if got := column(t, client, "tbtop_form_submissions", "error", "block_id", "cb1"); got != "the CRM is down" {
+		t.Errorf("error = %v", got)
+	}
+}
+
+// A failure before the save keeps nothing and shows a generic error.
+func TestAFailureBeforeTheSaveShowsAGenericError(t *testing.T) {
+	client := formClient(t)
+	post(client, "cb1", url.Values{"phone": {"999"}}).
+		AssertInvalidMessage("form", "Sorry, we could not process your submission. Please try again.")
+	if n := submissions(t, client); n != 0 {
+		t.Errorf("%d submissions stored, want none", n)
+	}
+}
+
+// The request's rules, the block's checks and Authorize all answer the visitor.
+func TestTheRequestAndTheBlockCheckASubmission(t *testing.T) {
+	client := formClient(t)
+	post(client, "cb1", url.Values{}).AssertInvalid("phone")
+	post(client, "cb1", url.Values{"phone": {"555"}}).
+		AssertInvalidMessage("phone", "This number cannot ask for a callback.")
+	client.WithHeader("X-Banned", "1").Post("/_cms/forms/en/1/cb1", url.Values{"phone": {"1"}}).AssertForbidden()
+	if n := submissions(t, client); n != 0 {
+		t.Errorf("%d submissions stored, want none", n)
+	}
+}
+
+// A Payload form keeps only the fields it labels, in their order.
+func TestAPayloadFormKeepsItsLabeledFields(t *testing.T) {
+	client := formClient(t)
+	post(client, "sv1", url.Values{"q2": {"soon"}}).AssertInvalid("q1")
+	post(client, "sv1", url.Values{"q2": {"soon"}, "q1": {"because"}, "extra": {"x"}}).AssertRedirectBackWithoutErrors()
+	if got := payload(t, client, "sv1"); got != `{"q1":"because","q2":"soon"}` {
+		t.Errorf("payload = %v", got)
+	}
+}
+
+// A form placed by reference reads its values from the shared block.
+func TestASharedFormReadsTheSharedValues(t *testing.T) {
+	client := formClient(t)
+	ctx := client.Context()
+	id, err := db.Table("tbtop_shared_blocks").InsertGetID(ctx, db.Values{
+		"name": "Callback", "kind": "callback", "data": `{"blocked":"777"}`, "lock_version": 0,
+		"created_at": "2026-01-15 10:00:00", "updated_at": "2026-01-15 10:00:00",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	addBlocks(t, client, 1, map[string]any{"id": "cb2", "kind": "callback", "shared": id, "data": map[string]any{}})
+	post(client, "cb2", url.Values{"phone": {"777"}}).AssertInvalid("phone")
+	post(client, "cb2", url.Values{"phone": {"555"}}).AssertRedirectBackWithoutErrors()
+}

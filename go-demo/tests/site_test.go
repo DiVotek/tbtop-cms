@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -109,5 +110,11 @@ func TestAFormBlockInALayoutGetsItsAction(t *testing.T) {
 	body := client.WithHeader("X-Inertia", "true").Get("/about-us").AssertOK().Body
 	if !strings.Contains(body, `"action":"http://localhost/_cms/forms/en/1/01JFORMINLAYOUT00000000001"`) {
 		t.Errorf("the layout's form block has no action:\n%s", truncate(body))
+	}
+	client.WithoutRedirects().Post("/_cms/forms/en/1/01JFORMINLAYOUT00000000001", url.Values{
+		"name": {"Ada"}, "email": {"ada@example.test"}, "message": {"Hi"},
+	}).AssertRedirect("http://localhost")
+	if got := column(t, client, "tbtop_form_submissions", "kind", "block_id", "01JFORMINLAYOUT00000000001"); got != "ContactForm" {
+		t.Errorf("the layout form's submission: kind = %v", got)
 	}
 }

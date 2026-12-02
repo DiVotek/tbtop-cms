@@ -30,6 +30,7 @@ func (c *CMS) Admin(p *admin.Panel) *admin.Panel {
 		c.redirectsPage(),
 		c.layoutsPage(), c.layoutEditPage(), c.layoutAreaPage(),
 		c.sharedBlocksPage(), c.sharedBlockEditPage(),
+		c.submissionsPage(), c.submissionPage(),
 		c.siteSettingsPage(), c.seoSettingsPage(),
 	)
 	for i, g := range c.groups {

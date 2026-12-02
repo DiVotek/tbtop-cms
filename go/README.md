@@ -37,6 +37,14 @@ row and answers 403 to anyone else. `cms:admin:create EMAIL [--name] [--password
 `Config.UsersTable`; the first admin is the owner and is never revoked.
 `go-demo` shows the sign-in, rate limited to 5 tries a minute.
 
+A form block embeds `cms.Accepts[R]`, R being a laravel-go form (json tags,
+`Rules`, optional `Authorize`). `POST /_cms/forms/{locale}/{page}/{block}`
+(10 a minute) validates the submit into an R and saves it to the inbox
+(Form submissions in the admin), or hands it to the block's
+`Handle(sc *cms.SubmitContext, in cms.Input, r *R) error`; `Check` adds the
+block's own checks, `FieldLabels` names the fields, and `cms.Payload` is the R
+of a form built at runtime.
+
 | Package | What |
 |---|---|
 | `cms` | registries, migrations, the site route (pages, markdown twins, robots.txt, sitemap, llms.txt), SEO |

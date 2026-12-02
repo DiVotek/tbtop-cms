@@ -123,6 +123,9 @@ type FormsConfig struct {
 	// HoneypotField is a hidden field bots fill and people do not; "" turns it
 	// off. Default "website".
 	HoneypotField *string
+	// Discard keeps no submissions: SubmitContext.Save stores nothing, so
+	// there is nothing to deliver or retry.
+	Discard bool
 }
 
 func (f FormsConfig) honeypot() string {

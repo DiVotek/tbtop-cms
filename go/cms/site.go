@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"go.laravel.com/inertia"
+	"go.laravel.com/middleware"
+	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
@@ -87,6 +89,8 @@ type notFoundHit struct {
 }
 
 func (c *CMS) routes(route *routing.Router) {
+	route.Middleware(middleware.Throttle{Limit: rate.PerMinute(10), Bucket: "tbtop-cms.forms"}).
+		Post("/_cms/forms/{locale}/{page}/{block}", c.Submit).Name("tbtop-cms.forms.submit")
 	route.Fallback(c.Show).Name("tbtop-cms.page")
 }
 

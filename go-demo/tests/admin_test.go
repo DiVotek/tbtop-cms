@@ -80,11 +80,13 @@ func TestEveryCmsAdminPageRenders(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	insertSubmission(t, client, 1, `{"name":"Ada"}`, `["name"]`)
 	panel.CheckPages(bootstrap.Panel(bootstrap.CMS()), map[string]admintest.Params{
 		"cms/pages/{page}/edit":             {"page": 1},
 		"cms/layouts/{layout}":              {"layout": "promo"},
 		"cms/layouts/{layout}/areas/{area}": {"layout": "promo", "area": "banner"},
 		"cms/shared-blocks/{shared}/edit":   {"shared": 1},
+		"cms/submissions/{submission}":      {"submission": 1},
 	})
 }
 
@@ -244,4 +246,58 @@ func TestTheCmsPagesSitInTheirNavGroups(t *testing.T) {
 			t.Errorf("the shell lacks %s", want)
 		}
 	}
+}
+
+func insertSubmission(t *testing.T, client *laraveltest.Client, pageID any, payload, order string) {
+	t.Helper()
+	if err := db.Table("tbtop_form_submissions").Insert(client.Context(), db.Values{
+		"page_id": pageID, "block_id": "01JGOLDEN00000000000FORM01", "kind": "ContactForm", "locale": "en",
+		"payload": payload, "payload_order": order, "status": "handled", "lead_status": "new",
+		"created_at": "2026-01-15 10:00:00", "updated_at": "2026-01-15 10:00:00",
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTheInboxListsSubmissionsAndMovesTheirLeads(t *testing.T) {
+	client, panel := landingAdmin(t)
+	insertSubmission(t, client, 1, `{"email":"ada@example.test","name":"Ada"}`, `["name","email"]`)
+	insertSubmission(t, client, 99, `{"phone":"555"}`, `["phone"]`)
+	insertSubmission(t, client, nil, `{}`, `[]`)
+
+	table := panel.Page("cms/submissions").AssertOK().Table("cms_submissions").Fetch().AssertCountRecords(3)
+	table.AssertCell(1, "payload", "Ada · ada@example.test").AssertCell(1, "page", "About us")
+	table.AssertCell(2, "payload", "555").AssertCell(2, "page", "Deleted page")
+	table.AssertCell(3, "payload", "Unknown lead")
+	panel.Page("cms/submissions").Table("cms_submissions").Tab("new").Fetch().AssertCountRecords(3)
+
+	table.CallBulkAction("markProcessedSelected", []any{1, 2}).AssertNotified("Status updated to processed")
+	if got := column(t, client, "tbtop_form_submissions", "lead_status", "id", 2); got != "processed" {
+		t.Errorf("lead_status = %v", got)
+	}
+	table.CallBulkAction("deleteSelected", []any{2, 3}).AssertNotified("Deleted 2 submissions")
+	if n, _ := db.Table("tbtop_form_submissions").Count(client.Context()); n != 1 {
+		t.Errorf("%d submissions left", n)
+	}
+}
+
+func TestOpeningASubmissionMarksItRead(t *testing.T) {
+	client, panel := landingAdmin(t)
+	insertSubmission(t, client, 1, `{"email":"ada@example.test","name":"Ada"}`, `["name","email"]`)
+	page := panel.Page("cms/submissions/{submission}", admintest.Params{"submission": 1}).AssertOK()
+	if got := column(t, client, "tbtop_form_submissions", "lead_status", "id", 1); got != "read" {
+		t.Errorf("lead_status = %v, want read", got)
+	}
+	body := page.Response().Body
+	for _, want := range []string{`"Name"`, `"Ada"`, `"Email"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the submission page lacks %s", want)
+		}
+	}
+	page.CallAction("lead_discarded").AssertNotified("Status updated to discarded").AssertRedirect("/admin/cms/submissions/1")
+	if got := column(t, client, "tbtop_form_submissions", "lead_status", "id", 1); got != "discarded" {
+		t.Errorf("lead_status = %v, want discarded", got)
+	}
+	page.CallAction("deleteSubmission").AssertRedirect("/admin/cms/submissions")
+	panel.Page("cms/submissions/{submission}", admintest.Params{"submission": 1}).AssertStatus(404)
 }
