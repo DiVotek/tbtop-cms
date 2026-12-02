@@ -41,7 +41,9 @@ delivery shows its error and a Retry button on the submission's page.
 
 To try the API: `cargo run -- cms:api-token --pages=1` prints a bearer once; then
 `curl -H "Authorization: Bearer …" localhost:8000/api/cms/v1/pages/1`. A token with
-`--parents={category id}` creates articles there (`POST /api/cms/v1/pages`).
+`--parents={category id}` creates articles there (`POST /api/cms/v1/pages`). A token is an
+operator credential, not a user's: the panel's admin gate does not apply to it, so mint it
+only from the console (no token user or `created_by` yet).
 
 To try collections: Content → Collections → Reviews → "New Review", tie it to a page under
 "About", then add a "Reviews" block to that page and pick "Related to the page".
