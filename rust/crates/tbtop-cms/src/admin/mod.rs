@@ -62,6 +62,7 @@ fn install(admin: TabletopAdmin, site: &Site) -> TabletopAdmin {
     let site = &site;
     let search = site.clone();
     let mut admin = admin
+        .gate(crate::access::CmsGate { site: site.clone() })
         .routes(move |route| {
             let site = search.clone();
             route.post("/entry-search", move |request| entry_search::entry_search(site.clone(), request));

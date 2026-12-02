@@ -14,8 +14,8 @@ use serde_json::Value;
 pub use memory::MemoryStore;
 pub use rows::{
     ApiTokenRow, BellRow, EntryRow, LanguageRow, LayoutRow, LayoutWrite, LeadStatus, MediaRow, NotFoundFilter,
-    NotFoundHit, NotFoundRow, NotificationLogRow, PageRow, PageScan, RedirectRow, SharedBlockRow, SharedPlacement,
-    SlugRow, SubmissionRow, SubmissionStatus, shared_ref, shared_refs,
+    NotFoundHit, NotFoundRow, NotificationLogRow, PageRow, PageScan, ProfileRow, RedirectRow, SharedBlockRow,
+    SharedPlacement, SlugRow, SubmissionRow, SubmissionStatus, shared_ref, shared_refs,
 };
 pub use sql::SqlStore;
 
@@ -136,6 +136,12 @@ pub trait ContentStore: Send + Sync {
     async fn delete_shared_block(&self, id: i64) -> Result<(), StoreError>;
     /// Every placement of a shared block in a page (soft-deleted too) or a layout.
     async fn shared_placements(&self) -> Result<Vec<SharedPlacement>, StoreError>;
+    async fn admin_profile(&self, user_id: &str) -> Result<Option<ProfileRow>, StoreError>;
+    /// Adds the user's profile row unless it exists; the first row is the owner. `None` when
+    /// it existed, else whether the new row is the owner.
+    async fn grant_admin(&self, user_id: &str, now: i64) -> Result<Option<bool>, StoreError>;
+    /// Deletes the user's row unless it is the owner's; the rows deleted.
+    async fn revoke_admin(&self, user_id: &str) -> Result<u64, StoreError>;
     /// Every page (soft-deleted too) with its type and blocks, by id: what health checks scan.
     async fn page_scan(&self) -> Result<Vec<PageScan>, StoreError>;
     /// Upserts settings: `(key, raw JSON value)`.

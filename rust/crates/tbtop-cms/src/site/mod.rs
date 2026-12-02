@@ -53,6 +53,8 @@ pub struct SiteConfig {
     pub not_found_ignore: Vec<String>,
     /// The languages `cms:install` seeds (PHP `tbtop-cms.languages.seed`), in sort order.
     pub languages: Vec<crate::store::LanguageRow>,
+    /// The host's users table `cms:admin:*` reads and writes (PHP `tbtop-cms.admin.model`).
+    pub users_table: String,
 }
 
 impl Default for SiteConfig {
@@ -68,6 +70,7 @@ impl Default for SiteConfig {
             media_disks: vec![("public".into(), "/storage".into())],
             not_found_ignore: crate::not_found::DEFAULT_IGNORE.iter().map(|s| s.to_string()).collect(),
             languages: crate::install::default_languages(),
+            users_table: "users".into(),
         }
     }
 }

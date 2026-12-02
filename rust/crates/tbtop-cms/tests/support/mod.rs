@@ -24,7 +24,16 @@ pub struct User {
 }
 
 pub fn editor() -> User {
-    User { id: 1, name: "Ed".into(), email: "ed@site.test".into(), password: None, remember_token: None }
+    user(1, "Ed", "ed@site.test")
+}
+
+/// A signed-in user of the host who is not a cms admin.
+pub fn stranger() -> User {
+    user(2, "Customer", "customer@site.test")
+}
+
+fn user(id: u64, name: &str, email: &str) -> User {
+    User { id, name: name.into(), email: email.into(), password: None, remember_token: None }
 }
 
 /// No stored users: the tests sign in with `acting_as`.
@@ -94,6 +103,7 @@ pub async fn app(store: MemoryStore, register: impl FnOnce(&Site)) -> (laravel::
         })
         .create();
     app.command("migrate").await;
+    site.grant_admin(&editor().id.to_string(), 0).await.expect("the editor is a cms admin");
     (app, site)
 }
 

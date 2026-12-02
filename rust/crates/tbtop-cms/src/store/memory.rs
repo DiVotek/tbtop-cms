@@ -5,8 +5,8 @@ use async_trait::async_trait;
 
 use super::{
     ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, LayoutWrite, MediaRow, NotFoundFilter,
-    NotFoundHit, NotFoundRow, NotificationLogRow, PageChanges, PageRow, PageScan, RedirectRow, SharedBlockRow,
-    SharedPlacement, SlugRow, StoreError, SubmissionChange, SubmissionRow, shared_refs,
+    NotFoundHit, NotFoundRow, NotificationLogRow, PageChanges, PageRow, PageScan, ProfileRow, RedirectRow,
+    SharedBlockRow, SharedPlacement, SlugRow, StoreError, SubmissionChange, SubmissionRow, shared_refs,
 };
 
 /// Rows held in memory: a parity fixture's database, or a test's.
@@ -26,6 +26,7 @@ pub struct MemoryStore {
     pub entries: RwLock<Vec<EntryRow>>,
     pub not_found: RwLock<Vec<NotFoundRow>>,
     pub shared_blocks: RwLock<Vec<SharedBlockRow>>,
+    pub profiles: RwLock<Vec<ProfileRow>>,
 }
 
 /// A redirect from the row's path in its locale, or in every locale.
@@ -441,6 +442,27 @@ impl ContentStore for MemoryStore {
     async fn delete_shared_block(&self, id: i64) -> Result<(), StoreError> {
         self.shared_blocks.write().expect("shared lock").retain(|b| b.id != id);
         Ok(())
+    }
+
+    async fn admin_profile(&self, user_id: &str) -> Result<Option<ProfileRow>, StoreError> {
+        Ok(self.profiles.read().expect("profiles lock").iter().find(|p| p.user_id == user_id).cloned())
+    }
+
+    async fn grant_admin(&self, user_id: &str, _: i64) -> Result<Option<bool>, StoreError> {
+        let mut profiles = self.profiles.write().expect("profiles lock");
+        if profiles.iter().any(|p| p.user_id == user_id) {
+            return Ok(None);
+        }
+        let is_owner = !profiles.iter().any(|p| p.is_owner);
+        profiles.push(ProfileRow { user_id: user_id.into(), is_owner, ..ProfileRow::default() });
+        Ok(Some(is_owner))
+    }
+
+    async fn revoke_admin(&self, user_id: &str) -> Result<u64, StoreError> {
+        let mut profiles = self.profiles.write().expect("profiles lock");
+        let before = profiles.len();
+        profiles.retain(|p| p.user_id != user_id || p.is_owner);
+        Ok((before - profiles.len()) as u64)
     }
 
     async fn shared_placements(&self) -> Result<Vec<SharedPlacement>, StoreError> {

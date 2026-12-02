@@ -44,6 +44,9 @@ impl ServiceProvider for CmsServiceProvider {
         app.commands().add::<crate::not_found::prune_not_found>();
         app.commands().add::<crate::health::doctor>();
         app.commands().add::<crate::install::install>();
+        app.commands().add::<crate::access::create_admin>();
+        app.commands().add::<crate::access::grant_admin>();
+        app.commands().add::<crate::access::revoke_admin>();
         app.commands().add::<crate::install::system_pages>();
         let site = self.site.clone();
         app.singleton(move |_| {

@@ -437,3 +437,14 @@ pub fn shared_refs(content: Option<&Value>) -> Vec<i64> {
     }
     refs
 }
+
+/// A `tbtop_user_profiles` row: a host user who may use the cms admin.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+pub struct ProfileRow {
+    /// The host user's id, as a string (an integer or a uuid).
+    pub user_id: String,
+    /// The first admin: never revoked.
+    pub is_owner: bool,
+    pub locale: Option<String>,
+    pub display_name: Option<String>,
+}

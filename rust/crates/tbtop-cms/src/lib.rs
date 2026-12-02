@@ -20,6 +20,7 @@
 
 extern crate self as tbtop_cms;
 
+pub mod access;
 pub mod admin;
 pub mod api;
 pub mod blocks;

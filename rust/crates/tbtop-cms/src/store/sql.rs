@@ -9,9 +9,9 @@ use serde_json::{Map, Value};
 
 use super::{
     ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, LayoutWrite, LeadStatus, MediaRow,
-    NotFoundFilter, NotFoundHit, NotFoundRow, NotificationLogRow, PageChanges, PageRow, PageScan, RedirectRow,
-    SharedBlockRow, SharedPlacement, SlugRow, StoreError, SubmissionChange, SubmissionRow, SubmissionStatus,
-    shared_refs,
+    NotFoundFilter, NotFoundHit, NotFoundRow, NotificationLogRow, PageChanges, PageRow, PageScan, ProfileRow,
+    RedirectRow, SharedBlockRow, SharedPlacement, SlugRow, StoreError, SubmissionChange, SubmissionRow,
+    SubmissionStatus, shared_refs,
 };
 
 fn err(e: impl std::fmt::Display) -> StoreError {
@@ -81,6 +81,16 @@ impl From<PageRecord> for PageRow {
         }
     }
 }
+
+#[derive(db::FromRow)]
+struct ProfileRecord {
+    user_id: String,
+    is_owner: bool,
+    locale: Option<String>,
+    display_name: Option<String>,
+}
+
+const PROFILES: &str = "tbtop_user_profiles";
 
 #[derive(db::FromRow)]
 struct LanguageRecord {
@@ -1063,6 +1073,51 @@ impl ContentStore for SqlStore {
     async fn delete_shared_block(&self, id: i64) -> Result<(), StoreError> {
         db::table(SHARED).filter(col("id").eq(id)).delete().await.map_err(err)?;
         Ok(())
+    }
+
+    async fn admin_profile(&self, user_id: &str) -> Result<Option<ProfileRow>, StoreError> {
+        let row: Option<ProfileRecord> = db::table(PROFILES)
+            .select(["user_id", "is_owner", "locale", "display_name"])
+            .filter(col("user_id").eq(user_id))
+            .first()
+            .await
+            .map_err(err)?;
+        Ok(row.map(|r| ProfileRow {
+            user_id: r.user_id,
+            is_owner: r.is_owner,
+            locale: r.locale,
+            display_name: r.display_name,
+        }))
+    }
+
+    async fn grant_admin(&self, user_id: &str, now: i64) -> Result<Option<bool>, StoreError> {
+        if self.admin_profile(user_id).await?.is_some() {
+            return Ok(None);
+        }
+        let owner: Option<ProfileRecord> = db::table(PROFILES)
+            .select(["user_id", "is_owner", "locale", "display_name"])
+            .filter(col("is_owner").eq(true))
+            .first()
+            .await
+            .map_err(err)?;
+        let is_owner = owner.is_none();
+        let now = Timestamp::from_second(now).map_err(err)?;
+        let values = db::Values::new()
+            .set("user_id", user_id)
+            .set("is_owner", is_owner)
+            .set("created_at", now)
+            .set("updated_at", now);
+        db::table(PROFILES).insert(values).await.map_err(err)?;
+        Ok(Some(is_owner))
+    }
+
+    async fn revoke_admin(&self, user_id: &str) -> Result<u64, StoreError> {
+        db::table(PROFILES)
+            .filter(col("user_id").eq(user_id))
+            .filter(col("is_owner").eq(false))
+            .delete()
+            .await
+            .map_err(err)
     }
 
     async fn shared_placements(&self) -> Result<Vec<SharedPlacement>, StoreError> {

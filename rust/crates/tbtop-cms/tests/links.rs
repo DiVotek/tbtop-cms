@@ -43,6 +43,15 @@ impl ContentStore for Counting {
     async fn languages(&self) -> Result<Vec<LanguageRow>, StoreError> {
         self.inner.languages().await
     }
+    async fn admin_profile(&self, user_id: &str) -> Result<Option<tbtop_cms::store::ProfileRow>, StoreError> {
+        self.inner.admin_profile(user_id).await
+    }
+    async fn grant_admin(&self, user_id: &str, now: i64) -> Result<Option<bool>, StoreError> {
+        self.inner.grant_admin(user_id, now).await
+    }
+    async fn revoke_admin(&self, user_id: &str) -> Result<u64, StoreError> {
+        self.inner.revoke_admin(user_id).await
+    }
     async fn insert_language(&self, row: &LanguageRow, sort_order: i64, now: i64) -> Result<bool, StoreError> {
         self.inner.insert_language(row, sort_order, now).await
     }

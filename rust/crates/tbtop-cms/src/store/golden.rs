@@ -148,6 +148,7 @@ pub fn load(input: &Value) -> (MemoryStore, i64) {
         entries: RwLock::default(),
         not_found: RwLock::default(),
         shared_blocks: RwLock::default(),
+        profiles: RwLock::default(),
     };
     (store, now)
 }
