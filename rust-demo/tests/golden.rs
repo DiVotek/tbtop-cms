@@ -41,13 +41,15 @@ fn without_legacy(mut props: Value) -> Value {
 }
 
 /// The PHP workbench Faq overrides `resolve` to keep blank rows; the demo's uses the
-/// default, which drops them like every repeater. Only FAQ `items` lists are touched.
+/// default, which drops them like every repeater. Only `faq` elements' `items` are touched.
 fn drop_blank_faq_rows(value: &mut Value) {
     let blank = serde_json::json!({ "question": "", "answer": "" });
     match value {
         Value::Array(items) => items.iter_mut().for_each(drop_blank_faq_rows),
         Value::Object(map) => {
-            if let Some(Value::Array(items)) = map.get_mut("items") {
+            if map.get("type") == Some(&Value::from("faq"))
+                && let Some(Value::Array(items)) = map.get_mut("props").and_then(|p| p.get_mut("items"))
+            {
                 items.retain(|item| *item != blank);
             }
             map.values_mut().for_each(drop_blank_faq_rows);

@@ -30,7 +30,7 @@ impl Block for FaqBlock {
                     json!({
                         "@type": "Question",
                         "name": question,
-                        "acceptedAnswer": { "@type": "Answer", "text": item["answer"] },
+                        "acceptedAnswer": { "@type": "Answer", "text": item["answer"].as_str().unwrap_or_default() },
                     })
                 })
             })
