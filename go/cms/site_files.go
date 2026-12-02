@@ -407,7 +407,11 @@ func (c *CMS) llmsTxt(ctx context.Context, locales Locales, languages []Language
 		}
 		title := c.llmsTypeTitle(key, locales.Locale)
 		if key == "article" {
-			for _, s := range c.articleSections(listed, title, locales, disc, limit) {
+			articleSections, err := c.articleSections(ctx, listed, title, locales, disc, limit)
+			if err != nil {
+				return "", err
+			}
+			for _, s := range articleSections {
 				sections = append(sections, section{s.title, s.links})
 			}
 
@@ -457,22 +461,35 @@ type llmsSectionLinks struct {
 }
 
 // articleSections: one section per category holding articles (newest
-// first), then the rest under the generic title.
-func (c *CMS) articleSections(listed llmsListed, generic string, locales Locales, disc discovery, limit int) []llmsSectionLinks {
-	var articles, categories []*PageRow
+// first), then the rest under the generic title. The category only names
+// the section: its articles list even while it is a draft or noindex.
+func (c *CMS) articleSections(ctx context.Context, listed llmsListed, generic string, locales Locales, disc discovery, limit int) ([]llmsSectionLinks, error) {
+	var articles []*PageRow
+	var parentIDs []int64
 	for i := range listed.pages {
-		if listed.pages[i].Type == "article" {
-			articles = append(articles, &listed.pages[i])
+		if a := &listed.pages[i]; a.Type == "article" {
+			articles = append(articles, a)
+			if a.ParentID != nil && !slices.Contains(parentIDs, *a.ParentID) {
+				parentIDs = append(parentIDs, *a.ParentID)
+			}
+		}
+	}
+	parents, err := c.store.pages(ctx, parentIDs)
+	if err != nil {
+		return nil, err
+	}
+	categoryPaths, err := c.store.paths(ctx, locales.Locale, parentIDs)
+	if err != nil {
+		return nil, err
+	}
+	var categories []*PageRow
+	for i := range parents {
+		if parents[i].Type == "category" {
+			categories = append(categories, &parents[i])
 		}
 	}
 	parentOf := func(a *PageRow, id int64) bool { return a.ParentID != nil && *a.ParentID == id }
-	for i := range listed.pages {
-		category := &listed.pages[i]
-		if category.Type == "category" && slices.ContainsFunc(articles, func(a *PageRow) bool { return parentOf(a, category.ID) }) {
-			categories = append(categories, category)
-		}
-	}
-	sortByTree(categories, listed.paths)
+	sortByTree(categories, categoryPaths)
 	var out []llmsSectionLinks
 	for _, category := range categories {
 		var children []*PageRow
@@ -497,7 +514,7 @@ func (c *CMS) articleSections(listed llmsListed, generic string, locales Locales
 		out = append(out, llmsSectionLinks{generic, links})
 	}
 
-	return out
+	return out, nil
 }
 
 func (c *CMS) llmsLinks(pages []*PageRow, listed llmsListed, locales Locales, disc discovery, limit int) []LlmsLink {

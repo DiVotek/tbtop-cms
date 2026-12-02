@@ -134,7 +134,12 @@ func (c *CMS) resolveLayout(rc *ResolveContext, key string, layout Layout, rows 
 		data = resolveFields(ctx, own, input)
 	}
 	for _, field := range blockFields {
-		data[field] = ctx.resolveBlockList(contents[field])
+		blocks := ctx.resolveBlockList(contents[field])
+		// Form blocks post to the page the layout is shown on (rc.Page).
+		if rc.Page != nil {
+			c.bindActions(blocks, rc.Locales.Locale, rc.Page.ID)
+		}
+		data[field] = blocks
 	}
 
 	return data, blockFields

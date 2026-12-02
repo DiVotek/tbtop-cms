@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -16,8 +17,11 @@ import (
 
 // siteRequest is the parts of a request the site reads.
 type siteRequest struct {
-	// uri is the path and query, as requested (/blog?page=2).
-	uri       string
+	// uri is the path and query, as routed (/blog?page=2).
+	uri string
+	// sent is the request target as sent: the kernel routes /blog/ as /blog,
+	// the canonical redirect needs the slash.
+	sent      string
 	accept    string
 	inertia   bool
 	referer   string
@@ -87,10 +91,21 @@ func (c *CMS) routes(route *routing.Router) {
 }
 
 // Show answers a site path: the page through the host's Inertia middleware,
-// a redirect, or one of the site's files.
+// a redirect, or one of the site's files. Every answer carries the security
+// headers (PHP SecurityHeaders).
 func (c *CMS) Show(r *web.Request) *web.Response {
+	res := c.show(r)
+	for _, h := range c.securityHeaders() {
+		res = res.WithHeader(h[0], h[1])
+	}
+
+	return res
+}
+
+func (c *CMS) show(r *web.Request) *web.Response {
 	req := siteRequest{
 		uri:       r.URL.RequestURI(),
+		sent:      sentURI(r),
 		accept:    r.Header.Get("Accept"),
 		inertia:   r.Header.Get("X-Inertia") != "",
 		referer:   r.Header.Get("Referer"),
@@ -133,11 +148,17 @@ func (c *CMS) Show(r *web.Request) *web.Response {
 
 // answer is GET uri for a visitor (no preview), at now.
 func (c *CMS) answer(ctx context.Context, req siteRequest, at time.Time) (*answer, error) {
+	if location, ok := canonicalURI(req.sent); ok {
+		return &answer{kind: answerRedirect, location: location, status: 301}, nil
+	}
 	languages, err := c.store.languages(ctx)
 	if err != nil {
 		return nil, err
 	}
 	def := defaultLocale(languages)
+	if location, ok := withoutDefaultLocale(req.path(), req.query(), def); ok {
+		return &answer{kind: answerRedirect, location: c.absolute(location), status: 301}, nil
+	}
 	locale, path := splitLocale(req.path(), languages, def)
 	locales := Locales{Locale: locale, Fallback: def, All: localeList(languages)}
 	settings, err := c.frontendSettings(ctx)
@@ -281,6 +302,57 @@ func (c *CMS) markdownURL(path, locale, def string) string {
 	}
 
 	return c.absolute(c.urlPath(path, locale, def) + ".md")
+}
+
+// sentURI is the origin-form request target as the client sent it.
+func sentURI(r *web.Request) string {
+	if strings.HasPrefix(r.RequestURI, "/") {
+		return r.RequestURI
+	}
+
+	return r.URL.RequestURI()
+}
+
+// canonicalURI is the 301 target of a duplicate spelling of a site URL:
+// /index.php/about and /about/ both mean /about. Root-relative, one leading
+// slash only (//host or /\host in a Location is another site to a browser).
+// A port of PHP CanonicalizeUrl.
+func canonicalURI(uri string) (string, bool) {
+	if uri == "" {
+		return "", false
+	}
+	path, query, hasQuery := strings.Cut(uri, "?")
+	canonical := path
+	if canonical == "/index.php" || strings.HasPrefix(canonical, "/index.php/") {
+		canonical = strings.TrimPrefix(canonical, "/index.php")
+	}
+	canonical = "/" + strings.Trim(canonical, `/\`)
+	if canonical == path {
+		return "", false
+	}
+	if hasQuery {
+		canonical += "?" + query
+	}
+
+	return canonical, true
+}
+
+// withoutDefaultLocale is the 301 target of a path under the default
+// locale's prefix (/en/about → /about), which has no URL of its own. Empty
+// segments go, so /en//evil.example cannot become a protocol-relative
+// //evil.example. A port of PHP SetLanguage.
+func withoutDefaultLocale(path, query, def string) (string, bool) {
+	segments := strings.Split(strings.Trim(path, "/"), "/")
+	if def == "" || segments[0] != def {
+		return "", false
+	}
+	rest := slices.DeleteFunc(segments[1:], func(s string) bool { return s == "" })
+	location := "/" + strings.Join(rest, "/")
+	if query != "" {
+		location += "?" + query
+	}
+
+	return location, true
 }
 
 // splitLocale: /uk/pro-nas → (uk, pro-nas); a path without a known

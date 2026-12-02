@@ -21,6 +21,7 @@ package cms
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -70,6 +71,27 @@ type Config struct {
 	UsersTable string
 	// SEO configures robots.txt, the sitemap and llms.txt.
 	SEO SEOConfig
+	// SecurityHeaders are set on every site response; nil takes
+	// DefaultSecurityHeaders, and a header with an empty value is left off.
+	SecurityHeaders map[string]string
+}
+
+// DefaultSecurityHeaders are the site's security headers when Config sets
+// none. HSTS omits includeSubDomains (one http-only subdomain would be
+// unreachable for a year); CSP is report-only, watched on a real site before
+// it enforces.
+var DefaultSecurityHeaders = map[string]string{
+	"Strict-Transport-Security": "max-age=31536000",
+	"Referrer-Policy":           "strict-origin-when-cross-origin",
+	"Permissions-Policy":        "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+	"Content-Security-Policy-Report-Only": "default-src 'self'; " +
+		"script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://*.google-analytics.com; " +
+		"style-src 'self' 'unsafe-inline'; " +
+		"img-src 'self' data: blob: https:; " +
+		"font-src 'self' data:; " +
+		"connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; " +
+		"frame-src 'self' https://www.googletagmanager.com; " +
+		"frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'",
 }
 
 // SEOConfig configures the site files.
@@ -295,6 +317,22 @@ func (c *CMS) baseURL() string {
 	}
 
 	return c.appURL
+}
+
+// securityHeaders are Config.SecurityHeaders without the blank ones, by name.
+func (c *CMS) securityHeaders() [][2]string {
+	headers := c.cfg.SecurityHeaders
+	if headers == nil {
+		headers = DefaultSecurityHeaders
+	}
+	var out [][2]string
+	for _, name := range slices.Sorted(maps.Keys(headers)) {
+		if value := headers[name]; strings.TrimSpace(value) != "" {
+			out = append(out, [2]string{name, value})
+		}
+	}
+
+	return out
 }
 
 func (c *CMS) debug() bool {
