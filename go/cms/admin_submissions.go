@@ -342,15 +342,19 @@ func (c *CMS) submissionValues(s *admin.S, ctx *admin.PageCtx, row *SubmissionRo
 }
 
 // submissionStatus is the lead status and a button for each other one.
+// Back to new lands on the inbox: the page itself would mark it read again.
 func (c *CMS) submissionStatus(s *admin.S, ctx *admin.PageCtx, row *SubmissionRow) admin.Node {
-	reload := ctx.URL("cms.submissions.show", row.ID)
 	var buttons []*admin.ActionBuilder
 	for _, status := range LeadStatuses {
 		if status == row.LeadStatus {
 			continue
 		}
 		label := strings.ToLower(leadStatusLabel(ctx.Ctx, status))
-		buttons = append(buttons, s.Action("lead_"+string(status)).
+		target := ctx.URL("cms.submissions.show", row.ID)
+		if status == LeadNew {
+			target = ctx.URL("cms.submissions")
+		}
+		button := s.Action("lead_" + string(status)).
 			Label(tr(ctx.Ctx, "form-submissions.status_section.set_to", "status", label)).
 			Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 				if err := c.store.updateSubmissions(actx, []int64{row.ID}, db.Values{"lead_status": status}); err != nil {
@@ -358,8 +362,13 @@ func (c *CMS) submissionStatus(s *admin.S, ctx *admin.PageCtx, row *SubmissionRo
 				}
 				done := tr(actx.Ctx, "form-submissions.status_section.updated", "status", label)
 
-				return admin.NewEffects().Notify(done).Redirect(reload), nil
-			}))
+				return admin.NewEffects().Notify(done).Redirect(target), nil
+			})
+		if status == LeadDiscarded {
+			button = button.Color(admin.ColorDanger).
+				Confirm(tr(ctx.Ctx, "form-submissions.actions.discard_title"), tr(ctx.Ctx, "form-submissions.actions.discard_confirm"))
+		}
+		buttons = append(buttons, button)
 	}
 	current := tr(ctx.Ctx, "form-submissions.status_section.title") + ": " + leadStatusLabel(ctx.Ctx, row.LeadStatus)
 

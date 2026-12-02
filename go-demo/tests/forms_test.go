@@ -3,6 +3,7 @@ package tests
 import (
 	"encoding/json"
 	"net/url"
+	"strings"
 	"testing"
 
 	"go.laravel.com/db"
@@ -91,8 +92,9 @@ func TestAHandlerSavesAndMarksItsSubmission(t *testing.T) {
 	post(client, "cb1", url.Values{"phone": {"123"}, "note": {"call after 6"}}).
 		AssertRedirect("http://localhost/blog/first-post")
 	if got := payload(t, client, "cb1"); got != `{"phone":"123"}` {
-		t.Errorf("payload = %v, want only the phone (the note is json:\"-\")", got)
+		t.Errorf("payload = %v, want only the phone (Handle saves no note)", got)
 	}
+	post(client, "cb1", url.Values{"phone": {"124"}, "note": {strings.Repeat("x", 201)}}).AssertInvalid("note")
 	if got := column(t, client, "tbtop_form_submissions", "lead_status", "block_id", "cb1"); got != "processed" {
 		t.Errorf("lead_status = %v, want processed", got)
 	}
