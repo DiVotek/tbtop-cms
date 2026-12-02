@@ -224,3 +224,12 @@ async fn storing_off_saves_nothing_and_still_succeeds() {
     assert!(matches!(answer, SubmitAnswer::Accepted { submission: None }), "{answer:?}");
     assert_eq!(rows(&store), 0);
 }
+
+#[tokio::test]
+async fn storing_off_and_an_error_after_save_shows_the_error() {
+    let (mut site, store, now) = site("CrmDown", json!({}));
+    site.config.forms.store = false;
+    let answer = submit(&site, json!({ "phone": "123", "consent": true }), now).await;
+    assert!(matches!(answer, SubmitAnswer::Failed { .. }), "nothing to retry, so the visitor may resend: {answer:?}");
+    assert_eq!(rows(&store), 0);
+}

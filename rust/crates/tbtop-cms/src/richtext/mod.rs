@@ -1,11 +1,14 @@
 //! Lexical editor state → HTML for the site. A port of PHP `RichtextHtmlRenderer`:
 //! paragraphs, headings, quotes, lists, code, line breaks, formatted text and links with a
 //! safe scheme; alignment as `text-align`. At most 64 levels and 10 000 nodes.
-//!
-//! Not ported: HTML strings (legacy values) converted to nodes; one renders as `""`.
+//! An HTML string (a legacy value, or what the API takes) is converted to nodes first
+//! ([`from_html`]).
 
+mod from_html;
+pub(crate) mod html;
 mod markdown;
 mod node;
+pub use from_html::from_html;
 pub(crate) use node::escape;
 
 use serde_json::Value;
@@ -41,8 +44,7 @@ fn root(value: &Value) -> Option<Value> {
                 return None;
             }
             if looks_like_html(text) {
-                tracing::warn!("richtext: HTML values are not converted in the spike");
-                return None;
+                return from_html(text).get("root").cloned();
             }
             let paragraph =
                 serde_json::json!({ "type": "paragraph", "children": [{ "type": "text", "text": text, "format": 0 }] });

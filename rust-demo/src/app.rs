@@ -13,5 +13,6 @@ pub fn configure() -> ApplicationBuilder {
         })
         .with_routing(|routing, _| {
             routing.web(crate::routes::web);
+            routing.api(crate::routes::api);
         })
 }

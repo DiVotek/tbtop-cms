@@ -101,8 +101,9 @@ pub trait FormBlock: Block {
 
     /// A valid submission. Default: [`SubmitContext::save`] and nothing else. An error before
     /// `save` shows the visitor a generic error and keeps nothing; an error after it marks the
-    /// stored row `Failed` (an admin can retry it) and the visitor sees success. The team's
-    /// notifications are not this: the cms sends those for a saved submission.
+    /// stored row `Failed` (an admin can retry it) and the visitor sees success. With storing
+    /// off nothing can be retried, so the visitor sees the error. The team's notifications are
+    /// not this: the cms sends those for a saved submission.
     fn handle(
         &self,
         input: Self::Request,

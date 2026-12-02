@@ -13,8 +13,8 @@ use serde_json::Value;
 
 pub use memory::MemoryStore;
 pub use rows::{
-    BellRow, LanguageRow, LayoutRow, LeadStatus, NotificationLogRow, PageRow, RedirectRow, SlugRow, SubmissionRow,
-    SubmissionStatus,
+    ApiTokenRow, BellRow, LanguageRow, LayoutRow, LeadStatus, NotificationLogRow, PageRow, RedirectRow, SlugRow,
+    SubmissionRow, SubmissionStatus,
 };
 pub use sql::SqlStore;
 
@@ -61,6 +61,22 @@ pub trait ContentStore: Send + Sync {
     async fn settings(&self) -> Result<Vec<(String, Option<String>)>, StoreError>;
     /// Writes the editor's changes; `updated_at` becomes `now` (Unix seconds).
     async fn save_page(&self, id: i64, changes: &PageChanges, now: i64) -> Result<(), StoreError>;
+    /// The slug rows of `page_ids`, every locale.
+    async fn slugs(&self, page_ids: &[i64]) -> Result<Vec<SlugRow>, StoreError>;
+    /// Writes a page's slug in one locale: the row with its `(page_id, locale)` or a new one.
+    async fn save_slug(&self, row: &SlugRow, now: i64) -> Result<(), StoreError>;
+    /// Inserts `row` (its `id` is ignored) at `now`; returns the new id.
+    async fn insert_page(&self, row: &PageRow, now: i64) -> Result<i64, StoreError>;
+    /// Writes every column of `row` but `id`, `type`, `is_system`, `system_key` and
+    /// `created_at`; `updated_at` becomes `now`.
+    async fn update_page(&self, row: &PageRow, now: i64) -> Result<(), StoreError>;
+    /// Soft-deletes the page and drops its slugs.
+    async fn delete_page(&self, id: i64, now: i64) -> Result<(), StoreError>;
+    async fn api_token(&self, id: i64) -> Result<Option<ApiTokenRow>, StoreError>;
+    /// Stores a new token (its `id` is ignored); returns the new id.
+    async fn insert_api_token(&self, row: &ApiTokenRow, now: i64) -> Result<i64, StoreError>;
+    /// Stamps `last_used_at`.
+    async fn touch_api_token(&self, id: i64, now: i64) -> Result<(), StoreError>;
     /// Every redirect from `from`, in any locale.
     async fn redirects_from(&self, from: &str) -> Result<Vec<RedirectRow>, StoreError>;
     async fn redirect_by_id(&self, id: i64) -> Result<Option<RedirectRow>, StoreError>;

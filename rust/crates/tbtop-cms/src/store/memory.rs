@@ -4,8 +4,8 @@ use std::sync::RwLock;
 use async_trait::async_trait;
 
 use super::{
-    BellRow, Claim, ContentStore, LanguageRow, LayoutRow, NotificationLogRow, PageChanges, PageRow, RedirectRow,
-    SlugRow, StoreError, SubmissionChange, SubmissionRow,
+    ApiTokenRow, BellRow, Claim, ContentStore, LanguageRow, LayoutRow, NotificationLogRow, PageChanges, PageRow,
+    RedirectRow, SlugRow, StoreError, SubmissionChange, SubmissionRow,
 };
 
 /// Rows held in memory: a parity fixture's database, or a test's.
@@ -13,13 +13,14 @@ use super::{
 pub struct MemoryStore {
     pub languages: Vec<LanguageRow>,
     pub pages: RwLock<Vec<PageRow>>,
-    pub page_slugs: Vec<SlugRow>,
+    pub page_slugs: RwLock<Vec<SlugRow>>,
     pub layouts: Vec<LayoutRow>,
     pub redirects: RwLock<Vec<RedirectRow>>,
     pub settings: RwLock<Vec<(String, Option<String>)>>,
     pub submissions: RwLock<Vec<SubmissionRow>>,
     pub notification_log: RwLock<Vec<NotificationLogRow>>,
     pub bells: RwLock<Vec<BellRow>>,
+    pub api_tokens: RwLock<Vec<ApiTokenRow>>,
 }
 
 /// A bell entry `user` sees: theirs, or a panel-wide one.
@@ -40,7 +41,13 @@ impl ContentStore for MemoryStore {
     }
 
     async fn page_id_by_path(&self, locale: &str, path: &str) -> Result<Option<i64>, StoreError> {
-        Ok(self.page_slugs.iter().find(|s| s.locale == locale && s.path == path).map(|s| s.page_id))
+        Ok(self
+            .page_slugs
+            .read()
+            .expect("slugs lock")
+            .iter()
+            .find(|s| s.locale == locale && s.path == path)
+            .map(|s| s.page_id))
     }
 
     async fn page(&self, id: i64) -> Result<Option<PageRow>, StoreError> {
@@ -78,8 +85,12 @@ impl ContentStore for MemoryStore {
     }
 
     async fn paths(&self, locale: &str, ids: &[i64]) -> Result<HashMap<i64, String>, StoreError> {
-        let slugs = self.page_slugs.iter().filter(|s| s.locale == locale && ids.contains(&s.page_id));
-        Ok(slugs.map(|s| (s.page_id, s.path.clone())).collect())
+        let slugs = self.page_slugs.read().expect("slugs lock");
+        Ok(slugs
+            .iter()
+            .filter(|s| s.locale == locale && ids.contains(&s.page_id))
+            .map(|s| (s.page_id, s.path.clone()))
+            .collect())
     }
 
     async fn redirect(&self, from: &str, locale: Option<&str>) -> Result<Option<RedirectRow>, StoreError> {
@@ -107,6 +118,69 @@ impl ContentStore for MemoryStore {
         page.seo = Some(changes.seo.clone());
         page.content = Some(changes.content.clone());
         page.updated_at = Some(now);
+        Ok(())
+    }
+
+    async fn slugs(&self, page_ids: &[i64]) -> Result<Vec<SlugRow>, StoreError> {
+        let slugs = self.page_slugs.read().expect("slugs lock");
+        Ok(slugs.iter().filter(|s| page_ids.contains(&s.page_id)).cloned().collect())
+    }
+
+    async fn save_slug(&self, row: &SlugRow, _now: i64) -> Result<(), StoreError> {
+        let mut slugs = self.page_slugs.write().expect("slugs lock");
+        if slugs.iter().any(|s| s.locale == row.locale && s.path == row.path && s.page_id != row.page_id) {
+            return Err(StoreError(format!("path [{}] is taken in [{}]", row.path, row.locale)));
+        }
+        match slugs.iter_mut().find(|s| s.page_id == row.page_id && s.locale == row.locale) {
+            Some(stored) => *stored = row.clone(),
+            None => slugs.push(row.clone()),
+        }
+        Ok(())
+    }
+
+    async fn insert_page(&self, row: &PageRow, now: i64) -> Result<i64, StoreError> {
+        let mut pages = self.pages.write().expect("pages lock");
+        let id = pages.iter().map(|p| p.id).max().unwrap_or(0) + 1;
+        pages.push(PageRow { id, created_at: Some(now), updated_at: Some(now), ..row.clone() });
+        Ok(id)
+    }
+
+    async fn update_page(&self, row: &PageRow, now: i64) -> Result<(), StoreError> {
+        let mut pages = self.pages.write().expect("pages lock");
+        let page =
+            pages.iter_mut().find(|p| p.id == row.id).ok_or_else(|| StoreError(format!("no page {}", row.id)))?;
+        *page = PageRow {
+            page_type: page.page_type.clone(),
+            is_system: page.is_system,
+            system_key: page.system_key.clone(),
+            created_at: page.created_at,
+            updated_at: Some(now),
+            ..row.clone()
+        };
+        Ok(())
+    }
+
+    async fn delete_page(&self, id: i64, _now: i64) -> Result<(), StoreError> {
+        self.pages.write().expect("pages lock").retain(|p| p.id != id);
+        self.page_slugs.write().expect("slugs lock").retain(|s| s.page_id != id);
+        Ok(())
+    }
+
+    async fn api_token(&self, id: i64) -> Result<Option<ApiTokenRow>, StoreError> {
+        Ok(self.api_tokens.read().expect("tokens lock").iter().find(|t| t.id == id).cloned())
+    }
+
+    async fn insert_api_token(&self, row: &ApiTokenRow, _now: i64) -> Result<i64, StoreError> {
+        let mut tokens = self.api_tokens.write().expect("tokens lock");
+        let id = tokens.iter().map(|t| t.id).max().unwrap_or(0) + 1;
+        tokens.push(ApiTokenRow { id, ..row.clone() });
+        Ok(id)
+    }
+
+    async fn touch_api_token(&self, id: i64, now: i64) -> Result<(), StoreError> {
+        if let Some(token) = self.api_tokens.write().expect("tokens lock").iter_mut().find(|t| t.id == id) {
+            token.last_used_at = Some(now);
+        }
         Ok(())
     }
 

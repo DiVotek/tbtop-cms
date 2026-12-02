@@ -97,7 +97,9 @@ impl Site {
             Err(Rejection::Failed(e)) => return Err(SiteError::Submit(e)),
             Err(Rejection::Handler(e)) => Some(e.to_string()),
         };
-        let Some(submission) = ctx.saved() else {
+        // Only a stored row makes a failure the visitor's success: with nothing kept (no `save`,
+        // or storing off) they see the error and can send it again.
+        let Some(Some(id)) = ctx.saved() else {
             let Some(error) = error else { return Ok(SubmitAnswer::Accepted { submission: None }) };
             tracing::error!(page = ctx.page.id, block = ctx.block_id(), %error, "form.submit.failed");
             return Ok(SubmitAnswer::Failed { message: submit_failed(&ctx.locale).to_string() });
@@ -113,10 +115,8 @@ impl Site {
                 }
             }
         };
-        if let Some(id) = submission {
-            self.store.update_submissions(&[id], &change, None, now).await?;
-        }
-        Ok(SubmitAnswer::Accepted { submission })
+        self.store.update_submissions(&[id], &change, None, now).await?;
+        Ok(SubmitAnswer::Accepted { submission: Some(id) })
     }
 
     /// The parts of a [`SubmitContext`] for a form block on `page`.

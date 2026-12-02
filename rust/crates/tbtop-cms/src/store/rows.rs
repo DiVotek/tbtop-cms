@@ -22,7 +22,12 @@ pub struct PageRow {
     #[serde(default)]
     pub updated_at: Option<i64>,
     #[serde(default)]
+    pub created_at: Option<i64>,
+    #[serde(default)]
     pub is_indexable: Option<bool>,
+    /// Home and the error pages: never reached through a parent or a tree, never deleted.
+    #[serde(default)]
+    pub is_system: bool,
     #[serde(default)]
     pub seo: Option<Value>,
     #[serde(default)]
@@ -69,6 +74,11 @@ impl PageRow {
         v.as_ref().and_then(Value::as_object).cloned().unwrap_or_default()
     }
 
+    /// The site root at `/`, whose slug is always empty.
+    pub fn is_home(&self) -> bool {
+        self.system_key.as_deref() == Some("home")
+    }
+
     /// The name in `locale`, else any filled one.
     pub fn name_in(&self, locale: &str) -> Option<String> {
         let names = self.translations("name");
@@ -90,6 +100,9 @@ pub struct LanguageRow {
     #[serde(default)]
     pub og_locale: Option<String>,
     pub is_default: bool,
+    /// Editable in the admin (a locale may be written before the site shows it).
+    #[serde(default)]
+    pub is_admin_active: bool,
     pub is_frontend_active: bool,
 }
 
@@ -103,11 +116,32 @@ pub struct LayoutRow {
     pub data: Option<Value>,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+/// A `tbtop_page_slugs` row: the page's own segment (`slug`) and its full `path`.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
 pub struct SlugRow {
     pub page_id: i64,
     pub locale: String,
+    #[serde(default)]
+    pub slug: String,
     pub path: String,
+}
+
+/// A `personal_access_tokens` row (the table Sanctum keeps): `token` is the sha256 of the
+/// plain part of `{id}|{plain}`.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+pub struct ApiTokenRow {
+    /// 0 for a row not stored yet.
+    #[serde(default)]
+    pub id: i64,
+    pub name: String,
+    #[serde(default)]
+    pub tokenable_id: Option<i64>,
+    pub token: String,
+    pub abilities: Vec<String>,
+    #[serde(default)]
+    pub expires_at: Option<i64>,
+    #[serde(default)]
+    pub last_used_at: Option<i64>,
 }
 
 /// A `tbtop_redirects` row: `from_path` → `to_path` (a path or an absolute URL).
