@@ -54,7 +54,8 @@ impl Page for RedirectsPage {
             .driver(crate::admin::driver::sql())
             .columns([
                 Column::new("from_path").label(tr(ui, "redirects.columns.from")).individually_searchable(),
-                // PHP's formatters: `/` for the home page, "All locales", "301 Permanent".
+                // PHP's formatters: `/` for the home page, "All locales", "301 Permanent" (in the
+                // panel's locale).
                 Column::new("to_path").label(tr(ui, "redirects.columns.to")).individually_searchable().format_using(
                     |v, _| match v.as_str() {
                         Some("") => Value::from("/"),
@@ -67,8 +68,7 @@ impl Page for RedirectsPage {
                 }),
                 Column::new("status_code").label(tr(ui, "redirects.columns.status")).format_using(|v, _| {
                     match v.as_i64() {
-                        Some(301) => Value::from("301 Permanent"),
-                        Some(302) => Value::from("302 Temporary"),
+                        Some(code @ (301 | 302)) => Value::from(form::status_label(ui, code)),
                         _ => v.clone(),
                     }
                 }),
@@ -134,7 +134,7 @@ impl RedirectsPage {
             .query(
                 move |ctx: RowCtx<RowKey>| {
                     let site = load.clone();
-                    async move { form::load(&site, ctx.row.map(|r| r.id)).await }
+                    async move { form::load(&site, ctx.row.map(|r| r.id), ui).await }
                 },
                 [Need::Row],
             )
