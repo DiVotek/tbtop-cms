@@ -35,7 +35,22 @@ fn without_legacy(mut props: Value) -> Value {
     cms.remove("layout");
     let settings = cms["settings"].as_object_mut().unwrap();
     settings.retain(|key, _| !key.starts_with("site.contacts."));
+    drop_blank_faq_rows(&mut props);
     props
+}
+
+/// The PHP workbench Faq overrides `resolve` to keep blank rows; the demo's uses the
+/// default, which drops them like every repeater.
+fn drop_blank_faq_rows(value: &mut Value) {
+    let blank = serde_json::json!({ "question": "", "answer": "" });
+    match value {
+        Value::Array(items) => {
+            items.retain(|item| *item != blank);
+            items.iter_mut().for_each(drop_blank_faq_rows);
+        }
+        Value::Object(map) => map.values_mut().for_each(drop_blank_faq_rows),
+        _ => {}
+    }
 }
 
 async fn replay(case: &str) {
