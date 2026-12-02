@@ -40,6 +40,7 @@ impl CmsServiceProvider {
 impl ServiceProvider for CmsServiceProvider {
     fn register(&self, app: &mut Registrar) {
         app.migrations().add(laravel::db::migrations!("database/migrations"));
+        app.commands().add::<crate::api::api_token>();
         let site = self.site.clone();
         app.singleton(move |_| {
             let site = site.clone();

@@ -3871,6 +3871,7 @@ dependencies = [
  "laravel-rust",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tbtop-admin",
  "tbtop-cms-macros",
  "thiserror",

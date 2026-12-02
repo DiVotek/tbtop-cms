@@ -24,6 +24,7 @@ What the host writes, by file:
 | `src/cms/settings/announcement.rs` | A settings group: `#[settings_group]`, its own admin page, `cms.settings.announcement` (the bar in `Cms/Page.tsx`) |
 | `src/app.rs` | `CmsServiceProvider` and the admin panel |
 | `src/admin.rs` | The panel: `TabletopAdmin::in_memory(config).cms(site)`, the cms `BellStore`, a header with the bell |
+| `src/routes/api.rs` | The pages API: `route.any("/cms/v1/{*path}", tbtop_cms::api::handle)` in the `api` group, throttled |
 | `src/routes/web.rs` | The form submit route (`tbtop_cms::submissions::submit`, throttled) and `route.fallback(tbtop_cms::site::show)`, under the site's Inertia middleware |
 | `database/seeders/` | `db:seed` loads the golden `landing` rows |
 | `resources/js/` | The site's React side: `Cms/Page`, its layouts, the block catalog (the cms `ContactForm` from `@cms`); `admin.tsx` |
@@ -32,5 +33,9 @@ To try a form: in the page editor, "+ Add block" → "Contact form", save, then 
 the page; it lands in Content → Form submissions and in the header bell. Settings →
 Notifications turns on mail and Telegram (the bot token is stored encrypted); a failed
 delivery shows its error and a Retry button on the submission's page.
+
+To try the API: `cargo run -- cms:api-token --pages=1` prints a bearer once; then
+`curl -H "Authorization: Bearer …" localhost:8000/api/cms/v1/pages/1`. A token with
+`--parents={category id}` creates articles there (`POST /api/cms/v1/pages`).
 
 The panel has no sign-in yet, as in the admin's own Rust demo.

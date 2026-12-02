@@ -9,7 +9,14 @@ use tbtop_cms::store::{LanguageRow, MemoryStore, PageRow, RedirectRow, SlugRow};
 use tbtop_cms::{Site, SiteConfig};
 
 fn language(locale: &str, is_default: bool) -> LanguageRow {
-    LanguageRow { name: locale.into(), locale: locale.into(), og_locale: None, is_default, is_frontend_active: true }
+    LanguageRow {
+        name: locale.into(),
+        locale: locale.into(),
+        og_locale: None,
+        is_default,
+        is_admin_active: true,
+        is_frontend_active: true,
+    }
 }
 
 fn site() -> Site {
@@ -17,7 +24,8 @@ fn site() -> Site {
         languages: vec![language("en", true), language("uk", false)],
         pages: vec![PageRow { id: 1, page_type: "page".into(), status: "published".into(), ..PageRow::default() }]
             .into(),
-        page_slugs: vec![SlugRow { page_id: 1, locale: "en".into(), path: "about".into() }],
+        page_slugs: vec![SlugRow { page_id: 1, locale: "en".into(), path: "about".into(), ..SlugRow::default() }]
+            .into(),
         redirects: vec![RedirectRow {
             id: 7,
             from_path: "a".into(),

@@ -14,8 +14,8 @@ use tbtop_cms::locale::Locales;
 use tbtop_cms::prelude::*;
 use tbtop_cms::registry::Registries;
 use tbtop_cms::store::{
-    BellRow, Claim, ContentStore, LanguageRow, LayoutRow, MemoryStore, NotificationLogRow, PageChanges, PageRow,
-    RedirectRow, SlugRow, StoreError, SubmissionChange, SubmissionRow,
+    ApiTokenRow, BellRow, Claim, ContentStore, LanguageRow, LayoutRow, MemoryStore, NotificationLogRow, PageChanges,
+    PageRow, RedirectRow, SlugRow, StoreError, SubmissionChange, SubmissionRow,
 };
 use tbtop_cms::{Site, SiteConfig};
 
@@ -141,6 +141,38 @@ impl ContentStore for Counting {
     async fn delete_bells(&self, user: Option<&str>, id: Option<&str>) -> Result<(), StoreError> {
         self.inner.delete_bells(user, id).await
     }
+
+    async fn slugs(&self, page_ids: &[i64]) -> Result<Vec<SlugRow>, StoreError> {
+        self.inner.slugs(page_ids).await
+    }
+
+    async fn save_slug(&self, row: &SlugRow, now: i64) -> Result<(), StoreError> {
+        self.inner.save_slug(row, now).await
+    }
+
+    async fn insert_page(&self, row: &PageRow, now: i64) -> Result<i64, StoreError> {
+        self.inner.insert_page(row, now).await
+    }
+
+    async fn update_page(&self, row: &PageRow, now: i64) -> Result<(), StoreError> {
+        self.inner.update_page(row, now).await
+    }
+
+    async fn delete_page(&self, id: i64, now: i64) -> Result<(), StoreError> {
+        self.inner.delete_page(id, now).await
+    }
+
+    async fn api_token(&self, id: i64) -> Result<Option<ApiTokenRow>, StoreError> {
+        self.inner.api_token(id).await
+    }
+
+    async fn insert_api_token(&self, row: &ApiTokenRow, now: i64) -> Result<i64, StoreError> {
+        self.inner.insert_api_token(row, now).await
+    }
+
+    async fn touch_api_token(&self, id: i64, now: i64) -> Result<(), StoreError> {
+        self.inner.touch_api_token(id, now).await
+    }
 }
 
 fn page(id: i64, status: &str, name: Value) -> PageRow {
@@ -148,7 +180,7 @@ fn page(id: i64, status: &str, name: Value) -> PageRow {
 }
 
 fn slug(page_id: i64, locale: &str, path: &str) -> SlugRow {
-    SlugRow { page_id, locale: locale.into(), path: path.into() }
+    SlugRow { page_id, locale: locale.into(), path: path.into(), ..SlugRow::default() }
 }
 
 fn store() -> Arc<Counting> {
@@ -164,7 +196,8 @@ fn store() -> Arc<Counting> {
             slug(1, "uk", "pro-nas"),
             slug(2, "en", "contacts"),
             slug(3, "en", "draft"),
-        ],
+        ]
+        .into(),
         ..MemoryStore::default()
     };
     Arc::new(Counting { inner, ..Counting::default() })

@@ -19,7 +19,7 @@ these crates, and where to look at the public API, is [`../rust-demo`](../rust-d
 | `forms/` | Props from a form, one rule per field kind (PHP `FormResolver`); `FieldType` for kinds with their own stored form, resolve and editor wiring (`registries.fields`), `field::<T>(s, name)` |
 | `links/` | The `link` field type: `link(name)`, `ctx.resolve_link(&value)` → `{href, type, label}`, its page picker in the editor |
 | `page_refs/` | The `pages` field type: `pages(name)` → `[{id, name, url}]`, a searchable multiple select in the editor |
-| `richtext/` | Stored richtext (Lexical) → HTML for props, → markdown for twins |
+| `richtext/` | Stored richtext (Lexical) → HTML for props, → markdown for twins; HTML → nodes (`from_html`, PHP `RichtextHtmlToNodes`) |
 | `markdown/` | Markdown twins: negotiation, `MarkdownContext` for `Block::to_markdown` / `PageType::to_markdown`, text helpers |
 | `seo/` | The `seo` prop: templates, canonical and alternates, Open Graph, JSON-LD |
 | `loader/` | Per-request batching: lookups made while a page's blocks resolve together are one store call per entity |
@@ -31,6 +31,7 @@ these crates, and where to look at the public API, is [`../rust-demo`](../rust-d
 | `submissions/` | Visitor forms: `FormBlock` (rules, labels, `handle`), the submit route (`POST /_cms/forms/{locale}/{page}/{block}`: honeypot, validation, stored row, the block's handler), `action` / `honeypotField` on a form block's props |
 | `store/` | `ContentStore` on `laravel::db` (`SqlStore`) or in memory, the golden fixture loader |
 | `notifications/` | `NotificationType` + `Channel` registries (`mail`, `telegram`, `bell` built in), `Site::notify` with the `tbtop_notification_log`, `BellStore` for the panel's bell. `submissions/notify.rs`: `form.submission` (templates, recipients from settings), delivery after the submit, `retry_submission` |
+| `api/` | The pages API under `/api/cms/v1` (one handler, `tbtop_cms::api::handle`): Sanctum-shaped tokens in `personal_access_tokens`, `TokenScope` (pages, parents, trees, types, actions, field groups), list / show / create / update / publish / delete, type fields, locales, the restricted HTML a richtext takes, `cms:api-token` |
 | `admin/` | On tbtop-admin (`TabletopAdmin::cms(site)`): pages and the page editor, redirects, the form submissions inbox and a page per submission (with Retry), Site, SEO and Notifications settings, a page per settings group. Each cms table brings its own driver, so the panel's driver stays the host's |
 
 ## Field types
@@ -67,21 +68,25 @@ page still render. Scalar kinds (`text`, `number`, `select`, …) stay plain rul
 `repeater` / `blocks` recurse before the registry.
 
 ```bash
-cargo test --workspace      # registries, field types, links, redirects, settings, golden blog (18 + 4 forms) and closed-site (6) parity
+cargo test --workspace      # registries, field types, links, redirects, settings, notifications, the API, golden blog (18 + 4 forms + 6 API) and closed-site (6) parity
 cd ../rust-demo && cargo test   # golden landing parity (en, uk)
 ```
 
 The blog golden test (`crates/tbtop-cms/tests/golden_blog.rs`) replays every page, file and
 redirect case of `tests/Golden/fixtures/blog`: status, `Link` / `X-Robots-Tag` /
 `Location`, and the props or body. `golden_forms.rs` replays its form cases: a valid submit
-(the stored row, after delivery) and an invalid one (the 422 errors).
+(the stored row, after delivery) and an invalid one (the 422 errors). `golden_api.rs` replays
+the API cases: the token, locales, the list, one page, the article type's fields and a create
+(its page and slug rows); `preview_url` is null on the Rust side (no signed preview yet).
 
 ## Not ported in the spike
 
 Media (the library: `media` fields resolve empty, no image URLs), collections (`collection`
 fields resolve empty), notification templates edited in the admin, the merchant's SMTP settings (mail uses the
 app's mailer), test sends and the Telegram invite flow, per-admin bells (one panel-wide
-bell until the panel has users), forms addressed by name (`HasForm`), submission comments, the API, shared blocks, host-declared
+bell until the panel has users), forms addressed by name (`HasForm`), submission comments, in the API: media upload, the 404 log
+and redirects endpoints, the token's user (no users yet: no admin check, revisions, audit or
+`created_by`), the auto redirect on a slug change; shared blocks, host-declared
 system pages, contacts collections (and their llms.txt lines), the
 layout cache, canonical overrides, `{date}` in title templates, page images in the
 sitemap, the empty-archive filter, paged archives, previews, the `tbtop-cms.seo.*` config

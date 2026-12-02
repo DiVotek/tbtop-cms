@@ -6,7 +6,7 @@ use std::sync::RwLock;
 use chrono::NaiveDateTime;
 use serde_json::Value;
 
-use super::{LanguageRow, LayoutRow, MemoryStore, PageRow, RedirectRow, SlugRow};
+use super::{ApiTokenRow, LanguageRow, LayoutRow, MemoryStore, PageRow, RedirectRow, SlugRow};
 
 fn json_col(v: &Value) -> Option<Value> {
     match v {
@@ -44,6 +44,7 @@ pub fn load(input: &Value) -> (MemoryStore, i64) {
                 locale: str_col(&r["locale"]).unwrap_or_default(),
                 og_locale: str_col(&r["og_locale"]),
                 is_default: bool_col(&r["is_default"]),
+                is_admin_active: bool_col(&r["is_admin_active"]),
                 is_frontend_active: bool_col(&r["is_frontend_active"]),
             };
             (r["sort_order"].as_i64().unwrap_or(0), r["id"].as_i64().unwrap_or(0), row)
@@ -61,7 +62,9 @@ pub fn load(input: &Value) -> (MemoryStore, i64) {
             published_at: time_col(&r["published_at"]),
             unpublish_at: time_col(&r["unpublish_at"]),
             updated_at: time_col(&r["updated_at"]),
+            created_at: time_col(&r["created_at"]),
             is_indexable: Some(bool_col(&r["is_indexable"])),
+            is_system: bool_col(&r["is_system"]),
             seo: json_col(&r["seo"]),
             system_key: str_col(&r["system_key"]),
             content: json_col(&r["content"]),
@@ -79,6 +82,7 @@ pub fn load(input: &Value) -> (MemoryStore, i64) {
         .map(|r| SlugRow {
             page_id: r["page_id"].as_i64().unwrap_or(0),
             locale: str_col(&r["locale"]).unwrap_or_default(),
+            slug: str_col(&r["slug"]).unwrap_or_default(),
             path: str_col(&r["path"]).unwrap_or_default(),
         })
         .collect();
@@ -102,18 +106,30 @@ pub fn load(input: &Value) -> (MemoryStore, i64) {
             is_auto: bool_col(&r["is_auto"]),
         })
         .collect();
+    let api_tokens = rows(input, "personal_access_tokens")
+        .map(|r| ApiTokenRow {
+            id: r["id"].as_i64().unwrap_or(0),
+            name: str_col(&r["name"]).unwrap_or_default(),
+            tokenable_id: r["tokenable_id"].as_i64(),
+            token: str_col(&r["token"]).unwrap_or_default(),
+            abilities: json_col(&r["abilities"]).and_then(|a| serde_json::from_value(a).ok()).unwrap_or_default(),
+            expires_at: time_col(&r["expires_at"]),
+            last_used_at: time_col(&r["last_used_at"]),
+        })
+        .collect();
     let settings =
         rows(input, "tbtop_settings").map(|r| (str_col(&r["key"]).unwrap_or_default(), str_col(&r["value"]))).collect();
     let store = MemoryStore {
         languages: languages.into_iter().map(|(_, _, l)| l).collect(),
         pages: RwLock::new(pages),
-        page_slugs,
+        page_slugs: RwLock::new(page_slugs),
         layouts,
         redirects: RwLock::new(redirects),
         settings: RwLock::new(settings),
         submissions: RwLock::default(),
         notification_log: RwLock::default(),
         bells: RwLock::default(),
+        api_tokens: RwLock::new(api_tokens),
     };
     (store, now)
 }

@@ -8,8 +8,8 @@ use laravel::time::Timestamp;
 use serde_json::{Map, Value};
 
 use super::{
-    BellRow, Claim, ContentStore, LanguageRow, LayoutRow, LeadStatus, NotificationLogRow, PageChanges, PageRow,
-    RedirectRow, StoreError, SubmissionChange, SubmissionRow, SubmissionStatus,
+    ApiTokenRow, BellRow, Claim, ContentStore, LanguageRow, LayoutRow, LeadStatus, NotificationLogRow, PageChanges,
+    PageRow, RedirectRow, SlugRow, StoreError, SubmissionChange, SubmissionRow, SubmissionStatus,
 };
 
 fn err(e: impl std::fmt::Display) -> StoreError {
@@ -27,7 +27,9 @@ struct PageRecord {
     published_at: Option<Timestamp>,
     unpublish_at: Option<Timestamp>,
     updated_at: Option<Timestamp>,
+    created_at: Option<Timestamp>,
     is_indexable: bool,
+    is_system: bool,
     #[db(json)]
     seo: Option<Value>,
     system_key: Option<String>,
@@ -60,7 +62,9 @@ impl From<PageRecord> for PageRow {
             published_at: r.published_at.map(|t| t.as_second()),
             unpublish_at: r.unpublish_at.map(|t| t.as_second()),
             updated_at: r.updated_at.map(|t| t.as_second()),
+            created_at: r.created_at.map(|t| t.as_second()),
             is_indexable: Some(r.is_indexable),
+            is_system: r.is_system,
             seo: r.seo,
             system_key: r.system_key,
             content: r.content,
@@ -82,6 +86,7 @@ struct LanguageRecord {
     locale: String,
     og_locale: Option<String>,
     is_default: bool,
+    is_admin_active: bool,
     is_frontend_active: bool,
 }
 
@@ -228,7 +233,45 @@ struct LayoutRecord {
     data: Option<Value>,
 }
 
-const PAGE_COLUMNS: [&str; 20] = [
+/// What a token's `tokenable_type` says: the port has no user model of its own yet.
+const TOKENABLE_TYPE: &str = "tbtop-cms";
+
+#[derive(db::FromRow)]
+struct TokenRecord {
+    id: i64,
+    name: String,
+    tokenable_id: Option<i64>,
+    token: String,
+    #[db(json)]
+    abilities: Option<Value>,
+    expires_at: Option<Timestamp>,
+    last_used_at: Option<Timestamp>,
+}
+
+/// The columns a page write sets (insert and update alike).
+fn page_values(row: &PageRow) -> Result<db::Values, StoreError> {
+    let json = |v: &Option<Value>| v.as_ref().map(Value::to_string);
+    let time = |t: Option<i64>| t.map(Timestamp::from_second).transpose().map_err(err);
+    Ok(db::Values::new()
+        .set("subtype", row.subtype.clone())
+        .set("parent_id", row.parent_id)
+        .set("status", row.status.clone())
+        .set("published_at", time(row.published_at)?)
+        .set("unpublish_at", time(row.unpublish_at)?)
+        .set("is_indexable", row.is_indexable.unwrap_or(true))
+        .set("seo", json(&row.seo))
+        .set("content", json(&row.content))
+        .set("fields", json(&row.fields))
+        .set("name", json(&row.name))
+        .set("title", json(&row.title))
+        .set("heading", json(&row.heading))
+        .set("summary", json(&row.summary))
+        .set("body", json(&row.body))
+        .set("image", row.image.clone())
+        .set("sort_order", row.sort_order))
+}
+
+const PAGE_COLUMNS: [&str; 22] = [
     "id",
     "type",
     "subtype",
@@ -237,7 +280,9 @@ const PAGE_COLUMNS: [&str; 20] = [
     "published_at",
     "unpublish_at",
     "updated_at",
+    "created_at",
     "is_indexable",
+    "is_system",
     "seo",
     "system_key",
     "content",
@@ -265,7 +310,7 @@ pub struct SqlStore;
 impl ContentStore for SqlStore {
     async fn languages(&self) -> Result<Vec<LanguageRow>, StoreError> {
         let rows: Vec<LanguageRecord> = db::table("tbtop_languages")
-            .select(["name", "locale", "og_locale", "is_default", "is_frontend_active"])
+            .select(["name", "locale", "og_locale", "is_default", "is_admin_active", "is_frontend_active"])
             .filter(col("deleted_at").is_null())
             .order_by("sort_order")
             .order_by("id")
@@ -279,6 +324,7 @@ impl ContentStore for SqlStore {
                 locale: r.locale,
                 og_locale: r.og_locale,
                 is_default: r.is_default,
+                is_admin_active: r.is_admin_active,
                 is_frontend_active: r.is_frontend_active,
             })
             .collect())
@@ -388,6 +434,100 @@ impl ContentStore for SqlStore {
             .set("content", json(&changes.content))
             .set("updated_at", updated_at);
         db::table("tbtop_pages").filter(col("id").eq(id)).update(values).await.map_err(err)?;
+        Ok(())
+    }
+
+    async fn slugs(&self, page_ids: &[i64]) -> Result<Vec<SlugRow>, StoreError> {
+        let rows: Vec<(i64, String, String, String)> = db::table("tbtop_page_slugs")
+            .select(["page_id", "locale", "slug", "path"])
+            .filter(col("page_id").is_in(page_ids))
+            .order_by("id")
+            .get()
+            .await
+            .map_err(err)?;
+        Ok(rows.into_iter().map(|(page_id, locale, slug, path)| SlugRow { page_id, locale, slug, path }).collect())
+    }
+
+    async fn save_slug(&self, row: &SlugRow, now: i64) -> Result<(), StoreError> {
+        let now = Timestamp::from_second(now).map_err(err)?;
+        let mine = col("page_id").eq(row.page_id) & col("locale").eq(row.locale.as_str());
+        let values =
+            db::Values::new().set("slug", row.slug.clone()).set("path", row.path.clone()).set("updated_at", now);
+        if db::table("tbtop_page_slugs").filter(mine.clone()).exists().await.map_err(err)? {
+            db::table("tbtop_page_slugs").filter(mine).update(values).await.map_err(err)?;
+        } else {
+            let values = values.set("page_id", row.page_id).set("locale", row.locale.clone()).set("created_at", now);
+            db::table("tbtop_page_slugs").insert(values).await.map_err(err)?;
+        }
+        Ok(())
+    }
+
+    async fn insert_page(&self, row: &PageRow, now: i64) -> Result<i64, StoreError> {
+        let now = Timestamp::from_second(now).map_err(err)?;
+        let values = page_values(row)?
+            .set("type", row.page_type.clone())
+            .set("is_system", row.is_system)
+            .set("system_key", row.system_key.clone())
+            .set("created_at", now)
+            .set("updated_at", now);
+        db::table("tbtop_pages").insert_get_id(values, "id").await.map_err(err)
+    }
+
+    async fn update_page(&self, row: &PageRow, now: i64) -> Result<(), StoreError> {
+        let now = Timestamp::from_second(now).map_err(err)?;
+        let values = page_values(row)?.set("updated_at", now);
+        db::table("tbtop_pages").filter(col("id").eq(row.id)).update(values).await.map_err(err)?;
+        Ok(())
+    }
+
+    async fn delete_page(&self, id: i64, now: i64) -> Result<(), StoreError> {
+        let now = Timestamp::from_second(now).map_err(err)?;
+        db::table("tbtop_pages")
+            .filter(col("id").eq(id))
+            .update(db::Values::new().set("deleted_at", now))
+            .await
+            .map_err(err)?;
+        db::table("tbtop_page_slugs").filter(col("page_id").eq(id)).delete().await.map_err(err)?;
+        Ok(())
+    }
+
+    async fn api_token(&self, id: i64) -> Result<Option<ApiTokenRow>, StoreError> {
+        let row: Option<TokenRecord> = db::table("personal_access_tokens")
+            .select(["id", "name", "tokenable_id", "token", "abilities", "expires_at", "last_used_at"])
+            .filter(col("id").eq(id))
+            .first()
+            .await
+            .map_err(err)?;
+        Ok(row.map(|r| ApiTokenRow {
+            id: r.id,
+            name: r.name,
+            tokenable_id: r.tokenable_id,
+            token: r.token,
+            abilities: r.abilities.and_then(|a| serde_json::from_value(a).ok()).unwrap_or_default(),
+            expires_at: r.expires_at.map(|t| t.as_second()),
+            last_used_at: r.last_used_at.map(|t| t.as_second()),
+        }))
+    }
+
+    async fn insert_api_token(&self, row: &ApiTokenRow, now: i64) -> Result<i64, StoreError> {
+        let now = Timestamp::from_second(now).map_err(err)?;
+        let expires_at = row.expires_at.map(Timestamp::from_second).transpose().map_err(err)?;
+        let values = db::Values::new()
+            .set("tokenable_type", TOKENABLE_TYPE)
+            .set("tokenable_id", row.tokenable_id.unwrap_or(0))
+            .set("name", row.name.clone())
+            .set("token", row.token.clone())
+            .set("abilities", Value::from(row.abilities.clone()).to_string())
+            .set("expires_at", expires_at)
+            .set("created_at", now)
+            .set("updated_at", now);
+        db::table("personal_access_tokens").insert_get_id(values, "id").await.map_err(err)
+    }
+
+    async fn touch_api_token(&self, id: i64, now: i64) -> Result<(), StoreError> {
+        let now = Timestamp::from_second(now).map_err(err)?;
+        let values = db::Values::new().set("last_used_at", now);
+        db::table("personal_access_tokens").filter(col("id").eq(id)).update(values).await.map_err(err)?;
         Ok(())
     }
 
