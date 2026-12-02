@@ -73,7 +73,8 @@ impl Registry<dyn AnyBlock> {
         self.insert(kind.into(), Arc::new(block))
     }
 
-    /// Adds a form block kind, what `#[block(form)]` registers (no `as_form` needed).
+    /// Adds a form block kind (no `as_form` needed). `register` with a `FormBlock` adds it as a
+    /// plain block: its submits answer 404.
     pub fn register_form(&self, kind: impl Into<String>, block: impl FormBlock) -> Result<(), RegistryError> {
         self.insert(kind.into(), Arc::new(FormOf(block)))
     }

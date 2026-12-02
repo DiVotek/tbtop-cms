@@ -1,5 +1,5 @@
 //! [`FormBlock`] behind a pointer, what [`Block::as_form`] returns, and the wrapper
-//! `#[block(request = ..)]` / `#[block(form)]` registers so a block need not write `as_form`.
+//! `#[block]` registers for a block that implements `FormBlock`, so it need not write `as_form`.
 
 use std::any::Any;
 
@@ -104,7 +104,7 @@ impl<T: FormBlock> AnyFormBlock for T {
     }
 }
 
-/// A form block as the registry holds it when `#[block(request = ..)]` or `#[block(form)]`
+/// A form block as the registry holds it when `#[block]` or `register_form`
 /// registered it: the block, with [`AnyBlock::as_form`] answering `Some`.
 #[doc(hidden)]
 pub struct FormOf<T>(pub T);
@@ -132,5 +132,40 @@ impl<T: FormBlock> AnyBlock for FormOf<T> {
 
     fn as_form(&self) -> Option<&dyn AnyFormBlock> {
         Some(&self.0)
+    }
+}
+
+/// What `#[block]` builds: a [`FormBlock`] as [`FormOf`], any other block as itself. Method
+/// lookup on `&&Make<T>` picks [`MakeForm`] when `T: FormBlock` and falls back to
+/// [`MakeBlock`], so a form block cannot end up registered as a plain one.
+#[doc(hidden)]
+pub struct Make<T>(std::marker::PhantomData<T>);
+
+impl<T> Make<T> {
+    #[allow(clippy::new_without_default, reason = "only the macro builds one")]
+    pub const fn new() -> Self {
+        Self(std::marker::PhantomData)
+    }
+}
+
+#[doc(hidden)]
+pub trait MakeForm {
+    fn make(&self) -> std::sync::Arc<dyn AnyBlock>;
+}
+
+impl<T: FormBlock + Default> MakeForm for &Make<T> {
+    fn make(&self) -> std::sync::Arc<dyn AnyBlock> {
+        std::sync::Arc::new(FormOf(T::default()))
+    }
+}
+
+#[doc(hidden)]
+pub trait MakeBlock {
+    fn make(&self) -> std::sync::Arc<dyn AnyBlock>;
+}
+
+impl<T: Block + Default> MakeBlock for Make<T> {
+    fn make(&self) -> std::sync::Arc<dyn AnyBlock> {
+        std::sync::Arc::new(T::default())
     }
 }

@@ -41,7 +41,7 @@ impl Block for CallbackBlock {
 }
 
 /// A form built from its data: the topics an editor listed.
-#[block(form)]
+#[block]
 #[derive(Default)]
 pub struct TopicBlock;
 
@@ -60,7 +60,7 @@ impl FormBlock for TopicBlock {
 }
 
 /// Saves, then a CRM call fails.
-#[block(form)]
+#[block]
 #[derive(Default)]
 pub struct CrmDownBlock;
 
@@ -81,7 +81,7 @@ impl FormBlock for CrmDownBlock {
 }
 
 /// Fails before it saves anything.
-#[block(form)]
+#[block]
 #[derive(Default)]
 pub struct RefusesBlock;
 
@@ -100,7 +100,7 @@ impl FormBlock for RefusesBlock {
 }
 
 /// Keeps the lead in its own model, not in the inbox.
-#[block(form)]
+#[block]
 #[derive(Default)]
 pub struct ElsewhereBlock;
 

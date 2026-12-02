@@ -25,7 +25,7 @@
 //! }
 //! ```
 //!
-//! To do more, write the `impl FormBlock` yourself and mark the block `#[block(form)]`:
+//! To do more, write the `impl FormBlock` yourself; `#[block]` sees it and registers a form:
 //!
 //! ```ignore
 //! impl FormBlock for CallbackBlock {
@@ -59,9 +59,9 @@ use crate::blocks::{Block, Input};
 
 pub(crate) use bind::bind_actions;
 pub use context::{Submission, SubmitContext};
-#[doc(hidden)]
-pub use erased::FormOf;
 pub use erased::{AnyFormBlock, Rejection};
+#[doc(hidden)]
+pub use erased::{FormOf, Make, MakeBlock, MakeForm};
 pub use handler::submit;
 pub use lead::{lead_contact, lead_label, lead_name};
 pub use notify::{FORM_SUBMISSION, FormSubmissionPayload, FormSubmissionType, RetryOutcome, STALE_AFTER};
@@ -69,9 +69,9 @@ pub use payload::Payload;
 pub use submit::{SubmitAnswer, SubmitTarget};
 pub use validation::SubmitRules;
 
-/// A block whose form visitors submit. Register it with `#[block(request = ..)]`, or with
-/// `#[block(form)]` next to your own `impl FormBlock`; a block registered at runtime returns
-/// `Some(self)` from [`Block::as_form`]. Its props then get `action` (where to POST) and
+/// A block whose form visitors submit. `#[block]` registers a block with this impl as a form
+/// (`#[block(request = ..)]` writes the impl too); a block added at runtime goes through
+/// `registries.blocks.register_form`. Its props then get `action` (where to POST) and
 /// `honeypotField`.
 pub trait FormBlock: Block {
     /// What a submission decodes into: a `#[laravel::input]` struct with its rules, labels,

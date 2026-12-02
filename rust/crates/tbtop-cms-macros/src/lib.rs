@@ -5,9 +5,9 @@
 //! service provider collects them at boot into registries that also take entries at runtime.
 //!
 //! - `#[block]`: kind = struct name without a `Block` suffix (`NavLinksBlock` -> `NavLinks`),
-//!   like PHP `Block::kind()`. Override with `#[block(kind = "faq")]`. A form block adds
-//!   `request = StoreCallback` (writes `impl FormBlock` with that Request) or `form` (next to
-//!   its own `impl FormBlock`); either registers it as a form, no `as_form` needed.
+//!   like PHP `Block::kind()`. Override with `#[block(kind = "faq")]`. A block that also
+//!   implements `FormBlock` registers as a form (no `as_form`); `request = StoreCallback`
+//!   writes that impl with the Request alone.
 //! - `#[page_type]`: key = struct name without a `Type` suffix, snake_case
 //!   (`ArticleType` -> `article`). Override with `key = ".."`; name a layout with
 //!   `layout = LandingLayout`.
@@ -34,7 +34,6 @@ struct Args {
     layout: Option<Path>,
     request: Option<Path>,
     shell: bool,
-    form: bool,
 }
 
 fn parse_args(attr: TokenStream, name_key: &str) -> syn::Result<Args> {
@@ -43,7 +42,6 @@ fn parse_args(attr: TokenStream, name_key: &str) -> syn::Result<Args> {
     for meta in metas {
         match &meta {
             Meta::Path(p) if p.is_ident("shell") => args.shell = true,
-            Meta::Path(p) if p.is_ident("form") => args.form = true,
             Meta::NameValue(nv) if nv.path.is_ident(name_key) => {
                 let Expr::Lit(ExprLit { lit: Lit::Str(s), .. }) = &nv.value else {
                     return Err(syn::Error::new_spanned(&nv.value, "expected a string literal"));
@@ -107,12 +105,6 @@ pub fn block(attr: TokenStream, item: TokenStream) -> TokenStream {
             }
         }
     });
-    let block = quote! { <#ident as ::core::default::Default>::default() };
-    let make = if args.form || args.request.is_some() {
-        quote! { ::std::sync::Arc::new(::tbtop_cms::__private::FormOf(#block)) }
-    } else {
-        quote! { ::std::sync::Arc::new(#block) }
-    };
     quote! {
         #item
         impl #ident {
@@ -121,7 +113,12 @@ pub fn block(attr: TokenStream, item: TokenStream) -> TokenStream {
         }
         #form_block
         ::tbtop_cms::__private::inventory::submit! {
-            ::tbtop_cms::__private::BlockEntry::new(#kind, ::core::env!("CARGO_CRATE_NAME"), || { #make })
+            ::tbtop_cms::__private::BlockEntry::new(#kind, ::core::env!("CARGO_CRATE_NAME"), || {
+                // A `FormBlock` registers as a form wherever its impl is written.
+                #[allow(unused_imports)]
+                use ::tbtop_cms::__private::{MakeBlock as _, MakeForm as _};
+                (&&::tbtop_cms::__private::Make::<#ident>::new()).make()
+            })
         }
     }
     .into()

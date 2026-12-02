@@ -6,7 +6,7 @@ use crate::prelude::*;
 /// built in ([`ContactMessage`]); the editor writes only the copy. Telling the team about a
 /// submission is the cms's job, so [`FormBlock::handle`] keeps its default (save). PHP
 /// `ContactForm`.
-#[block(form)]
+#[block]
 #[derive(Default)]
 pub struct ContactFormBlock;
 

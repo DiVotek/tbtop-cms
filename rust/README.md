@@ -90,7 +90,8 @@ pub struct StoreCallback {
 pub struct CallbackBlock;
 ```
 
-To do more, write `impl FormBlock` and mark the block `#[block(form)]`:
+To do more, write `impl FormBlock` yourself; `#[block]` registers the block as a form
+wherever that impl is (no `as_form`):
 
 ```rust
 impl FormBlock for CallbackBlock {
