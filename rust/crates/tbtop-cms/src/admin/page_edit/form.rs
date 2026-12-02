@@ -35,7 +35,7 @@ pub(super) fn general(s: &S, page_type: Option<&dyn AnyPageType>) -> TabPanel {
                 FieldOption::new("published", tr(ui, "pages.status.published")),
             ])
             .required(),
-        s.media("image").label(tr(ui, "pages.sections.image")).accept("image/*"),
+        s.media("image").label(tr(ui, "pages.sections.image")).accept(["image/*"]),
         s.stack(type_fields),
     ))
 }
@@ -45,7 +45,7 @@ pub(super) fn seo(s: &S) -> TabPanel {
     s.tab("seo", tr(ui, "pages.columns.seo")).schema((
         s.text("title").label(tr(ui, "pages.rust.seo_title")).translatable(),
         s.textarea("seo_description").label(tr(ui, "pages.fields.seo_description")).translatable(),
-        s.media("og_image").label(tr(ui, "pages.rust.social_image")).accept("image/*"),
+        s.media("og_image").label(tr(ui, "pages.rust.social_image")).accept(["image/*"]),
     ))
 }
 

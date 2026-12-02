@@ -45,8 +45,8 @@ impl Page for SiteSettingsPage {
         };
         let fields = s.stack((
             s.text("site_name").label(tr(ui, "settings.site.fields.site_name")).required().rule(Rule::max(255)),
-            s.media("site_logo").label(tr(ui, "settings.site.fields.logo")).accept("image/*"),
-            s.media("site_favicon").label(tr(ui, "settings.site.fields.favicon")).accept("image/*"),
+            s.media("site_logo").label(tr(ui, "settings.site.fields.logo")).accept(["image/*"]),
+            s.media("site_favicon").label(tr(ui, "settings.site.fields.favicon")).accept(["image/*"]),
         ));
         form.page(s, "siteSettings", fields).await
     }
