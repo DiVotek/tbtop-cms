@@ -1,0 +1,18 @@
+[package]
+name = "tbtop-cms-spike"
+description = "Host app for the tbtop-cms Rust spike: the golden `landing` scenario's host classes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+tbtop-cms = { workspace = true, features = ["database-sqlite"] }
+tbtop-admin.workspace = true
+laravel = { workspace = true, features = ["database-sqlite"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+pretty_assertions = "1"
