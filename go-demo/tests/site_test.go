@@ -24,6 +24,8 @@ func TestAFirstVisitRendersTheSeoHead(t *testing.T) {
 		"<title data-inertia=\"title\">Our first post</title>",
 		`rel="canonical" href="http://localhost/blog/first-post"`,
 		`href="http://localhost/uk/blog/persii-dopis" hreflang="uk"`,
+		`property="og:url" content="http://localhost/blog/first-post"`,
+		`property="og:locale:alternate" content="uk_UA"`,
 		`application/ld+json`,
 		`"@type":"BreadcrumbList"`,
 	} {

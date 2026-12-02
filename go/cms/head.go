@@ -41,7 +41,9 @@ func mergeHead(ctx context.Context, seo map[string]any) {
 	for key, prop := range map[string]string{
 		"og:title":                 "ogTitle",
 		"og:description":           "ogDescription",
+		"og:url":                   "ogUrl",
 		"og:locale":                "ogLocale",
+		"og:image:type":            "ogImageType",
 		"article:published_time":   "articlePublishedTime",
 		"article:modified_time":    "articleModifiedTime",
 		"article:author":           "articleAuthor",
@@ -52,12 +54,21 @@ func mergeHead(ctx context.Context, seo map[string]any) {
 			h.Meta[key] = v
 		}
 	}
-	for _, raw := range orderedValues(seo["alternates"]) {
-		a := asMap(raw)
-		h.Links = append(h.Links, head.Link{Rel: "alternate", Hreflang: asString(a["locale"]), Href: asString(a["url"])})
+	// Meta holds one tag per name: a site with more languages gets the first.
+	if alternates := orderedValues(seo["ogLocaleAlternates"]); len(alternates) > 0 {
+		if v := asString(alternates[0]); v != "" {
+			h.Meta["og:locale:alternate"] = v
+		}
 	}
-	if x := asString(seo["xDefault"]); x != "" {
-		h.Links = append(h.Links, head.Link{Rel: "alternate", Hreflang: "x-default", Href: x})
+	// hreflang only says something with a second language (PHP head.blade.php).
+	if alternates := orderedValues(seo["alternates"]); len(alternates) > 1 {
+		for _, raw := range alternates {
+			a := asMap(raw)
+			h.Links = append(h.Links, head.Link{Rel: "alternate", Hreflang: asString(a["locale"]), Href: asString(a["url"])})
+		}
+		if x := asString(seo["xDefault"]); x != "" {
+			h.Links = append(h.Links, head.Link{Rel: "alternate", Hreflang: "x-default", Href: x})
+		}
 	}
 	if icon := asString(seo["favicon"]); icon != "" {
 		h.Icons = []head.Icon{{Href: icon}}
