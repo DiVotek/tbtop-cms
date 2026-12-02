@@ -4,11 +4,12 @@
 use serde_json::{Map, Value, json};
 
 use super::{Site, SiteError};
-use crate::locale::Locales;
+use crate::blocks::ResolveContext;
 use crate::store::LanguageRow;
 
 impl Site {
-    pub(super) async fn shared(&self, locales: &Locales, languages: &[LanguageRow]) -> Result<Value, SiteError> {
+    pub(super) async fn shared(&self, ctx: &ResolveContext, languages: &[LanguageRow]) -> Result<Value, SiteError> {
+        let locales = &ctx.locales;
         let frontend: Vec<Value> = languages
             .iter()
             .filter(|l| l.is_frontend_active)
@@ -19,7 +20,7 @@ impl Site {
             "locale": locales.locale,
             "defaultLocale": locales.fallback,
             "languages": frontend,
-            "shell": self.layout("shell", locales).await?,
+            "shell": self.layout("shell", ctx).await?,
             // System pages are not ported in the spike; PHP sends `[]` when none has a URL.
             "systemPages": [],
             "debug": self.config.debug(),

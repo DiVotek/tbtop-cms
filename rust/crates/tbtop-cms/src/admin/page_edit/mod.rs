@@ -9,6 +9,7 @@ mod form;
 use serde_json::{Map, Value};
 use tbtop_admin::prelude::*;
 
+use crate::links;
 use crate::site::Site;
 use crate::store::PageRow;
 
@@ -36,9 +37,17 @@ impl Page for PageEditPage {
         let rows = blocks::rows(page.content.as_ref());
         let reload = Self::url(&s.ctx, &[("page", &id)])?;
 
-        let editor = Editor { site: self.site.clone(), page: page.clone(), reload };
+        let languages = self.site.store.languages().await.map_err(internal)?;
+        let locales: Vec<String> = languages.iter().map(|l| l.locale.clone()).collect();
+        let default = languages.iter().find(|l| l.is_default).map_or("en", |l| l.locale.as_str());
+        let wire = |field: FieldBuilder| match field.kind() {
+            links::KIND => links::editor_field(field, &self.site, &reload, &locales, default),
+            _ => field,
+        };
+
+        let editor = Editor { site: self.site.clone(), page: page.clone(), reload: reload.clone() };
         let mut tabs = vec![form::general(s, page_type), form::seo(s)];
-        tabs.extend(blocks::tabs(s, &rows, &self.site.registries, |block| editor.remove_action(s, block)));
+        tabs.extend(blocks::tabs(s, &rows, &self.site.registries, wire, |block| editor.remove_action(s, block)));
         tabs.push(s.tab("add_block", "+ Add block").schema(editor.add_actions(s)));
 
         let save = s.action("save").label("Save").color(Color::Primary).submit();

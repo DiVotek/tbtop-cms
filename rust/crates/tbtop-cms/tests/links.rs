@@ -1,0 +1,209 @@
+//! `link` fields resolve to `{href, type, label}`, batched: a page of links to many pages
+//! reads the pages and their paths once each.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use async_trait::async_trait;
+use pretty_assertions::assert_eq;
+use serde_json::{Value, json};
+use tbtop_cms::blocks::resolve_list;
+use tbtop_cms::locale::Locales;
+use tbtop_cms::prelude::*;
+use tbtop_cms::registry::Registries;
+use tbtop_cms::store::{ContentStore, LanguageRow, LayoutRow, MemoryStore, PageChanges, PageRow, SlugRow, StoreError};
+use tbtop_cms::{Site, SiteConfig};
+
+/// A block with two link fields, resolved by the default resolve.
+struct Cta;
+
+impl Block for Cta {
+    fn form(&self, s: &S) -> Vec<FieldBuilder> {
+        fields![s.text("heading"), link("primary"), link("secondary")]
+    }
+}
+
+/// Every store call counted by name.
+#[derive(Default)]
+struct Counting {
+    inner: MemoryStore,
+    pages: AtomicUsize,
+    paths: AtomicUsize,
+}
+
+#[async_trait]
+impl ContentStore for Counting {
+    async fn languages(&self) -> Result<Vec<LanguageRow>, StoreError> {
+        self.inner.languages().await
+    }
+    async fn page_id_by_path(&self, locale: &str, path: &str) -> Result<Option<i64>, StoreError> {
+        self.inner.page_id_by_path(locale, path).await
+    }
+    async fn page(&self, id: i64) -> Result<Option<PageRow>, StoreError> {
+        self.pages.fetch_add(1, Ordering::SeqCst);
+        self.inner.page(id).await
+    }
+    async fn pages(&self, ids: &[i64]) -> Result<Vec<PageRow>, StoreError> {
+        self.pages.fetch_add(1, Ordering::SeqCst);
+        self.inner.pages(ids).await
+    }
+    async fn search_pages(&self, term: &str, limit: u64) -> Result<Vec<PageRow>, StoreError> {
+        self.inner.search_pages(term, limit).await
+    }
+    async fn page_by_system_key(&self, key: &str) -> Result<Option<PageRow>, StoreError> {
+        self.inner.page_by_system_key(key).await
+    }
+    async fn paths(&self, locale: &str, ids: &[i64]) -> Result<HashMap<i64, String>, StoreError> {
+        self.paths.fetch_add(1, Ordering::SeqCst);
+        self.inner.paths(locale, ids).await
+    }
+    async fn layouts(&self) -> Result<Vec<LayoutRow>, StoreError> {
+        self.inner.layouts().await
+    }
+    async fn settings(&self) -> Result<Vec<(String, Option<String>)>, StoreError> {
+        self.inner.settings().await
+    }
+    async fn save_page(&self, id: i64, changes: &PageChanges, now: i64) -> Result<(), StoreError> {
+        self.inner.save_page(id, changes, now).await
+    }
+}
+
+fn page(id: i64, status: &str, name: Value) -> PageRow {
+    PageRow { id, page_type: "page".into(), status: status.into(), name: Some(name), ..PageRow::default() }
+}
+
+fn slug(page_id: i64, locale: &str, path: &str) -> SlugRow {
+    SlugRow { page_id, locale: locale.into(), path: path.into() }
+}
+
+fn store() -> Arc<Counting> {
+    let inner = MemoryStore {
+        pages: vec![
+            page(1, "published", json!({ "en": "About", "uk": "Про нас" })),
+            page(2, "published", json!({ "en": "Contacts" })),
+            page(3, "draft", json!({ "en": "Draft" })),
+        ]
+        .into(),
+        page_slugs: vec![
+            slug(1, "en", "about"),
+            slug(1, "uk", "pro-nas"),
+            slug(2, "en", "contacts"),
+            slug(3, "en", "draft"),
+        ],
+        ..MemoryStore::default()
+    };
+    Arc::new(Counting { inner, ..Counting::default() })
+}
+
+fn site(store: Arc<Counting>) -> Site {
+    let registries = Registries::default();
+    registries.blocks.register("Cta", Cta).unwrap();
+    Site { registries: Arc::new(registries), store, config: SiteConfig::default() }
+}
+
+fn ctx(site: &Site, locale: &str) -> ResolveContext {
+    let locales = Locales { locale: locale.into(), fallback: "en".into(), all: vec!["en".into(), "uk".into()] };
+    ResolveContext::new(site, locales, None, 0)
+}
+
+async fn resolve(value: Value, locale: &str) -> Value {
+    ctx(&site(store()), locale).link(&value).await
+}
+
+#[tokio::test]
+async fn a_page_link_takes_the_page_url_and_name_in_the_locale() {
+    let value = json!({ "type": "page", "page": "1", "anchor": "team" });
+    assert_eq!(resolve(value.clone(), "en").await, json!({ "href": "/about#team", "type": "page", "label": "About" }));
+    assert_eq!(resolve(value, "uk").await, json!({ "href": "/uk/pro-nas#team", "type": "page", "label": "Про нас" }));
+}
+
+#[tokio::test]
+async fn authored_text_wins_and_falls_back_to_the_default_locale() {
+    let value = json!({ "type": "page", "page": 1, "label": { "en": "Write to us" } });
+    assert_eq!(resolve(value, "uk").await["label"], "Write to us");
+}
+
+#[tokio::test]
+async fn a_draft_or_missing_page_or_a_page_without_a_path_resolves_to_null() {
+    assert_eq!(resolve(json!({ "type": "page", "page": "3" }), "en").await, Value::Null);
+    assert_eq!(resolve(json!({ "type": "page", "page": "99" }), "en").await, Value::Null);
+    assert_eq!(resolve(json!({ "type": "page", "page": "2" }), "uk").await, Value::Null);
+}
+
+#[tokio::test]
+async fn external_email_and_phone_links_resolve_without_a_lookup() {
+    let cases = [
+        (json!({ "type": "external", "value": "https://tbtop.dev" }), json!("https://tbtop.dev")),
+        (json!({ "type": "external", "value": "tg://resolve?domain=tbtop" }), json!("tg://resolve?domain=tbtop")),
+        (json!({ "type": "email", "value": "hi@tbtop.dev" }), json!("mailto:hi@tbtop.dev")),
+        (json!({ "type": "phone", "value": "+38 (044) 123-45-67" }), json!("tel:+380441234567")),
+    ];
+    for (value, href) in cases {
+        assert_eq!(resolve(value, "en").await["href"], href);
+    }
+}
+
+#[tokio::test]
+async fn a_malformed_link_resolves_to_null() {
+    for value in [
+        json!({ "type": "external", "value": "javascript:alert(1)" }),
+        json!({ "type": "email", "value": "not-an-email" }),
+        json!({ "type": "phone", "value": "12" }),
+        json!({ "type": "page", "page": "1", "anchor": "#bad anchor" }),
+        json!({ "type": "ftp", "value": "ftp://x" }),
+        json!("https://tbtop.dev"),
+    ] {
+        assert_eq!(resolve(value, "en").await, Value::Null);
+    }
+}
+
+#[tokio::test]
+async fn the_links_of_every_block_on_a_page_load_in_one_batch() {
+    let store = store();
+    let site = site(store.clone());
+    let block = |id: &str, primary: i64, secondary: i64| {
+        json!({ "id": id, "kind": "Cta", "data": {
+            "primary": { "type": "page", "page": primary.to_string() },
+            "secondary": { "type": "page", "page": secondary.to_string() },
+        } })
+    };
+    let content = [block("a", 1, 2), block("b", 2, 3), block("c", 1, 99)];
+
+    let blocks = resolve_list(&content, &ctx(&site, "en")).await;
+
+    assert_eq!(blocks.len(), 3);
+    assert_eq!(blocks[0].props["secondary"]["href"], "/contacts");
+    assert_eq!(blocks[2].props["secondary"], Value::Null);
+    assert_eq!(store.pages.load(Ordering::SeqCst), 1, "one pages query for six links");
+    assert_eq!(store.paths.load(Ordering::SeqCst), 1, "one paths query for six links");
+}
+
+/// A host's own field kind, resolved through the registry.
+struct Stars;
+
+impl FieldResolver for Stars {
+    async fn resolve(&self, value: Value, _field: &FieldBuilder, _ctx: &ResolveContext) -> Value {
+        json!(value.as_u64().unwrap_or(0).min(5))
+    }
+}
+
+struct Review;
+
+impl Block for Review {
+    fn form(&self, _s: &S) -> Vec<FieldBuilder> {
+        vec![FieldBuilder::custom("stars", "rating")]
+    }
+}
+
+#[tokio::test]
+async fn a_host_field_kind_resolves_through_its_registered_resolver() {
+    let site = site(store());
+    site.registries.fields.register("stars", Stars).unwrap();
+    site.registries.blocks.register("Review", Review).unwrap();
+    let content = [json!({ "id": "r", "kind": "Review", "data": { "rating": 9 } })];
+
+    let blocks = resolve_list(&content, &ctx(&site, "en")).await;
+
+    assert_eq!(blocks[0].props, json!({ "rating": 5 }));
+}

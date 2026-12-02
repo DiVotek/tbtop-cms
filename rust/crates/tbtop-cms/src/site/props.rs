@@ -15,13 +15,13 @@ impl Site {
     pub(super) async fn page_props(
         &self,
         page: &PageRow,
-        locales: &Locales,
+        request: &ResolveContext,
         path: &str,
         languages: &[LanguageRow],
-        now: i64,
     ) -> Result<Map<String, Value>, SiteError> {
+        let (locales, now) = (&request.locales, request.now);
         let registered = self.registries.page_types.get(&page.page_type);
-        let mut ctx = self.ctx(locales, Some(page.clone()));
+        let mut ctx = request.for_page(Some(page.clone()));
         if let Some(t) = &registered {
             ctx.fields = type_fields(t.page_type.as_ref(), page, &ctx).await;
         }
@@ -29,7 +29,7 @@ impl Site {
         let blocks = resolve_list(&content, &ctx).await;
 
         let layout = match registered.as_ref().and_then(|t| t.layout.clone()) {
-            Some(key) => self.layout(&key, locales).await?,
+            Some(key) => self.layout(&key, request).await?,
             None => Value::Null,
         };
         let text = |column: &str| page_text(page, column, locales);
@@ -60,11 +60,12 @@ impl Site {
         Ok(out)
     }
 
-    /// A registered layout as `{key, data}`; `null` when the key is not registered.
-    pub(super) async fn layout(&self, key: &str, locales: &Locales) -> Result<Value, SiteError> {
+    /// A registered layout as `{key, data}`; `null` when the key is not registered. It
+    /// resolves without the page, on the request's loaders.
+    pub(super) async fn layout(&self, key: &str, request: &ResolveContext) -> Result<Value, SiteError> {
         let Some(layout) = self.registries.layouts.get(key) else { return Ok(Value::Null) };
         let rows = self.store.layouts().await?;
-        let ctx = self.ctx(locales, None);
+        let ctx = request.for_page(None);
         Ok(layouts::for_site(key, layout.as_ref(), &rows, &ctx, &self.config.root_kind).await)
     }
 }

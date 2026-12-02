@@ -3833,7 +3833,7 @@ dependencies = [
 [[package]]
 name = "tbtop-admin"
 version = "0.9.1"
-source = "git+https://github.com/DiVotek/tbtop?branch=claude%2Fproject-thread-l0h7l9#aa45b2bf5a10d053b6d4a7c5fec0b72871faacce"
+source = "git+https://github.com/DiVotek/tbtop?branch=claude%2Fproject-thread-l0h7l9#9f85e8c2c8e53f2cc3265c8221bc82fb6ddd9374"
 dependencies = [
  "ammonia",
  "async-trait",
@@ -3865,6 +3865,7 @@ version = "0.0.1"
 dependencies = [
  "async-trait",
  "chrono",
+ "futures",
  "indexmap",
  "inventory",
  "laravel-rust",

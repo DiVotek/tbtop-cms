@@ -6,6 +6,8 @@ use tbtop_cms::blocks::{HeroBlock, resolve_list};
 use tbtop_cms::locale::Locales;
 use tbtop_cms::prelude::*;
 use tbtop_cms::registry::{Discover, Registries, RegistryError};
+use tbtop_cms::store::MemoryStore;
+use tbtop_cms::{Site, SiteConfig};
 
 #[block]
 #[derive(Default)]
@@ -73,8 +75,9 @@ fn a_kind_is_taken_once() {
 async fn a_block_registered_at_runtime_renders_like_a_declared_one() {
     let registries = Arc::new(discovered());
     registries.blocks.register("Pricing", Scripted(json!({ "plans": 3 }))).unwrap();
+    let site = Site { registries, store: Arc::new(MemoryStore::default()), config: SiteConfig::default() };
     let locales = Locales { locale: "en".into(), fallback: "en".into(), all: vec!["en".into()] };
-    let ctx = ResolveContext::new(locales, None, registries);
+    let ctx = ResolveContext::new(&site, locales, None, 0);
 
     let content = [json!({ "id": "p1", "kind": "Pricing", "active": true, "data": {} })];
     let blocks = resolve_list(&content, &ctx).await;

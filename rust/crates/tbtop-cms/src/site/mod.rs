@@ -89,10 +89,11 @@ impl Site {
         let id = self.store.page_id_by_path(&locales.locale, &path).await?.ok_or(SiteError::NotFound)?;
         let page = self.store.page(id).await?.filter(|p| p.is_live(now)).ok_or(SiteError::NotFound)?;
 
+        let ctx = self.ctx(&locales, None, now);
         let mut props = Map::new();
-        props.insert("cms".into(), self.shared(&locales, &languages).await?);
+        props.insert("cms".into(), self.shared(&ctx, &languages).await?);
         props.insert("errors".into(), json!({}));
-        props.extend(self.page_props(&page, &locales, &path, &languages, now).await?);
+        props.extend(self.page_props(&page, &ctx, &path, &languages).await?);
 
         let link = format!(
             "<{}>; rel=\"alternate\"; type=\"text/markdown\"",
@@ -101,7 +102,7 @@ impl Site {
         Ok(PageAnswer { component: self.config.component.clone(), url: uri.to_string(), props, link })
     }
 
-    fn ctx(&self, locales: &Locales, page: Option<PageRow>) -> ResolveContext {
-        ResolveContext::new(locales.clone(), page, self.registries.clone())
+    fn ctx(&self, locales: &Locales, page: Option<PageRow>, now: i64) -> ResolveContext {
+        ResolveContext::new(self, locales.clone(), page, now)
     }
 }

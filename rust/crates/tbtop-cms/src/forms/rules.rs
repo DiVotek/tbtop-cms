@@ -9,7 +9,7 @@ pub(super) fn scalar(field: &FieldInfo, value: &Value) -> Value {
     let kind = field.kind.as_str();
     match kind {
         _ if !field.children.is_empty() => value.clone(),
-        "richtext" | "media" | "link" | "pages" | "collection" => unported(kind, value),
+        "richtext" | "media" | "pages" | "collection" => unported(kind, value),
         "number" | "slider" => number(value),
         "boolean" | "checkbox" => Value::Bool(truthy(value)),
         "daterange" => daterange(value),

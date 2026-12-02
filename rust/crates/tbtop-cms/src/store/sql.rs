@@ -157,6 +157,23 @@ impl ContentStore for SqlStore {
         Ok(row.map(PageRow::from))
     }
 
+    async fn pages(&self, ids: &[i64]) -> Result<Vec<PageRow>, StoreError> {
+        let rows: Vec<PageRecord> = pages!().filter(col("id").is_in(ids)).get().await.map_err(err)?;
+        Ok(rows.into_iter().map(PageRow::from).collect())
+    }
+
+    async fn search_pages(&self, term: &str, limit: u64) -> Result<Vec<PageRow>, StoreError> {
+        let rows: Vec<PageRecord> = pages!()
+            .filter(col("name").like(format!("%{term}%")))
+            .order_by(col("sort_order").asc())
+            .order_by(col("id").asc())
+            .limit(limit)
+            .get()
+            .await
+            .map_err(err)?;
+        Ok(rows.into_iter().map(PageRow::from).collect())
+    }
+
     async fn page_by_system_key(&self, key: &str) -> Result<Option<PageRow>, StoreError> {
         let row: Option<PageRecord> = pages!().filter(col("system_key").eq(key)).first().await.map_err(err)?;
         Ok(row.map(PageRow::from))

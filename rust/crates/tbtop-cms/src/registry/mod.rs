@@ -1,4 +1,4 @@
-//! Runtime-fillable registries for blocks, page types and layouts.
+//! Runtime-fillable registries for blocks, field resolvers, page types and layouts.
 //!
 //! The attribute macros submit an entry per struct at link time and
 //! [`Registries::discover`] copies them in at boot. Anything else (a test, a plugin loaded
@@ -12,6 +12,7 @@ use std::sync::{Arc, RwLock};
 use indexmap::IndexMap;
 
 use crate::blocks::{AnyBlock, Block};
+use crate::forms::{AnyFieldResolver, FieldResolver};
 use crate::layouts::{AnyLayout, Layout};
 use crate::page_types::{AnyPageType, PageType};
 
@@ -68,6 +69,13 @@ impl Registry<dyn AnyBlock> {
     }
 }
 
+impl Registry<dyn AnyFieldResolver> {
+    /// Adds the resolver of a field kind; a kind without one resolves by the built-in rules.
+    pub fn register(&self, kind: impl Into<String>, resolver: impl FieldResolver) -> Result<(), RegistryError> {
+        self.insert(kind.into(), Arc::new(resolver))
+    }
+}
+
 impl Registry<dyn AnyLayout> {
     pub fn register(&self, key: impl Into<String>, layout: impl Layout) -> Result<(), RegistryError> {
         self.insert(key.into(), Arc::new(layout))
@@ -96,19 +104,24 @@ pub struct RegisteredType {
     pub page_type: Arc<dyn AnyPageType>,
 }
 
-/// The three registries the cms reads; one per application.
+/// The registries the cms reads; one per application.
 pub struct Registries {
     pub blocks: Registry<dyn AnyBlock>,
+    /// Field kind → resolver; `link` is built in.
+    pub fields: Registry<dyn AnyFieldResolver>,
     pub page_types: Registry<RegisteredType>,
     pub layouts: Registry<dyn AnyLayout>,
 }
 
 impl Default for Registries {
     fn default() -> Self {
-        Self {
+        let registries = Self {
             blocks: Registry::new("Block"),
+            fields: Registry::new("Field resolver"),
             page_types: Registry::new("Page type"),
             layouts: Registry::new("Layout"),
-        }
+        };
+        registries.fields.register(crate::links::KIND, crate::links::LinkResolver).expect("empty registry");
+        registries
     }
 }

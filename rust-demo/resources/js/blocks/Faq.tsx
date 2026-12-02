@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 export const faqProps = z.object({
-    heading: z.string(),
-    items: z.array(z.object({ question: z.string(), answer: z.string() })),
+    heading: z.string().nullable(),
+    items: z.array(z.object({ question: z.string().nullable(), answer: z.string().nullable() })),
 });
 
 export function Faq({ props }: { props: z.infer<typeof faqProps> }) {

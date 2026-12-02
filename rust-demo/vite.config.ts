@@ -14,7 +14,7 @@ export default defineConfig({
     },
     resolve: {
         // The cms sources live outside this app: resolve their packages from here.
-        dedupe: ["react", "react-dom", "@inertiajs/react", "@json-render/core", "@json-render/react", "zod"],
+        dedupe: ["react", "react-dom", "@inertiajs/react", "@tbtop/inertia-admin", "@json-render/core", "@json-render/react", "zod"],
         alias: { "@cms": fileURLToPath(new URL("../resources/js/cms", import.meta.url)) },
     },
 });

@@ -5,6 +5,7 @@
 //! so the page still renders. Shared blocks (`"shared": id`) are not ported in the spike
 //! and are skipped like a missing shared block.
 
+use futures::future::join_all;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tbtop_admin::dsl::S;
@@ -20,14 +21,9 @@ pub struct ResolvedBlock {
     pub props: Value,
 }
 
+/// The blocks of `content` in order. They resolve together, so their lookups batch.
 pub async fn resolve_list(content: &[Value], ctx: &ResolveContext) -> Vec<ResolvedBlock> {
-    let mut out = Vec::new();
-    for raw in sorted(content) {
-        if let Some(block) = resolve_one(raw, ctx).await {
-            out.push(block);
-        }
-    }
-    out
+    join_all(sorted(content).into_iter().map(|raw| resolve_one(raw, ctx))).await.into_iter().flatten().collect()
 }
 
 fn sorted(content: &[Value]) -> Vec<&Value> {
@@ -46,7 +42,7 @@ async fn resolve_one(raw: &Value, ctx: &ResolveContext) -> Option<ResolvedBlock>
     if raw.get("active") == Some(&Value::Bool(false)) || raw.get("shared").is_some_and(|s| !s.is_null()) {
         return None;
     }
-    let block = ctx.registries.blocks.get(kind)?;
+    let block = ctx.registries().blocks.get(kind)?;
     let data = raw.get("data").and_then(Value::as_object).cloned().unwrap_or_default();
     let paths = translatable_paths(&block.form(&S::new()));
     let input = Input::new(ctx.locales.flatten(&data, Some(&paths)));

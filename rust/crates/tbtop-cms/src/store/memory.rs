@@ -35,6 +35,17 @@ impl ContentStore for MemoryStore {
         Ok(self.find(|p| p.id == id))
     }
 
+    async fn pages(&self, ids: &[i64]) -> Result<Vec<PageRow>, StoreError> {
+        Ok(self.pages.read().expect("pages lock").iter().filter(|p| ids.contains(&p.id)).cloned().collect())
+    }
+
+    async fn search_pages(&self, term: &str, limit: u64) -> Result<Vec<PageRow>, StoreError> {
+        let term = term.to_lowercase();
+        let pages = self.pages.read().expect("pages lock");
+        let named = |p: &&PageRow| p.name.as_ref().is_some_and(|n| n.to_string().to_lowercase().contains(&term));
+        Ok(pages.iter().filter(named).take(limit as usize).cloned().collect())
+    }
+
     async fn page_by_system_key(&self, key: &str) -> Result<Option<PageRow>, StoreError> {
         Ok(self.find(|p| p.system_key.as_deref() == Some(key)))
     }

@@ -78,11 +78,13 @@ pub(super) fn new_row(kind: &str, rows: &[Value]) -> Value {
     json!({ "id": id, "kind": kind, "active": true, "sort": last + 1, "data": {} })
 }
 
-/// One tab per editable row: its fields, active and sort, and a remove button.
+/// One tab per editable row: its fields (renamed, then passed through `wire`), active and
+/// sort, and a remove button.
 pub(super) fn tabs(
     s: &S,
     rows: &[Map<String, Value>],
     registries: &Registries,
+    wire: impl Fn(FieldBuilder) -> FieldBuilder,
     remove: impl Fn(&str) -> ActionBuilder,
 ) -> Vec<TabPanel> {
     let mut tabs = Vec::new();
@@ -94,7 +96,7 @@ pub(super) fn tabs(
             .into_iter()
             .map(|field| {
                 let name = key(&id, field.name());
-                field.renamed(name)
+                wire(field.renamed(name))
             })
             .collect();
         let mut tab = s.tab(key(&id, "tab"), block.label().unwrap_or(kind(row))).schema((

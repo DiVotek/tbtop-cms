@@ -1,4 +1,4 @@
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::prelude::*;
 
@@ -6,16 +6,6 @@ use crate::prelude::*;
 #[block]
 #[derive(Default)]
 pub struct HeroBlock;
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct HeroInput {
-    title: Option<Value>,
-    subtitle: Option<String>,
-    image: Option<String>,
-    cta_label: Option<String>,
-    cta_href: Option<String>,
-}
 
 #[derive(Serialize)]
 struct HeroProps {
@@ -54,25 +44,23 @@ impl Block for HeroBlock {
         ]
     }
 
-    async fn resolve(&self, input: Input, _ctx: &ResolveContext) -> Result<Value, ResolveError> {
-        let hero: HeroInput = input.parse()?;
-        let cta = match (filled(hero.cta_label), filled(hero.cta_href)) {
+    /// The default field resolve, then the button only when both halves are set and the
+    /// href is safe.
+    async fn resolve(&self, input: Input, ctx: &ResolveContext) -> Result<Value, ResolveError> {
+        let fields = ctx.resolve_fields(&self.form(&S::new()), &input).await;
+        let text = |key: &str| fields.get(key).and_then(Value::as_str).map(str::to_string);
+        let cta = match (text("ctaLabel"), text("ctaHref")) {
             (Some(label), Some(href)) if safe_href(&href) => Some(Cta { label, href }),
             _ => None,
         };
         let props = HeroProps {
-            title: hero.title.as_ref().and_then(crate::forms::php_string).unwrap_or_default(),
-            subtitle: filled(hero.subtitle),
-            image: filled(hero.image),
+            title: text("title").unwrap_or_default(),
+            subtitle: text("subtitle"),
+            image: text("image"),
             cta,
         };
         Ok(serde_json::to_value(props)?)
     }
-}
-
-fn filled(text: Option<String>) -> Option<String> {
-    let text = text?.trim().to_string();
-    (!text.is_empty()).then_some(text)
 }
 
 /// An href a browser will not run as script: no scheme, or http(s)/mailto/tel.
