@@ -113,8 +113,10 @@ type Submission struct {
 }
 
 // Save stores the submission in the inbox: what v marshals to (a JSON
-// object; a field tagged json:"-" is not kept), with the page, block, kind
-// and locale. With Config.Forms.Discard it stores nothing. A second call
+// object), with the page, block, kind and locale. To keep fewer fields than
+// the request checks, save a smaller value: a json:"-" field of the request
+// is never bound, so it cannot hide a field it validates. An admin's retry
+// decodes the stored object back into the request. With Config.Forms.Discard it stores nothing. A second call
 // hands back the same submission.
 func (sc *SubmitContext) Save(v any) (*Submission, error) {
 	if sc.saved {
