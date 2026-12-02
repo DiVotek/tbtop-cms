@@ -183,3 +183,11 @@ async fn table_cells_speak_the_admins_locale() {
     assert_eq!(shell(rows("/cp/cms/layouts/tables/layouts").await)["used_by"], "Every page");
     assert_eq!(shell(rows("/cp/cms/layouts/tables/layouts?locale=uk").await)["used_by"], "Усі сторінки");
 }
+
+#[tokio::test]
+async fn media_fields_send_accept_as_a_list() {
+    let (app, _) = app().await;
+    let tree = structure(&app, "/cp/cms/pages/5/edit").await;
+    let og = find(&tree, "media", "og_image").unwrap_or_else(|| panic!("the og_image field: {tree}"));
+    assert_eq!(og["options"]["accept"], json!(["image/*"]), "{og}");
+}
