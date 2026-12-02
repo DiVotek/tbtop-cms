@@ -1,3 +1,4 @@
+use crate::admin::{tr, ui_locale};
 use serde_json::Value;
 use tbtop_admin::prelude::*;
 
@@ -26,6 +27,7 @@ impl Page for PagesIndexPage {
     }
 
     async fn structure(&self, s: &S) -> Result<Node, AdminError> {
+        let ui = ui_locale(s);
         let ctx = s.ctx.clone();
         let edit_url = move |row: &serde_json::Map<String, Value>| {
             let id = row.get("id").map(ToString::to_string).unwrap_or_default();
@@ -37,21 +39,21 @@ impl Page for PagesIndexPage {
             .driver(super::driver::sql())
             .columns([
                 Column::new("id").label("ID"),
-                Column::new("name").label("Name").translatable().sortable(),
-                Column::new("type").label("Type").kind("text"),
-                Column::new("status").label("Status").badge([
-                    ("published", BadgeSpec::new("Published", Color::Success)),
-                    ("draft", BadgeSpec::new("Draft", Color::Warning)),
+                Column::new("name").label(tr(ui, "pages.fields.name")).translatable().sortable(),
+                Column::new("type").label(tr(ui, "pages.columns.type")).kind("text"),
+                Column::new("status").label(tr(ui, "pages.columns.status")).badge([
+                    ("published", BadgeSpec::new(tr(ui, "pages.status.published"), Color::Success)),
+                    ("draft", BadgeSpec::new(tr(ui, "pages.status.draft"), Color::Warning)),
                 ]),
-                Column::new("updated_at").label("Updated").datetime("Y-m-d H:i"),
+                Column::new("updated_at").label(tr(ui, "pages.columns.updated")).datetime("Y-m-d H:i"),
             ])
             .searchable(["name", "title"])
             .default_sort("id", SortDir::Desc)
             .record_url(edit_url)
             .tabs([
-                Tab::new("all").label("All").count(),
-                Tab::new("published").label("Published").where_eq("status", "published").count(),
-                Tab::new("draft").label("Drafts").where_eq("status", "draft").count(),
+                Tab::new("all").label(tr(ui, "pages.tabs.all")).count(),
+                Tab::new("published").label(tr(ui, "pages.status.published")).where_eq("status", "published").count(),
+                Tab::new("draft").label(tr(ui, "pages.rust.drafts")).where_eq("status", "draft").count(),
             ]);
         Ok(s.stack((table,)))
     }

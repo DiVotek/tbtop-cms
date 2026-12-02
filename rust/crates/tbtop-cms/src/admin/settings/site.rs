@@ -1,6 +1,7 @@
 //! `/admin/cms/site-settings`: the site name, logo and favicon. A port of PHP
 //! `SiteSettingsPage` without the contacts tab (collections).
 
+use crate::admin::{tr, ui_locale};
 use serde_json::Map;
 use tbtop_admin::prelude::*;
 
@@ -35,6 +36,7 @@ impl Page for SiteSettingsPage {
     }
 
     async fn structure(&self, s: &S) -> Result<Node, AdminError> {
+        let ui = ui_locale(s);
         let form = SettingsForm {
             site: self.site.clone(),
             map: keyed(&[("site_name", "site.name"), ("site_logo", "site.logo"), ("site_favicon", "site.favicon")]),
@@ -42,9 +44,9 @@ impl Page for SiteSettingsPage {
             secrets: Vec::new(),
         };
         let fields = s.stack((
-            s.text("site_name").label("Site name").required().rule(Rule::max(255)),
-            s.media("site_logo").label("Logo").accept("image/*"),
-            s.media("site_favicon").label("Favicon").accept("image/*"),
+            s.text("site_name").label(tr(ui, "settings.site.fields.site_name")).required().rule(Rule::max(255)),
+            s.media("site_logo").label(tr(ui, "settings.site.fields.logo")).accept("image/*"),
+            s.media("site_favicon").label(tr(ui, "settings.site.fields.favicon")).accept("image/*"),
         ));
         form.page(s, "siteSettings", fields).await
     }

@@ -73,7 +73,8 @@ pub async fn app(store: MemoryStore, register: impl FnOnce(&Site)) -> (laravel::
     );
     register(cms.site());
     let site = cms.site().clone();
-    let panel = TabletopAdmin::in_memory(PanelConfig::new("cp", "/cp").require_auth("/cp/login")).cms(cms.site());
+    let panel = TabletopAdmin::in_memory(PanelConfig::new("cp", "/cp").require_auth("/cp/login").locales(["en", "uk"]))
+        .cms(cms.site());
     let admin = TabletopServiceProvider::new(panel).auth(|u: &User| AuthUser::new(u.id.to_string(), &u.name, &u.email));
     let app = laravel::Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))

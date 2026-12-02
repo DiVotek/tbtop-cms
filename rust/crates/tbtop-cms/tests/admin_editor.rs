@@ -125,3 +125,16 @@ async fn layouts_are_listed_in_a_table_that_opens_each_layout() {
     assert_eq!(promo["updated_at"], "2025-11-24 16:00", "{promo}");
     assert_eq!(promo["_recordUrl"], "/cp/cms/layouts/promo", "{promo}");
 }
+
+#[tokio::test]
+async fn the_panel_speaks_the_admins_locale() {
+    let (app, _) = app().await;
+    let text = |tree: &Value| tree.to_string();
+    let en = text(&structure(&app, "/cp/cms/redirects").await);
+    assert!(en.contains("Redirects from old URLs"), "{en}");
+    let uk = text(&structure(&app, "/cp/cms/redirects?locale=uk").await);
+    assert!(uk.contains("Перенаправлення зі старих URL"), "{uk}");
+    assert!(uk.contains("Створіть перше перенаправлення"), "PHP's own uk strings: {uk}");
+    let editor = text(&structure(&app, "/cp/cms/pages/5/edit?locale=uk").await);
+    assert!(editor.contains("+ Додати блок"), "{editor}");
+}

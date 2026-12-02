@@ -1,6 +1,7 @@
 //! The page's own fields: General and SEO tabs, type fields renamed `field_{name}`.
 //! A port of the spike-sized part of PHP `PageForm` and `PageEditTypeFields`.
 
+use crate::admin::{tr, ui_locale};
 use serde_json::{Map, Value, json};
 use tbtop_admin::prelude::*;
 
@@ -13,6 +14,7 @@ use crate::store::{PageChanges, PageRow};
 const TYPE_PREFIX: &str = "field_";
 
 pub(super) fn general(s: &S, page_type: Option<&dyn AnyPageType>) -> TabPanel {
+    let ui = ui_locale(s);
     let type_fields: Vec<FieldBuilder> = page_type
         .map(|t| t.fields(s))
         .unwrap_or_default()
@@ -22,24 +24,28 @@ pub(super) fn general(s: &S, page_type: Option<&dyn AnyPageType>) -> TabPanel {
             field.renamed(name)
         })
         .collect();
-    s.tab("general", "General").schema((
-        s.text("name").label("Name").translatable().required(),
-        s.text("heading").label("Heading").translatable(),
-        s.textarea("summary").label("Summary").translatable(),
+    s.tab("general", tr(ui, "pages.tabs_edit.general")).schema((
+        s.text("name").label(tr(ui, "pages.fields.name")).translatable().required(),
+        s.text("heading").label(tr(ui, "pages.fields.heading")).translatable(),
+        s.textarea("summary").label(tr(ui, "pages.fields.summary")).translatable(),
         s.select("status")
-            .label("Status")
-            .options([FieldOption::new("draft", "Draft"), FieldOption::new("published", "Published")])
+            .label(tr(ui, "pages.columns.status"))
+            .options([
+                FieldOption::new("draft", tr(ui, "pages.status.draft")),
+                FieldOption::new("published", tr(ui, "pages.status.published")),
+            ])
             .required(),
-        s.media("image").label("Image").accept("image/*"),
+        s.media("image").label(tr(ui, "pages.sections.image")).accept("image/*"),
         s.stack(type_fields),
     ))
 }
 
 pub(super) fn seo(s: &S) -> TabPanel {
-    s.tab("seo", "SEO").schema((
-        s.text("title").label("SEO title").translatable(),
-        s.textarea("seo_description").label("Meta description").translatable(),
-        s.media("og_image").label("Social image").accept("image/*"),
+    let ui = ui_locale(s);
+    s.tab("seo", tr(ui, "pages.columns.seo")).schema((
+        s.text("title").label(tr(ui, "pages.rust.seo_title")).translatable(),
+        s.textarea("seo_description").label(tr(ui, "pages.fields.seo_description")).translatable(),
+        s.media("og_image").label(tr(ui, "pages.rust.social_image")).accept("image/*"),
     ))
 }
 

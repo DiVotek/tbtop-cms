@@ -2,6 +2,7 @@
 //! block areas, the last save); a row opens the layout. A port of PHP `LayoutPage`
 //! (Rust layouts have no description).
 
+use crate::admin::{tr, ui_locale};
 use std::sync::Arc;
 
 use laravel::time::Timestamp;
@@ -21,7 +22,7 @@ pub struct LayoutsPage {
 
 impl LayoutsPage {
     /// One row per registered layout, in registration order.
-    async fn rows(&self) -> Result<Vec<Map<String, Value>>, AdminError> {
+    async fn rows(&self, s: &S) -> Result<Vec<Map<String, Value>>, AdminError> {
         let stored = self.site.store.layouts().await.map_err(AdminError::internal)?;
         let layouts = &self.site.registries.layouts;
         let mut rows = Vec::new();
@@ -31,7 +32,7 @@ impl LayoutsPage {
                 "id": index + 1,
                 "layout_key": key,
                 "label": layout.label(),
-                "used_by": self.used_by(&key),
+                "used_by": self.used_by(s, &key),
                 "areas": areas(layout.as_ref()).len(),
                 "updated_at": updated_at(&stored, &key),
             });
@@ -40,13 +41,14 @@ impl LayoutsPage {
         Ok(rows)
     }
 
-    fn used_by(&self, key: &str) -> String {
+    fn used_by(&self, s: &S, key: &str) -> String {
+        let ui = ui_locale(s);
         if key == "shell" {
-            return "Every page".into();
+            return tr(ui, "layout.used_by_all");
         }
         let types = wrapped_types(&self.site, key);
         match types.is_empty() {
-            true => "No page type uses it yet".into(),
+            true => tr(ui, "layout.rust.no_page_type_uses_it"),
             false => types.join(", "),
         }
     }
@@ -87,25 +89,23 @@ impl Page for LayoutsPage {
     }
 
     async fn structure(&self, s: &S) -> Result<Node, AdminError> {
+        let ui = ui_locale(s);
         let ctx = s.ctx.clone();
         let edit_url = move |row: &Map<String, Value>| {
             let key = row.get("layout_key").and_then(Value::as_str).unwrap_or_default();
             LayoutEditPage::url(&ctx, &[("layout", &key)]).map_or(Value::Null, Value::String)
         };
-        let driver = InMemoryDriver::new().with_table(TABLE, self.rows().await?);
+        let driver = InMemoryDriver::new().with_table(TABLE, self.rows(s).await?);
         let table = s
             .table(TABLE)
             .driver(Arc::new(driver))
             .columns([
-                Column::new("label").label("Layout").emphasized(),
-                Column::new("used_by").label("Used by").wrap(),
-                Column::new("areas").label("Areas"),
-                Column::new("updated_at").label("Updated").datetime("Y-m-d H:i").muted(),
+                Column::new("label").label(tr(ui, "layout.columns.layout")).emphasized(),
+                Column::new("used_by").label(tr(ui, "layout.columns.used_by")).wrap(),
+                Column::new("areas").label(tr(ui, "layout.rust.areas")),
+                Column::new("updated_at").label(tr(ui, "layout.columns.updated")).datetime("Y-m-d H:i").muted(),
             ])
             .record_url(edit_url);
-        Ok(s.stack((
-            s.display_text("What wraps a page, filled once for every page that uses it.").variant(TextVariant::Muted),
-            table,
-        )))
+        Ok(s.stack((s.display_text(tr(ui, "layout.rust.what_wraps_a_page_filled")).variant(TextVariant::Muted), table)))
     }
 }

@@ -4,6 +4,7 @@
 
 mod detail;
 
+use crate::admin::{tr, tr_with, ui_locale};
 use std::sync::Arc;
 
 use serde::Deserialize;
@@ -53,43 +54,69 @@ impl Page for SubmissionsPage {
     }
 
     async fn structure(&self, s: &S) -> Result<Node, AdminError> {
+        let ui = ui_locale(s);
         let detail = SubmissionPage::url(&s.ctx, &[("submission", &"__id__")])?;
-        let mut tabs = vec![Tab::new("all").label("All")];
+        let mut tabs = vec![Tab::new("all").label(tr(ui, "form-submissions.tabs.all"))];
         tabs.extend(LeadStatus::ALL.iter().map(|&status| {
-            Tab::new(status.as_str()).label(lead_status_label(status)).where_eq("lead_status", status.as_str())
+            Tab::new(status.as_str()).label(lead_status_label(ui, status)).where_eq("lead_status", status.as_str())
         }));
         let table = s
             .table(SUBMISSIONS_SOURCE)
             .source(crate::admin::driver::source("tbtop_form_submissions"))
             .driver(Arc::new(SubmissionsDriver::new(&self.site, "en")))
             .columns([
-                Column::new("payload").label("Lead").emphasized().format_using(|payload, _| {
-                    let payload = match payload {
-                        Value::String(raw) => serde_json::from_str(raw).unwrap_or(Value::Null),
-                        other => other.clone(),
-                    };
-                    Value::from(payload.as_object().and_then(lead_label).unwrap_or_else(|| "Unknown lead".into()))
-                }),
-                Column::new("kind").label("Form"),
-                Column::new("page").label("Page").uses(["page_id"]),
-                Column::new("lead_status").label("Status").badge(lead_badges()),
-                Column::new("created_at").label("Submitted").datetime("Y-m-d H:i").muted(),
+                Column::new("payload").label(tr(ui, "form-submissions.columns.lead")).emphasized().format_using(
+                    |payload, _| {
+                        let payload = match payload {
+                            Value::String(raw) => serde_json::from_str(raw).unwrap_or(Value::Null),
+                            other => other.clone(),
+                        };
+                        Value::from(
+                            payload
+                                .as_object()
+                                .and_then(lead_label)
+                                .unwrap_or_else(|| tr(ui, "form-submissions.rust.unknown_lead")),
+                        )
+                    },
+                ),
+                Column::new("kind").label(tr(ui, "form-submissions.columns.form")),
+                Column::new("page").label(tr(ui, "form-submissions.columns.page")).uses(["page_id"]),
+                Column::new("lead_status").label(tr(ui, "form-submissions.columns.status")).badge(lead_badges(ui)),
+                Column::new("created_at")
+                    .label(tr(ui, "form-submissions.columns.submitted"))
+                    .datetime("Y-m-d H:i")
+                    .muted(),
             ])
             .tabs(tabs)
             .default_sort("created_at", SortDir::Desc)
-            .empty_state("No submissions yet", Some("Form submissions will appear here."), Some("inbox"))
+            .empty_state(
+                tr(ui, "form-submissions.empty.title"),
+                Some(&*tr(ui, "form-submissions.empty.description")),
+                Some("inbox"),
+            )
             .record_url(move |row| {
                 let id = row.get("id").map(|id| id.to_string()).unwrap_or_default();
                 Value::from(detail.replace("__id__", &id))
             })
             .row_actions([self.delete_action(s)])
             .bulk_actions([
-                self.lead_bulk_action(s, "markProcessedSelected", "Mark processed", LeadStatus::Processed),
-                self.lead_bulk_action(s, "discardSelected", "Discard", LeadStatus::Discarded),
+                self.lead_bulk_action(
+                    s,
+                    "markProcessedSelected",
+                    &tr(ui, "form-submissions.actions.mark_processed"),
+                    LeadStatus::Processed,
+                ),
+                self.lead_bulk_action(
+                    s,
+                    "discardSelected",
+                    &tr(ui, "form-submissions.actions.discard"),
+                    LeadStatus::Discarded,
+                ),
                 self.delete_bulk_action(s),
             ]);
         Ok(s.stack((
-            s.display_text("Everything visitors sent through the site's forms.").variant(TextVariant::Muted),
+            s.display_text(tr(ui, "form-submissions.rust.everything_visitors_sent_through_the"))
+                .variant(TextVariant::Muted),
             table,
         )))
     }
@@ -97,53 +124,85 @@ impl Page for SubmissionsPage {
 
 impl SubmissionsPage {
     fn delete_action(&self, s: &S) -> ActionBuilder {
+        let ui = ui_locale(s);
         let site = self.site.clone();
         s.action("deleteSubmission")
-            .label("Delete")
+            .label(tr(ui, "form-submissions.actions.delete"))
             .icon("trash")
             .color(Color::Danger)
-            .confirm("Delete this submission permanently?", Some("This cannot be undone."))
+            .confirm(
+                tr(ui, "form-submissions.actions.delete_title"),
+                Some(&*tr(ui, "form-submissions.actions.delete_confirm")),
+            )
             .on_row(move |ctx: RowCtx<RowKey>| {
                 let site = site.clone();
                 async move {
-                    let id = ctx.row.map(|r| r.id).ok_or_else(|| AdminError::not_found("No submission."))?;
+                    let id = ctx
+                        .row
+                        .map(|r| r.id)
+                        .ok_or_else(|| AdminError::not_found(tr(ui, "form-submissions.rust.no_submission")))?;
                     site.store.delete_submissions(&[id]).await.map_err(AdminError::internal)?;
-                    Ok(Effects::new().notify("Submission deleted").refresh_table(SUBMISSIONS_SOURCE))
+                    Ok(Effects::new()
+                        .notify(tr(ui, "form-submissions.actions.deleted"))
+                        .refresh_table(SUBMISSIONS_SOURCE))
                 }
             })
     }
 
     fn lead_bulk_action(&self, s: &S, name: &str, label: &str, status: LeadStatus) -> ActionBuilder {
+        let ui = ui_locale(s);
         let site = self.site.clone();
-        let confirm = format!("Mark the selected submissions as {}?", lead_status_label(status).to_lowercase());
-        s.action(name).label(label).confirm(confirm, None).on_selection(move |ctx: SelectionCtx<Value>| {
-            let site = site.clone();
-            async move {
-                let change = SubmissionChange { lead_status: Some(status), ..SubmissionChange::default() };
-                let now = laravel::now().timestamp().as_second();
-                site.store
-                    .update_submissions(&keys(&ctx.selection), &change, None, now)
-                    .await
-                    .map_err(AdminError::internal)?;
-                let message = format!("Marked as {}", lead_status_label(status).to_lowercase());
-                Ok(Effects::new().notify(message).refresh_table(SUBMISSIONS_SOURCE))
-            }
-        })
+        let (confirm, message) = match status {
+            LeadStatus::Discarded => ("discard_bulk_title", "discard_bulk_confirm"),
+            _ => ("mark_processed_bulk_title", "mark_processed_bulk_confirm"),
+        };
+        let (confirm, description) = (
+            tr(ui, &format!("form-submissions.actions.{confirm}")),
+            tr(ui, &format!("form-submissions.actions.{message}")),
+        );
+        let done = tr_with(
+            ui,
+            "form-submissions.status_section.updated",
+            &[("status", &lead_status_label(ui, status).to_lowercase())],
+        );
+        s.action(name).label(label).confirm(confirm, Some(&description)).on_selection(
+            move |ctx: SelectionCtx<Value>| {
+                let (site, message) = (site.clone(), done.clone());
+                async move {
+                    let change = SubmissionChange { lead_status: Some(status), ..SubmissionChange::default() };
+                    let now = laravel::now().timestamp().as_second();
+                    site.store
+                        .update_submissions(&keys(&ctx.selection), &change, None, now)
+                        .await
+                        .map_err(AdminError::internal)?;
+                    Ok(Effects::new().notify(message).refresh_table(SUBMISSIONS_SOURCE))
+                }
+            },
+        )
     }
 
     fn delete_bulk_action(&self, s: &S) -> ActionBuilder {
+        let ui = ui_locale(s);
         let site = self.site.clone();
         s.action("deleteSelected")
-            .label("Delete")
+            .label(tr(ui, "form-submissions.actions.delete"))
             .color(Color::Danger)
-            .confirm("Delete selected submissions permanently?", Some("This cannot be undone."))
+            .confirm(
+                tr(ui, "form-submissions.actions.delete_bulk_title"),
+                Some(&*tr(ui, "form-submissions.actions.delete_confirm")),
+            )
             .on_selection(move |ctx: SelectionCtx<Value>| {
                 let site = site.clone();
                 async move {
                     let deleted =
                         site.store.delete_submissions(&keys(&ctx.selection)).await.map_err(AdminError::internal)?;
                     Ok(Effects::new()
-                        .notify(format!("Deleted {deleted} submission(s)"))
+                        .notify(crate::lang::choice(
+                            ui,
+                            "form-submissions.rust.deleted_count",
+                            i64::try_from(deleted).unwrap_or(i64::MAX),
+                            &[],
+                        ))
                         .refresh_table(SUBMISSIONS_SOURCE))
                 }
             })
@@ -162,16 +221,16 @@ fn keys(selection: &[Value]) -> Vec<i64> {
         .collect()
 }
 
-pub(super) fn lead_status_label(status: LeadStatus) -> &'static str {
+pub(super) fn lead_status_label(ui: &str, status: LeadStatus) -> String {
     match status {
-        LeadStatus::New => "New",
-        LeadStatus::Read => "Read",
-        LeadStatus::Processed => "Processed",
-        LeadStatus::Discarded => "Discarded",
+        LeadStatus::New => tr(ui, "form-submissions.statuses.new"),
+        LeadStatus::Read => tr(ui, "form-submissions.statuses.read"),
+        LeadStatus::Processed => tr(ui, "form-submissions.statuses.processed"),
+        LeadStatus::Discarded => tr(ui, "form-submissions.statuses.discarded"),
     }
 }
 
-fn lead_badges() -> Vec<(&'static str, BadgeSpec)> {
+fn lead_badges(ui: &str) -> Vec<(&'static str, BadgeSpec)> {
     LeadStatus::ALL
         .iter()
         .map(|&status| {
@@ -181,7 +240,7 @@ fn lead_badges() -> Vec<(&'static str, BadgeSpec)> {
                 LeadStatus::Processed => Color::Success,
                 LeadStatus::Discarded => Color::Gray,
             };
-            (status.as_str(), BadgeSpec::new(lead_status_label(status), color))
+            (status.as_str(), BadgeSpec::new(lead_status_label(ui, status), color))
         })
         .collect()
 }

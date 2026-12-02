@@ -1,6 +1,7 @@
 //! The redirect form: fields, loading a row into it and saving it. A port of PHP
 //! `RedirectForm` and `RedirectFormOptions`.
 
+use crate::admin::{tr, ui_locale};
 use serde_json::{Map, Value, json};
 use tbtop_admin::prelude::*;
 
@@ -12,11 +13,25 @@ use crate::site::Site;
 pub(in crate::admin) const ALL_LOCALES: &str = "all";
 
 pub(in crate::admin) fn fields(s: &S, locales: &[FieldOption]) -> Node {
+    let ui = ui_locale(s);
     s.stack((
-        s.text("from_path").label("From path").required().helper_text("Path without locale prefix, e.g. old-page."),
-        s.text("to_path").label("To URL or path").required().helper_text("Local path or full external URL."),
-        s.select("locale").label("Locale").options(locales.to_vec()).default_value(ALL_LOCALES),
-        s.select("status_code").label("Status").required().options(statuses()).default_value("301"),
+        s.text("from_path")
+            .label(tr(ui, "redirects.fields.from_path"))
+            .required()
+            .helper_text(tr(ui, "redirects.helpers.from_path")),
+        s.text("to_path")
+            .label(tr(ui, "redirects.fields.to_path"))
+            .required()
+            .helper_text(tr(ui, "redirects.helpers.to_path")),
+        s.select("locale")
+            .label(tr(ui, "redirects.columns.locale"))
+            .options(locales.to_vec())
+            .default_value(ALL_LOCALES),
+        s.select("status_code")
+            .label(tr(ui, "redirects.columns.status"))
+            .required()
+            .options(statuses())
+            .default_value("301"),
     ))
 }
 
@@ -25,9 +40,10 @@ pub(in crate::admin) fn statuses() -> [FieldOption; 2] {
 }
 
 /// "All locales", then each frontend language.
-pub(in crate::admin) async fn locale_options(site: &Site) -> Result<Vec<FieldOption>, AdminError> {
+pub(in crate::admin) async fn locale_options(s: &S, site: &Site) -> Result<Vec<FieldOption>, AdminError> {
+    let ui = ui_locale(s);
     let languages = site.store.languages().await.map_err(AdminError::internal)?;
-    let mut options = vec![FieldOption::new(ALL_LOCALES, "All locales")];
+    let mut options = vec![FieldOption::new(ALL_LOCALES, tr(ui, "redirects.locale_all"))];
     options.extend(languages.into_iter().filter(|l| l.is_frontend_active).map(|l| FieldOption::new(l.locale, l.name)));
     Ok(options)
 }

@@ -3,6 +3,7 @@
 
 pub(in crate::admin) mod form;
 
+use crate::admin::{tr, ui_locale};
 use serde::Deserialize;
 use serde_json::Value;
 use tbtop_admin::prelude::*;
@@ -45,38 +46,46 @@ impl Page for RedirectsPage {
     }
 
     async fn structure(&self, s: &S) -> Result<Node, AdminError> {
-        let locales = form::locale_options(&self.site).await?;
+        let ui = ui_locale(s);
+        let locales = form::locale_options(s, &self.site).await?;
         let table = s
             .table(REDIRECTS_SOURCE)
             .source(crate::admin::driver::source("tbtop_redirects"))
             .driver(crate::admin::driver::sql())
             .columns([
-                Column::new("from_path").label("From").individually_searchable(),
+                Column::new("from_path").label(tr(ui, "redirects.columns.from")).individually_searchable(),
                 // PHP's formatters: `/` for the home page, "All locales", "301 Permanent".
-                Column::new("to_path").label("To").individually_searchable().format_using(|v, _| match v.as_str() {
-                    Some("") => Value::from("/"),
+                Column::new("to_path").label(tr(ui, "redirects.columns.to")).individually_searchable().format_using(
+                    |v, _| match v.as_str() {
+                        Some("") => Value::from("/"),
+                        _ => v.clone(),
+                    },
+                ),
+                Column::new("locale").label(tr(ui, "redirects.columns.locale")).format_using(|v, _| match v.as_str() {
+                    None | Some("") => Value::from(tr(ui, "redirects.locale_all")),
                     _ => v.clone(),
                 }),
-                Column::new("locale").label("Locale").format_using(|v, _| match v.as_str() {
-                    None | Some("") => Value::from("All locales"),
-                    _ => v.clone(),
+                Column::new("status_code").label(tr(ui, "redirects.columns.status")).format_using(|v, _| {
+                    match v.as_i64() {
+                        Some(301) => Value::from("301 Permanent"),
+                        Some(302) => Value::from("302 Temporary"),
+                        _ => v.clone(),
+                    }
                 }),
-                Column::new("status_code").label("Status").format_using(|v, _| match v.as_i64() {
-                    Some(301) => Value::from("301 Permanent"),
-                    Some(302) => Value::from("302 Temporary"),
-                    _ => v.clone(),
-                }),
-                Column::new("is_auto").label("Auto").kind("boolean"),
+                Column::new("is_auto").label(tr(ui, "redirects.columns.auto")).kind("boolean"),
             ])
             .searchable(["from_path", "to_path"])
             .default_sort("from_path", SortDir::Asc)
-            .empty_state("No redirects yet", Some("Create your first redirect."), Some("arrow-right"))
+            .empty_state(
+                tr(ui, "redirects.empty.title"),
+                Some(&*tr(ui, "redirects.empty.description")),
+                Some("arrow-right"),
+            )
             .header_actions([self.create_action(s, &locales)])
             .row_click("redirectEdit")
             .row_actions([self.edit_action(s, &locales), self.delete_action(s)]);
         Ok(s.stack((
-            s.display_text("Redirects from old URLs to new ones, created on slug changes or added by hand.")
-                .variant(TextVariant::Muted),
+            s.display_text(tr(ui, "redirects.rust.redirects_from_old_urls_to")).variant(TextVariant::Muted),
             table,
         )))
     }
@@ -84,15 +93,18 @@ impl Page for RedirectsPage {
 
 impl RedirectsPage {
     fn create_action(&self, s: &S, locales: &[FieldOption]) -> ActionBuilder {
+        let ui = ui_locale(s);
         let site = self.site.clone();
         let create =
-            s.action("redirectCreateSave").label("Create").color(Color::Primary).on_form(move |ctx: ActionCtx| {
-                let site = site.clone();
-                async move { form::save(&site, &ctx.form, None, "Redirect created").await }
-            });
+            s.action("redirectCreateSave").label(tr(ui, "redirects.actions.create")).color(Color::Primary).on_form(
+                move |ctx: ActionCtx| {
+                    let site = site.clone();
+                    async move { form::save(&site, &ctx.form, None, &tr(ui, "redirects.actions.created")).await }
+                },
+            );
         let body = s.form("redirectCreate", (form::fields(s, locales), footer(s, "redirectCreateCancel", create)));
-        s.action("redirectCreate").label("New").icon("plus").color(Color::Primary).modal(
-            "New redirect",
+        s.action("redirectCreate").label(tr(ui, "redirects.actions.new")).icon("plus").color(Color::Primary).modal(
+            tr(ui, "redirects.actions.create_title"),
             Some(body.into_node()),
             None,
         )
@@ -100,21 +112,25 @@ impl RedirectsPage {
 
     /// Opened by a row click; no button of its own, as in PHP.
     fn edit_action(&self, s: &S, locales: &[FieldOption]) -> ActionBuilder {
+        let ui = ui_locale(s);
         let (load, store) = (self.site.clone(), self.site.clone());
-        let save = s.action("redirectEditSave").label("Save").color(Color::Primary).handle(
+        let save = s.action("redirectEditSave").label(tr(ui, "redirects.actions.save")).color(Color::Primary).handle(
             move |ctx: ActionCtx<serde_json::Map<String, serde_json::Value>, RowKey>| {
                 let site = store.clone();
                 async move {
-                    let id = ctx.row.map(|r| r.id).ok_or_else(|| AdminError::not_found("No redirect."))?;
-                    form::save(&site, &ctx.form, Some(id), "Redirect saved").await
+                    let id = ctx
+                        .row
+                        .map(|r| r.id)
+                        .ok_or_else(|| AdminError::not_found(tr(ui, "redirects.rust.no_redirect")))?;
+                    form::save(&site, &ctx.form, Some(id), &tr(ui, "redirects.actions.saved")).await
                 }
             },
             [Need::Row, Need::Form],
         );
         let body = s.form("redirectEdit", (form::fields(s, locales), footer(s, "redirectEditCancel", save)));
         s.action("redirectEdit")
-            .label("Edit")
-            .modal("Edit redirect", Some(body.into_node()), None)
+            .label(tr(ui, "redirects.actions.edit"))
+            .modal(tr(ui, "redirects.actions.edit_title"), Some(body.into_node()), None)
             .query(
                 move |ctx: RowCtx<RowKey>| {
                     let site = load.clone();
@@ -126,18 +142,22 @@ impl RedirectsPage {
     }
 
     fn delete_action(&self, s: &S) -> ActionBuilder {
+        let ui = ui_locale(s);
         let site = self.site.clone();
         s.action("redirectDelete")
-            .label("Delete")
+            .label(tr(ui, "redirects.actions.delete"))
             .icon("trash")
             .color(Color::Danger)
-            .confirm("Delete redirect?", Some("This cannot be undone."))
+            .confirm(tr(ui, "redirects.actions.delete_title"), Some(&*tr(ui, "redirects.actions.delete_confirm")))
             .on_row(move |ctx: RowCtx<RowKey>| {
                 let site = site.clone();
                 async move {
-                    let id = ctx.row.map(|r| r.id).ok_or_else(|| AdminError::not_found("No redirect."))?;
+                    let id = ctx
+                        .row
+                        .map(|r| r.id)
+                        .ok_or_else(|| AdminError::not_found(tr(ui, "redirects.rust.no_redirect")))?;
                     site.store.delete_redirect(id).await.map_err(AdminError::internal)?;
-                    Ok(Effects::new().notify("Redirect deleted").refresh_table(REDIRECTS_SOURCE))
+                    Ok(Effects::new().notify(tr(ui, "redirects.actions.deleted")).refresh_table(REDIRECTS_SOURCE))
                 }
             })
     }
@@ -145,6 +165,10 @@ impl RedirectsPage {
 
 /// Cancel and the submit button, right-aligned.
 fn footer(s: &S, cancel: &str, submit: ActionBuilder) -> Node {
-    let cancel = s.action(cancel).label("Cancel").on_click(|_| async { Ok(Effects::new().close_modal()) });
+    let ui = ui_locale(s);
+    let cancel = s
+        .action(cancel)
+        .label(tr(ui, "common.actions.cancel"))
+        .on_click(|_| async { Ok(Effects::new().close_modal()) });
     s.flex().justify(Justify::End).gap(2).schema((s.spacer(), cancel, submit)).into_node()
 }

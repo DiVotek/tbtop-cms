@@ -51,6 +51,11 @@ pub fn locales() -> Vec<&'static str> {
     BUNDLED.iter().map(|(locale, _)| *locale).collect()
 }
 
+/// `locale` when it has bundled strings, else [`FALLBACK`]: a `'static` locale to keep.
+pub fn bundled(locale: &str) -> &'static str {
+    BUNDLED.iter().map(|(l, _)| *l).find(|l| *l == locale).unwrap_or(FALLBACK)
+}
+
 fn lookup(locale: &str, key: &str) -> Option<&'static str> {
     let mut node = catalogs().get(locale)?;
     for part in key.split('.') {
@@ -76,16 +81,55 @@ pub fn t_with(locale: &str, key: &str, replace: &[(&str, &str)]) -> String {
     fill(&t(locale, key), replace)
 }
 
-/// Laravel's `trans_choice`: the plural form of `key` for `count` (forms split by `|`,
-/// chosen by the locale's plural rule), `:count` filled in with the rest of `replace`.
+/// Laravel's `trans_choice`: the plural form of `key` for `count` (forms split by `|`; the
+/// first whose `{n}` / `[a,b]` condition matches, else chosen by the locale's plural rule), `:count` filled in with the rest of `replace`.
 pub fn choice(locale: &str, key: &str, count: i64, replace: &[(&str, &str)]) -> String {
     let Some(raw) = line(locale, key) else { return key.to_string() };
-    let forms: Vec<&str> = raw.split('|').collect();
-    let form = forms.get(plural_index(locale, count)).or(forms.last()).copied().unwrap_or(raw);
+    let forms: Vec<&str> = raw.split('|').map(str::trim).collect();
+    let form = forms
+        .iter()
+        .find_map(|form| interval(form).and_then(|(matches, rest)| matches(count).then_some(rest)))
+        .or_else(|| {
+            let plain: Vec<&str> = forms.iter().map(|f| interval(f).map_or(*f, |(_, rest)| rest)).collect();
+            plain.get(plural_index(locale, count)).or(plain.last()).copied()
+        })
+        .unwrap_or(raw);
     let count = count.to_string();
     let mut all = vec![("count", count.as_str())];
     all.extend_from_slice(replace);
     fill(form, &all)
+}
+
+/// A form's explicit condition, Laravel's `{0} none|{1} one|[2,*] many`: whether a count
+/// matches it, and the form without it.
+fn interval(form: &str) -> Option<(impl Fn(i64) -> bool, &str)> {
+    let (open, close) = match form.chars().next()? {
+        '{' => ('{', '}'),
+        '[' => ('[', ']'),
+        _ => return None,
+    };
+    let end = form.find(close)?;
+    let inside = &form[1..end];
+    let rest = form[end + 1..].trim_start();
+    let bound = |text: &str| match text.trim() {
+        "*" => None,
+        n => n.parse::<i64>().ok(),
+    };
+    let (low, high, set): (Option<i64>, Option<i64>, Vec<i64>) = match open {
+        '{' => (None, None, inside.split(',').filter_map(|n| n.trim().parse().ok()).collect()),
+        _ => {
+            let (low, high) = inside.split_once(',')?;
+            (bound(low), bound(high), Vec::new())
+        }
+    };
+    let is_set = open == '{';
+    Some((
+        move |n: i64| match is_set {
+            true => set.contains(&n),
+            false => low.is_none_or(|l| n >= l) && high.is_none_or(|h| n <= h),
+        },
+        rest,
+    ))
 }
 
 /// Which plural form: Laravel's `MessageSelector` rules for the bundled locales.

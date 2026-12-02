@@ -2,6 +2,7 @@
 //! defaults a never-saved key shows), and a save that writes the submitted ones. A port of
 //! PHP `SettingsPageBase` + `SettingsForm` (no audit).
 
+use crate::admin::{tr, ui_locale};
 use serde_json::{Map, Value};
 use tbtop_admin::prelude::*;
 
@@ -20,8 +21,10 @@ pub(super) struct SettingsForm {
 impl SettingsForm {
     /// The page: `fields`, then a Save button, in a form named `name`.
     pub async fn page(self, s: &S, name: &str, fields: Node) -> Result<Node, AdminError> {
+        let ui = ui_locale(s);
         let record = self.record().await?;
-        let save = s.action("save").label("Save").color(Color::Primary).keybinding("mod+s").submit();
+        let save =
+            s.action("save").label(tr(ui, "settings.common.save")).color(Color::Primary).keybinding("mod+s").submit();
         let form = s.form(name, (fields, s.actions_row([save]))).record(record).on_submit(move |ctx: FormSubmitCtx| {
             let (site, map, secrets) = (self.site.clone(), self.map.clone(), self.secrets.clone());
             async move {
@@ -36,7 +39,7 @@ impl SettingsForm {
                     values.push((key.clone(), Value::from(crate::settings::seal_secret(text.trim())?)));
                 }
                 site.save_settings(values).await.map_err(AdminError::internal)?;
-                Ok(Effects::new().notify("Settings saved."))
+                Ok(Effects::new().notify(tr(ui, "settings.rust.settings_saved")))
             }
         });
         Ok(s.stack((form,)))

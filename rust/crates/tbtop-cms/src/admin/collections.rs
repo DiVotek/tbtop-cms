@@ -3,6 +3,7 @@
 //! entry editor. The "New" modal and the editor build the entry's fields with one function. A port of PHP `CollectionEntriesPage`, `CollectionTable` and
 //! `CollectionEntryEditPage` (no audit, no related-entries table on a page editor).
 
+use crate::admin::{tr, tr_with, ui_locale};
 use std::sync::Arc;
 
 use laravel::db::col;
@@ -90,27 +91,32 @@ impl Page for CollectionsPage {
 
 impl CollectionsPage {
     fn table(&self, s: &S, key: &str, edit: String) -> TableBuilder {
+        let ui = ui_locale(s);
         let name = table_name(key);
         s.table(name.clone())
             .source(crate::admin::driver::source("tbtop_entries"))
             .driver(crate::admin::driver::sql())
             .scope(col("collection").eq(key.to_string()))
             .columns([
-                Column::new("title").label("Name").emphasized().uses(["id"]).format_using(|value, row| {
-                    match value.as_str() {
+                Column::new("title").label(tr(ui, "collections.columns.title")).emphasized().uses(["id"]).format_using(
+                    |value, row| match value.as_str() {
                         Some(title) if !title.is_empty() => value.clone(),
                         _ => Value::from(format!("#{}", row.get("id").map(Value::to_string).unwrap_or_default())),
-                    }
-                }),
-                Column::new("status").label("Status").badge([
-                    (EntryRow::PUBLISHED, BadgeSpec::new("Published", Color::Success)),
-                    (EntryRow::DRAFT, BadgeSpec::new("Draft", Color::Gray)),
+                    },
+                ),
+                Column::new("status").label(tr(ui, "collections.columns.status")).badge([
+                    (EntryRow::PUBLISHED, BadgeSpec::new(tr(ui, "collections.status.published"), Color::Success)),
+                    (EntryRow::DRAFT, BadgeSpec::new(tr(ui, "collections.status.draft"), Color::Gray)),
                 ]),
-                Column::new("updated_at").label("Updated").datetime("Y-m-d H:i").muted(),
+                Column::new("updated_at").label(tr(ui, "collections.columns.updated_at")).datetime("Y-m-d H:i").muted(),
             ])
             .searchable(["title"])
             .reorderable("sort_order")
-            .empty_state("No entries yet", Some("Add the first one."), Some("library"))
+            .empty_state(
+                tr(ui, "collections.empty.title"),
+                Some(&*tr(ui, "collections.rust.add_the_first_one")),
+                Some("library"),
+            )
             .record_url(move |row| {
                 let id = row.get("id").map(Value::to_string).unwrap_or_default();
                 Value::from(edit.replace("__id__", &id))
@@ -126,23 +132,29 @@ impl CollectionsPage {
         fields: Node,
         edit: &str,
     ) -> ActionBuilder {
+        let ui = ui_locale(s);
         let suffix = format!("_{}", key.replace('-', "_"));
-        let title = format!("New {}", collection.singular_label());
+        let title = tr_with(ui, "collections.rust.new_entry", &[("label", collection.singular_label())]);
         let (site, key_owned, target, edit) =
             (self.site.clone(), key.to_string(), collection.clone(), edit.to_string());
-        let create = s.action(format!("entryCreateSave{suffix}")).label("Create").color(Color::Primary).on_form(
-            move |ctx: ActionCtx| {
+        let create = s
+            .action(format!("entryCreateSave{suffix}"))
+            .label(tr(ui, "collections.actions.create"))
+            .color(Color::Primary)
+            .on_form(move |ctx: ActionCtx| {
                 let (site, key, target, edit) = (site.clone(), key_owned.clone(), target.clone(), edit.clone());
                 async move {
                     let form = EntryForm { site: &site, key: &key, collection: target };
                     let id = form.create(&ctx.form, now()).await.map_err(internal)?;
-                    Ok(Effects::new().close_modal().notify("Saved.").redirect(edit.replace("__id__", &id.to_string())))
+                    Ok(Effects::new()
+                        .close_modal()
+                        .notify(tr(ui, "common.rust.saved"))
+                        .redirect(edit.replace("__id__", &id.to_string())))
                 }
-            },
-        );
+            });
         let cancel = s
             .action(format!("entryCreateCancel{suffix}"))
-            .label("Cancel")
+            .label(tr(ui, "common.actions.cancel"))
             .on_click(|_| async { Ok(Effects::new().close_modal()) });
         let footer = s.flex().justify(Justify::End).gap(2).schema((s.spacer(), cancel, create));
         let body = s
@@ -156,21 +168,28 @@ impl CollectionsPage {
     }
 
     fn delete_action(&self, s: &S, key: &str, table: &str) -> ActionBuilder {
+        let ui = ui_locale(s);
         let (site, key, table) = (self.site.clone(), key.to_string(), table.to_string());
         s.action(format!("{table}Delete"))
-            .label("Delete")
+            .label(tr(ui, "collections.actions.delete"))
             .icon("trash")
             .color(Color::Danger)
-            .confirm("Delete this entry?", Some("It disappears from every block that lists it."))
+            .confirm(
+                tr(ui, "collections.actions.delete_title"),
+                Some(&*tr(ui, "collections.rust.it_disappears_from_every_block")),
+            )
             .on_row(move |ctx: RowCtx<RowKey>| {
                 let (site, key, table) = (site.clone(), key.clone(), table.clone());
                 async move {
-                    let id = ctx.row.map(|r| r.id).ok_or_else(|| AdminError::not_found("No entry."))?;
+                    let id = ctx
+                        .row
+                        .map(|r| r.id)
+                        .ok_or_else(|| AdminError::not_found(tr(ui, "collections.rust.no_entry")))?;
                     // Only an entry of this table's collection.
                     if let Some(entry) = site.store.entry(id).await.map_err(internal)?.filter(|e| e.collection == key) {
                         site.store.delete_entry(entry.id).await.map_err(internal)?;
                     }
-                    Ok(Effects::new().notify("Deleted.").refresh_table(table))
+                    Ok(Effects::new().notify(tr(ui, "common.rust.deleted")).refresh_table(table))
                 }
             })
     }
@@ -180,15 +199,15 @@ impl CollectionsPage {
 /// collection's fields under their own names, each as its field type shows it in an editor
 /// (a `pages` field searches pages), then the status switch.
 async fn entry_fields(s: &S, collection: &dyn AnyCollection, editor: &EditorContext) -> Node {
+    let ui = ui_locale(s);
     let mut fields = Vec::new();
     for field in collection.fields(s) {
         fields.push(editor.field(field).await);
     }
-    let status = s
-        .select("status")
-        .label("Status")
-        .required()
-        .options([FieldOption::new(EntryRow::PUBLISHED, "Published"), FieldOption::new(EntryRow::DRAFT, "Draft")]);
+    let status = s.select("status").label(tr(ui, "collections.columns.status")).required().options([
+        FieldOption::new(EntryRow::PUBLISHED, tr(ui, "collections.status.published")),
+        FieldOption::new(EntryRow::DRAFT, tr(ui, "collections.status.draft")),
+    ]);
     s.stack((s.stack(fields), status))
 }
 
@@ -203,20 +222,28 @@ impl Page for CollectionEntryPage {
     }
 
     async fn structure(&self, s: &S) -> Result<Node, AdminError> {
+        let ui = ui_locale(s);
         let key = s.ctx.param("collection").unwrap_or_default().to_string();
-        let collection =
-            self.site.registries.collections.get(&key).ok_or_else(|| AdminError::not_found("No collection."))?;
-        let id: i64 =
-            s.ctx.param("entry").and_then(|p| p.parse().ok()).ok_or_else(|| AdminError::not_found("No entry."))?;
+        let collection = self
+            .site
+            .registries
+            .collections
+            .get(&key)
+            .ok_or_else(|| AdminError::not_found(tr(ui, "collections.rust.no_collection")))?;
+        let id: i64 = s
+            .ctx
+            .param("entry")
+            .and_then(|p| p.parse().ok())
+            .ok_or_else(|| AdminError::not_found(tr(ui, "collections.rust.no_entry")))?;
         let entry = self.site.store.entry(id).await.map_err(internal)?.filter(|e| e.collection == key);
-        let entry = entry.ok_or_else(|| AdminError::not_found("No entry."))?;
+        let entry = entry.ok_or_else(|| AdminError::not_found(tr(ui, "collections.rust.no_entry")))?;
         let reload = Self::url(&s.ctx, &[("collection", &key), ("entry", &id)])?;
         let list = format!("{}?tab[{TABS}]={key}", CollectionsPage::url(&s.ctx, &[])?);
 
         let editor = EditorContext::new(&self.site, reload.clone()).await?;
         let fields = entry_fields(s, collection.as_ref(), &editor).await;
-        let save = s.action("save").label("Save").color(Color::Primary).submit();
-        let back = s.action("back").label("Back").url(list);
+        let save = s.action("save").label(tr(ui, "collections.actions.save")).color(Color::Primary).submit();
+        let back = s.action("back").label(tr(ui, "common.rust.back")).url(list);
         let heading = match entry.title.as_str() {
             "" => format!("{} · #{id}", collection.label()),
             title => format!("{} · {title}", collection.label()),
@@ -235,11 +262,11 @@ impl Page for CollectionEntryPage {
                     let form = EntryForm { site: &site, key: &key, collection: target };
                     if !form.update(&entry, &ctx.data, now()).await.map_err(internal)? {
                         return Ok(Effects::new().notify_level(
-                            "Someone else saved this entry. Reload to see their changes.",
+                            tr(ui, "collections.rust.someone_else_saved_this_entry"),
                             NotifyLevel::Error,
                         ));
                     }
-                    Ok(Effects::new().notify("Saved.").redirect(reload))
+                    Ok(Effects::new().notify(tr(ui, "common.rust.saved")).redirect(reload))
                 }
             });
         Ok(s.stack((s.heading(heading), form)))

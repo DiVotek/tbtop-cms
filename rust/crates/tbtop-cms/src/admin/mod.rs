@@ -87,3 +87,19 @@ fn install(admin: TabletopAdmin, site: &Site) -> TabletopAdmin {
     }
     admin
 }
+
+/// The panel's locale as a bundled one (`Copy`, so action closures take it along).
+pub(in crate::admin) fn ui_locale(s: &tbtop_admin::prelude::S) -> &'static str {
+    crate::lang::bundled(&s.ctx.locale)
+}
+
+/// The UI string `key` (`redirects.actions.save`) in `locale` ([`ui_locale`]). Page titles
+/// and nav groups have no request context, so they stay English.
+pub(in crate::admin) fn tr(locale: &str, key: &str) -> String {
+    crate::lang::t(locale, key)
+}
+
+/// [`tr`] with `:name` placeholders filled.
+pub(in crate::admin) fn tr_with(locale: &str, key: &str, replace: &[(&str, &str)]) -> String {
+    crate::lang::t_with(locale, key, replace)
+}

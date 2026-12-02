@@ -4,6 +4,7 @@
 //! block is gone gets a tab that can only remove it. A port of PHP
 //! `PageEditBlockTabs` without the problem-blocks modal and starter blocks.
 
+use crate::admin::{tr, ui_locale};
 use std::collections::HashMap;
 
 use serde_json::{Map, Value, json};
@@ -112,6 +113,7 @@ pub(super) async fn tabs(
     editor: &Editor,
     shared: &HashMap<i64, SharedBlockRow>,
 ) -> Result<Vec<TabPanel>, AdminError> {
+    let ui = ui_locale(s);
     let mut tabs = Vec::new();
     for row in rows {
         let Some(block) = editor.site.registries.blocks.get(kind(row)) else { continue };
@@ -125,12 +127,12 @@ pub(super) async fn tabs(
         let body = match source {
             Some(source) => {
                 let url = SharedBlockEditPage::url(&s.ctx, &[("shared", &source.id)])?;
-                let info = format!(
-                    "Shared block \"{}\": its content lives on the shared block and shows everywhere it is placed.",
-                    source.name
-                );
+                let info = crate::lang::t_with(ui, "shared-blocks.reference.info", &[("name", &source.name)]);
                 let actions = [
-                    s.action(format!("editShared_{id}")).label("Edit shared block").icon("pencil").url(url),
+                    s.action(format!("editShared_{id}"))
+                        .label(tr(ui, "shared-blocks.reference.edit_source"))
+                        .icon("pencil")
+                        .url(url),
                     editor.detach_action(s, &id),
                 ];
                 s.stack((s.display_text(info).variant(TextVariant::Muted), s.actions_row(actions))).into_node()
@@ -150,7 +152,10 @@ pub(super) async fn tabs(
         };
         let mut tab = s.tab(key(&id, "tab"), label).schema((
             body,
-            s.row((s.boolean(key(&id, "active")).label("Active"), s.number(key(&id, "sort")).label("Sort"))),
+            s.row((
+                s.boolean(key(&id, "active")).label(tr(ui, "pages.blocks.active")),
+                s.number(key(&id, "sort")).label(tr(ui, "pages.rust.sort")),
+            )),
             editor.remove_action(s, &id),
         ));
         if row.get("active") == Some(&Value::Bool(false)) {
@@ -164,8 +169,9 @@ pub(super) async fn tabs(
 /// The tab of a reference whose shared block was deleted (or changed kind): nothing to
 /// edit, only a way to drop the row, so the page never hides a block it still stores.
 fn missing_shared_tab(s: &S, editor: &Editor, id: &str) -> TabPanel {
-    let info = "The shared block this place pointed to no longer exists. The site skips it; remove it here.";
-    s.tab(key(id, "tab"), "Shared block is missing")
+    let ui = ui_locale(s);
+    let info = tr(ui, "pages.rust.the_shared_block_this_place");
+    s.tab(key(id, "tab"), tr(ui, "pages.rust.shared_block_is_missing"))
         .schema((s.display_text(info).variant(TextVariant::Muted), editor.remove_action(s, id)))
         .badge("!")
 }

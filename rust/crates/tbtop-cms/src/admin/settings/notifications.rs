@@ -3,6 +3,7 @@
 //! template editor, the SMTP transport (mail goes through the app's mailer), the test sends
 //! and the Telegram invite flow.
 
+use crate::admin::{tr, ui_locale};
 use serde_json::{Map, Value};
 use tbtop_admin::prelude::*;
 
@@ -42,6 +43,7 @@ impl Page for NotificationSettingsPage {
     }
 
     async fn structure(&self, s: &S) -> Result<Node, AdminError> {
+        let ui = ui_locale(s);
         let registries = &self.site.registries;
         let channel_options: Vec<FieldOption> = registries
             .channels
@@ -64,20 +66,27 @@ impl Page for NotificationSettingsPage {
             type_fields
                 .push(s.checkboxlist(field).label(kind.label("en")).options(channel_options.clone()).into_node());
         }
-        let types = s.section().title("Delivery channels").variant(SectionVariant::Card).schema(type_fields);
-        let mail = s.section().title("Mail").variant(SectionVariant::Card).schema((s
+        let types = s
+            .section()
+            .title(tr(ui, "settings.notifications.fields.channels"))
+            .variant(SectionVariant::Card)
+            .schema(type_fields);
+        let mail = s.section().title(tr(ui, "settings.rust.mail")).variant(SectionVariant::Card).schema((s
             .tags("mail_recipients")
-            .label("Recipients")
-            .helper_text("Type an address and press Enter to add it."),));
-        let telegram = s.section().title("Telegram").variant(SectionVariant::Card).schema((
-            s.password("telegram_bot_token")
-                .label("Bot token")
-                .rule(Rule::max(255))
-                .helper_text("Token from @BotFather. Stored encrypted; leave empty to keep the saved one."),
-            s.tags("telegram_chat_ids").label("Chat IDs").helper_text(
-                "Type a chat ID and press Enter to add it; a label after # (\"123456789 # Dima\") is kept.",
-            ),
-        ));
+            .label(tr(ui, "settings.notifications.fields.recipients"))
+            .helper_text(tr(ui, "settings.notifications.helpers.recipients")),));
+        let telegram =
+            s.section().title(tr(ui, "settings.notifications.sections.telegram")).variant(SectionVariant::Card).schema(
+                (
+                    s.password("telegram_bot_token")
+                        .label(tr(ui, "settings.notifications.fields.telegram_bot_token"))
+                        .rule(Rule::max(255))
+                        .helper_text(tr(ui, "settings.rust.token_from_botfather_stored_encrypted")),
+                    s.tags("telegram_chat_ids")
+                        .label(tr(ui, "settings.notifications.fields.telegram_chat_ids"))
+                        .helper_text(tr(ui, "settings.rust.chat_ids_helper")),
+                ),
+            );
         let secrets = vec!["telegram_bot_token".to_string()];
         let form = SettingsForm { site: self.site.clone(), map, defaults, secrets };
         form.page(s, "notificationSettings", s.stack((types, mail, telegram)).into_node()).await

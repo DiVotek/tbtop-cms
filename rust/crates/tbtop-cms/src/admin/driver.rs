@@ -43,8 +43,14 @@ impl SubmissionsDriver {
         for row in rows {
             let page_id = row.get("page_id").and_then(Value::as_i64);
             let name = match page_id.and_then(|id| pages.iter().find(|p| p.id == id)) {
-                Some(page) => page.name_in(&self.locale).unwrap_or_else(|| format!("Page #{}", page.id)),
-                None => "Deleted page".to_string(),
+                Some(page) => page.name_in(&self.locale).unwrap_or_else(|| {
+                    crate::lang::t_with(
+                        &self.locale,
+                        "form-submissions.values.page_number",
+                        &[("id", &page.id.to_string())],
+                    )
+                }),
+                None => crate::lang::t(&self.locale, "common.rust.deleted_page"),
             };
             row.insert("page".into(), Value::from(name));
         }
