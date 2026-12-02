@@ -8,8 +8,8 @@ use laravel::time::Timestamp;
 use serde_json::{Map, Value};
 
 use super::{
-    ApiTokenRow, BellRow, Claim, ContentStore, LanguageRow, LayoutRow, LeadStatus, NotificationLogRow, PageChanges,
-    PageRow, RedirectRow, SlugRow, StoreError, SubmissionChange, SubmissionRow, SubmissionStatus,
+    ApiTokenRow, BellRow, Claim, ContentStore, LanguageRow, LayoutRow, LeadStatus, MediaRow, NotificationLogRow,
+    PageChanges, PageRow, RedirectRow, SlugRow, StoreError, SubmissionChange, SubmissionRow, SubmissionStatus,
 };
 
 fn err(e: impl std::fmt::Display) -> StoreError {
@@ -237,6 +237,34 @@ struct LayoutRecord {
 const TOKENABLE_TYPE: &str = "tbtop-cms";
 
 #[derive(db::FromRow)]
+struct MediaRecord {
+    id: i64,
+    disk: Option<String>,
+    path: Option<String>,
+    mime: Option<String>,
+    alt: Option<String>,
+    width: Option<i64>,
+    height: Option<i64>,
+    #[db(json)]
+    sizes: Option<Value>,
+}
+
+impl From<MediaRecord> for MediaRow {
+    fn from(r: MediaRecord) -> Self {
+        Self {
+            id: r.id,
+            disk: r.disk.filter(|d| !d.is_empty()).unwrap_or_else(|| "public".into()),
+            path: r.path.unwrap_or_default(),
+            mime: r.mime.unwrap_or_default(),
+            alt: r.alt,
+            width: r.width,
+            height: r.height,
+            sizes: r.sizes,
+        }
+    }
+}
+
+#[derive(db::FromRow)]
 struct TokenRecord {
     id: i64,
     name: String,
@@ -432,6 +460,7 @@ impl ContentStore for SqlStore {
             .set("fields", json(&changes.fields))
             .set("seo", json(&changes.seo))
             .set("content", json(&changes.content))
+            .set("image", changes.image.clone())
             .set("updated_at", updated_at);
         db::table("tbtop_pages").filter(col("id").eq(id)).update(values).await.map_err(err)?;
         Ok(())
@@ -489,6 +518,19 @@ impl ContentStore for SqlStore {
             .map_err(err)?;
         db::table("tbtop_page_slugs").filter(col("page_id").eq(id)).delete().await.map_err(err)?;
         Ok(())
+    }
+
+    async fn media(&self, ids: &[i64]) -> Result<Vec<MediaRow>, StoreError> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let rows: Vec<MediaRecord> = db::table("tbtop_media")
+            .select(["id", "disk", "path", "mime", "alt", "width", "height", "sizes"])
+            .filter(col("id").is_in(ids))
+            .get()
+            .await
+            .map_err(err)?;
+        Ok(rows.into_iter().map(MediaRow::from).collect())
     }
 
     async fn api_token(&self, id: i64) -> Result<Option<ApiTokenRow>, StoreError> {

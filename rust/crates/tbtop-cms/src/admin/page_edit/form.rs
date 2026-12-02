@@ -5,6 +5,7 @@ use serde_json::{Map, Value, json};
 use tbtop_admin::prelude::*;
 
 use super::blocks;
+use crate::media::media_id;
 use crate::page_types::AnyPageType;
 use crate::registry::Registries;
 use crate::store::{PageChanges, PageRow};
@@ -29,6 +30,7 @@ pub(super) fn general(s: &S, page_type: Option<&dyn AnyPageType>) -> TabPanel {
             .label("Status")
             .options([FieldOption::new("draft", "Draft"), FieldOption::new("published", "Published")])
             .required(),
+        s.media("image").label("Image").accept("image/*"),
         s.stack(type_fields),
     ))
 }
@@ -37,6 +39,7 @@ pub(super) fn seo(s: &S) -> TabPanel {
     s.tab("seo", "SEO").schema((
         s.text("title").label("SEO title").translatable(),
         s.textarea("seo_description").label("Meta description").translatable(),
+        s.media("og_image").label("Social image").accept("image/*"),
     ))
 }
 
@@ -55,6 +58,9 @@ pub(super) fn record(
         "seo_description".into(),
         page.seo.as_ref().and_then(|s| s.get("description")).cloned().unwrap_or(json!({})),
     );
+    record.insert("image".into(), json!(page.image.as_deref().and_then(|id| media_id(&json!(id)))));
+    let og_image = page.seo.as_ref().and_then(|s| s.get("og_image")).and_then(media_id);
+    record.insert("og_image".into(), json!(og_image));
     let stored = page.fields.as_ref().and_then(Value::as_object);
     for field in page_type.map(|t| t.fields(&S::new())).unwrap_or_default() {
         let value = stored.and_then(|f| f.get(field.name())).cloned().unwrap_or(Value::Null);
@@ -69,6 +75,8 @@ pub(super) fn changes(form: &Map<String, Value>, page: &PageRow, content: Vec<Va
     let take = |key: &str| form.get(key).cloned().unwrap_or(json!({}));
     let mut seo = page.seo.as_ref().and_then(Value::as_object).cloned().unwrap_or_default();
     seo.insert("description".into(), take("seo_description"));
+    let picked = |key: &str| form.get(key).and_then(media_id).map(|id| id.to_string());
+    seo.insert("og_image".into(), json!(picked("og_image").unwrap_or_default()));
     let mut fields = page.fields.as_ref().and_then(Value::as_object).cloned().unwrap_or_default();
     for (key, value) in form {
         if let Some(name) = key.strip_prefix(TYPE_PREFIX) {
@@ -84,5 +92,6 @@ pub(super) fn changes(form: &Map<String, Value>, page: &PageRow, content: Vec<Va
         fields: Value::Object(fields),
         seo: Value::Object(seo),
         content: Value::Array(content),
+        image: picked("image"),
     }
 }

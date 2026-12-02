@@ -60,6 +60,10 @@ impl Site {
             None => Value::Null,
         };
         let text = |column: &str| page_text(page, column, locales);
+        let image = match page.image.as_deref().filter(|i| !i.is_empty()) {
+            Some(id) => ctx.media_url(&Value::String(id.to_string())).await,
+            None => None,
+        };
         let page_json = json!({
             "id": page.id,
             "type": page.page_type,
@@ -70,8 +74,7 @@ impl Site {
             "heading": text("heading"),
             "summary": text("summary"),
             "body": page_body(page, locales),
-            // Media URLs are not ported in the spike.
-            "image": Value::Null,
+            "image": image,
             "fields": ctx.fields,
             "layout": layout,
         });

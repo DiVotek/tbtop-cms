@@ -173,6 +173,7 @@ impl Default for Registries {
         registries.fields.register(crate::links::Link).expect("empty registry");
         registries.fields.register(crate::richtext::Richtext).expect("empty registry");
         registries.fields.register(crate::page_refs::Pages).expect("empty registry");
+        registries.fields.register(crate::media::Media).expect("empty registry");
         let types = &registries.page_types;
         types.register("page", crate::page_types::BasicPage, None).expect("empty registry");
         types.register("category", crate::page_types::CategoryType, None).expect("empty registry");

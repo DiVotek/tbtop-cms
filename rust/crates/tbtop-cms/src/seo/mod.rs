@@ -2,9 +2,10 @@
 //! hreflang alternates, Open Graph, and JSON-LD (WebSite, BreadcrumbList, the page's
 //! schema type, block nodes). A port of PHP `SeoResolver`.
 //!
-//! Not ported: OG images and the favicon (media), verification tokens, the site identity
+//! Not ported: verification tokens, the site identity
 //! node (Organization/Person), canonical overrides, `{date}` in templates.
 
+pub(crate) mod image;
 pub(crate) mod own;
 mod schema;
 mod text;
@@ -53,11 +54,13 @@ pub(crate) async fn resolve(site: &Site, page: &PageRow, input: SeoInput<'_>) ->
     let templates = text::Templates { settings: &settings, locale: &locales.locale };
 
     let label = own::label(page, locales);
+    let og_image = image::og_image(site, page, &settings).await;
     let iso = |t: Option<i64>| t.and_then(atom);
     let ctx = schema::SchemaContext {
         name: if label.is_empty() { og_title.clone() } else { label },
         description: og_description.clone(),
         url: canonical.clone(),
+        image: og_image.as_ref().map(|i| i.url.clone()),
         published: if page.is_live(now) { iso(page.published_at) } else { None },
         modified: iso(page.updated_at),
     };
@@ -81,6 +84,7 @@ pub(crate) async fn resolve(site: &Site, page: &PageRow, input: SeoInput<'_>) ->
     let indexing = Discovery::new(&settings).indexing;
     let twitter_card = match settings.get("seo.twitter_card").and_then(Value::as_str) {
         Some(card @ ("summary" | "summary_large_image")) => card.to_string(),
+        _ if og_image.is_some() => "summary_large_image".into(),
         _ => "summary".into(),
     };
 
@@ -88,9 +92,13 @@ pub(crate) async fn resolve(site: &Site, page: &PageRow, input: SeoInput<'_>) ->
     seo.insert("title".into(), json!(templates.title(page, &own_title, parent)));
     seo.insert("description".into(), json!(templates.description(page, &description, parent)));
     seo.insert("canonical".into(), json!(canonical));
-    for key in ["ogImage", "ogImageAlt", "ogImageType", "ogImageWidth", "ogImageHeight"] {
-        seo.insert(key.into(), Value::Null);
-    }
+    let og_image = og_image.unwrap_or_default();
+    let blank = |s: String| (!s.is_empty()).then_some(s);
+    seo.insert("ogImage".into(), json!(blank(og_image.url)));
+    seo.insert("ogImageAlt".into(), json!(og_image.alt));
+    seo.insert("ogImageType".into(), json!(og_image.mime));
+    seo.insert("ogImageWidth".into(), json!(og_image.width));
+    seo.insert("ogImageHeight".into(), json!(og_image.height));
     seo.insert("ogTitle".into(), json!(og_title));
     seo.insert("ogDescription".into(), json!(og_description));
     seo.insert("noindex".into(), json!(page.is_indexable == Some(false) || !indexing));
@@ -110,7 +118,12 @@ pub(crate) async fn resolve(site: &Site, page: &PageRow, input: SeoInput<'_>) ->
     seo.insert("xDefault".into(), json!(x_default));
     seo.insert("ownTitle".into(), json!(own_title));
     seo.insert("ownDescription".into(), json!(own_description));
-    for key in ["favicon", "verificationGoogle", "verificationBing"] {
+    let favicon = match settings.get("site.favicon") {
+        Some(id) => site.media_row(id).await.and_then(|row| site.media_url(&row)),
+        None => None,
+    };
+    seo.insert("favicon".into(), json!(favicon));
+    for key in ["verificationGoogle", "verificationBing"] {
         seo.insert(key.into(), Value::Null);
     }
     seo.insert("jsonLd".into(), json!(json_ld));

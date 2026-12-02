@@ -7,9 +7,10 @@ use super::Input;
 use crate::forms;
 use crate::loader::Loaders;
 use crate::locale::Locales;
+use crate::media::{MediaDetails, MediaImage, media_id};
 use crate::registry::Registries;
 use crate::site::Site;
-use crate::store::PageRow;
+use crate::store::{MediaRow, PageRow};
 
 /// What a block can read while resolving: the locale, the page and its type fields, and
 /// lookups (`page`, `link`) batched across every block of the request.
@@ -61,6 +62,31 @@ impl ResolveContext {
             None
         });
         found.filter(|p| p.is_live(self.now))
+    }
+
+    /// The media URL of a stored reference (`12` or `"12"`); `None` for a missing or
+    /// pathless item. Batched with the request's other media reads.
+    pub async fn media_url(&self, value: &Value) -> Option<String> {
+        self.site.media_url(&self.media_item(value).await?)
+    }
+
+    /// The media as an `<img>`: `src`, a `srcset` of its proportional variants, the size
+    /// and the alt text (PHP `mediaImage`).
+    pub async fn media_image(&self, value: &Value) -> Option<MediaImage> {
+        self.site.media_image(&self.media_item(value).await?)
+    }
+
+    /// The media's URL, alt text, mime type and size.
+    pub async fn media_details(&self, value: &Value) -> Option<MediaDetails> {
+        self.site.media_details(&self.media_item(value).await?)
+    }
+
+    async fn media_item(&self, value: &Value) -> Option<MediaRow> {
+        let id = media_id(value)?;
+        self.loaders.media.load(id).await.unwrap_or_else(|e| {
+            tracing::warn!(id, error = %e, "cms.media_lookup_failed");
+            None
+        })
     }
 
     /// The page's site URL (`/uk/pro-nas`) in this locale; `None` without a slug there.

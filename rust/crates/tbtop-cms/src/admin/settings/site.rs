@@ -1,5 +1,5 @@
-//! `/admin/cms/site-settings`: the site name. A port of PHP `SiteSettingsPage` without the
-//! logo and favicon (media is not ported) and the contacts tab (collections).
+//! `/admin/cms/site-settings`: the site name, logo and favicon. A port of PHP
+//! `SiteSettingsPage` without the contacts tab (collections).
 
 use serde_json::Map;
 use tbtop_admin::prelude::*;
@@ -37,11 +37,15 @@ impl Page for SiteSettingsPage {
     async fn structure(&self, s: &S) -> Result<Node, AdminError> {
         let form = SettingsForm {
             site: self.site.clone(),
-            map: keyed(&[("site_name", "site.name")]),
+            map: keyed(&[("site_name", "site.name"), ("site_logo", "site.logo"), ("site_favicon", "site.favicon")]),
             defaults: Map::new(),
             secrets: Vec::new(),
         };
-        let fields = s.stack((s.text("site_name").label("Site name").required().rule(Rule::max(255)),));
+        let fields = s.stack((
+            s.text("site_name").label("Site name").required().rule(Rule::max(255)),
+            s.media("site_logo").label("Logo").accept("image/*"),
+            s.media("site_favicon").label("Favicon").accept("image/*"),
+        ));
         form.page(s, "siteSettings", fields).await
     }
 }

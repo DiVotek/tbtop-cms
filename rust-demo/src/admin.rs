@@ -1,10 +1,10 @@
-//! The admin panel at `/admin`: the cms pages and nothing else yet, with the cms bell.
+//! The admin panel at `/admin`: the cms pages, with the cms bell and the media library.
 
 use std::path::Path;
 use std::sync::Arc;
 
 use tbtop_admin::prelude::*;
-use tbtop_admin::server::Chrome;
+use tbtop_admin::server::{Chrome, SqlMediaLibrary};
 use tbtop_admin::server::vite_manifest_tags;
 use tbtop_cms::Site;
 use tbtop_cms::admin::CmsAdmin;
@@ -21,7 +21,12 @@ pub fn panel(site: &Site) -> TabletopAdmin {
         .head_html(assets())
         .chrome(Header);
     // No auth guard yet: the panel is open, as in the admin's own Rust demo.
-    TabletopAdmin::in_memory(config).cms(site).notifications(Arc::new(BellStore::new(site)))
+    // The media library on `tbtop_media`, files on the `public` disk (served at `/storage`).
+    TabletopAdmin::in_memory(config)
+        .cms(site)
+        .notifications(Arc::new(BellStore::new(site)))
+        .media(Arc::new(SqlMediaLibrary::new()))
+        .disk(Arc::new(StorageDisk::public()))
 }
 
 /// The header: the bell the cms notifications land in. No user menu: no sign-in yet.

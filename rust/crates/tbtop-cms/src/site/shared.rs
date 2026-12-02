@@ -7,6 +7,9 @@ use super::{Site, SiteError};
 use crate::blocks::ResolveContext;
 use crate::store::LanguageRow;
 
+/// Settings that store a media id; the shared prop carries the URL instead.
+const MEDIA_KEYS: [&str; 4] = ["site.logo", "site.favicon", "seo.default_og_image", "seo.identity.logo"];
+
 impl Site {
     pub(super) async fn shared(&self, ctx: &ResolveContext, languages: &[LanguageRow]) -> Result<Value, SiteError> {
         let locales = &ctx.locales;
@@ -16,6 +19,12 @@ impl Site {
             .map(|l| json!({ "locale": l.locale, "name": l.name, "is_default": l.is_default }))
             .collect();
         let mut settings = self.frontend_settings().await?;
+        for key in MEDIA_KEYS {
+            if let Some(value) = settings.get_mut(key) {
+                let url = self.media_row(value).await.and_then(|row| self.media_url(&row));
+                *value = json!(url);
+            }
+        }
         settings.extend(self.public_groups(ctx).await?);
         Ok(json!({
             "settings": settings,
@@ -29,7 +38,7 @@ impl Site {
         }))
     }
 
-    /// `site.*` and `seo.*` settings, JSON-decoded.
+    /// `site.*` and `seo.*` settings, JSON-decoded; media keys still hold ids.
     pub(crate) async fn frontend_settings(&self) -> Result<Map<String, Value>, SiteError> {
         let mut out = Map::new();
         for (key, raw) in self.store.settings().await? {
