@@ -35,8 +35,12 @@ impl Page for SiteSettingsPage {
     }
 
     async fn structure(&self, s: &S) -> Result<Node, AdminError> {
-        let form =
-            SettingsForm { site: self.site.clone(), map: keyed(&[("site_name", "site.name")]), defaults: Map::new() };
+        let form = SettingsForm {
+            site: self.site.clone(),
+            map: keyed(&[("site_name", "site.name")]),
+            defaults: Map::new(),
+            secrets: Vec::new(),
+        };
         let fields = s.stack((s.text("site_name").label("Site name").required().rule(Rule::max(255)),));
         form.page(s, "siteSettings", fields).await
     }

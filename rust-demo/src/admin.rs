@@ -3,7 +3,8 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use tbtop_admin::prelude::{PanelConfig, TabletopAdmin};
+use tbtop_admin::prelude::*;
+use tbtop_admin::server::Chrome;
 use tbtop_admin::server::vite_manifest_tags;
 use tbtop_cms::Site;
 use tbtop_cms::admin::CmsAdmin;
@@ -17,9 +18,19 @@ pub fn panel(site: &Site) -> TabletopAdmin {
         .brand_name("tbtop cms")
         .locales(["en", "uk"])
         .content_locales(["en", "uk"])
-        .head_html(assets());
+        .head_html(assets())
+        .chrome(Header);
     // No auth guard yet: the panel is open, as in the admin's own Rust demo.
     TabletopAdmin::in_memory(config).cms(site).notifications(Arc::new(BellStore::new(site)))
+}
+
+/// The header: the bell the cms notifications land in. No user menu: no sign-in yet.
+struct Header;
+
+impl Chrome for Header {
+    fn header(&self, s: &S) -> Option<Node> {
+        Some(s.flex().justify(Justify::End).align(Align::Center).schema([s.notifications()]).into_node())
+    }
 }
 
 /// Script and style tags of the admin entry from the Vite manifest.

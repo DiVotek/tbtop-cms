@@ -65,7 +65,7 @@ impl Page for SeoSettingsPage {
                 map.push((type_field(key, slot), format!("seo.type_templates.{key}.{slot}")));
             }
         }
-        let form = SettingsForm { site: self.site.clone(), map, defaults: defaults() };
+        let form = SettingsForm { site: self.site.clone(), map, defaults: defaults(), secrets: Vec::new() };
         let tabs = s.tabs().tabs([
             s.tab("indexing", "Indexing").schema(indexing(s)),
             s.tab("titles", "Titles").schema(titles(s)),

@@ -26,7 +26,7 @@ pub use editor::EditorContext;
 pub use page_edit::PageEditPage;
 pub use pages_index::PagesIndexPage;
 pub use redirects::{REDIRECTS_SOURCE, RedirectsPage};
-pub use settings::{SeoSettingsPage, SettingsGroupPage, SiteSettingsPage};
+pub use settings::{NotificationSettingsPage, SeoSettingsPage, SettingsGroupPage, SiteSettingsPage};
 pub use submissions::{SUBMISSIONS_SOURCE, SubmissionPage, SubmissionsPage};
 
 /// Adds the cms pages to a panel.
@@ -49,7 +49,8 @@ fn install(admin: TabletopAdmin, site: &Site) -> TabletopAdmin {
         .page(SubmissionsPage { site: site.clone() })
         .page(SubmissionPage { site: site.clone() })
         .page(SiteSettingsPage { site: site.clone() })
-        .page(SeoSettingsPage { site: site.clone() });
+        .page(SeoSettingsPage { site: site.clone() })
+        .page(NotificationSettingsPage { site: site.clone() });
     for (order, key) in site.registries.settings_groups.keys().into_iter().enumerate() {
         admin = admin.page(SettingsGroupPage::new(site, &key, order));
     }

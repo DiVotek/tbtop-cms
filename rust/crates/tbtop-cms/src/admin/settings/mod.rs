@@ -5,10 +5,12 @@
 
 mod form;
 mod group;
+mod notifications;
 mod seo;
 mod site;
 
 pub use group::SettingsGroupPage;
+pub use notifications::NotificationSettingsPage;
 pub use seo::SeoSettingsPage;
 pub use site::SiteSettingsPage;
 

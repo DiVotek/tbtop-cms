@@ -30,7 +30,8 @@ these crates, and where to look at the public API, is [`../rust-demo`](../rust-d
 | `settings/` | Settings as decoded JSON, `SettingsGroup` + `#[settings_group]`: stored as `{key}.{field}`, a public one is `cms.settings.{key}` on the site |
 | `submissions/` | Visitor forms: `FormBlock` (rules, labels, `handle`), the submit route (`POST /_cms/forms/{locale}/{page}/{block}`: honeypot, validation, stored row, the block's handler), `action` / `honeypotField` on a form block's props |
 | `store/` | `ContentStore` on `laravel::db` (`SqlStore`) or in memory, the golden fixture loader |
-| `admin/` | On tbtop-admin (`TabletopAdmin::cms(site)`): pages and the page editor, redirects, the form submissions inbox and a page per submission, Site and SEO settings, a page per settings group |
+| `notifications/` | `NotificationType` + `Channel` registries (`mail`, `telegram`, `bell` built in), `Site::notify` with the `tbtop_notification_log`, `BellStore` for the panel's bell. `submissions/notify.rs`: `form.submission` (templates, recipients from settings), delivery after the submit, `retry_submission` |
+| `admin/` | On tbtop-admin (`TabletopAdmin::cms(site)`): pages and the page editor, redirects, the form submissions inbox and a page per submission (with Retry), Site, SEO and Notifications settings, a page per settings group. Each cms table brings its own driver, so the panel's driver stays the host's |
 
 ## Field types
 
@@ -78,9 +79,10 @@ redirect case of `tests/Golden/fixtures/blog`: status, `Link` / `X-Robots-Tag` /
 ## Not ported in the spike
 
 Media (the library: `media` fields resolve empty, no image URLs), collections (`collection`
-fields resolve empty), notifications (a stored submission is marked delivered), forms
-addressed by name (`HasForm`), submission comments and retry, the API, shared blocks, host-declared
-system pages, secret settings, contacts collections (and their llms.txt lines), the
+fields resolve empty), notification templates edited in the admin, the merchant's SMTP settings (mail uses the
+app's mailer), test sends and the Telegram invite flow, per-admin bells (one panel-wide
+bell until the panel has users), forms addressed by name (`HasForm`), submission comments, the API, shared blocks, host-declared
+system pages, contacts collections (and their llms.txt lines), the
 layout cache, canonical overrides, `{date}` in title templates, page images in the
 sitemap, the empty-archive filter, paged archives, previews, the `tbtop-cms.seo.*` config
 keys (settings only), `robots.txt` config and extensions, UI string localization (en/uk

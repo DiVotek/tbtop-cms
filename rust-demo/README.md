@@ -23,12 +23,14 @@ What the host writes, by file:
 | `src/cms/page_types/landing.rs` | A page type rendered in that layout |
 | `src/cms/settings/announcement.rs` | A settings group: `#[settings_group]`, its own admin page, `cms.settings.announcement` (the bar in `Cms/Page.tsx`) |
 | `src/app.rs` | `CmsServiceProvider` and the admin panel |
-| `src/admin.rs` | The panel: `TabletopAdmin::in_memory(config).cms(site)` |
+| `src/admin.rs` | The panel: `TabletopAdmin::in_memory(config).cms(site)`, the cms `BellStore`, a header with the bell |
 | `src/routes/web.rs` | The form submit route (`tbtop_cms::submissions::submit`, throttled) and `route.fallback(tbtop_cms::site::show)`, under the site's Inertia middleware |
 | `database/seeders/` | `db:seed` loads the golden `landing` rows |
 | `resources/js/` | The site's React side: `Cms/Page`, its layouts, the block catalog (the cms `ContactForm` from `@cms`); `admin.tsx` |
 
 To try a form: in the page editor, "+ Add block" → "Contact form", save, then send it from
-the page; it lands in Content → Form submissions.
+the page; it lands in Content → Form submissions and in the header bell. Settings →
+Notifications turns on mail and Telegram (the bot token is stored encrypted); a failed
+delivery shows its error and a Retry button on the submission's page.
 
 The panel has no sign-in yet, as in the admin's own Rust demo.

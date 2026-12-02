@@ -1,6 +1,6 @@
 //! A settings form: fields mapped to store keys, a record from the stored values (or the
 //! defaults a never-saved key shows), and a save that writes the submitted ones. A port of
-//! PHP `SettingsPageBase` + `SettingsForm` (no secrets, no audit).
+//! PHP `SettingsPageBase` + `SettingsForm` (no audit).
 
 use serde_json::{Map, Value};
 use tbtop_admin::prelude::*;
@@ -13,6 +13,8 @@ pub(super) struct SettingsForm {
     pub map: Vec<(String, String)>,
     /// What a field shows until its key is saved: the reader's own fallback.
     pub defaults: Map<String, Value>,
+    /// Fields whose keys hold a secret: shown empty, stored encrypted, kept when left empty.
+    pub secrets: Vec<String>,
 }
 
 impl SettingsForm {
@@ -21,11 +23,19 @@ impl SettingsForm {
         let record = self.record().await?;
         let save = s.action("save").label("Save").color(Color::Primary).keybinding("mod+s").submit();
         let form = s.form(name, (fields, s.actions_row([save]))).record(record).on_submit(move |ctx: FormSubmitCtx| {
-            let (site, map) = (self.site.clone(), self.map.clone());
+            let (site, map, secrets) = (self.site.clone(), self.map.clone(), self.secrets.clone());
             async move {
-                let values =
-                    map.iter().filter_map(|(field, key)| ctx.data.get(field).map(|v| (key.clone(), v.clone())));
-                site.save_settings(values.collect::<Vec<_>>()).await.map_err(AdminError::internal)?;
+                let mut values = Vec::new();
+                for (field, key) in &map {
+                    let Some(value) = ctx.data.get(field) else { continue };
+                    if !secrets.contains(field) {
+                        values.push((key.clone(), value.clone()));
+                        continue;
+                    }
+                    let Some(text) = value.as_str().filter(|t| !t.trim().is_empty()) else { continue };
+                    values.push((key.clone(), Value::from(crate::settings::seal_secret(text.trim())?)));
+                }
+                site.save_settings(values).await.map_err(AdminError::internal)?;
                 Ok(Effects::new().notify("Settings saved."))
             }
         });
@@ -35,7 +45,7 @@ impl SettingsForm {
     async fn record(&self) -> Result<Map<String, Value>, AdminError> {
         let stored = self.site.settings_map().await.map_err(AdminError::internal)?;
         let mut record = Map::new();
-        for (field, key) in &self.map {
+        for (field, key) in self.map.iter().filter(|(field, _)| !self.secrets.contains(field)) {
             // Absent, a field shows its own `->default()`.
             if let Some(value) = stored.get(key).or_else(|| self.defaults.get(field)) {
                 record.insert(field.clone(), value.clone());

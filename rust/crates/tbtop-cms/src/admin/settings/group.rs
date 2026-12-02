@@ -63,7 +63,7 @@ impl Page for SettingsGroupPage {
         let map =
             fields.iter().map(forms::info).map(|f| (f.name.clone(), format!("{}.{}", self.key, f.name))).collect();
         // A never-saved field shows its `->default()`: the form applies it to a missing value.
-        let form = SettingsForm { site: self.site.clone(), map, defaults: Map::new() };
+        let form = SettingsForm { site: self.site.clone(), map, defaults: Map::new(), secrets: Vec::new() };
         let mut children = Vec::new();
         if let Some(description) = group.description() {
             children.push(s.display_text(description).variant(TextVariant::Muted).into_node());

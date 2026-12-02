@@ -6,6 +6,7 @@ use tbtop_admin::prelude::*;
 use super::{SubmissionsPage, lead_status_label};
 use crate::site::Site;
 use crate::store::{LeadStatus, SubmissionChange, SubmissionRow, SubmissionStatus};
+use crate::submissions::RetryOutcome;
 
 pub struct SubmissionPage {
     pub(in crate::admin) site: Site,
@@ -41,7 +42,7 @@ impl Page for SubmissionPage {
         let reload = Self::url(&s.ctx, &[("submission", &id)])?;
         let inbox = SubmissionsPage::url(&s.ctx, &[])?;
         Ok(s.stack((
-            self.meta(s, &row).await?,
+            self.meta(s, &row, &reload).await?,
             self.payload(s, &row).await?,
             self.status(s, &row, &reload),
             self.footer(s, id, &inbox),
@@ -50,19 +51,14 @@ impl Page for SubmissionPage {
 }
 
 impl SubmissionPage {
-    async fn meta(&self, s: &S, row: &SubmissionRow) -> Result<Node, AdminError> {
+    async fn meta(&self, s: &S, row: &SubmissionRow, reload: &str) -> Result<Node, AdminError> {
         let page = match row.page_id {
             Some(id) => self.site.store.page(id).await.map_err(internal)?,
             None => None,
         };
         let page = page.map_or_else(
             || "Deleted page".to_string(),
-            |p| {
-                p.translations("name")
-                    .values()
-                    .find_map(Value::as_str)
-                    .map_or(format!("Page #{}", p.id), str::to_string)
-            },
+            |p| p.name_in("en").unwrap_or_else(|| format!("Page #{}", p.id)),
         );
         let submitted = row
             .created_at
@@ -85,7 +81,29 @@ impl SubmissionPage {
         if row.status == SubmissionStatus::Failed {
             rows.push(meta_row(s, "Error", s.display_value(row.error.clone().unwrap_or_default()).into_node()));
         }
+        if Site::is_retryable(row, laravel::now().timestamp().as_second()) {
+            rows.push(s.actions_row([self.retry_action(s, row.id, reload)]).into_node());
+        }
         Ok(s.section().title(format!("Submission #{}", row.id)).variant(SectionVariant::Card).schema(rows).into_node())
+    }
+
+    /// Runs the handler (unless it already succeeded) and the notifications again.
+    fn retry_action(&self, s: &S, id: i64, reload: &str) -> ActionBuilder {
+        let (site, reload) = (self.site.clone(), reload.to_string());
+        s.action("retrySubmission").label("Retry").icon("refresh-cw").on_click(move |_| {
+            let (site, reload) = (site.clone(), reload.clone());
+            async move {
+                let now = laravel::now().timestamp().as_second();
+                let effects = match site.retry_submission(id, now).await.map_err(internal)? {
+                    RetryOutcome::Handled => Effects::new().notify("Submission retried successfully"),
+                    RetryOutcome::Failed(error) => Effects::new().notify(format!("Retry failed: {error}")),
+                    RetryOutcome::NotRetryable => {
+                        Effects::new().notify("This submission is already being retried or no longer needs a retry")
+                    }
+                };
+                Ok(effects.redirect(reload))
+            }
+        })
     }
 
     async fn payload(&self, s: &S, row: &SubmissionRow) -> Result<Node, AdminError> {
