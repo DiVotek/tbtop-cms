@@ -80,8 +80,7 @@ impl<T: FormBlock> AnyFormBlock for T {
         ctx: &'a SubmitContext,
     ) -> BoxFuture<'a, Result<(), SubmitError>> {
         Box::pin(async move {
-            let value = serde_json::from_value(Value::Object(payload.clone()))
-                .map_err(|e| SubmitError::new(format!("the stored submission no longer fits the form: {e}")))?;
+            let value = serde_json::from_value(Value::Object(payload.clone())).map_err(stored_mismatch)?;
             FormBlock::handle(self, value, data, ctx).await
         })
     }
@@ -101,6 +100,19 @@ impl<T: FormBlock> AnyFormBlock for T {
             }
             labels
         })
+    }
+}
+
+/// Why a stored payload does not decode into the Request again. A field skipped on save is
+/// missing from it, so it needs `#[serde(default)]`.
+fn stored_mismatch(e: serde_json::Error) -> SubmitError {
+    let message = e.to_string();
+    match message.strip_prefix("missing field `").and_then(|rest| rest.split_once('`')) {
+        Some((field, _)) => SubmitError::new(format!(
+            "The stored submission has no `{field}`, so the form's Request cannot be rebuilt for a retry. \
+             A field skipped on save (`#[serde(skip_serializing)]`) needs `#[serde(default)]` too."
+        )),
+        None => SubmitError::new(format!("The stored submission no longer fits the form's Request: {message}")),
     }
 }
 

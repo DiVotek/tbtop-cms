@@ -325,3 +325,44 @@ async fn a_refused_authorize_is_forbidden_and_keeps_nothing() {
     assert!(matches!(answer, SubmitAnswer::Forbidden), "{answer:?}");
     assert_eq!(rows(&store), 0);
 }
+
+/// Keeps a consent box out of the inbox but forgets `#[serde(default)]`.
+#[laravel::input]
+#[validate(anyone)]
+#[derive(Serialize)]
+pub struct NoDefault {
+    #[validate(required)]
+    pub phone: String,
+    #[validate(accepted)]
+    #[serde(skip_serializing)]
+    pub consent: bool,
+}
+
+/// Saves, then fails, so the row waits for a retry.
+#[block]
+#[derive(Default)]
+pub struct NoDefaultBlock;
+
+impl Block for NoDefaultBlock {
+    fn form(&self, _: &S) -> Vec<FieldBuilder> {
+        Vec::new()
+    }
+}
+
+impl FormBlock for NoDefaultBlock {
+    type Request = NoDefault;
+
+    async fn handle(&self, input: NoDefault, _: &Input, ctx: &SubmitContext) -> Result<(), SubmitError> {
+        ctx.save(&input).await?;
+        Err(SubmitError::new("CRM is down"))
+    }
+}
+
+#[tokio::test]
+async fn a_retry_names_a_skipped_field_without_a_default() {
+    let (site, _, now) = site("NoDefault", json!({}));
+    let answer = submit(&site, json!({ "phone": "123", "consent": true }), now).await;
+    let SubmitAnswer::Accepted { submission: Some(id) } = answer else { panic!("{answer:?}") };
+    let RetryOutcome::Failed(error) = site.retry_submission(id, now).await.unwrap() else { panic!() };
+    assert!(error.contains("no `consent`") && error.contains("#[serde(default)]"), "{error}");
+}
