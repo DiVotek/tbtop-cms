@@ -3,7 +3,8 @@ use serde_json::Value;
 
 const TABLES: [&str; 5] = ["tbtop_languages", "tbtop_pages", "tbtop_page_slugs", "tbtop_layouts", "tbtop_settings"];
 
-/// The golden `landing` rows: two languages, a landing page with blocks, the promo layout.
+/// The golden `landing` rows (two languages, a landing page with blocks, the promo layout),
+/// then the panel's admin.
 /// It empties the cms tables first, so it runs only in the local and testing environments.
 #[seeder(default)]
 pub async fn database() -> laravel::Result<()> {
@@ -22,7 +23,7 @@ pub async fn database() -> laravel::Result<()> {
             db::table(table).insert(values(row)).await?;
         }
     }
-    Ok(())
+    super::users().await
 }
 
 fn values(row: &Value) -> Values {

@@ -4,6 +4,8 @@ mod admin;
 mod app;
 pub mod cms;
 pub mod http;
+pub mod models;
+mod profile;
 mod routes;
 pub mod testing;
 

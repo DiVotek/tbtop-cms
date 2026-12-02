@@ -1,14 +1,26 @@
 use laravel::foundation::ApplicationBuilder;
+use laravel::model;
 use laravel::prelude::*;
-use tbtop_admin::prelude::TabletopServiceProvider;
+use tbtop_admin::prelude::{AuthUser, TabletopServiceProvider};
 use tbtop_cms::{CmsServiceProvider, SiteConfig};
 
-/// The application: the cms and its admin panel, and the site's routes.
+use crate::models::User;
+
+/// The application: the host's users and session guard, the cms and its admin panel, and
+/// the site's routes.
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
+        .with_migrations(laravel::db::migrations!("database/migrations"))
+        .with_auth(|auth, _| {
+            auth.session::<model::Users<User>>();
+        })
         .with_providers(|providers| {
             let cms = CmsServiceProvider::new(SiteConfig::default());
-            providers.add(TabletopServiceProvider::new(crate::admin::panel(cms.site())));
+            let panel = crate::admin::panel(cms.site());
+            providers.add(
+                TabletopServiceProvider::new(panel)
+                    .auth(|user: &User| AuthUser::new(user.id.to_string(), &user.name, &user.email)),
+            );
             providers.add(cms);
         })
         .with_routing(|routing, _| {
