@@ -119,8 +119,10 @@ func redirectInput(form map[string]any) RedirectInput {
 	if locale := text("locale"); locale != allLocales {
 		in.Locale = locale
 	}
-	if code, err := strconv.Atoi(text("status_code")); err == nil {
-		in.Status = code
+	// As PHP's (int) cast: a sent value that is not a number is status 0,
+	// which the checks refuse.
+	if _, sent := form["status_code"]; sent {
+		in.Status, _ = strconv.Atoi(text("status_code"))
 	}
 
 	return in
@@ -163,6 +165,14 @@ func (c *CMS) redirectEditAction(s *admin.S, ctx *admin.Ctx, locales []admin.Cho
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			id, ok := clickedID(actx)
 			if !ok {
+				return nil, notFoundError(tr(actx.Ctx, "redirects.port.no_redirect"))
+			}
+			// PHP's findOrFail: a redirect deleted meanwhile is not "saved".
+			if row, err := c.store.redirectByID(actx, id); err != nil || row == nil {
+				if err != nil {
+					return nil, err
+				}
+
 				return nil, notFoundError(tr(actx.Ctx, "redirects.port.no_redirect"))
 			}
 

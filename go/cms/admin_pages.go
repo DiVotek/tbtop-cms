@@ -113,7 +113,9 @@ func (c *CMS) generalTab(s *admin.S, ctx *admin.Ctx, page *PageRow, ec *EditorCo
 		s.Text("name").Label(tr(ctx, "pages.fields.name")).Translatable().Required(),
 		s.Text("heading").Label(tr(ctx, "pages.fields.heading")).Translatable(),
 		s.Textarea("summary").Label(tr(ctx, "pages.fields.summary")).Translatable(),
-		s.Select("status").Label(tr(ctx, "pages.columns.status")).Required().Options(
+		// A system page (home, the error pages) keeps its status, as PHP's
+		// PageObserver guards it; the save ignores a submitted one.
+		s.Select("status").Label(tr(ctx, "pages.columns.status")).Required().Disabled(page.IsSystem).Options(
 			admin.Opt("draft", tr(ctx, "pages.status.draft")),
 			admin.Opt("published", tr(ctx, "pages.status.published")),
 		),
@@ -124,7 +126,8 @@ func (c *CMS) generalTab(s *admin.S, ctx *admin.Ctx, page *PageRow, ec *EditorCo
 
 func seoTab(s *admin.S, ctx *admin.Ctx) *admin.TabSpec {
 	return s.Tab(tr(ctx, "pages.columns.seo")).Name("seo").Children(
-		s.Text("title").Label(tr(ctx, "pages.port.seo_title")).Translatable(),
+		// seo.title, as PHP: the title column has no field and is left alone.
+		s.Text("seo_title").Label(tr(ctx, "pages.port.seo_title")).Translatable(),
 		s.Textarea("seo_description").Label(tr(ctx, "pages.fields.seo_description")).Translatable(),
 		s.Media("og_image").Label(tr(ctx, "pages.port.social_image")).Accept("image/*"),
 	)
@@ -133,15 +136,17 @@ func seoTab(s *admin.S, ctx *admin.Ctx) *admin.TabSpec {
 // pageRecord is the editor form's starting values.
 func (c *CMS) pageRecord(page *PageRow) map[string]any {
 	record := map[string]any{}
-	for _, column := range []string{"name", "title", "heading", "summary"} {
+	for _, column := range []string{"name", "heading", "summary"} {
 		record[column] = page.Translations(column)
 	}
 	record["status"] = page.Status
 	seo := page.Seo()
-	if d, ok := seo["description"]; ok {
-		record["seo_description"] = d
-	} else {
-		record["seo_description"] = map[string]any{}
+	for field, key := range map[string]string{"seo_title": "title", "seo_description": "description"} {
+		if m := asMap(seo[key]); m != nil {
+			record[field] = m
+		} else {
+			record[field] = map[string]any{}
+		}
 	}
 	record["image"] = nil
 	if page.Image != nil {
@@ -184,6 +189,7 @@ func pageFormChanges(form map[string]any, page *PageRow, content []any) pageChan
 		return map[string]any{}
 	}
 	seo := cloneMap(page.Seo())
+	seo["title"] = take("seo_title")
 	seo["description"] = take("seo_description")
 	seo["og_image"] = mediaIDText(form["og_image"])
 	fields := cloneMap(page.Fields())
@@ -193,12 +199,13 @@ func pageFormChanges(form map[string]any, page *PageRow, content []any) pageChan
 		}
 	}
 	status := asString(form["status"])
-	if status == "" {
+	if status == "" || page.IsSystem {
 		status = page.Status
 	}
 
 	return pageChanges{
-		Name: take("name"), Title: take("title"), Heading: take("heading"), Summary: take("summary"),
+		Name: take("name"), Heading: take("heading"), Summary: take("summary"),
 		Status: status, Fields: fields, Seo: seo, Content: content, Image: mediaIDText(form["image"]),
+		FirstPublish: status == "published" && page.Status != "published" && page.PublishedAt == nil,
 	}
 }

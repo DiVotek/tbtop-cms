@@ -245,3 +245,77 @@ func TestTheCmsPagesSitInTheirNavGroups(t *testing.T) {
 		}
 	}
 }
+
+func TestThePageEditorWritesTheSeoTitleAndStampsTheFirstPublish(t *testing.T) {
+	client, panel := landingAdmin(t)
+	if _, err := db.Table("tbtop_pages").WhereEq("id", 1).Update(client.Context(), db.Values{
+		"status": "draft", "published_at": nil,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	panel.Page("cms/pages/{page}/edit", admintest.Params{"page": 1}).Form("pageEditor").Fill(admintest.Bag{
+		"status":    "published",
+		"seo_title": map[string]any{"en": "Meet the team"},
+	}).Submit().AssertHasNoErrors()
+
+	if seo := column(t, client, "tbtop_pages", "seo", "id", 1).(map[string]any); seo["title"].(map[string]any)["en"] != "Meet the team" {
+		t.Errorf("seo = %v", seo)
+	}
+	if title := column(t, client, "tbtop_pages", "title", "id", 1).(map[string]any); title["en"] != "About us" {
+		t.Errorf("the title column has no field and must be kept: %v", title)
+	}
+	if v := column(t, client, "tbtop_pages", "published_at", "id", 1); v == nil {
+		t.Error("the first publish must stamp published_at")
+	}
+	if v := column(t, client, "tbtop_pages", "lock_version", "id", 1); v != int64(1) {
+		t.Errorf("lock_version = %v", v)
+	}
+}
+
+func TestASystemPageKeepsItsStatus(t *testing.T) {
+	client, panel := landingAdmin(t)
+	if _, err := db.Table("tbtop_pages").WhereEq("id", 1).Update(client.Context(), db.Values{"is_system": true}); err != nil {
+		t.Fatal(err)
+	}
+	panel.Page("cms/pages/{page}/edit", admintest.Params{"page": 1}).Form("pageEditor").
+		Fill(admintest.Bag{"status": "draft"}).Submit().AssertHasNoErrors()
+	if v := column(t, client, "tbtop_pages", "status", "id", 1); v != "published" {
+		t.Errorf("status = %v", v)
+	}
+}
+
+func TestAnAnyLocaleRedirectIsCheckedInEveryLocale(t *testing.T) {
+	client, panel := landingAdmin(t)
+	create := func(from, to string) *admintest.Result {
+		return panel.Page("cms/redirects").OpenAction("redirectCreate").
+			Fill(admintest.Bag{"from_path": from, "to_path": to, "locale": "all", "status_code": "301"}).
+			CallAction("redirectCreateSave")
+	}
+	// pro-nas is the page's uk path.
+	create("pro-nas", "/elsewhere").AssertHalted("A page already exists at this path.")
+
+	// A locale with redirects but no language row still has its chain checked.
+	if err := db.Table("tbtop_redirects").Insert(client.Context(), db.Values{
+		"locale": "de", "from_path": "b", "to_path": "a", "status_code": 301, "is_auto": false,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	create("a", "b").AssertHalted("This redirect would create a loop.")
+}
+
+func TestEditingARedirectDeletedMeanwhileIsNotFound(t *testing.T) {
+	client, panel := landingAdmin(t)
+	if err := db.Table("tbtop_redirects").Insert(client.Context(), db.Values{
+		"from_path": "old", "to_path": "new", "status_code": 301, "is_auto": false,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	modal := panel.Page("cms/redirects").Table("cms_redirects").Fetch().OpenRowAction("redirectEdit", 1)
+	if _, err := db.Table("tbtop_redirects").Delete(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	modal.CallAction("redirectEditSave").AssertStatus(404)
+	if n, _ := db.Table("tbtop_redirects").Count(client.Context()); n != 0 {
+		t.Errorf("%d redirects", n)
+	}
+}
