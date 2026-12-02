@@ -62,6 +62,7 @@ pub mod __private {
     pub use crate::registry::{
         BlockEntry, CollectionEntry, FieldTypeEntry, LayoutEntry, PageTypeEntry, SettingsGroupEntry,
     };
+    pub use crate::submissions::{FormOf, Make, MakeBlock, MakeForm};
 }
 
 /// A boxed `Send` future: what the object-safe registry traits return.

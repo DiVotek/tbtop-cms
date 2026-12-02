@@ -18,6 +18,7 @@ use crate::layouts::{AnyLayout, Layout};
 use crate::notifications::{AnyChannel, Channel, NotificationType};
 use crate::page_types::{AnyPageType, PageType};
 use crate::settings::{self, SettingsGroup};
+use crate::submissions::{FormBlock, FormOf};
 
 pub use discover::{
     BlockEntry, CollectionEntry, Discover, FieldTypeEntry, LayoutEntry, PageTypeEntry, SettingsGroupEntry,
@@ -73,6 +74,12 @@ impl Registry<dyn AnyBlock> {
     /// Adds a block kind. A second one under the same kind is an error, as in PHP.
     pub fn register(&self, kind: impl Into<String>, block: impl Block) -> Result<(), RegistryError> {
         self.insert(kind.into(), Arc::new(block))
+    }
+
+    /// Adds a form block kind (no `as_form` needed). `register` with a `FormBlock` adds it as a
+    /// plain block: its submits answer 404.
+    pub fn register_form(&self, kind: impl Into<String>, block: impl FormBlock) -> Result<(), RegistryError> {
+        self.insert(kind.into(), Arc::new(FormOf(block)))
     }
 }
 

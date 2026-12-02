@@ -22,6 +22,13 @@ impl Input {
         self.get(key).and_then(php_string).unwrap_or_default()
     }
 
+    /// A list field's text items (a repeater of strings, a multiple select): each item as
+    /// [`text`](Self::text) casts it, blanks dropped. Empty when missing or not a list.
+    pub fn strings(&self, key: &str) -> Vec<String> {
+        let Some(Value::Array(items)) = self.get(key) else { return Vec::new() };
+        items.iter().filter_map(php_string).filter(|text| !text.trim().is_empty()).collect()
+    }
+
     /// The values as your own `Deserialize` struct.
     pub fn parse<T: DeserializeOwned>(&self) -> Result<T, ResolveError> {
         Ok(serde_json::from_value(Value::Object(self.0.clone()))?)

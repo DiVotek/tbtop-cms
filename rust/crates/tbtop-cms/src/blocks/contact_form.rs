@@ -3,11 +3,25 @@ use serde::Serialize;
 use crate::prelude::*;
 
 /// Reference form block: an anonymous contact form. Its fields (name, email, message) are
-/// built in; the editor writes only the copy. Telling the team about a submission is the
-/// cms's job, so [`FormBlock::handle`] keeps its default (nothing). PHP `ContactForm`.
+/// built in ([`ContactMessage`]); the editor writes only the copy. Telling the team about a
+/// submission is the cms's job, so [`FormBlock::handle`] keeps its default (save). PHP
+/// `ContactForm`.
 #[block]
 #[derive(Default)]
 pub struct ContactFormBlock;
+
+/// What a visitor sends through [`ContactFormBlock`].
+#[laravel::input]
+#[validate(anyone)]
+#[derive(Serialize)]
+pub struct ContactMessage {
+    #[validate(required, string, max_length(200))]
+    pub name: String,
+    #[validate(required, email, max_length(200))]
+    pub email: String,
+    #[validate(required, string, max_length(5000))]
+    pub message: String,
+}
 
 /// The visitor-facing fields: `(name, type)`.
 const FIELDS: [(&str, &str); 3] = [("name", "text"), ("email", "email"), ("message", "textarea")];
@@ -84,21 +98,12 @@ impl Block for ContactFormBlock {
         }));
         Some(format!("{heading}\n\n{line}").trim().to_string())
     }
-
-    fn as_form(&self) -> Option<&dyn AnyFormBlock> {
-        Some(self)
-    }
 }
 
 impl FormBlock for ContactFormBlock {
-    fn rules(&self, _data: &Input, _ctx: &SubmitContext) -> SubmitRules {
-        SubmitRules::new()
-            .field("name", [Rule::required(), Rule::string(), Rule::max_length(200)])
-            .field("email", [Rule::required(), Rule::email(), Rule::max_length(200)])
-            .field("message", [Rule::required(), Rule::string(), Rule::max_length(5000)])
-    }
+    type Request = ContactMessage;
 
-    /// The built-in labels; the editor cannot change them.
+    /// The built-in labels in the submit locale; the editor cannot change them.
     fn field_labels(&self, _data: &Input, locale: &str) -> Vec<(String, String)> {
         FIELDS.iter().map(|&(name, _)| (name.to_string(), strings(locale, Text::Field(name)).to_string())).collect()
     }
