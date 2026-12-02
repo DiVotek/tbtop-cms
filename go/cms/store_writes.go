@@ -7,12 +7,15 @@ import (
 
 // pageChanges are the columns the page editor writes.
 type pageChanges struct {
-	Name, Title, Heading, Summary map[string]any
-	Status                        string
-	Fields, Seo                   map[string]any
-	Content                       []any
+	Name, Heading, Summary map[string]any
+	Status                 string
+	Fields, Seo            map[string]any
+	Content                []any
 	// Image is the media id; "" clears it.
 	Image string
+	// FirstPublish stamps published_at with now: the first publish of a page
+	// with no date set (PHP PageObserver::stampFirstPublish).
+	FirstPublish bool
 }
 
 // jsonColumn is a value as a JSON column stores it.
@@ -30,9 +33,9 @@ func (store) savePage(ctx context.Context, id int64, ch pageChanges) error {
 	if ch.Image != "" {
 		image = ch.Image
 	}
-	_, err := db.Table(tablePages).WhereEq("id", id).Update(ctx, db.Values{
+	at := now(ctx)
+	values := db.Values{
 		"name":       jsonColumn(orEmptyMap(ch.Name)),
-		"title":      jsonColumn(orEmptyMap(ch.Title)),
 		"heading":    jsonColumn(orEmptyMap(ch.Heading)),
 		"summary":    jsonColumn(orEmptyMap(ch.Summary)),
 		"status":     ch.Status,
@@ -40,8 +43,15 @@ func (store) savePage(ctx context.Context, id int64, ch pageChanges) error {
 		"seo":        jsonColumn(orEmptyMap(ch.Seo)),
 		"content":    jsonColumn(orEmptyList(ch.Content)),
 		"image":      image,
-		"updated_at": now(ctx),
-	})
+		"updated_at": at,
+		// Every write moves the version, so an open form loaded before it
+		// (PHP's editor, the API) sees the conflict.
+		"lock_version": db.Raw("lock_version + 1"),
+	}
+	if ch.FirstPublish {
+		values["published_at"] = at
+	}
+	_, err := db.Table(tablePages).WhereEq("id", id).Update(ctx, values)
 
 	return err
 }
@@ -191,6 +201,21 @@ func (store) saveRedirect(ctx context.Context, row RedirectRow) (int64, error) {
 	_, err := db.Table(tableRedirects).WhereEq("id", row.ID).Update(ctx, values)
 
 	return row.ID, err
+}
+
+// redirectLocales are the distinct locales of the locale-specific redirects.
+func (store) redirectLocales(ctx context.Context) ([]string, error) {
+	return db.Table(tableRedirects).WhereNotNull("locale").Distinct().OrderBy("locale").Pluck[string](ctx, "locale")
+}
+
+// slugPathTaken reports a page slug at path in locale, any locale for nil.
+func (store) slugPathTaken(ctx context.Context, locale *string, path string) (bool, error) {
+	q := db.Table(tableSlugs).WhereEq("path", path)
+	if locale != nil {
+		q = q.WhereEq("locale", *locale)
+	}
+
+	return q.Exists(ctx)
 }
 
 func (store) deleteRedirect(ctx context.Context, id int64) error {
