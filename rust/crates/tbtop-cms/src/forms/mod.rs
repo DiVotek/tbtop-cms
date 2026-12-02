@@ -18,7 +18,7 @@ use tbtop_admin::dsl::FieldBuilder;
 use crate::BoxFuture;
 use crate::blocks::{ResolveContext, resolve_list};
 
-pub use fields::{BLOCKS_KIND, blocks};
+pub use fields::{BLOCKS_KIND, FIELD_MARKER, blocks};
 pub(crate) use fields::{FieldInfo, info, translatable_paths};
 pub use resolver::{AnyFieldResolver, FieldResolver};
 pub use rules::php_string;
@@ -45,7 +45,7 @@ async fn one(field: &FieldBuilder, info: &FieldInfo, value: Value, ctx: &Resolve
     match info.kind.as_str() {
         BLOCKS_KIND => block_list(&value, ctx).await,
         "repeater" => Value::Array(repeater_rows(&info.children, &value, ctx).await),
-        kind => match ctx.registries().fields.get(kind) {
+        _ => match ctx.registries().fields.get(&info.resolver) {
             Some(resolver) => resolver.resolve(value, field, ctx).await,
             None => rules::scalar(info, &value),
         },

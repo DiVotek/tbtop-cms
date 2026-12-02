@@ -9,7 +9,7 @@ pub(super) fn scalar(field: &FieldInfo, value: &Value) -> Value {
     let kind = field.kind.as_str();
     match kind {
         _ if !field.children.is_empty() => value.clone(),
-        "media" | "pages" | "collection" => unported(kind, value),
+        "media" | "collection" => unported(field, value),
         "number" | "slider" => number(value),
         "boolean" | "checkbox" => Value::Bool(truthy(value)),
         "daterange" => daterange(value),
@@ -20,11 +20,14 @@ pub(super) fn scalar(field: &FieldInfo, value: &Value) -> Value {
     }
 }
 
-fn unported(kind: &str, value: &Value) -> Value {
+/// Media (the library) and collections are not ported: a list kind resolves to `[]`,
+/// a single one to null.
+fn unported(field: &FieldInfo, value: &Value) -> Value {
     if !is_blank(value) {
-        tracing::warn!(kind, "forms: field kind not ported in the spike, resolved to null");
+        tracing::warn!(kind = field.kind, "forms: field kind not ported in the spike, resolved empty");
     }
-    if kind == "pages" { Value::Array(vec![]) } else { Value::Null }
+    let single = field.kind == "collection" && field.single || field.kind == "media" && !field.multiple;
+    if single { Value::Null } else { Value::Array(vec![]) }
 }
 
 /// PHP `(string)` of a scalar; `None` for arrays and null.

@@ -107,7 +107,7 @@ pub struct RegisteredType {
 /// The registries the cms reads; one per application.
 pub struct Registries {
     pub blocks: Registry<dyn AnyBlock>,
-    /// Field kind → resolver; `link` and `richtext` are built in.
+    /// Field kind → resolver; `link`, `richtext` and `pages` are built in.
     pub fields: Registry<dyn AnyFieldResolver>,
     pub page_types: Registry<RegisteredType>,
     pub layouts: Registry<dyn AnyLayout>,
@@ -123,6 +123,7 @@ impl Default for Registries {
         };
         registries.fields.register(crate::links::KIND, crate::links::LinkResolver).expect("empty registry");
         registries.fields.register(crate::richtext::KIND, crate::richtext::RichtextResolver).expect("empty registry");
+        registries.fields.register(crate::page_refs::KIND, crate::page_refs::PagesResolver).expect("empty registry");
         let types = &registries.page_types;
         types.register("page", crate::page_types::BasicPage, None).expect("empty registry");
         types.register("category", crate::page_types::CategoryType, None).expect("empty registry");

@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
+use tbtop_admin::dsl::IntoNode;
 use tbtop_cms::blocks::resolve_list;
 use tbtop_cms::locale::Locales;
 use tbtop_cms::prelude::*;
@@ -217,4 +218,45 @@ async fn a_host_field_kind_resolves_through_its_registered_resolver() {
     let blocks = resolve_list(&content, &ctx(&site, "en")).await;
 
     assert_eq!(blocks[0].props, json!({ "rating": 5 }));
+}
+
+/// A block with a pages field next to a link field.
+struct Related;
+
+impl Block for Related {
+    fn form(&self, _s: &S) -> Vec<FieldBuilder> {
+        fields![pages("posts"), link("more")]
+    }
+}
+
+#[tokio::test]
+async fn a_pages_field_keeps_the_picked_order_and_drops_what_cannot_render() {
+    let store = store();
+    let site = site(store.clone());
+    site.registries.blocks.register("Related", Related).unwrap();
+    let content = [json!({ "id": "r", "kind": "Related", "data": {
+        "posts": ["2", 1, "1", 3, "99", "x", -4],
+        "more": { "type": "page", "page": "2" },
+    } })];
+
+    let en = resolve_list(&content, &ctx(&site, "en")).await;
+    let uk = resolve_list(&content, &ctx(&site, "uk")).await;
+
+    assert_eq!(
+        en[0].props["posts"],
+        json!([
+            { "id": "2", "name": "Contacts", "url": "/contacts" },
+            { "id": "1", "name": "About", "url": "/about" },
+        ])
+    );
+    assert_eq!(uk[0].props["posts"], json!([{ "id": "1", "name": "Про нас", "url": "/uk/pro-nas" }]));
+    assert_eq!(store.pages.load(Ordering::SeqCst), 2, "one pages query per request, the link included");
+}
+
+#[test]
+fn a_pages_field_is_a_searchable_multiple_select_on_the_wire() {
+    let node = pages("posts").into_node();
+    assert_eq!(node.kind, "select");
+    assert_eq!(node.options["multiple"], true);
+    assert_eq!(node.options["searchable"], true);
 }

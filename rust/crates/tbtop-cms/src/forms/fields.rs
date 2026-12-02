@@ -12,11 +12,19 @@ pub fn blocks(name: impl Into<String>) -> FieldBuilder {
     FieldBuilder::custom(BLOCKS_KIND, name)
 }
 
+/// The wire option naming a cms field kind that rides on an admin kind (a `pages` field is
+/// a `select` on the wire); resolvers are looked up by it before the wire kind.
+pub const FIELD_MARKER: &str = "cmsField";
+
 pub(crate) struct FieldInfo {
     pub kind: String,
+    /// The resolver key: the [`FIELD_MARKER`] option, else the wire kind.
+    pub resolver: String,
     pub name: String,
     pub translatable: bool,
     pub multiple: bool,
+    /// A collection field's `single` flag.
+    pub single: bool,
     pub default: Option<Value>,
     pub children: Vec<FieldBuilder>,
 }
@@ -26,9 +34,11 @@ pub(crate) fn info(field: &FieldBuilder) -> FieldInfo {
     let flag = |key: &str| node.options.get(key).and_then(Value::as_bool) == Some(true);
     FieldInfo {
         kind: field.kind().to_string(),
+        resolver: node.options.get(FIELD_MARKER).and_then(Value::as_str).unwrap_or(field.kind()).to_string(),
         name: field.name().to_string(),
         translatable: flag("translatable"),
         multiple: flag("multiple"),
+        single: flag("single"),
         default: node.options.get("default").cloned(),
         children: field.nested_fields.clone(),
     }

@@ -18,7 +18,7 @@ use tbtop_admin::dsl::FieldBuilder;
 use crate::blocks::ResolveContext;
 use crate::forms::FieldResolver;
 
-pub(crate) use admin::editor_field;
+pub(crate) use admin::{editor_field, with_page_options};
 pub use value::{LinkType, LinkValue};
 
 /// The wire kind of a link field.

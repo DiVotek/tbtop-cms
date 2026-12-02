@@ -9,7 +9,7 @@ mod form;
 use serde_json::{Map, Value};
 use tbtop_admin::prelude::*;
 
-use crate::links;
+use crate::{forms, links, page_refs};
 use crate::site::Site;
 use crate::store::PageRow;
 
@@ -40,8 +40,9 @@ impl Page for PageEditPage {
         let languages = self.site.store.languages().await.map_err(internal)?;
         let locales: Vec<String> = languages.iter().map(|l| l.locale.clone()).collect();
         let default = languages.iter().find(|l| l.is_default).map_or("en", |l| l.locale.as_str());
-        let wire = |field: FieldBuilder| match field.kind() {
+        let wire = |field: FieldBuilder| match forms::info(&field).resolver.as_str() {
             links::KIND => links::editor_field(field, &self.site, &reload, &locales, default),
+            page_refs::KIND => page_refs::editor_field(field, &self.site, default),
             _ => field,
         };
 

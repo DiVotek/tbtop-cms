@@ -1,5 +1,5 @@
 //! The link field in the page editor: the page picker searches pages through the admin's
-//! own `select-options/{field}` endpoint.
+//! own `select-options/{field}` endpoint. The pages field answers the same way.
 
 use serde_json::{Value, json};
 use tbtop_admin::prelude::*;
@@ -19,13 +19,16 @@ pub(crate) fn editor_field(
     default: &str,
 ) -> FieldBuilder {
     let endpoint = format!("{page_url}/select-options/{}", field.name());
+    let field = field.set("searchEndpoint", endpoint).set("locales", json!(locales)).set("defaultLocale", default);
+    with_page_options(field, site, default)
+}
+
+/// Answers the field's `select-options` requests with pages: a name search, and the
+/// stored ids back to options.
+pub(crate) fn with_page_options(field: FieldBuilder, site: &Site, default: &str) -> FieldBuilder {
     let (search, load) = (site.clone(), site.clone());
-    let default = default.to_string();
-    let (search_default, load_default) = (default.clone(), default.clone());
+    let (search_default, load_default) = (default.to_string(), default.to_string());
     field
-        .set("searchEndpoint", endpoint)
-        .set("locales", json!(locales))
-        .set("defaultLocale", default)
         .options_using(move |term, _| {
             let (site, default) = (search.clone(), search_default.clone());
             async move {

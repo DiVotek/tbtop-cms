@@ -44,4 +44,16 @@ impl Block for FaqBlock {
             })
         })
     }
+
+    /// The heading as H2, each question as H3 with its answer below.
+    fn to_markdown(&self, props: &Value, ctx: &MarkdownContext) -> Option<String> {
+        let mut parts = vec![ctx.heading(props["heading"].as_str().unwrap_or_default(), 2)];
+        for item in props["items"].as_array().into_iter().flatten() {
+            let question = ctx.heading(item["question"].as_str().unwrap_or_default(), 3);
+            if !question.is_empty() {
+                parts.push(format!("{question}\n\n{}", ctx.text(item["answer"].as_str())));
+            }
+        }
+        Some(parts.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join("\n\n"))
+    }
 }
