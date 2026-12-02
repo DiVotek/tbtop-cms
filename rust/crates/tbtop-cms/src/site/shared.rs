@@ -15,8 +15,10 @@ impl Site {
             .filter(|l| l.is_frontend_active)
             .map(|l| json!({ "locale": l.locale, "name": l.name, "is_default": l.is_default }))
             .collect();
+        let mut settings = self.frontend_settings().await?;
+        settings.extend(self.public_groups(ctx).await?);
         Ok(json!({
-            "settings": self.frontend_settings().await?,
+            "settings": settings,
             "locale": locales.locale,
             "defaultLocale": locales.fallback,
             "languages": frontend,

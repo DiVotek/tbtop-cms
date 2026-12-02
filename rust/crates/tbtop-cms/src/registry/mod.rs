@@ -15,8 +15,9 @@ use crate::blocks::{AnyBlock, Block};
 use crate::forms::{AnyFieldType, FieldType};
 use crate::layouts::{AnyLayout, Layout};
 use crate::page_types::{AnyPageType, PageType};
+use crate::settings::{self, SettingsGroup};
 
-pub use discover::{BlockEntry, Discover, FieldTypeEntry, LayoutEntry, PageTypeEntry};
+pub use discover::{BlockEntry, Discover, FieldTypeEntry, LayoutEntry, PageTypeEntry, SettingsGroupEntry};
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum RegistryError {
@@ -24,6 +25,8 @@ pub enum RegistryError {
     Duplicate { what: &'static str, key: String },
     #[error("{what} key [{key}] must not be empty")]
     Empty { what: &'static str, key: String },
+    #[error("{what} key [{key}] {reason}")]
+    Invalid { what: &'static str, key: String, reason: String },
 }
 
 /// Key → entry, in registration order.
@@ -97,6 +100,22 @@ impl Registry<RegisteredType> {
     }
 }
 
+impl Registry<dyn SettingsGroup> {
+    /// Adds a settings group; its key is a store prefix and an admin URL segment.
+    pub fn register(&self, key: impl Into<String>, group: impl SettingsGroup) -> Result<(), RegistryError> {
+        self.insert_group(key.into(), Arc::new(group))
+    }
+
+    fn insert_group(&self, key: String, group: Arc<dyn SettingsGroup>) -> Result<(), RegistryError> {
+        settings::check_key(&key).map_err(|reason| RegistryError::Invalid {
+            what: self.what,
+            key: key.clone(),
+            reason,
+        })?;
+        self.insert(key, group)
+    }
+}
+
 /// A page type as registered: the instance plus the layout it renders in.
 pub struct RegisteredType {
     pub key: String,
@@ -111,6 +130,8 @@ pub struct Registries {
     pub fields: Registry<dyn AnyFieldType>,
     pub page_types: Registry<RegisteredType>,
     pub layouts: Registry<dyn AnyLayout>,
+    /// Host settings groups by key, in menu order.
+    pub settings_groups: Registry<dyn SettingsGroup>,
 }
 
 impl Default for Registries {
@@ -120,6 +141,7 @@ impl Default for Registries {
             fields: Registry::new("Field type"),
             page_types: Registry::new("Page type"),
             layouts: Registry::new("Layout"),
+            settings_groups: Registry::new("Settings group"),
         };
         registries.fields.register(crate::links::Link).expect("empty registry");
         registries.fields.register(crate::richtext::Richtext).expect("empty registry");

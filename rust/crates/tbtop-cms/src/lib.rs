@@ -32,9 +32,11 @@ pub mod page_refs;
 pub mod page_types;
 pub mod prelude;
 mod provider;
+pub mod redirects;
 pub mod registry;
 pub mod richtext;
 mod seo;
+pub mod settings;
 pub mod site;
 pub mod store;
 
@@ -43,14 +45,15 @@ pub use layouts::Layout;
 pub use page_types::PageType;
 pub use provider::CmsServiceProvider;
 pub use registry::Registries;
+pub use settings::SettingsGroup;
 pub use site::{Site, SiteConfig};
-pub use tbtop_cms_macros::{block, field_type, layout, page_type};
+pub use tbtop_cms_macros::{block, field_type, layout, page_type, settings_group};
 
 #[doc(hidden)]
 pub mod __private {
     pub use inventory;
 
-    pub use crate::registry::{BlockEntry, FieldTypeEntry, LayoutEntry, PageTypeEntry};
+    pub use crate::registry::{BlockEntry, FieldTypeEntry, LayoutEntry, PageTypeEntry, SettingsGroupEntry};
 }
 
 /// A boxed `Send` future: what the object-safe registry traits return.

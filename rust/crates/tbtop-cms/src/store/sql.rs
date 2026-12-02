@@ -84,11 +84,28 @@ struct LanguageRecord {
 
 #[derive(db::FromRow)]
 struct RedirectRecord {
+    id: i64,
     locale: Option<String>,
     from_path: String,
     to_path: String,
     status_code: i64,
+    is_auto: bool,
 }
+
+impl From<RedirectRecord> for RedirectRow {
+    fn from(r: RedirectRecord) -> Self {
+        RedirectRow {
+            id: r.id,
+            locale: r.locale,
+            from_path: r.from_path,
+            to_path: r.to_path,
+            status_code: u16::try_from(r.status_code).unwrap_or(301),
+            is_auto: r.is_auto,
+        }
+    }
+}
+
+const REDIRECT_COLUMNS: [&str; 6] = ["id", "locale", "from_path", "to_path", "status_code", "is_auto"];
 
 #[derive(db::FromRow)]
 struct LayoutRecord {
@@ -227,17 +244,12 @@ impl ContentStore for SqlStore {
             None => col("locale").is_null(),
         };
         let row: Option<RedirectRecord> = db::table("tbtop_redirects")
-            .select(["locale", "from_path", "to_path", "status_code"])
+            .select(REDIRECT_COLUMNS)
             .filter(locale_matches & col("from_path").eq(from))
             .first()
             .await
             .map_err(err)?;
-        Ok(row.map(|r| RedirectRow {
-            locale: r.locale,
-            from_path: r.from_path,
-            to_path: r.to_path,
-            status_code: u16::try_from(r.status_code).unwrap_or(301),
-        }))
+        Ok(row.map(RedirectRow::from))
     }
 
     async fn layouts(&self) -> Result<Vec<LayoutRow>, StoreError> {
@@ -264,6 +276,54 @@ impl ContentStore for SqlStore {
             .set("content", json(&changes.content))
             .set("updated_at", updated_at);
         db::table("tbtop_pages").filter(col("id").eq(id)).update(values).await.map_err(err)?;
+        Ok(())
+    }
+
+    async fn redirects_from(&self, from: &str) -> Result<Vec<RedirectRow>, StoreError> {
+        let rows: Vec<RedirectRecord> = db::table("tbtop_redirects")
+            .select(REDIRECT_COLUMNS)
+            .filter(col("from_path").eq(from))
+            .order_by("id")
+            .get()
+            .await
+            .map_err(err)?;
+        Ok(rows.into_iter().map(RedirectRow::from).collect())
+    }
+
+    async fn redirect_by_id(&self, id: i64) -> Result<Option<RedirectRow>, StoreError> {
+        let row: Option<RedirectRecord> =
+            db::table("tbtop_redirects").select(REDIRECT_COLUMNS).filter(col("id").eq(id)).first().await.map_err(err)?;
+        Ok(row.map(RedirectRow::from))
+    }
+
+    async fn save_redirect(&self, row: &RedirectRow, now: i64) -> Result<i64, StoreError> {
+        let now = Timestamp::from_second(now).map_err(err)?;
+        let values = db::Values::new()
+            .set("locale", row.locale.clone())
+            .set("from_path", row.from_path.clone())
+            .set("to_path", row.to_path.clone())
+            .set("status_code", i64::from(row.status_code))
+            .set("is_auto", row.is_auto)
+            .set("updated_at", now);
+        if row.id == 0 {
+            return db::table("tbtop_redirects").insert_get_id(values.set("created_at", now), "id").await.map_err(err);
+        }
+        db::table("tbtop_redirects").filter(col("id").eq(row.id)).update(values).await.map_err(err)?;
+        Ok(row.id)
+    }
+
+    async fn delete_redirect(&self, id: i64) -> Result<(), StoreError> {
+        db::table("tbtop_redirects").filter(col("id").eq(id)).delete().await.map_err(err)?;
+        Ok(())
+    }
+
+    async fn save_settings(&self, values: &[(String, String)]) -> Result<(), StoreError> {
+        if values.is_empty() {
+            return Ok(());
+        }
+        let rows: Vec<db::Values> =
+            values.iter().map(|(key, value)| db::Values::new().set("key", key.clone()).set("value", value.clone())).collect();
+        db::table("tbtop_settings").upsert(rows, ["key"], ["value"]).await.map_err(err)?;
         Ok(())
     }
 }

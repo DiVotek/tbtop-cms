@@ -51,6 +51,6 @@ impl Page for PagesIndexPage {
                 Tab::new("published").label("Published").where_eq("status", "published").count(),
                 Tab::new("draft").label("Drafts").where_eq("status", "draft").count(),
             ]);
-        Ok(s.stack((s.heading("Pages"), table)))
+        Ok(s.stack((table,)))
     }
 }

@@ -99,11 +99,18 @@ pub struct SlugRow {
 }
 
 /// A `tbtop_redirects` row: `from_path` → `to_path` (a path or an absolute URL).
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
 pub struct RedirectRow {
+    /// 0 for a row not stored yet.
+    #[serde(default)]
+    pub id: i64,
+    /// `None` applies to every locale.
     #[serde(default)]
     pub locale: Option<String>,
     pub from_path: String,
     pub to_path: String,
     pub status_code: u16,
+    /// Created by a slug change rather than by an editor.
+    #[serde(default)]
+    pub is_auto: bool,
 }

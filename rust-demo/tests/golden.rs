@@ -1,7 +1,8 @@
 //! Replays the PHP golden `landing` scenario and compares the Inertia props.
 //!
 //! Known differences, agreed to drop: `cms.layout` (the pre-layouts block lists) and the
-//! `site.contacts.*` lists in `cms.settings`.
+//! `site.contacts.*` lists in `cms.settings`. The demo's own `announcement` settings group
+//! has no PHP counterpart and is left out of the Rust props.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -68,7 +69,9 @@ async fn replay(case: &str) {
     let body = &expected["response"]["body"];
     assert_eq!(answer.component, body["component"]);
     assert_eq!(answer.url, body["url"]);
-    assert_eq!(Value::Object(answer.props), without_legacy(body["props"].clone()));
+    let mut props = Value::Object(answer.props);
+    props["cms"]["settings"].as_object_mut().unwrap().remove("announcement");
+    assert_eq!(props, without_legacy(body["props"].clone()));
     let link = answer.headers.iter().find(|(name, _)| *name == "link").map(|(_, value)| value.as_str());
     assert_eq!(link, expected["response"]["headers"]["link"].as_str());
 }

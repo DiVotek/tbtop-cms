@@ -3,6 +3,7 @@
 use super::answer::Answer;
 use super::{Site, SiteError};
 use crate::locale::Locales;
+use crate::redirects::{is_external, normalize};
 use crate::store::RedirectRow;
 
 const MAX_HOPS: usize = 10;
@@ -54,16 +55,6 @@ impl Site {
         }
         Ok(None)
     }
-}
-
-/// Browsers fold `\` into `/`, so `\\evil.example` is as external as `//evil.example`.
-fn is_external(target: &str) -> bool {
-    let target = target.replace('\\', "/");
-    target.starts_with("http://") || target.starts_with("https://") || target.starts_with("//")
-}
-
-fn normalize(path: &str) -> String {
-    path.trim_matches(['/', '\\']).to_string()
 }
 
 /// Carries the request's query over, before any fragment; a target with its own query keeps it.

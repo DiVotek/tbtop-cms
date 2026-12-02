@@ -37,13 +37,7 @@ impl Page for PageEditPage {
         let rows = blocks::rows(page.content.as_ref());
         let reload = Self::url(&s.ctx, &[("page", &id)])?;
 
-        let languages = self.site.store.languages().await.map_err(internal)?;
-        let fields = EditorContext {
-            site: self.site.clone(),
-            url: reload.clone(),
-            locales: languages.iter().map(|l| l.locale.clone()).collect(),
-            default_locale: languages.iter().find(|l| l.is_default).map_or("en", |l| l.locale.as_str()).to_string(),
-        };
+        let fields = EditorContext::new(&self.site, reload.clone()).await?;
 
         let editor = Editor { site: self.site.clone(), page: page.clone(), reload: reload.clone() };
         let mut tabs = vec![form::general(s, page_type), form::seo(s)];
