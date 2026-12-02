@@ -58,4 +58,12 @@ pub trait ContentStore: Send + Sync {
     async fn settings(&self) -> Result<Vec<(String, Option<String>)>, StoreError>;
     /// Writes the editor's changes; `updated_at` becomes `now` (Unix seconds).
     async fn save_page(&self, id: i64, changes: &PageChanges, now: i64) -> Result<(), StoreError>;
+    /// Every redirect from `from`, in any locale.
+    async fn redirects_from(&self, from: &str) -> Result<Vec<RedirectRow>, StoreError>;
+    async fn redirect_by_id(&self, id: i64) -> Result<Option<RedirectRow>, StoreError>;
+    /// Inserts `row` (id 0) or updates the row with its id; returns the id.
+    async fn save_redirect(&self, row: &RedirectRow, now: i64) -> Result<i64, StoreError>;
+    async fn delete_redirect(&self, id: i64) -> Result<(), StoreError>;
+    /// Upserts settings: `(key, raw JSON value)`.
+    async fn save_settings(&self, values: &[(String, String)]) -> Result<(), StoreError>;
 }

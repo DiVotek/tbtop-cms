@@ -79,6 +79,21 @@ impl ContentStore for Counting {
     async fn save_page(&self, id: i64, changes: &PageChanges, now: i64) -> Result<(), StoreError> {
         self.inner.save_page(id, changes, now).await
     }
+    async fn redirects_from(&self, from: &str) -> Result<Vec<RedirectRow>, StoreError> {
+        self.inner.redirects_from(from).await
+    }
+    async fn redirect_by_id(&self, id: i64) -> Result<Option<RedirectRow>, StoreError> {
+        self.inner.redirect_by_id(id).await
+    }
+    async fn save_redirect(&self, row: &RedirectRow, now: i64) -> Result<i64, StoreError> {
+        self.inner.save_redirect(row, now).await
+    }
+    async fn delete_redirect(&self, id: i64) -> Result<(), StoreError> {
+        self.inner.delete_redirect(id).await
+    }
+    async fn save_settings(&self, values: &[(String, String)]) -> Result<(), StoreError> {
+        self.inner.save_settings(values).await
+    }
 }
 
 fn page(id: i64, status: &str, name: Value) -> PageRow {

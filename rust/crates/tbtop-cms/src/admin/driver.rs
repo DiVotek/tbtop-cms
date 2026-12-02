@@ -8,6 +8,8 @@ use tbtop_admin::prelude::*;
 use tbtop_admin::server::driver::Aggregate;
 use tbtop_admin::server::{SqlDriver, SqlSource};
 
+use super::redirects::REDIRECTS_SOURCE;
+
 /// The pages table's source name.
 pub const PAGES_SOURCE: &str = "cms_pages";
 
@@ -19,6 +21,8 @@ const LOCALIZED: [&str; 2] = ["name", "title"];
 /// browser on every table load).
 const PAGE_COLUMNS: [&str; 6] = ["id", "name", "title", "type", "status", "updated_at"];
 
+const REDIRECT_COLUMNS: [&str; 6] = ["id", "from_path", "to_path", "locale", "status_code", "is_auto"];
+
 pub struct CmsDriver {
     cms: SqlDriver,
     host: Option<Arc<dyn QueryDriver>>,
@@ -29,11 +33,13 @@ impl CmsDriver {
     /// `locale`: which translation the admin tables show; `host`: the app's own driver.
     pub fn new(locale: impl Into<String>, host: Option<Arc<dyn QueryDriver>>) -> Self {
         let pages = SqlSource::table("tbtop_pages").columns(PAGE_COLUMNS);
-        Self { cms: SqlDriver::new().source(PAGES_SOURCE, pages), host, locale: locale.into() }
+        let redirects = SqlSource::table("tbtop_redirects").columns(REDIRECT_COLUMNS);
+        let cms = SqlDriver::new().source(PAGES_SOURCE, pages).source(REDIRECTS_SOURCE, redirects);
+        Self { cms, host, locale: locale.into() }
     }
 
     fn route(&self, source: &str) -> Result<&dyn QueryDriver, DriverError> {
-        if source == PAGES_SOURCE {
+        if source == PAGES_SOURCE || source == REDIRECTS_SOURCE {
             return Ok(&self.cms);
         }
         self.host.as_deref().ok_or_else(|| DriverError::Unsupported(format!("no driver for source `{source}`")))
@@ -59,6 +65,9 @@ impl QueryDriver for CmsDriver {
                 self.localize(row);
             }
         }
+        if source == REDIRECTS_SOURCE {
+            result.rows.iter_mut().for_each(redirect_labels);
+        }
         Ok(result)
     }
 
@@ -79,4 +88,21 @@ impl QueryDriver for CmsDriver {
     ) -> Result<Value, DriverError> {
         self.route(source)?.aggregate(source, query, func, field).await
     }
+}
+
+/// The cell text PHP's formatters give: `/` for the home page, "All locales", "301 Permanent".
+fn redirect_labels(row: &mut Map<String, Value>) {
+    row.retain(|k, _| REDIRECT_COLUMNS.contains(&k.as_str()));
+    if row.get("to_path").and_then(Value::as_str).is_some_and(str::is_empty) {
+        row.insert("to_path".into(), Value::from("/"));
+    }
+    if row.get("locale").is_none_or(|v| v.is_null() || v == "") {
+        row.insert("locale".into(), Value::from("All locales"));
+    }
+    let status = match row.get("status_code").and_then(Value::as_i64) {
+        Some(301) => "301 Permanent".to_string(),
+        Some(302) => "302 Temporary".to_string(),
+        other => other.map(|c| c.to_string()).unwrap_or_default(),
+    };
+    row.insert("status_code".into(), Value::from(status));
 }

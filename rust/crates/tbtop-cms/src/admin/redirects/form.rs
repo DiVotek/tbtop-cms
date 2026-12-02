@@ -1,0 +1,73 @@
+//! The redirect form: fields, loading a row into it and saving it. A port of PHP
+//! `RedirectForm` and `RedirectFormOptions`.
+
+use serde_json::{Map, Value, json};
+use tbtop_admin::prelude::*;
+
+use super::REDIRECTS_SOURCE;
+use crate::redirects::{RedirectError, RedirectInput};
+use crate::site::Site;
+
+/// The select value for "every locale": the client's select forbids an empty value.
+pub(super) const ALL_LOCALES: &str = "all";
+
+pub(super) fn fields(s: &S, locales: &[FieldOption]) -> Node {
+    s.stack((
+        s.text("from_path").label("From path").required().helper_text("Path without locale prefix, e.g. old-page."),
+        s.text("to_path").label("To URL or path").required().helper_text("Local path or full external URL."),
+        s.select("locale").label("Locale").options(locales.to_vec()).default_value(ALL_LOCALES),
+        s.select("status_code").label("Status").required().options(statuses()).default_value("301"),
+    ))
+}
+
+pub(super) fn statuses() -> [FieldOption; 2] {
+    [FieldOption::new("301", "301 Permanent"), FieldOption::new("302", "302 Temporary")]
+}
+
+/// "All locales", then each frontend language.
+pub(super) async fn locale_options(site: &Site) -> Result<Vec<FieldOption>, AdminError> {
+    let languages = site.store.languages().await.map_err(AdminError::internal)?;
+    let mut options = vec![FieldOption::new(ALL_LOCALES, "All locales")];
+    options.extend(languages.into_iter().filter(|l| l.is_frontend_active).map(|l| FieldOption::new(l.locale, l.name)));
+    Ok(options)
+}
+
+pub(super) async fn load(site: &Site, id: Option<i64>) -> Result<Value, AdminError> {
+    let row = match id {
+        Some(id) => site.store.redirect_by_id(id).await.map_err(AdminError::internal)?,
+        None => None,
+    };
+    let row = row.ok_or_else(|| AdminError::not_found("No redirect."))?;
+    Ok(json!({
+        "from_path": row.from_path,
+        "to_path": row.to_path,
+        "locale": row.locale.unwrap_or_else(|| ALL_LOCALES.into()),
+        "status_code": row.status_code.to_string(),
+    }))
+}
+
+/// Saves the form; a rejected value keeps the modal open with the reason.
+pub(super) async fn save(
+    site: &Site,
+    form: &Map<String, Value>,
+    id: Option<i64>,
+    done: &str,
+) -> Result<Effects, AdminError> {
+    let now = laravel::now().timestamp().as_second();
+    match site.save_redirect(&input(form), id, now).await {
+        Ok(_) => Ok(Effects::new().notify(done).close_modal().refresh_table(REDIRECTS_SOURCE)),
+        Err(RedirectError::Invalid { message, .. }) => Ok(Effects::new().halt_modal(message)),
+        Err(RedirectError::Store(e)) => Err(AdminError::internal(e)),
+    }
+}
+
+fn input(form: &Map<String, Value>) -> RedirectInput {
+    let text = |key: &str| form.get(key).and_then(Value::as_str).unwrap_or_default().trim().to_string();
+    let locale = text("locale");
+    RedirectInput {
+        locale: (!locale.is_empty() && locale != ALL_LOCALES).then_some(locale),
+        from: text("from_path"),
+        to: text("to_path"),
+        status: text("status_code").parse().unwrap_or(301),
+    }
+}

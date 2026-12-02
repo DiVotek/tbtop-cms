@@ -39,11 +39,13 @@ pub struct SiteConfig {
     pub root_kind: String,
     /// `cms.debug` (block errors shown on the page); `None` = the app's `APP_DEBUG`.
     pub debug: Option<bool>,
+    /// Hosts an editor may redirect to (`tbtop-cms.redirects.allowed_external_hosts`).
+    pub allowed_external_hosts: Vec<String>,
 }
 
 impl Default for SiteConfig {
     fn default() -> Self {
-        Self { base_url: None, component: "Cms/Page".into(), root_kind: "Fragment".into(), debug: None }
+        Self { base_url: None, component: "Cms/Page".into(), root_kind: "Fragment".into(), debug: None, allowed_external_hosts: Vec::new() }
     }
 }
 

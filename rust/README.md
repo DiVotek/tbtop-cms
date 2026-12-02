@@ -26,11 +26,13 @@ these crates, and where to look at the public API, is [`../rust-demo`](../rust-d
 | `locale/` | Locale maps flattened to one locale, blank values |
 | `registry/` | The registries (fillable at runtime) and link-time discovery |
 | `site/` | `Site::answer()`: a page (Inertia `Cms/Page`), a 404 page, a redirect, a markdown twin, `robots.txt`, `sitemap.xml`, `llms.txt`; the route handler, breadcrumbs |
+| `redirects/` | An editor's redirect saves: PHP's checks (local `from`, allow-listed hosts, 301/302, unique per locale, not a page's path, no loop), `Site::save_redirect` |
+| `settings/` | Settings as decoded JSON, `SettingsGroup` + `#[settings_group]`: stored as `{key}.{field}`, a public one is `cms.settings.{key}` on the site |
 | `store/` | `ContentStore` on `laravel::db` (`SqlStore`) or in memory, the golden fixture loader |
-| `admin/` | The pages table and the page editor on tbtop-admin (`TabletopAdmin::cms(site)`) |
+| `admin/` | On tbtop-admin (`TabletopAdmin::cms(site)`): pages and the page editor, redirects, Site and SEO settings, a page per settings group |
 
 ```bash
-cargo test --workspace      # registries, fields, golden blog parity (18 cases)
+cargo test --workspace      # registries, fields, redirects, settings, golden blog (18) and closed-site (6) parity
 cd ../rust-demo && cargo test   # golden landing parity (en, uk)
 ```
 
@@ -43,12 +45,13 @@ block (forms) is not ported, so it is stripped from PHP's answer.
 
 Media (the library: `media` fields resolve empty, no image URLs), collections (`collection`
 fields resolve empty), forms and notifications, the API, shared blocks, host-declared
-system pages, settings groups, contacts collections (and their llms.txt lines), the
+system pages, secret settings, contacts collections (and their llms.txt lines), the
 layout cache, canonical overrides, `{date}` in title templates, page images in the
 sitemap, the empty-archive filter, paged archives, previews, the `tbtop-cms.seo.*` config
 keys (settings only), `robots.txt` config and extensions, UI string localization (en/uk
 strings are inline); in the editor: slugs, revisions, locking, subtypes, the layout
-editor, link shape validation on save.
+editor, link shape validation on save; in settings: the SEO identity, integrations, 404 log and
+IndexNow tabs, the site logo and favicon (media).
 
 Dropped on purpose (agreed): `cms.layout` (pre-layouts block lists) and the
 `site.contacts.*` lists in `cms.settings`.

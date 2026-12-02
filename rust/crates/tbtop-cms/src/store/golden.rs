@@ -94,10 +94,12 @@ pub fn load(input: &Value) -> (MemoryStore, i64) {
         .into_iter()
         .flatten()
         .map(|r| RedirectRow {
+            id: r["id"].as_i64().unwrap_or(0),
             locale: str_col(&r["locale"]),
             from_path: str_col(&r["from_path"]).unwrap_or_default(),
             to_path: str_col(&r["to_path"]).unwrap_or_default(),
             status_code: r["status_code"].as_u64().and_then(|c| u16::try_from(c).ok()).unwrap_or(301),
+            is_auto: bool_col(&r["is_auto"]),
         })
         .collect();
     let settings =
@@ -107,8 +109,8 @@ pub fn load(input: &Value) -> (MemoryStore, i64) {
         pages: RwLock::new(pages),
         page_slugs,
         layouts,
-        redirects,
-        settings,
+        redirects: RwLock::new(redirects),
+        settings: RwLock::new(settings),
     };
     (store, now)
 }

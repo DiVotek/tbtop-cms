@@ -157,3 +157,29 @@ pub fn layout(attr: TokenStream, item: TokenStream) -> TokenStream {
     }
     .into()
 }
+
+/// Registers a settings group: `#[settings_group(key = "shop")]`, or the struct name in
+/// snake case without a `Settings` suffix (`ShopSettings` → `shop`).
+#[proc_macro_attribute]
+pub fn settings_group(attr: TokenStream, item: TokenStream) -> TokenStream {
+    let args = match parse_args(attr, "key") {
+        Ok(a) => a,
+        Err(e) => return e.to_compile_error().into(),
+    };
+    let item = parse_macro_input!(item as ItemStruct);
+    let ident = &item.ident;
+    let key = args.name.unwrap_or_else(|| snake(&strip_suffix(&ident.to_string(), "Settings")));
+    quote! {
+        #item
+        impl #ident {
+            /// The store prefix and admin URL segment; renaming it loses the saved values.
+            pub const KEY: &'static str = #key;
+        }
+        ::tbtop_cms::__private::inventory::submit! {
+            ::tbtop_cms::__private::SettingsGroupEntry::new(#key, ::core::env!("CARGO_CRATE_NAME"), || {
+                ::std::sync::Arc::new(<#ident as ::core::default::Default>::default())
+            })
+        }
+    }
+    .into()
+}

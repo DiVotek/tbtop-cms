@@ -12,8 +12,8 @@ pub struct MemoryStore {
     pub pages: RwLock<Vec<PageRow>>,
     pub page_slugs: Vec<SlugRow>,
     pub layouts: Vec<LayoutRow>,
-    pub redirects: Vec<RedirectRow>,
-    pub settings: Vec<(String, Option<String>)>,
+    pub redirects: RwLock<Vec<RedirectRow>>,
+    pub settings: RwLock<Vec<(String, Option<String>)>>,
 }
 
 impl MemoryStore {
@@ -72,7 +72,8 @@ impl ContentStore for MemoryStore {
     }
 
     async fn redirect(&self, from: &str, locale: Option<&str>) -> Result<Option<RedirectRow>, StoreError> {
-        Ok(self.redirects.iter().find(|r| r.from_path == from && r.locale.as_deref() == locale).cloned())
+        let redirects = self.redirects.read().expect("redirects lock");
+        Ok(redirects.iter().find(|r| r.from_path == from && r.locale.as_deref() == locale).cloned())
     }
 
     async fn layouts(&self) -> Result<Vec<LayoutRow>, StoreError> {
@@ -80,7 +81,7 @@ impl ContentStore for MemoryStore {
     }
 
     async fn settings(&self) -> Result<Vec<(String, Option<String>)>, StoreError> {
-        Ok(self.settings.clone())
+        Ok(self.settings.read().expect("settings lock").clone())
     }
 
     async fn save_page(&self, id: i64, changes: &PageChanges, now: i64) -> Result<(), StoreError> {
@@ -95,6 +96,44 @@ impl ContentStore for MemoryStore {
         page.seo = Some(changes.seo.clone());
         page.content = Some(changes.content.clone());
         page.updated_at = Some(now);
+        Ok(())
+    }
+
+    async fn redirects_from(&self, from: &str) -> Result<Vec<RedirectRow>, StoreError> {
+        let redirects = self.redirects.read().expect("redirects lock");
+        Ok(redirects.iter().filter(|r| r.from_path == from).cloned().collect())
+    }
+
+    async fn redirect_by_id(&self, id: i64) -> Result<Option<RedirectRow>, StoreError> {
+        Ok(self.redirects.read().expect("redirects lock").iter().find(|r| r.id == id).cloned())
+    }
+
+    async fn save_redirect(&self, row: &RedirectRow, _now: i64) -> Result<i64, StoreError> {
+        let mut redirects = self.redirects.write().expect("redirects lock");
+        if row.id == 0 {
+            let id = redirects.iter().map(|r| r.id).max().unwrap_or(0) + 1;
+            redirects.push(RedirectRow { id, ..row.clone() });
+            return Ok(id);
+        }
+        let stored =
+            redirects.iter_mut().find(|r| r.id == row.id).ok_or_else(|| StoreError(format!("no redirect {}", row.id)))?;
+        *stored = row.clone();
+        Ok(row.id)
+    }
+
+    async fn delete_redirect(&self, id: i64) -> Result<(), StoreError> {
+        self.redirects.write().expect("redirects lock").retain(|r| r.id != id);
+        Ok(())
+    }
+
+    async fn save_settings(&self, values: &[(String, String)]) -> Result<(), StoreError> {
+        let mut settings = self.settings.write().expect("settings lock");
+        for (key, value) in values {
+            match settings.iter_mut().find(|(k, _)| k == key) {
+                Some(slot) => slot.1 = Some(value.clone()),
+                None => settings.push((key.clone(), Some(value.clone()))),
+            }
+        }
         Ok(())
     }
 }

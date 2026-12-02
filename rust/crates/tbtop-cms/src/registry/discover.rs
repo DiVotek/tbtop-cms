@@ -6,6 +6,7 @@ use super::{RegisteredType, Registries, RegistryError};
 use crate::blocks::AnyBlock;
 use crate::layouts::AnyLayout;
 use crate::page_types::AnyPageType;
+use crate::settings::SettingsGroup;
 
 /// A `#[block]` registration (built by the macro).
 pub struct BlockEntry {
@@ -58,7 +59,21 @@ impl LayoutEntry {
     }
 }
 
+/// A `#[settings_group]` registration (built by the macro).
+pub struct SettingsGroupEntry {
+    key: &'static str,
+    crate_name: &'static str,
+    make: fn() -> Arc<dyn SettingsGroup>,
+}
+
+impl SettingsGroupEntry {
+    pub const fn new(key: &'static str, crate_name: &'static str, make: fn() -> Arc<dyn SettingsGroup>) -> Self {
+        Self { key, crate_name, make }
+    }
+}
+
 inventory::collect!(BlockEntry);
+inventory::collect!(SettingsGroupEntry);
 inventory::collect!(PageTypeEntry);
 inventory::collect!(LayoutEntry);
 
@@ -100,7 +115,22 @@ impl Registries {
             };
             self.page_types.insert(entry.key.into(), Arc::new(registered))?;
         }
-        self.discover_layouts(which)
+        self.discover_layouts(which)?;
+        self.discover_settings_groups(which)
+    }
+
+    /// In menu order: `order()`, then key.
+    fn discover_settings_groups(&self, which: &Discover) -> Result<(), RegistryError> {
+        let mut groups: Vec<(&'static str, Arc<dyn SettingsGroup>)> = inventory::iter::<SettingsGroupEntry>
+            .into_iter()
+            .filter(|e| which.includes(e.crate_name))
+            .map(|e| (e.key, (e.make)()))
+            .collect();
+        groups.sort_by_key(|(key, group)| (group.order(), *key));
+        for (key, group) in groups {
+            self.settings_groups.insert_group(key.into(), group)?;
+        }
+        Ok(())
     }
 
     fn discover_layouts(&self, which: &Discover) -> Result<(), RegistryError> {

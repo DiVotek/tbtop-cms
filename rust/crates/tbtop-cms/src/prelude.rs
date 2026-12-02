@@ -1,4 +1,4 @@
-//! What a host file that declares blocks, page types or layouts needs:
+//! What a host file that declares blocks, page types, layouts or settings groups needs:
 //! `use tbtop_cms::prelude::*;`.
 
 pub use serde_json::{Value, json};
@@ -10,5 +10,6 @@ pub use crate::links::link;
 pub use crate::markdown::MarkdownContext;
 pub use crate::page_refs::pages;
 pub use crate::{
-    Block, Input, Layout, PageType, ResolveContext, ResolveError, SchemaContext, block, layout, page_type,
+    Block, Input, Layout, PageType, ResolveContext, ResolveError, SchemaContext, SettingsGroup, block, layout,
+    page_type, settings_group,
 };
