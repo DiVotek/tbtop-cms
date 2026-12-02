@@ -40,10 +40,10 @@ pub enum SubmitAnswer {
 }
 
 /// A form block found for a submit.
-struct Located {
-    kind: String,
-    block: Arc<dyn AnyBlock>,
-    data: Input,
+pub(super) struct Located {
+    pub(super) kind: String,
+    pub(super) block: Arc<dyn AnyBlock>,
+    pub(super) data: Input,
 }
 
 impl Site {
@@ -103,23 +103,6 @@ impl Site {
         }
     }
 
-    /// The team's side of a stored submission, after the visitor has their answer. Takes
-    /// it only while it is still pending (a failed handler already settled it).
-    pub async fn deliver_submission(&self, id: i64, now: i64) -> Result<(), SiteError> {
-        let claim = SubmissionChange { status: Some(SubmissionStatus::Processing), ..SubmissionChange::default() };
-        if self.store.update_submissions(&[id], &claim, Some(SubmissionStatus::Pending), now).await? == 0 {
-            return Ok(());
-        }
-        // No delivery channels are ported yet: nothing can fail.
-        let outcome = SubmissionChange {
-            status: Some(SubmissionStatus::Handled),
-            error: Some(None),
-            ..SubmissionChange::default()
-        };
-        self.store.update_submissions(&[id], &outcome, Some(SubmissionStatus::Processing), now).await?;
-        Ok(())
-    }
-
     /// The submitted fields' labels in `locale` from the block that took the submission;
     /// empty when the page or the block is gone.
     pub async fn submission_labels(
@@ -133,18 +116,28 @@ impl Site {
         }) else {
             return Ok(Vec::new());
         };
-        let languages = self.store.languages().await?;
-        let default = languages.iter().find(|l| l.is_default).map(|l| l.locale.clone()).unwrap_or_default();
-        let all = languages.iter().map(|l| l.locale.clone()).collect();
-        let locales = Locales { locale: locale.to_string(), fallback: default, all };
+        let locales = self.locales_for(locale).await?;
         let Some(located) = self.locate(&page, &row.block_id, &locales).await? else { return Ok(Vec::new()) };
         let form = located.block.as_form().expect("located blocks are forms");
         Ok(form.field_labels(&located.data, locale))
     }
 
+    /// `locale` with the site's default as its fallback.
+    pub(super) async fn locales_for(&self, locale: &str) -> Result<Locales, SiteError> {
+        let languages = self.store.languages().await?;
+        let default = languages.iter().find(|l| l.is_default).map(|l| l.locale.clone()).unwrap_or_default();
+        let all = languages.iter().map(|l| l.locale.clone()).collect();
+        Ok(Locales { locale: locale.to_string(), fallback: default, all })
+    }
+
     /// The page's own blocks first, then the layouts' blocks areas; inactive rows, shared
     /// rows and blocks that are not forms do not count.
-    async fn locate(&self, page: &PageRow, block_id: &str, locales: &Locales) -> Result<Option<Located>, SiteError> {
+    pub(super) async fn locate(
+        &self,
+        page: &PageRow,
+        block_id: &str,
+        locales: &Locales,
+    ) -> Result<Option<Located>, SiteError> {
         let mut raw = page.content.as_ref().and_then(|c| find_block(c, block_id)).cloned();
         if raw.is_none() {
             let layouts = self.store.layouts().await?;

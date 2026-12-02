@@ -12,7 +12,10 @@ use async_trait::async_trait;
 use serde_json::Value;
 
 pub use memory::MemoryStore;
-pub use rows::{LanguageRow, LayoutRow, LeadStatus, PageRow, RedirectRow, SlugRow, SubmissionRow, SubmissionStatus};
+pub use rows::{
+    BellRow, LanguageRow, LayoutRow, LeadStatus, NotificationLogRow, PageRow, RedirectRow, SlugRow, SubmissionRow,
+    SubmissionStatus,
+};
 pub use sql::SqlStore;
 
 #[derive(Debug, thiserror::Error)]
@@ -69,16 +72,48 @@ pub trait ContentStore: Send + Sync {
     /// Stores a form submission (its `id` is ignored) at `now`; returns the new id.
     async fn insert_submission(&self, row: &SubmissionRow, now: i64) -> Result<i64, StoreError>;
     async fn submission(&self, id: i64) -> Result<Option<SubmissionRow>, StoreError>;
-    /// Applies `change` to the submissions among `ids` whose status is `only_from` (any status
-    /// when `None`); returns how many changed. A claim is `only_from: Some(Pending)`.
+    /// Applies `change` to the submissions among `ids` that `only_from` takes (any row when
+    /// `None`); returns how many changed. A claim is `only_from: Some(Pending.into())`.
     async fn update_submissions(
         &self,
         ids: &[i64],
         change: &SubmissionChange,
-        only_from: Option<SubmissionStatus>,
+        only_from: Option<Claim>,
         now: i64,
     ) -> Result<u64, StoreError>;
     async fn delete_submissions(&self, ids: &[i64]) -> Result<u64, StoreError>;
+    /// Opens a delivery's log row (its `id` is ignored); returns the new id.
+    async fn insert_notification_log(&self, row: &NotificationLogRow, now: i64) -> Result<i64, StoreError>;
+    /// Closes a delivery's log row: `sent` (with `sent_at`) or `failed` with the error.
+    async fn finish_notification_log(&self, id: i64, error: Option<&str>, now: i64) -> Result<(), StoreError>;
+    async fn push_bell(&self, row: &BellRow, now: i64) -> Result<(), StoreError>;
+    /// The bell entries `user` sees (theirs and the panel-wide ones), newest first.
+    async fn bells(&self, user: Option<&str>, limit: u64) -> Result<Vec<BellRow>, StoreError>;
+    /// Marks one entry (or, with `id` `None`, every entry) `user` sees as read.
+    async fn read_bells(&self, user: Option<&str>, id: Option<&str>, now: i64) -> Result<(), StoreError>;
+    /// Deletes one entry (or every entry) `user` sees.
+    async fn delete_bells(&self, user: Option<&str>, id: Option<&str>) -> Result<(), StoreError>;
+}
+
+/// Which submissions an update takes: those in `status`, and with `updated_before`, only
+/// those untouched since then (a stale claim, as PHP `SubmissionClaim::take`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Claim {
+    pub status: SubmissionStatus,
+    pub updated_before: Option<i64>,
+}
+
+impl Claim {
+    pub(crate) fn takes(&self, row: &SubmissionRow) -> bool {
+        row.status == self.status
+            && self.updated_before.is_none_or(|before| row.updated_at.is_some_and(|at| at < before))
+    }
+}
+
+impl From<SubmissionStatus> for Claim {
+    fn from(status: SubmissionStatus) -> Self {
+        Self { status, updated_before: None }
+    }
 }
 
 /// The columns a submission update writes; `None` leaves a column as it is.

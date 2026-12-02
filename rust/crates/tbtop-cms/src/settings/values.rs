@@ -13,6 +13,24 @@ use crate::site::{Site, SiteError};
 /// Every stored setting, JSON-decoded; a value that fails to decode is left out.
 pub type SettingsMap = HashMap<String, Value>;
 
+/// A secret setting (a bot token, a password), decrypted with the app key; `None` when unset
+/// or unreadable. Secrets are stored as [`seal_secret`] wrote them, never in plain text.
+pub fn secret(settings: &SettingsMap, key: &str) -> Option<String> {
+    let stored = settings.get(key)?.as_str().filter(|s| !s.is_empty())?;
+    match laravel::crypt::decrypt_string(stored) {
+        Ok(value) => Some(value),
+        Err(e) => {
+            tracing::warn!(key, error = %e, "settings.secret_unreadable");
+            None
+        }
+    }
+}
+
+/// `value` encrypted with the app key, for storing a secret setting.
+pub fn seal_secret(value: &str) -> laravel::Result<String> {
+    laravel::crypt::encrypt_string(value)
+}
+
 impl Site {
     pub async fn settings_map(&self) -> Result<SettingsMap, SiteError> {
         let mut out = SettingsMap::new();

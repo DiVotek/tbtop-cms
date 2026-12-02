@@ -5,4 +5,4 @@ mod group;
 mod values;
 
 pub use group::{RESERVED_KEYS, SettingsGroup, check_key};
-pub use values::SettingsMap;
+pub use values::{SettingsMap, seal_secret, secret};

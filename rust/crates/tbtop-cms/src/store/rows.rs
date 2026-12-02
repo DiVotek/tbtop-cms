@@ -68,6 +68,18 @@ impl PageRow {
         };
         v.as_ref().and_then(Value::as_object).cloned().unwrap_or_default()
     }
+
+    /// The name in `locale`, else any filled one.
+    pub fn name_in(&self, locale: &str) -> Option<String> {
+        let names = self.translations("name");
+        let filled = |v: &&Value| v.as_str().is_some_and(|t| !t.trim().is_empty());
+        names
+            .get(locale)
+            .filter(filled)
+            .or_else(|| names.values().find(filled))
+            .and_then(Value::as_str)
+            .map(str::to_string)
+    }
 }
 
 /// A `tbtop_languages` row.
@@ -178,4 +190,39 @@ pub struct SubmissionRow {
     pub handled_at: Option<i64>,
     pub created_at: Option<i64>,
     pub updated_at: Option<i64>,
+}
+
+/// A `tbtop_notification_log` row: one notification to one recipient on one channel.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+pub struct NotificationLogRow {
+    /// 0 for a row not stored yet.
+    #[serde(default)]
+    pub id: i64,
+    #[serde(rename = "type")]
+    pub notification_type: String,
+    pub channel: String,
+    pub audience: String,
+    /// An email, a chat id, or `panel` for the admin bell.
+    pub recipient: String,
+    pub locale: String,
+    /// `pending`, `sent` or `failed`.
+    pub status: String,
+    pub error: Option<String>,
+    pub sent_at: Option<i64>,
+    pub created_at: Option<i64>,
+}
+
+/// A `tbtop_bell_notifications` row: an entry in the admin header's bell.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+pub struct BellRow {
+    /// A UUID.
+    pub id: String,
+    /// The staff user it is for; `None` shows it to every user of the panel.
+    pub user_id: Option<String>,
+    pub title: String,
+    pub body: Option<String>,
+    /// `[{label, url}]`.
+    pub actions: Value,
+    pub read_at: Option<i64>,
+    pub created_at: Option<i64>,
 }

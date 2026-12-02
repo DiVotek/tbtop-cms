@@ -2,8 +2,12 @@
 //! and SEO settings, and a page per host settings group.
 //!
 //! ```ignore
-//! let admin = TabletopAdmin::in_memory(PanelConfig::new("admin", "/admin")).cms(cms.site());
+//! let admin = TabletopAdmin::new(PanelConfig::new("admin", "/admin"))
+//!     .cms(&site)
+//!     .notifications(Arc::new(BellStore::new(&site)));
 //! ```
+//!
+//! The cms tables bring their own drivers, so the panel's driver stays the host's.
 
 mod driver;
 mod editor;
@@ -13,13 +17,11 @@ mod redirects;
 mod settings;
 mod submissions;
 
-use std::sync::Arc;
-
-use tbtop_admin::prelude::{QueryDriver, TabletopAdmin};
+use tbtop_admin::prelude::TabletopAdmin;
 
 use crate::site::Site;
 
-pub use driver::{CmsDriver, PAGES_SOURCE};
+pub use driver::PAGES_SOURCE;
 pub use editor::EditorContext;
 pub use page_edit::PageEditPage;
 pub use pages_index::PagesIndexPage;
@@ -29,26 +31,18 @@ pub use submissions::{SUBMISSIONS_SOURCE, SubmissionPage, SubmissionsPage};
 
 /// Adds the cms pages to a panel.
 pub trait CmsAdmin {
-    /// The pages table and editor, on a [`CmsDriver`] with no host driver behind it.
+    /// Pages and their editor, redirects, form submissions, notification and site settings.
     fn cms(self, site: &Site) -> Self;
-
-    /// The same, with `host` answering the panel's other tables.
-    fn cms_with_driver(self, site: &Site, host: Arc<dyn QueryDriver>) -> Self;
 }
 
 impl CmsAdmin for TabletopAdmin {
     fn cms(self, site: &Site) -> Self {
-        install(self, site, None)
-    }
-
-    fn cms_with_driver(self, site: &Site, host: Arc<dyn QueryDriver>) -> Self {
-        install(self, site, Some(host))
+        install(self, site)
     }
 }
 
-fn install(admin: TabletopAdmin, site: &Site, host: Option<Arc<dyn QueryDriver>>) -> TabletopAdmin {
+fn install(admin: TabletopAdmin, site: &Site) -> TabletopAdmin {
     let mut admin = admin
-        .driver(Arc::new(CmsDriver::new(site, "en", host)))
         .page(PagesIndexPage)
         .page(PageEditPage { site: site.clone() })
         .page(RedirectsPage { site: site.clone() })

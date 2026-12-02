@@ -14,8 +14,8 @@ use tbtop_cms::locale::Locales;
 use tbtop_cms::prelude::*;
 use tbtop_cms::registry::Registries;
 use tbtop_cms::store::{
-    ContentStore, LanguageRow, LayoutRow, MemoryStore, PageChanges, PageRow, RedirectRow, SlugRow, StoreError,
-    SubmissionChange, SubmissionRow, SubmissionStatus,
+    BellRow, Claim, ContentStore, LanguageRow, LayoutRow, MemoryStore, NotificationLogRow, PageChanges, PageRow,
+    RedirectRow, SlugRow, StoreError, SubmissionChange, SubmissionRow,
 };
 use tbtop_cms::{Site, SiteConfig};
 
@@ -108,7 +108,7 @@ impl ContentStore for Counting {
         &self,
         ids: &[i64],
         change: &SubmissionChange,
-        only_from: Option<SubmissionStatus>,
+        only_from: Option<Claim>,
         now: i64,
     ) -> Result<u64, StoreError> {
         self.inner.update_submissions(ids, change, only_from, now).await
@@ -116,6 +116,30 @@ impl ContentStore for Counting {
 
     async fn delete_submissions(&self, ids: &[i64]) -> Result<u64, StoreError> {
         self.inner.delete_submissions(ids).await
+    }
+
+    async fn insert_notification_log(&self, row: &NotificationLogRow, now: i64) -> Result<i64, StoreError> {
+        self.inner.insert_notification_log(row, now).await
+    }
+
+    async fn finish_notification_log(&self, id: i64, error: Option<&str>, now: i64) -> Result<(), StoreError> {
+        self.inner.finish_notification_log(id, error, now).await
+    }
+
+    async fn push_bell(&self, row: &BellRow, now: i64) -> Result<(), StoreError> {
+        self.inner.push_bell(row, now).await
+    }
+
+    async fn bells(&self, user: Option<&str>, limit: u64) -> Result<Vec<BellRow>, StoreError> {
+        self.inner.bells(user, limit).await
+    }
+
+    async fn read_bells(&self, user: Option<&str>, id: Option<&str>, now: i64) -> Result<(), StoreError> {
+        self.inner.read_bells(user, id, now).await
+    }
+
+    async fn delete_bells(&self, user: Option<&str>, id: Option<&str>) -> Result<(), StoreError> {
+        self.inner.delete_bells(user, id).await
     }
 }
 

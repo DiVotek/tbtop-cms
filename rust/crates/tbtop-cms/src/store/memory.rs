@@ -4,8 +4,8 @@ use std::sync::RwLock;
 use async_trait::async_trait;
 
 use super::{
-    ContentStore, LanguageRow, LayoutRow, PageChanges, PageRow, RedirectRow, SlugRow, StoreError, SubmissionChange,
-    SubmissionRow, SubmissionStatus,
+    BellRow, Claim, ContentStore, LanguageRow, LayoutRow, NotificationLogRow, PageChanges, PageRow, RedirectRow,
+    SlugRow, StoreError, SubmissionChange, SubmissionRow,
 };
 
 /// Rows held in memory: a parity fixture's database, or a test's.
@@ -18,6 +18,13 @@ pub struct MemoryStore {
     pub redirects: RwLock<Vec<RedirectRow>>,
     pub settings: RwLock<Vec<(String, Option<String>)>>,
     pub submissions: RwLock<Vec<SubmissionRow>>,
+    pub notification_log: RwLock<Vec<NotificationLogRow>>,
+    pub bells: RwLock<Vec<BellRow>>,
+}
+
+/// A bell entry `user` sees: theirs, or a panel-wide one.
+fn sees(row: &BellRow, user: Option<&str>) -> bool {
+    row.user_id.is_none() || row.user_id.as_deref() == user
 }
 
 impl MemoryStore {
@@ -158,12 +165,14 @@ impl ContentStore for MemoryStore {
         &self,
         ids: &[i64],
         change: &SubmissionChange,
-        only_from: Option<SubmissionStatus>,
+        only_from: Option<Claim>,
         now: i64,
     ) -> Result<u64, StoreError> {
         let mut submissions = self.submissions.write().expect("submissions lock");
         let mut changed = 0;
-        for row in submissions.iter_mut().filter(|r| ids.contains(&r.id) && only_from.is_none_or(|s| r.status == s)) {
+        for row in
+            submissions.iter_mut().filter(|r| ids.contains(&r.id) && only_from.is_none_or(|claim| claim.takes(r)))
+        {
             if let Some(status) = change.status {
                 row.status = status;
             }
@@ -187,5 +196,45 @@ impl ContentStore for MemoryStore {
         let before = submissions.len();
         submissions.retain(|r| !ids.contains(&r.id));
         Ok((before - submissions.len()) as u64)
+    }
+
+    async fn insert_notification_log(&self, row: &NotificationLogRow, now: i64) -> Result<i64, StoreError> {
+        let mut log = self.notification_log.write().expect("log lock");
+        let id = log.iter().map(|r| r.id).max().unwrap_or(0) + 1;
+        log.push(NotificationLogRow { id, created_at: Some(now), ..row.clone() });
+        Ok(id)
+    }
+
+    async fn finish_notification_log(&self, id: i64, error: Option<&str>, now: i64) -> Result<(), StoreError> {
+        let mut log = self.notification_log.write().expect("log lock");
+        if let Some(row) = log.iter_mut().find(|r| r.id == id) {
+            row.status = if error.is_some() { "failed" } else { "sent" }.to_string();
+            row.error = error.map(str::to_string);
+            row.sent_at = error.is_none().then_some(now);
+        }
+        Ok(())
+    }
+
+    async fn push_bell(&self, row: &BellRow, now: i64) -> Result<(), StoreError> {
+        self.bells.write().expect("bells lock").push(BellRow { created_at: Some(now), ..row.clone() });
+        Ok(())
+    }
+
+    async fn bells(&self, user: Option<&str>, limit: u64) -> Result<Vec<BellRow>, StoreError> {
+        let bells = self.bells.read().expect("bells lock");
+        Ok(bells.iter().rev().filter(|r| sees(r, user)).take(limit as usize).cloned().collect())
+    }
+
+    async fn read_bells(&self, user: Option<&str>, id: Option<&str>, now: i64) -> Result<(), StoreError> {
+        let mut bells = self.bells.write().expect("bells lock");
+        for row in bells.iter_mut().filter(|r| sees(r, user) && id.is_none_or(|id| r.id == id)) {
+            row.read_at.get_or_insert(now);
+        }
+        Ok(())
+    }
+
+    async fn delete_bells(&self, user: Option<&str>, id: Option<&str>) -> Result<(), StoreError> {
+        self.bells.write().expect("bells lock").retain(|r| !(sees(r, user) && id.is_none_or(|id| r.id == id)));
+        Ok(())
     }
 }

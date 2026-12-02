@@ -8,8 +8,8 @@ use laravel::time::Timestamp;
 use serde_json::{Map, Value};
 
 use super::{
-    ContentStore, LanguageRow, LayoutRow, LeadStatus, PageChanges, PageRow, RedirectRow, StoreError, SubmissionChange,
-    SubmissionRow, SubmissionStatus,
+    BellRow, Claim, ContentStore, LanguageRow, LayoutRow, LeadStatus, NotificationLogRow, PageChanges, PageRow,
+    RedirectRow, StoreError, SubmissionChange, SubmissionRow, SubmissionStatus,
 };
 
 fn err(e: impl std::fmt::Display) -> StoreError {
@@ -180,6 +180,44 @@ const SUBMISSION_COLUMNS: [&str; 13] = [
     "created_at",
     "updated_at",
 ];
+
+#[derive(db::FromRow)]
+struct BellRecord {
+    id: String,
+    user_id: Option<String>,
+    title: String,
+    body: Option<String>,
+    #[db(json)]
+    actions: Option<Value>,
+    read_at: Option<Timestamp>,
+    created_at: Option<Timestamp>,
+}
+
+impl From<BellRecord> for BellRow {
+    fn from(r: BellRecord) -> Self {
+        BellRow {
+            id: r.id,
+            user_id: r.user_id,
+            title: r.title,
+            body: r.body,
+            actions: r.actions.unwrap_or(Value::Array(Vec::new())),
+            read_at: r.read_at.map(|t| t.as_second()),
+            created_at: r.created_at.map(|t| t.as_second()),
+        }
+    }
+}
+
+/// The bell entries `user` sees: theirs and the panel-wide ones.
+fn seen_by(user: Option<&str>, id: Option<&str>) -> db::Condition {
+    let mut seen = match user {
+        Some(user) => col("user_id").is_null() | col("user_id").eq(user),
+        None => col("user_id").is_null(),
+    };
+    if let Some(id) = id {
+        seen &= col("id").eq(id);
+    }
+    seen
+}
 
 #[derive(db::FromRow)]
 struct LayoutRecord {
@@ -439,7 +477,7 @@ impl ContentStore for SqlStore {
         &self,
         ids: &[i64],
         change: &SubmissionChange,
-        only_from: Option<SubmissionStatus>,
+        only_from: Option<Claim>,
         now: i64,
     ) -> Result<u64, StoreError> {
         if ids.is_empty() {
@@ -460,8 +498,11 @@ impl ContentStore for SqlStore {
             values = values.set("handled_at", now);
         }
         let mut query = db::table("tbtop_form_submissions").filter(col("id").is_in(ids));
-        if let Some(from) = only_from {
-            query = query.filter(col("status").eq(from.as_str()));
+        if let Some(claim) = only_from {
+            query = query.filter(col("status").eq(claim.status.as_str()));
+            if let Some(before) = claim.updated_before {
+                query = query.filter(col("updated_at").lt(Timestamp::from_second(before).map_err(err)?));
+            }
         }
         query.update(values).await.map_err(err)
     }
@@ -471,5 +512,72 @@ impl ContentStore for SqlStore {
             return Ok(0);
         }
         db::table("tbtop_form_submissions").filter(col("id").is_in(ids)).delete().await.map_err(err)
+    }
+
+    async fn insert_notification_log(&self, row: &NotificationLogRow, now: i64) -> Result<i64, StoreError> {
+        let now = Timestamp::from_second(now).map_err(err)?;
+        let values = db::Values::new()
+            .set("type", row.notification_type.clone())
+            .set("channel", row.channel.clone())
+            .set("audience", row.audience.clone())
+            .set("recipient", row.recipient.clone())
+            .set("locale", row.locale.clone())
+            .set("status", row.status.clone())
+            .set("error", row.error.clone())
+            .set("created_at", now)
+            .set("updated_at", now);
+        db::table("tbtop_notification_log").insert_get_id(values, "id").await.map_err(err)
+    }
+
+    async fn finish_notification_log(&self, id: i64, error: Option<&str>, now: i64) -> Result<(), StoreError> {
+        let now = Timestamp::from_second(now).map_err(err)?;
+        let values = db::Values::new()
+            .set("status", if error.is_some() { "failed" } else { "sent" })
+            .set("error", error.map(str::to_string))
+            .set("sent_at", error.is_none().then_some(now))
+            .set("updated_at", now);
+        db::table("tbtop_notification_log").filter(col("id").eq(id)).update(values).await.map_err(err)?;
+        Ok(())
+    }
+
+    async fn push_bell(&self, row: &BellRow, now: i64) -> Result<(), StoreError> {
+        let now = Timestamp::from_second(now).map_err(err)?;
+        let values = db::Values::new()
+            .set("id", row.id.clone())
+            .set("user_id", row.user_id.clone())
+            .set("title", row.title.clone())
+            .set("body", row.body.clone())
+            .set("actions", row.actions.to_string())
+            .set("created_at", now)
+            .set("updated_at", now);
+        db::table("tbtop_bell_notifications").insert(values).await.map_err(err)?;
+        Ok(())
+    }
+
+    async fn bells(&self, user: Option<&str>, limit: u64) -> Result<Vec<BellRow>, StoreError> {
+        let rows: Vec<BellRecord> = db::table("tbtop_bell_notifications")
+            .select(["id", "user_id", "title", "body", "actions", "read_at", "created_at"])
+            .filter(seen_by(user, None))
+            .order_by(col("created_at").desc())
+            .limit(limit)
+            .get()
+            .await
+            .map_err(err)?;
+        Ok(rows.into_iter().map(BellRow::from).collect())
+    }
+
+    async fn read_bells(&self, user: Option<&str>, id: Option<&str>, now: i64) -> Result<(), StoreError> {
+        let now = Timestamp::from_second(now).map_err(err)?;
+        db::table("tbtop_bell_notifications")
+            .filter(seen_by(user, id) & col("read_at").is_null())
+            .update(db::Values::new().set("read_at", now))
+            .await
+            .map_err(err)?;
+        Ok(())
+    }
+
+    async fn delete_bells(&self, user: Option<&str>, id: Option<&str>) -> Result<(), StoreError> {
+        db::table("tbtop_bell_notifications").filter(seen_by(user, id)).delete().await.map_err(err)?;
+        Ok(())
     }
 }

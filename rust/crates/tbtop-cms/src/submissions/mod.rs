@@ -26,6 +26,8 @@
 
 mod bind;
 mod handler;
+mod lead;
+mod notify;
 mod submit;
 
 use std::future::Future;
@@ -39,6 +41,8 @@ use crate::store::PageRow;
 
 pub(crate) use bind::bind_actions;
 pub use handler::submit;
+pub use lead::{lead_contact, lead_label, lead_name};
+pub use notify::{FORM_SUBMISSION, FormSubmissionPayload, FormSubmissionType, RetryOutcome, STALE_AFTER};
 pub use submit::{SubmitAnswer, SubmitRequest};
 
 /// A block whose form visitors submit. Opt in from the block with

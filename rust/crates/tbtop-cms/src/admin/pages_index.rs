@@ -33,15 +33,17 @@ impl Page for PagesIndexPage {
         };
         let table = s
             .table(PAGES_SOURCE)
+            .source(super::driver::source("tbtop_pages"))
+            .driver(super::driver::sql())
             .columns([
                 Column::new("id").label("ID"),
-                Column::new("name").label("Name").kind("text").sortable(),
+                Column::new("name").label("Name").translatable().sortable(),
                 Column::new("type").label("Type").kind("text"),
                 Column::new("status").label("Status").badge([
                     ("published", BadgeSpec::new("Published", Color::Success)),
                     ("draft", BadgeSpec::new("Draft", Color::Warning)),
                 ]),
-                Column::new("updated_at").label("Updated").date("yyyy-MM-dd HH:mm"),
+                Column::new("updated_at").label("Updated").datetime("Y-m-d H:i"),
             ])
             .searchable(["name", "title"])
             .default_sort("id", SortDir::Desc)

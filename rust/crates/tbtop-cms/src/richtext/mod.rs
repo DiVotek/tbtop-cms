@@ -6,6 +6,7 @@
 
 mod markdown;
 mod node;
+pub(crate) use node::escape;
 
 use serde_json::Value;
 use tbtop_admin::dsl::{FieldBuilder, S};

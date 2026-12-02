@@ -4,6 +4,7 @@
 mod form;
 
 use serde::Deserialize;
+use serde_json::Value;
 use tbtop_admin::prelude::*;
 
 use crate::site::Site;
@@ -47,11 +48,24 @@ impl Page for RedirectsPage {
         let locales = form::locale_options(&self.site).await?;
         let table = s
             .table(REDIRECTS_SOURCE)
+            .source(crate::admin::driver::source("tbtop_redirects"))
+            .driver(crate::admin::driver::sql())
             .columns([
                 Column::new("from_path").label("From").individually_searchable(),
-                Column::new("to_path").label("To").individually_searchable(),
-                Column::new("locale").label("Locale"),
-                Column::new("status_code").label("Status"),
+                // PHP's formatters: `/` for the home page, "All locales", "301 Permanent".
+                Column::new("to_path").label("To").individually_searchable().format_using(|v, _| match v.as_str() {
+                    Some("") => Value::from("/"),
+                    _ => v.clone(),
+                }),
+                Column::new("locale").label("Locale").format_using(|v, _| match v.as_str() {
+                    None | Some("") => Value::from("All locales"),
+                    _ => v.clone(),
+                }),
+                Column::new("status_code").label("Status").format_using(|v, _| match v.as_i64() {
+                    Some(301) => Value::from("301 Permanent"),
+                    Some(302) => Value::from("302 Temporary"),
+                    _ => v.clone(),
+                }),
                 Column::new("is_auto").label("Auto").kind("boolean"),
             ])
             .searchable(["from_path", "to_path"])

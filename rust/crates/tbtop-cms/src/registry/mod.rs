@@ -14,6 +14,7 @@ use indexmap::IndexMap;
 use crate::blocks::{AnyBlock, Block};
 use crate::forms::{AnyFieldType, FieldType};
 use crate::layouts::{AnyLayout, Layout};
+use crate::notifications::{AnyChannel, Channel, NotificationType};
 use crate::page_types::{AnyPageType, PageType};
 use crate::settings::{self, SettingsGroup};
 
@@ -116,6 +117,20 @@ impl Registry<dyn SettingsGroup> {
     }
 }
 
+impl Registry<dyn NotificationType> {
+    /// Adds a notification type, such as `form.submission`.
+    pub fn register(&self, key: impl Into<String>, kind: impl NotificationType) -> Result<(), RegistryError> {
+        self.insert(key.into(), Arc::new(kind))
+    }
+}
+
+impl Registry<dyn AnyChannel> {
+    /// Adds a channel; its key is what `notifications.{type}.channels` lists.
+    pub fn register(&self, key: impl Into<String>, channel: impl Channel) -> Result<(), RegistryError> {
+        self.insert(key.into(), Arc::new(channel))
+    }
+}
+
 /// A page type as registered: the instance plus the layout it renders in.
 pub struct RegisteredType {
     pub key: String,
@@ -132,6 +147,10 @@ pub struct Registries {
     pub layouts: Registry<dyn AnyLayout>,
     /// Host settings groups by key, in menu order.
     pub settings_groups: Registry<dyn SettingsGroup>,
+    /// Notification types by key; `form.submission` is built in.
+    pub notification_types: Registry<dyn NotificationType>,
+    /// Delivery channels by key; `mail`, `telegram` and `bell` are built in.
+    pub channels: Registry<dyn AnyChannel>,
 }
 
 impl Default for Registries {
@@ -142,6 +161,8 @@ impl Default for Registries {
             page_types: Registry::new("Page type"),
             layouts: Registry::new("Layout"),
             settings_groups: Registry::new("Settings group"),
+            notification_types: Registry::new("Notification type"),
+            channels: Registry::new("Notification channel"),
         };
         registries.fields.register(crate::links::Link).expect("empty registry");
         registries.fields.register(crate::richtext::Richtext).expect("empty registry");
@@ -150,6 +171,14 @@ impl Default for Registries {
         types.register("page", crate::page_types::BasicPage, None).expect("empty registry");
         types.register("category", crate::page_types::CategoryType, None).expect("empty registry");
         types.register("article", crate::page_types::ArticleType, None).expect("empty registry");
+        let channels = &registries.channels;
+        channels.register("mail", crate::notifications::MailChannel).expect("empty registry");
+        channels.register("telegram", crate::notifications::TelegramChannel).expect("empty registry");
+        channels.register("bell", crate::notifications::BellChannel).expect("empty registry");
+        let kinds = &registries.notification_types;
+        kinds
+            .register(crate::submissions::FORM_SUBMISSION, crate::submissions::FormSubmissionType)
+            .expect("empty registry");
         registries
     }
 }

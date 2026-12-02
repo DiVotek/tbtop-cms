@@ -43,6 +43,8 @@ pub struct SiteConfig {
     /// Hosts an editor may redirect to (`tbtop-cms.redirects.allowed_external_hosts`).
     pub allowed_external_hosts: Vec<String>,
     pub forms: FormsConfig,
+    /// The admin panel's path, for links in notifications (`/admin`).
+    pub admin_path: String,
 }
 
 impl Default for SiteConfig {
@@ -54,6 +56,7 @@ impl Default for SiteConfig {
             debug: None,
             allowed_external_hosts: Vec::new(),
             forms: FormsConfig::default(),
+            admin_path: "/admin".into(),
         }
     }
 }
@@ -86,6 +89,8 @@ pub enum SiteError {
     /// A form's validation could not run (a custom rule's check failed).
     #[error("form submit: {0}")]
     Submit(String),
+    #[error("notifications: {0}")]
+    Notification(String),
 }
 
 impl Site {

@@ -3813,7 +3813,7 @@ dependencies = [
 [[package]]
 name = "tbtop-admin"
 version = "0.9.1"
-source = "git+https://github.com/DiVotek/tbtop?branch=claude%2Fproject-thread-l0h7l9#bda589b84d9c0649e698a32bdbd514944009a8db"
+source = "git+https://github.com/DiVotek/tbtop?branch=claude%2Fproject-thread-l0h7l9#13e91de801bf2614ce08fd085ab4b52248e332f3"
 dependencies = [
  "ammonia",
  "async-trait",

@@ -4,12 +4,16 @@
 
 mod detail;
 
+use std::sync::Arc;
+
 use serde::Deserialize;
-use serde_json::{Map, Value};
+use serde_json::Value;
 use tbtop_admin::prelude::*;
 
+use crate::admin::driver::SubmissionsDriver;
 use crate::site::Site;
 use crate::store::{LeadStatus, SubmissionChange};
+use crate::submissions::lead_label;
 
 pub use detail::SubmissionPage;
 
@@ -56,12 +60,20 @@ impl Page for SubmissionsPage {
         }));
         let table = s
             .table(SUBMISSIONS_SOURCE)
+            .source(crate::admin::driver::source("tbtop_form_submissions"))
+            .driver(Arc::new(SubmissionsDriver::new(&self.site, "en")))
             .columns([
-                Column::new("payload").label("Lead").emphasized(),
+                Column::new("payload").label("Lead").emphasized().format_using(|payload, _| {
+                    let payload = match payload {
+                        Value::String(raw) => serde_json::from_str(raw).unwrap_or(Value::Null),
+                        other => other.clone(),
+                    };
+                    Value::from(payload.as_object().and_then(lead_label).unwrap_or_else(|| "Unknown lead".into()))
+                }),
                 Column::new("kind").label("Form"),
-                Column::new("page").label("Page"),
+                Column::new("page").label("Page").uses(["page_id"]),
                 Column::new("lead_status").label("Status").badge(lead_badges()),
-                Column::new("created_at").label("Submitted").date("Y-m-d H:i").muted(),
+                Column::new("created_at").label("Submitted").datetime("Y-m-d H:i").muted(),
             ])
             .tabs(tabs)
             .default_sort("created_at", SortDir::Desc)
@@ -172,26 +184,4 @@ fn lead_badges() -> Vec<(&'static str, BadgeSpec)> {
             (status.as_str(), BadgeSpec::new(lead_status_label(status), color))
         })
         .collect()
-}
-
-/// Who sent it: `name · email`, either one, or the first value (cut to 60 characters).
-/// PHP `LeadIdentity::label`.
-pub(crate) fn lead_label(payload: &Map<String, Value>) -> Option<String> {
-    let text = |value: Option<&Value>| match value? {
-        Value::String(s) if !s.trim().is_empty() => Some(s.trim().to_string()),
-        Value::Number(n) => Some(n.to_string()),
-        Value::Bool(b) => Some(if *b { "1" } else { "" }.to_string()).filter(|s| !s.is_empty()),
-        _ => None,
-    };
-    match (text(payload.get("name")), text(payload.get("email"))) {
-        (Some(name), Some(email)) => Some(format!("{name} · {email}")),
-        (Some(one), None) | (None, Some(one)) => Some(one),
-        (None, None) => payload.values().find_map(|v| text(Some(v))).map(|first| {
-            if first.chars().count() > 60 {
-                format!("{}…", first.chars().take(59).collect::<String>())
-            } else {
-                first
-            }
-        }),
-    }
 }
