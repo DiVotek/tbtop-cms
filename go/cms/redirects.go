@@ -138,44 +138,18 @@ func (c *CMS) checkRedirectUnique(ctx context.Context, row RedirectRow, id int64
 }
 
 // checkNotShadowing: a redirect never fires on a path a page answers, so it
-// may not be saved there.
+// may not be saved there. An any-locale row is checked against every
+// locale's slugs.
 func (c *CMS) checkNotShadowing(ctx context.Context, row RedirectRow, _ int64) error {
-	locales, err := c.redirectLocales(ctx, row.Locale)
+	taken, err := c.store.slugPathTaken(ctx, row.Locale, row.FromPath)
 	if err != nil {
 		return err
 	}
-	for _, locale := range locales {
-		if locale == nil {
-			continue
-		}
-		if _, found, err := c.store.pageIDByPath(ctx, *locale, row.FromPath); err != nil || found {
-			if err != nil {
-				return err
-			}
-
-			return invalidRedirect("from_path", "from_shadows_page")
-		}
+	if taken {
+		return invalidRedirect("from_path", "from_shadows_page")
 	}
 
 	return nil
-}
-
-// redirectLocales are the locales a row applies to: its own, else nil (the
-// any-locale rows) and every language.
-func (c *CMS) redirectLocales(ctx context.Context, locale *string) ([]*string, error) {
-	if locale != nil {
-		return []*string{locale}, nil
-	}
-	languages, err := c.store.languages(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := []*string{nil}
-	for _, l := range languages {
-		out = append(out, &l.Locale)
-	}
-
-	return out, nil
 }
 
 // checkAcyclic follows to through the stored redirects (the edited row left
@@ -184,9 +158,17 @@ func (c *CMS) checkAcyclic(ctx context.Context, row RedirectRow, id int64) error
 	if isExternal(row.ToPath) {
 		return nil
 	}
-	locales, err := c.redirectLocales(ctx, row.Locale)
-	if err != nil {
-		return err
+	locales := []*string{row.Locale}
+	if row.Locale == nil {
+		// PHP's RedirectCycle: the any-locale chain, then each locale a
+		// stored redirect is specific to.
+		stored, err := c.store.redirectLocales(ctx)
+		if err != nil {
+			return err
+		}
+		for _, l := range stored {
+			locales = append(locales, &l)
+		}
 	}
 	for _, locale := range locales {
 		if err := c.checkChain(ctx, row.FromPath, row.ToPath, locale, id); err != nil {
