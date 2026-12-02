@@ -1,0 +1,183 @@
+package cms
+
+import (
+	"log/slog"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// MediaDetails is one media item as SEO reads it: og:image and its alt,
+// type, width and height.
+type MediaDetails struct {
+	URL    string  `json:"url"`
+	Alt    *string `json:"alt"`
+	Mime   string  `json:"mime"`
+	Width  *int64  `json:"width"`
+	Height *int64  `json:"height"`
+}
+
+// MediaImage is one media item as an <img>: the original as src, a srcset of
+// its proportional variants plus the original's own width (nil when there is
+// none to offer).
+type MediaImage struct {
+	Src    string  `json:"src"`
+	Srcset *string `json:"srcset"`
+	Width  *int64  `json:"width"`
+	Height *int64  `json:"height"`
+	Alt    *string `json:"alt"`
+}
+
+// FileURL is the URL of a file on disk; false for a disk the site has no base for.
+func (c *CMS) FileURL(disk, path string) (string, bool) {
+	base, ok := c.cfg.MediaDisks[disk]
+	if !ok {
+		slog.Warn("cms.media_disk_unknown", "disk", disk)
+
+		return "", false
+	}
+
+	return strings.TrimRight(base, "/") + "/" + strings.TrimLeft(path, "/"), true
+}
+
+// mediaURL is the row's URL; false for a row with no path (it would be a
+// bare directory URL).
+func (c *CMS) mediaURL(row *MediaRow) (string, bool) {
+	if row == nil || strings.TrimSpace(row.Path) == "" {
+		return "", false
+	}
+
+	return c.FileURL(row.Disk, row.Path)
+}
+
+func (c *CMS) mediaDetails(row *MediaRow) (MediaDetails, bool) {
+	url, ok := c.mediaURL(row)
+	if !ok {
+		return MediaDetails{}, false
+	}
+	mime := ""
+	if row.Mime != nil {
+		mime = *row.Mime
+	}
+
+	return MediaDetails{URL: url, Alt: row.Alt, Mime: mime, Width: row.Width, Height: row.Height}, true
+}
+
+func (c *CMS) mediaImage(row *MediaRow) (MediaImage, bool) {
+	src, ok := c.mediaURL(row)
+	if !ok {
+		return MediaImage{}, false
+	}
+
+	return MediaImage{Src: src, Srcset: c.srcset(row, src), Width: row.Width, Height: row.Height, Alt: row.Alt}, true
+}
+
+// srcset lists the variants that are the same picture, only smaller, by
+// width, then the original. tbtop/admin resizes "fit inside" and rounds each
+// side, so the ratio may drift by half a pixel a side; a crop to another
+// ratio is left out.
+func (c *CMS) srcset(row *MediaRow, src string) *string {
+	if row.Width == nil || row.Height == nil || *row.Width < 1 || *row.Height < 1 {
+		return nil
+	}
+	width, height := *row.Width, *row.Height
+	type candidate struct {
+		w   int64
+		url string
+	}
+	var candidates []candidate
+	sizes := asMap(decodeJSON(row.RawSizes))
+	for _, key := range sortedKeys(sizes) {
+		variant := asMap(sizes[key])
+		path := strings.TrimSpace(asString(variant["path"]))
+		w, okW := intValue(variant["width"])
+		h, okH := intValue(variant["height"])
+		if path == "" || !okW || !okH {
+			continue
+		}
+		drift := h*width - w*height
+		if drift < 0 {
+			drift = -drift
+		}
+		if w < 1 || w >= width || drift > max(width, height) {
+			continue
+		}
+		if slices.ContainsFunc(candidates, func(c candidate) bool { return c.w == w }) {
+			continue
+		}
+		if url, ok := c.FileURL(row.Disk, asString(variant["path"])); ok {
+			candidates = append(candidates, candidate{w, url})
+		}
+	}
+	if len(candidates) == 0 {
+		return nil
+	}
+	slices.SortStableFunc(candidates, func(a, b candidate) int { return int(a.w - b.w) })
+	candidates = append(candidates, candidate{width, src})
+	parts := make([]string, len(candidates))
+	for i, cand := range candidates {
+		parts[i] = cand.url + " " + strconv.FormatInt(cand.w, 10) + "w"
+	}
+	out := strings.Join(parts, ", ")
+
+	return &out
+}
+
+// absoluteMediaURL is an absolute URL for what reads it away from the page
+// (og:image, JSON-LD, the sitemap); an already absolute one is kept.
+func (c *CMS) absoluteMediaURL(url string) string {
+	if strings.HasPrefix(url, "http://") || strings.HasPrefix(url, "https://") {
+		return url
+	}
+
+	return c.absolute("/" + strings.TrimLeft(url, "/"))
+}
+
+// mediaItem is the media row of a stored reference (12 or "12"), read once per request.
+func (rc *ResolveContext) mediaItem(value any) *MediaRow {
+	id, ok := positiveID(value)
+	if !ok {
+		return nil
+	}
+	if row, ok := rc.memo.media[id]; ok {
+		return row
+	}
+	rows, err := rc.site.store.media(rc, []int64{id})
+	if err != nil {
+		slog.WarnContext(rc, "cms.media_lookup_failed", "id", id, "error", err)
+	}
+	var row *MediaRow
+	if len(rows) > 0 {
+		row = &rows[0]
+	}
+	rc.memo.media[id] = row
+
+	return row
+}
+
+// MediaURL is the media URL of a stored reference (12 or "12"); false for a
+// missing or pathless item.
+func (rc *ResolveContext) MediaURL(value any) (string, bool) {
+	return rc.site.mediaURL(rc.mediaItem(value))
+}
+
+// MediaImage is the media as an <img>: src, a srcset of its proportional
+// variants, the size and the alt text (PHP mediaImage).
+func (rc *ResolveContext) MediaImage(value any) (MediaImage, bool) {
+	row := rc.mediaItem(value)
+	if row == nil {
+		return MediaImage{}, false
+	}
+
+	return rc.site.mediaImage(row)
+}
+
+// MediaDetails is the media's URL, alt text, mime type and size.
+func (rc *ResolveContext) MediaDetails(value any) (MediaDetails, bool) {
+	row := rc.mediaItem(value)
+	if row == nil {
+		return MediaDetails{}, false
+	}
+
+	return rc.site.mediaDetails(row)
+}

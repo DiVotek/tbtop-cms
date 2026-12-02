@@ -1,0 +1,299 @@
+// Package cms is tbtop cms for Laravel for Go: pages built from blocks,
+// rendered by json-render on the site and edited in a tbtop admin panel.
+//
+// A host lists its blocks, page types and layouts in a [Config] and installs
+// the package:
+//
+//	Packages: []laravel.Package{
+//		admin.New(panel),
+//		cms.New(cms.Config{
+//			Blocks:    []cms.Block{blocks.Hero{}, cms.WithResolve(Gallery{})},
+//			PageTypes: []cms.PageType{Landing{}},
+//			Layouts:   []cms.Layout{Promo{}},
+//		}),
+//	}
+//
+// The package serves the site at a fallback route in the web group (so the
+// host's Inertia middleware applies), robots.txt, the sitemap, llms.txt and
+// the markdown twins, and adds its migrations and commands.
+package cms
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
+	"go.laravel.com/routing"
+)
+
+// Config is what a host declares. Every list is explicit: there is no init()
+// registry and no code generation.
+type Config struct {
+	// Blocks are the block kinds pages and layouts may hold.
+	Blocks []Block
+	// FieldTypes are added to the built-in link, pages, richtext, media and
+	// collection.
+	FieldTypes []FieldType
+	// PageTypes are added after the built-in page, category and article.
+	PageTypes []PageType
+	// Layouts are what wraps a page. One keyed "shell" replaces DefaultShell.
+	Layouts []Layout
+
+	// BaseURL is the site's absolute base URL without a trailing slash; ""
+	// takes the application's APP_URL.
+	BaseURL string
+	// Component is the Inertia component of a cms page ("Cms/Page").
+	Component string
+	// RootKind is the type of the render spec's root element ("Fragment").
+	RootKind string
+	// Debug is cms.debug (block errors shown on the page); nil takes APP_DEBUG.
+	Debug *bool
+	// AllowedExternalHosts are hosts an editor may redirect to.
+	AllowedExternalHosts []string
+	// AdminPath is the admin panel's path, for links in notifications ("/admin").
+	AdminPath string
+	// MediaDisks map a media disk to its URL base: public → /storage by
+	// default. An external disk takes an absolute base (https://cdn.example.com).
+	MediaDisks map[string]string
+	// Forms configures the form blocks' submit endpoint.
+	Forms FormsConfig
+	// NotFoundIgnore are path fragments the 404 log drops as scanner noise.
+	NotFoundIgnore []string
+	// Languages are what cms:install seeds, in sort order.
+	Languages []LanguageRow
+	// UsersTable is the host's users table cms:admin:* reads and writes ("users").
+	UsersTable string
+	// SEO configures robots.txt, the sitemap and llms.txt.
+	SEO SEOConfig
+}
+
+// SEOConfig configures the site files.
+type SEOConfig struct {
+	// RobotsDisallow are paths robots.txt closes to crawlers on top of the
+	// admin path and /login.
+	RobotsDisallow []string
+	// SitemapPerChunk is the URLs per sitemap chunk when the editor has not
+	// set seo.sitemap_per_chunk (1000, at most 50 000).
+	SitemapPerChunk int
+	// LlmsSections each add one "## title" file list to llms.txt after the
+	// page type sections.
+	LlmsSections []LlmsSection
+}
+
+// LlmsSection is a host's own llms.txt section; no links leaves it out.
+type LlmsSection interface {
+	Title(locale string) string
+	Links(ctx context.Context, locale string) []LlmsLink
+}
+
+// LlmsLink is one "- [name](url): notes" line of llms.txt.
+type LlmsLink struct {
+	Name, URL, Notes string
+}
+
+// FormsConfig configures form blocks.
+type FormsConfig struct {
+	// HoneypotField is a hidden field bots fill and people do not; "" turns it
+	// off. Default "website".
+	HoneypotField *string
+}
+
+func (f FormsConfig) honeypot() string {
+	if f.HoneypotField == nil {
+		return "website"
+	}
+
+	return *f.HoneypotField
+}
+
+// CMS is the installed package: the registries and the site.
+type CMS struct {
+	cfg Config
+
+	blocks     map[string]*blockEntry
+	blockOrder []string
+	fieldTypes map[string]FieldType
+	pageTypes  map[string]*pageTypeEntry
+	typeOrder  []string
+	layouts    map[string]Layout
+	appURL     string
+	appDebug   bool
+	store      store
+}
+
+// New returns the package for laravel.Options.Packages. It panics on a
+// duplicate or empty key, as PHP throws on boot.
+func New(cfg Config) *CMS {
+	c, err := build(cfg)
+	if err != nil {
+		panic("tbtop-cms: " + err.Error())
+	}
+
+	return c
+}
+
+func build(cfg Config) (*CMS, error) {
+	if cfg.Component == "" {
+		cfg.Component = "Cms/Page"
+	}
+	if cfg.RootKind == "" {
+		cfg.RootKind = "Fragment"
+	}
+	if cfg.AdminPath == "" {
+		cfg.AdminPath = "/admin"
+	}
+	if cfg.MediaDisks == nil {
+		cfg.MediaDisks = map[string]string{"public": "/storage"}
+	}
+	if cfg.UsersTable == "" {
+		cfg.UsersTable = "users"
+	}
+	if cfg.NotFoundIgnore == nil {
+		cfg.NotFoundIgnore = defaultNotFoundIgnore
+	}
+	if cfg.Languages == nil {
+		cfg.Languages = defaultLanguages()
+	}
+	c := &CMS{
+		cfg:        cfg,
+		blocks:     map[string]*blockEntry{},
+		fieldTypes: map[string]FieldType{},
+		pageTypes:  map[string]*pageTypeEntry{},
+		layouts:    map[string]Layout{},
+	}
+	for _, b := range cfg.Blocks {
+		if err := c.addBlock(b); err != nil {
+			return nil, err
+		}
+	}
+	for _, t := range append(builtInFieldTypes(), cfg.FieldTypes...) {
+		if err := c.addFieldType(t); err != nil {
+			return nil, err
+		}
+	}
+	for _, l := range cfg.Layouts {
+		if err := c.addLayout(l); err != nil {
+			return nil, err
+		}
+	}
+	if _, ok := c.layouts[ShellKey]; !ok {
+		c.layouts[ShellKey] = DefaultShell{}
+	}
+	for _, t := range append(builtInPageTypes(), cfg.PageTypes...) {
+		if err := c.addPageType(t); err != nil {
+			return nil, err
+		}
+	}
+
+	return c, nil
+}
+
+func checkKey(what, key string) error {
+	if strings.TrimSpace(key) == "" {
+		return fmt.Errorf("%s key [%s] must not be empty", what, key)
+	}
+
+	return nil
+}
+
+func (c *CMS) addBlock(b Block) error {
+	entry, err := newBlockEntry(b)
+	if err != nil {
+		return err
+	}
+	if err := checkKey("Block", entry.kind); err != nil {
+		return err
+	}
+	if _, taken := c.blocks[entry.kind]; taken {
+		return fmt.Errorf("Block [%s] is already registered", entry.kind)
+	}
+	c.blocks[entry.kind] = entry
+	c.blockOrder = append(c.blockOrder, entry.kind)
+
+	return nil
+}
+
+func (c *CMS) addFieldType(t FieldType) error {
+	if err := checkKey("Field type", t.Kind()); err != nil {
+		return err
+	}
+	if _, taken := c.fieldTypes[t.Kind()]; taken {
+		return fmt.Errorf("Field type [%s] is already registered", t.Kind())
+	}
+	c.fieldTypes[t.Kind()] = t
+
+	return nil
+}
+
+func (c *CMS) addLayout(l Layout) error {
+	if err := checkKey("Layout", l.Key()); err != nil {
+		return err
+	}
+	if _, taken := c.layouts[l.Key()]; taken {
+		return fmt.Errorf("Layout [%s] is already registered", l.Key())
+	}
+	c.layouts[l.Key()] = l
+
+	return nil
+}
+
+func (c *CMS) addPageType(t PageType) error {
+	if err := checkKey("Page type", t.Key()); err != nil {
+		return err
+	}
+	if _, taken := c.pageTypes[t.Key()]; taken {
+		return fmt.Errorf("Page type [%s] is already registered", t.Key())
+	}
+	entry := &pageTypeEntry{key: t.Key(), pageType: t}
+	if l, ok := t.(InLayout); ok {
+		entry.layout = l.Layout()
+		if _, known := c.layouts[entry.layout]; entry.layout != "" && !known {
+			return fmt.Errorf("Page type [%s] names layout [%s], which is not registered", t.Key(), entry.layout)
+		}
+	}
+	c.pageTypes[t.Key()] = entry
+	c.typeOrder = append(c.typeOrder, t.Key())
+
+	return nil
+}
+
+// Register installs the package in an application.
+func (c *CMS) Register(app *laravel.Registrar) error {
+	app.Services(c)
+	app.Migrations(Migrations()...)
+	app.Web(func(route *routing.Router, cfg *config.Config) {
+		c.appURL = strings.TrimRight(cfg.App.URL, "/")
+		c.appDebug = cfg.App.Debug
+		c.routes(route)
+	})
+
+	return nil
+}
+
+// From returns the CMS that ctx's application installed.
+func From(ctx context.Context) *CMS { return laravel.ServicesOf[*CMS](ctx) }
+
+// baseURL is the site's absolute base URL, no trailing slash.
+func (c *CMS) baseURL() string {
+	if c.cfg.BaseURL != "" {
+		return strings.TrimRight(c.cfg.BaseURL, "/")
+	}
+
+	return c.appURL
+}
+
+func (c *CMS) debug() bool {
+	if c.cfg.Debug != nil {
+		return *c.cfg.Debug
+	}
+
+	return c.appDebug
+}
+
+// BlockKinds are the registered block kinds, in registration order.
+func (c *CMS) BlockKinds() []string { return append([]string(nil), c.blockOrder...) }
+
+// PageTypeKeys are the registered page type keys, built-ins first.
+func (c *CMS) PageTypeKeys() []string { return append([]string(nil), c.typeOrder...) }

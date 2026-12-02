@@ -1,0 +1,262 @@
+// The golden replay: each scenario under tests/Golden/fixtures is loaded into
+// a fresh database and its cases are replayed against the Go port; every
+// response must match what the PHP package answered.
+package tests
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"sort"
+	"strings"
+	"testing"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/schema"
+
+	"demo/bootstrap"
+)
+
+const fixtures = "../../tests/Golden/fixtures"
+
+// pending are cases a later slice ports, by prefix.
+var pending = map[string]string{
+	"form-": "slice 4 (forms)",
+	"api-":  "slice 6 (API)",
+}
+
+// comparedHeaders are the response headers a case pins (cache-control is
+// Laravel's own default and not the cms's).
+var comparedHeaders = []string{"content-type", "location", "link", "x-robots-tag"}
+
+type goldenInput struct {
+	Now    string                      `json:"now"`
+	Tables map[string][]map[string]any `json:"tables"`
+}
+
+type goldenCase struct {
+	Request struct {
+		Method  string            `json:"method"`
+		URI     string            `json:"uri"`
+		Headers map[string]string `json:"headers"`
+	} `json:"request"`
+	Response struct {
+		Status  int               `json:"status"`
+		Headers map[string]string `json:"headers"`
+		Body    any               `json:"body"`
+	} `json:"response"`
+}
+
+func TestGoldenBlog(t *testing.T)    { replay(t, "blog") }
+func TestGoldenLanding(t *testing.T) { replay(t, "landing") }
+
+func newClient(t *testing.T) *laraveltest.Client {
+	return laraveltest.New(t, bootstrap.Options(),
+		laraveltest.Env(map[string]string{
+			"APP_ENV":        "testing",
+			"DATABASE_URL":   "sqlite:storage/testing.sqlite",
+			"APP_URL":        "http://localhost",
+			"APP_DEBUG":      "false",
+			"CACHE_STORE":    "memory",
+			"SESSION_DRIVER": "memory",
+		}),
+		laraveltest.RefreshDatabase,
+	)
+}
+
+func replay(t *testing.T, scenario string) {
+	dir := filepath.Join(fixtures, scenario)
+	var input goldenInput
+	readJSON(t, filepath.Join(dir, "input.json"), &input)
+	now, err := time.Parse(time.RFC3339, input.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client := newClient(t)
+	client.TravelTo(now)
+	seed(t, client, input)
+
+	files, _ := filepath.Glob(filepath.Join(dir, "*.json"))
+	sort.Strings(files)
+	for _, file := range files {
+		name := strings.TrimSuffix(filepath.Base(file), ".json")
+		if name == "input" {
+			continue
+		}
+		t.Run(name, func(t *testing.T) {
+			for prefix, slice := range pending {
+				if strings.HasPrefix(name, prefix) {
+					t.Skip("ported in " + slice)
+				}
+			}
+			var c goldenCase
+			readJSON(t, file, &c)
+			check(t, client, c)
+		})
+	}
+}
+
+func readJSON(t *testing.T, path string, into any) {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, into); err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+}
+
+// seed inserts the scenario's rows as SQLite stored them; columns a Go table
+// lacks are left out.
+func seed(t *testing.T, client *laraveltest.Client, input goldenInput) {
+	ctx := client.Context()
+	for table, rows := range input.Tables {
+		ok, err := schema.HasTable(ctx, table)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !ok {
+			continue
+		}
+		columns, err := schema.Columns(ctx, table)
+		if err != nil {
+			t.Fatal(err)
+		}
+		known := map[string]bool{}
+		for _, c := range columns {
+			known[c.Name] = true
+		}
+		for _, row := range rows {
+			values := db.Values{}
+			for k, v := range row {
+				if known[k] {
+					values[k] = v
+				}
+			}
+			if err := db.Table(table).Insert(ctx, values); err != nil {
+				t.Fatalf("seed %s: %v", table, err)
+			}
+		}
+	}
+}
+
+func check(t *testing.T, client *laraveltest.Client, c goldenCase) {
+	t.Helper()
+	req := client.WithoutRedirects()
+	for k, v := range c.Request.Headers {
+		req = req.WithHeader(k, v)
+	}
+	if c.Request.Method != "GET" {
+		t.Skipf("method %s is not replayed yet", c.Request.Method)
+	}
+	res := req.Get(c.Request.URI)
+	if res.Status != c.Response.Status {
+		t.Errorf("status %d, want %d\n%s", res.Status, c.Response.Status, truncate(res.Body))
+	}
+	for _, name := range comparedHeaders {
+		want, pinned := c.Response.Headers[name]
+		got := res.Header.Get(name)
+		if !pinned && got == "" {
+			continue
+		}
+		if got != want {
+			t.Errorf("header %s = %q, want %q", name, got, want)
+		}
+	}
+	if want, ok := c.Response.Body.(string); ok {
+		if res.Body != want {
+			t.Errorf("body differs:\n--- got\n%s\n--- want\n%s", res.Body, want)
+		}
+
+		return
+	}
+	var got map[string]any
+	if err := json.Unmarshal([]byte(res.Body), &got); err != nil {
+		t.Fatalf("body is not JSON: %v\n%s", err, truncate(res.Body))
+	}
+	want, _ := c.Response.Body.(map[string]any)
+	// head is laravel-go's own prop (the server-rendered <head> tags); PHP has none.
+	if props, ok := got["props"].(map[string]any); ok {
+		delete(props, "head")
+	}
+	for _, key := range []string{"component", "url", "props"} {
+		for _, d := range diff(key, got[key], want[key]) {
+			t.Error(d)
+		}
+	}
+}
+
+// diff lists where got and want part, by JSON path; {} and [] differ.
+func diff(path string, got, want any) []string {
+	switch w := want.(type) {
+	case map[string]any:
+		g, ok := got.(map[string]any)
+		if !ok {
+			return []string{fmt.Sprintf("%s: got %s, want %s", path, short(got), short(want))}
+		}
+		var out []string
+		keys := map[string]bool{}
+		for k := range w {
+			keys[k] = true
+		}
+		for k := range g {
+			keys[k] = true
+		}
+		names := make([]string, 0, len(keys))
+		for k := range keys {
+			names = append(names, k)
+		}
+		slices.Sort(names)
+		for _, k := range names {
+			gv, gok := g[k]
+			wv, wok := w[k]
+			switch {
+			case !gok:
+				out = append(out, fmt.Sprintf("%s.%s: missing, want %s", path, k, short(wv)))
+			case !wok:
+				out = append(out, fmt.Sprintf("%s.%s: unexpected %s", path, k, short(gv)))
+			default:
+				out = append(out, diff(path+"."+k, gv, wv)...)
+			}
+		}
+
+		return out
+	case []any:
+		g, ok := got.([]any)
+		if !ok || len(g) != len(w) {
+			return []string{fmt.Sprintf("%s: got %s, want %s", path, short(got), short(want))}
+		}
+		var out []string
+		for i := range w {
+			out = append(out, diff(fmt.Sprintf("%s[%d]", path, i), g[i], w[i])...)
+		}
+
+		return out
+	}
+	if !reflect.DeepEqual(got, want) {
+		return []string{fmt.Sprintf("%s: got %s, want %s", path, short(got), short(want))}
+	}
+
+	return nil
+}
+
+func short(v any) string {
+	raw, _ := json.Marshal(v)
+
+	return truncate(string(raw))
+}
+
+func truncate(s string) string {
+	if len(s) > 600 {
+		return s[:600] + "…"
+	}
+
+	return s
+}

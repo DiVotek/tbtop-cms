@@ -1,0 +1,384 @@
+package cms
+
+import (
+	"context"
+	"log/slog"
+	"slices"
+	"strings"
+
+	"github.com/DiVotek/tbtop-cms/go/cms/lang"
+	"github.com/DiVotek/tbtop-cms/go/cms/richtext"
+)
+
+// resolvedPage is a page resolved for one request: what both the HTML props
+// and the markdown twin are built from.
+type resolvedPage struct {
+	// ctx is the page's context: the page and its type fields set.
+	ctx    *ResolveContext
+	blocks []resolvedBlock
+	trail  []any
+	seo    map[string]any
+}
+
+func (c *CMS) resolvePage(rc *ResolveContext, page *PageRow, languages []LanguageRow) (*resolvedPage, error) {
+	ctx := rc.forPage(page)
+	if t, ok := c.pageTypes[page.Type]; ok {
+		ctx.Fields = c.typeFields(ctx, t, page)
+	}
+	blocks := ctx.resolveBlockList(page.Content())
+	c.bindActions(blocks, rc.Locales.Locale, page.ID)
+	trail, err := c.breadcrumbs(rc, page)
+	if err != nil {
+		return nil, err
+	}
+	seo, err := c.resolveSeo(rc, page, seoInput{languages: languages, blocks: blocks, trail: trail})
+	if err != nil {
+		return nil, err
+	}
+
+	return &resolvedPage{ctx: ctx, blocks: blocks, trail: trail, seo: seo}, nil
+}
+
+func (c *CMS) typeFields(rc *ResolveContext, t *pageTypeEntry, page *PageRow) map[string]any {
+	stored := page.Fields()
+	if stored == nil {
+		stored = map[string]any{}
+	}
+	nodes := t.pageType.Fields(rc.S())
+	input := Input(rc.Locales.Flatten(stored, translatablePaths(nodes)))
+	if r, ok := t.pageType.(PageTypeResolver); ok {
+		fields, err := r.ResolveFields(rc, input)
+		if err != nil {
+			slog.WarnContext(rc, "page.fields_resolve_failed", "page", page.ID, "error", err)
+
+			return map[string]any{}
+		}
+		if fields == nil {
+			return map[string]any{}
+		}
+
+		return fields
+	}
+
+	return resolveForm(rc, nodes, input)
+}
+
+// bindActions adds action and honeypotField (when one is set) to each form
+// block's props.
+func (c *CMS) bindActions(blocks []resolvedBlock, locale string, pageID int64) {
+	honeypot := c.cfg.Forms.honeypot()
+	for _, b := range blocks {
+		entry := c.blocks[b.Kind]
+		if entry == nil || entry.form == nil || b.Props == nil {
+			continue
+		}
+		b.Props["action"] = c.formAction(locale, pageID, b.ID)
+		if honeypot != "" {
+			b.Props["honeypotField"] = honeypot
+		}
+	}
+}
+
+func (c *CMS) formAction(locale string, pageID int64, blockID string) string {
+	return c.absolute("/_cms/forms/" + locale + "/" + formatNumber(float64(pageID)) + "/" + blockID)
+}
+
+// pageProps are the page's own props: page, render, seo, breadcrumbs, path, isPreview.
+func (c *CMS) pageProps(rc *ResolveContext, page *PageRow, path string, languages []LanguageRow) (map[string]any, error) {
+	resolved, err := c.resolvePage(rc, page, languages)
+	if err != nil {
+		return nil, err
+	}
+	var layout any
+	if t, ok := c.pageTypes[page.Type]; ok && t.layout != "" {
+		rows, err := c.store.layouts(rc)
+		if err != nil {
+			return nil, err
+		}
+		layout = c.layoutForSite(rc.forPage(nil), t.layout, rows)
+	}
+	var image any
+	if page.Image != nil && *page.Image != "" {
+		if url, ok := resolved.ctx.MediaURL(*page.Image); ok {
+			image = url
+		}
+	}
+	text := func(column string) any {
+		if s, ok := pageText(page, column, rc.Locales); ok {
+			return s
+		}
+
+		return nil
+	}
+	var subtype any
+	if page.Subtype != nil {
+		subtype = *page.Subtype
+	}
+
+	return map[string]any{
+		"page": map[string]any{
+			"id":      page.ID,
+			"type":    page.Type,
+			"subtype": subtype,
+			"status":  page.Status,
+			"name":    text("name"),
+			"title":   text("title"),
+			"heading": text("heading"),
+			"summary": text("summary"),
+			"body":    pageBody(page, rc.Locales),
+			"image":   image,
+			"fields":  emptyObject(resolved.ctx.Fields),
+			"layout":  layout,
+		},
+		"render":      assembleSpec(resolved.blocks, c.cfg.RootKind),
+		"seo":         resolved.seo,
+		"breadcrumbs": resolved.trail,
+		"path":        path,
+		"isPreview":   false,
+	}, nil
+}
+
+func emptyObject(m map[string]any) map[string]any {
+	if m == nil {
+		return map[string]any{}
+	}
+
+	return m
+}
+
+// pageBody is the body's HTML in the locale, else the default locale.
+func pageBody(page *PageRow, locales Locales) string {
+	if v, ok := bodyValue(page, locales); ok {
+		return richtext.ToHTML(v)
+	}
+
+	return ""
+}
+
+func bodyValue(page *PageRow, locales Locales) (any, bool) {
+	m := page.Translations("body")
+	for _, candidate := range []string{locales.Locale, locales.Fallback} {
+		if v, ok := m[candidate]; ok && !IsBlank(v) {
+			return v, true
+		}
+	}
+
+	return nil, false
+}
+
+// pageText is a translatable column in the locale, else the default locale;
+// false when blank.
+func pageText(page *PageRow, column string, locales Locales) (string, bool) {
+	return locales.text(page.Translations(column))
+}
+
+// notFound is the 404 answer: the live error_4xx system page, else a
+// fallback with a stock heading. A port of PHP ErrorResponse and
+// FallbackProps for client errors.
+func (c *CMS) notFound(rc *ResolveContext, req siteRequest, languages []LanguageRow) (*answer, error) {
+	page, err := c.store.pageBySystemKey(rc, "error_4xx")
+	if err != nil {
+		return nil, err
+	}
+	if page != nil && !page.IsLive(rc.now) {
+		page = nil
+	}
+	shared, err := c.shared(rc, languages, nil)
+	if err != nil {
+		return nil, err
+	}
+	var props map[string]any
+	if page != nil {
+		props, err = c.pageProps(rc, page, "", languages)
+		if err != nil {
+			return nil, err
+		}
+		asErrorPage(props)
+	} else {
+		props, err = c.fallbackProps(rc)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return &answer{kind: answerPage, component: c.cfg.Component, url: req.uri, shared: shared, props: props, status: 404}, nil
+}
+
+// fallbackProps: no error page to render, so the page shape with a heading
+// and every SEO key empty.
+func (c *CMS) fallbackProps(rc *ResolveContext) (map[string]any, error) {
+	settings, err := c.frontendSettings(rc)
+	if err != nil {
+		return nil, err
+	}
+	heading := lang.T(rc.Locales.Locale, "errors.4xx.heading")
+	card := "summary"
+	if asString(settings["seo.twitter_card"]) == "summary_large_image" {
+		card = "summary_large_image"
+	}
+
+	return map[string]any{
+		"page": map[string]any{
+			"id": nil, "type": "page", "subtype": nil, "status": nil, "name": nil, "title": nil,
+			"heading": heading, "summary": nil, "body": "", "image": nil, "fields": map[string]any{},
+		},
+		"render": assembleSpec(nil, c.cfg.RootKind),
+		"seo": map[string]any{
+			"title": heading, "description": "", "canonical": nil,
+			"ogImage": nil, "ogImageAlt": nil, "ogImageType": nil, "ogImageWidth": nil, "ogImageHeight": nil,
+			"ogTitle": "", "ogDescription": "", "noindex": true, "siteName": asString(settings["site.name"]),
+			"ogType": "website", "ogUrl": nil, "ogLocale": nil, "ogLocaleAlternates": []any{},
+			"articlePublishedTime": nil, "articleModifiedTime": nil, "articleAuthor": nil,
+			"twitterCard": card, "alternates": []any{}, "xDefault": nil, "ownTitle": "", "ownDescription": "",
+			"favicon": nil, "verificationGoogle": nil, "verificationBing": nil, "jsonLd": []any{},
+		},
+		"breadcrumbs": []any{},
+		"path":        nil,
+		"isPreview":   false,
+	}, nil
+}
+
+// asErrorPage: an error page has no URL of its own and is not a node of the site.
+func asErrorPage(props map[string]any) {
+	if page := asMap(props["page"]); page != nil {
+		delete(page, "layout")
+	}
+	if seo := asMap(props["seo"]); seo != nil {
+		seo["canonical"] = nil
+		seo["ogUrl"] = nil
+		seo["noindex"] = true
+		seo["jsonLd"] = []any{}
+	}
+	props["breadcrumbs"] = []any{}
+	props["path"] = nil
+}
+
+const maxRedirectHops = 10
+
+// redirect is the redirect for a path no page answers, following chains;
+// nil for no match or a loop. A port of PHP RedirectResolver.
+func (c *CMS) redirect(ctx context.Context, path string, locales Locales, query string) (*answer, error) {
+	from := normalizePath(path)
+	first, err := c.matchRedirect(ctx, from, locales.Locale)
+	if err != nil || first == nil {
+		return nil, err
+	}
+	seen := []string{from}
+	current := first
+	target := ""
+	for hop := 0; ; hop++ {
+		if hop == maxRedirectHops {
+			return nil, nil
+		}
+		if isExternal(current.ToPath) {
+			target = current.ToPath
+
+			break
+		}
+		to := normalizePath(current.ToPath)
+		if slices.Contains(seen, to) {
+			return nil, nil
+		}
+		next, err := c.matchRedirect(ctx, to, locales.Locale)
+		if err != nil {
+			return nil, err
+		}
+		if next == nil {
+			target = c.absolute(c.urlPath(to, locales.Locale, locales.Fallback))
+
+			break
+		}
+		seen = append(seen, to)
+		current = next
+	}
+
+	return &answer{kind: answerRedirect, location: withQuery(target, query), status: first.StatusCode}, nil
+}
+
+// matchRedirect: the locale's own row wins over an any-locale one.
+func (c *CMS) matchRedirect(ctx context.Context, from, locale string) (*RedirectRow, error) {
+	row, err := c.store.redirect(ctx, from, &locale)
+	if err != nil || row != nil {
+		return row, err
+	}
+
+	return c.store.redirect(ctx, from, nil)
+}
+
+// isExternal: browsers fold \ into /, so \\evil.example is as external as //evil.example.
+func isExternal(target string) bool {
+	target = strings.ReplaceAll(target, `\`, "/")
+
+	return strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") || strings.HasPrefix(target, "//")
+}
+
+// normalizePath: paths are stored without leading or trailing slashes; the
+// home page is "". Backslashes go too: a stored \evil.example would answer
+// with an external Location.
+func normalizePath(path string) string { return strings.Trim(path, `/\`) }
+
+// withQuery carries the request's query over, before any fragment; a target
+// with its own query keeps it.
+func withQuery(url, query string) string {
+	if query == "" || strings.Contains(url, "?") {
+		return url
+	}
+	if base, fragment, ok := strings.Cut(url, "#"); ok {
+		return base + "?" + query + "#" + fragment
+	}
+
+	return url + "?" + query
+}
+
+// breadcrumbs are the page's trail: home, live ancestors, the page. A port of
+// PHP Breadcrumbs.
+func (c *CMS) breadcrumbs(rc *ResolveContext, page *PageRow) ([]any, error) {
+	var chain []*PageRow
+	for parent := page.ParentID; parent != nil; {
+		p := rc.anyPage(*parent)
+		if p == nil {
+			break
+		}
+		parent = p.ParentID
+		if p.IsLive(rc.now) {
+			chain = append([]*PageRow{p}, chain...)
+		}
+	}
+	home, err := c.store.pageBySystemKey(rc, "home")
+	if err != nil {
+		return nil, err
+	}
+	if home != nil && home.IsLive(rc.now) && home.ID != page.ID &&
+		!slices.ContainsFunc(chain, func(p *PageRow) bool { return p.ID == home.ID }) {
+		chain = append([]*PageRow{home}, chain...)
+	}
+	chain = append(chain, page)
+	if len(chain) < 2 {
+		return []any{}, nil
+	}
+	out := []any{}
+	for _, p := range chain {
+		path, _ := rc.path(p.ID, rc.Locales.Locale)
+		out = append(out, map[string]any{
+			"label": crumbLabel(p, rc.Locales),
+			"path":  path,
+			"url":   c.urlPath(path, rc.Locales.Locale, rc.Locales.Fallback),
+		})
+	}
+
+	return out, nil
+}
+
+// crumbLabel is the page's name, else its title, in the locale and then the
+// default locale.
+func crumbLabel(page *PageRow, locales Locales) string {
+	for _, candidate := range []string{locales.Locale, locales.Fallback} {
+		for _, column := range []string{"name", "title"} {
+			if s, ok := page.Translations(column)[candidate].(string); ok && strings.TrimSpace(s) != "" {
+				return s
+			}
+		}
+	}
+
+	return ""
+}
