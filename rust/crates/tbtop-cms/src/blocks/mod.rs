@@ -1,5 +1,6 @@
 //! Blocks: a form for the editor and the props its React component gets.
 
+mod contact_form;
 mod context;
 mod hero;
 mod input;
@@ -13,7 +14,9 @@ use tbtop_admin::dsl::{FieldBuilder, S};
 use crate::BoxFuture;
 use crate::forms;
 use crate::markdown::MarkdownContext;
+use crate::submissions::AnyFormBlock;
 
+pub use contact_form::ContactFormBlock;
 pub use context::{ResolveContext, SchemaContext};
 pub use hero::HeroBlock;
 pub use input::Input;
@@ -67,6 +70,12 @@ pub trait Block: Send + Sync + 'static {
     fn to_markdown(&self, _props: &Value, _ctx: &MarkdownContext) -> Option<String> {
         None
     }
+
+    /// The block as a form visitors submit; a [`FormBlock`](crate::submissions::FormBlock)
+    /// returns `Some(self)`.
+    fn as_form(&self) -> Option<&dyn AnyFormBlock> {
+        None
+    }
 }
 
 /// [`Block`] behind a pointer: what the registry holds. Every `Block` is one.
@@ -76,6 +85,7 @@ pub trait AnyBlock: Send + Sync {
     fn resolve<'a>(&'a self, input: Input, ctx: &'a ResolveContext) -> BoxFuture<'a, Result<Value, ResolveError>>;
     fn schema(&self, props: &Value, ctx: &SchemaContext) -> Option<Value>;
     fn to_markdown(&self, props: &Value, ctx: &MarkdownContext) -> Option<String>;
+    fn as_form(&self) -> Option<&dyn AnyFormBlock>;
 }
 
 impl<T: Block> AnyBlock for T {
@@ -97,6 +107,10 @@ impl<T: Block> AnyBlock for T {
 
     fn to_markdown(&self, props: &Value, ctx: &MarkdownContext) -> Option<String> {
         Block::to_markdown(self, props, ctx)
+    }
+
+    fn as_form(&self) -> Option<&dyn AnyFormBlock> {
+        Block::as_form(self)
     }
 }
 

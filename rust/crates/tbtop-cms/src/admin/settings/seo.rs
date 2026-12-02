@@ -113,7 +113,11 @@ fn indexing(s: &S) -> Node {
         s.boolean("seo_indexing_enabled").label("Allow search engines to index this site").helper_text(
             "When off, robots.txt disallows crawling, the sitemap is disabled, and every page gets a noindex meta tag.",
         ),
-        s.number("seo_sitemap_per_chunk").label("Sitemap entries per file").placeholder("1000").rules([Rule::Integer, Rule::min(1), Rule::max(50000)]),
+        s.number("seo_sitemap_per_chunk").label("Sitemap entries per file").placeholder("1000").rules([
+            Rule::Integer,
+            Rule::min(1),
+            Rule::max(50000),
+        ]),
         s.textarea("seo_robots_extra")
             .label("Extra robots.txt rules")
             .placeholder("Crawl-delay: 10")
@@ -192,9 +196,9 @@ fn ai(s: &S, types: &[(String, String)]) -> Node {
             .helper_text("Leave all unticked to list every page type.")
             .hidden_if(llms_off.clone()),
         s.number("seo_llms_txt_per_type").label("Pages per type").placeholder("50").hidden_if(llms_off),
-        s.boolean("seo_markdown_enabled").label("Serve pages as markdown").helper_text(
-            "Serves every live page as markdown at its URL plus .md. Not served while indexing is off.",
-        ),
+        s.boolean("seo_markdown_enabled")
+            .label("Serve pages as markdown")
+            .helper_text("Serves every live page as markdown at its URL plus .md. Not served while indexing is off."),
         s.textarea("seo_llms_txt_intro").label("Notes for AI").translatable().rule(Rule::max(5000)).hidden_if(
             Cond::negate(Cond::any([Cond::truthy("seo_llms_txt_enabled"), Cond::truthy("seo_markdown_enabled")])),
         ),

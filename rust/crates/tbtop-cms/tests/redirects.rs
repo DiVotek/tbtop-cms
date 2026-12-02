@@ -15,10 +15,17 @@ fn language(locale: &str, is_default: bool) -> LanguageRow {
 fn site() -> Site {
     let store = MemoryStore {
         languages: vec![language("en", true), language("uk", false)],
-        pages: vec![PageRow { id: 1, page_type: "page".into(), status: "published".into(), ..PageRow::default() }].into(),
-        page_slugs: vec![SlugRow { page_id: 1, locale: "en".into(), path: "about".into() }],
-        redirects: vec![RedirectRow { id: 7, from_path: "a".into(), to_path: "b".into(), status_code: 301, ..RedirectRow::default() }]
+        pages: vec![PageRow { id: 1, page_type: "page".into(), status: "published".into(), ..PageRow::default() }]
             .into(),
+        page_slugs: vec![SlugRow { page_id: 1, locale: "en".into(), path: "about".into() }],
+        redirects: vec![RedirectRow {
+            id: 7,
+            from_path: "a".into(),
+            to_path: "b".into(),
+            status_code: 301,
+            ..RedirectRow::default()
+        }]
+        .into(),
         ..MemoryStore::default()
     };
     let config = SiteConfig {

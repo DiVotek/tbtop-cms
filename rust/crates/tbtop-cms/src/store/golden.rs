@@ -111,6 +111,7 @@ pub fn load(input: &Value) -> (MemoryStore, i64) {
         layouts,
         redirects: RwLock::new(redirects),
         settings: RwLock::new(settings),
+        submissions: RwLock::default(),
     };
     (store, now)
 }

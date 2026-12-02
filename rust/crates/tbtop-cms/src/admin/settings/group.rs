@@ -55,10 +55,12 @@ impl Page for SettingsGroupPage {
     }
 
     async fn structure(&self, s: &S) -> Result<Node, AdminError> {
-        let group = self.site.registries.settings_groups.get(&self.key).ok_or_else(|| AdminError::not_found("No group."))?;
+        let group =
+            self.site.registries.settings_groups.get(&self.key).ok_or_else(|| AdminError::not_found("No group."))?;
         let wiring = FieldWiring::new(&self.site, super::page_url(&s.ctx, &self.path)?).await?;
         let fields: Vec<FieldBuilder> = group.fields(s).into_iter().map(|f| wiring.wire(f)).collect();
-        let map = fields.iter().map(forms::info).map(|f| (f.name.clone(), format!("{}.{}", self.key, f.name))).collect();
+        let map =
+            fields.iter().map(forms::info).map(|f| (f.name.clone(), format!("{}.{}", self.key, f.name))).collect();
         // A never-saved field shows its `->default()`: the form applies it to a missing value.
         let form = SettingsForm { site: self.site.clone(), map, defaults: Map::new() };
         let mut children = Vec::new();

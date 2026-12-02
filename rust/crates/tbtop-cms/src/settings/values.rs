@@ -46,7 +46,12 @@ impl Site {
     }
 
     /// Stores the group's fields found in `form`; other keys are ignored.
-    pub async fn save_group(&self, key: &str, group: &dyn SettingsGroup, form: &Map<String, Value>) -> Result<(), SiteError> {
+    pub async fn save_group(
+        &self,
+        key: &str,
+        group: &dyn SettingsGroup,
+        form: &Map<String, Value>,
+    ) -> Result<(), SiteError> {
         let values = group
             .fields(&S::new())
             .iter()

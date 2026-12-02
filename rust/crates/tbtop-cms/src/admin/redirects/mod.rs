@@ -71,16 +71,17 @@ impl Page for RedirectsPage {
 impl RedirectsPage {
     fn create_action(&self, s: &S, locales: &[FieldOption]) -> ActionBuilder {
         let site = self.site.clone();
-        let create = s.action("redirectCreateSave").label("Create").color(Color::Primary).on_form(move |ctx: ActionCtx| {
-            let site = site.clone();
-            async move { form::save(&site, &ctx.form, None, "Redirect created").await }
-        });
+        let create =
+            s.action("redirectCreateSave").label("Create").color(Color::Primary).on_form(move |ctx: ActionCtx| {
+                let site = site.clone();
+                async move { form::save(&site, &ctx.form, None, "Redirect created").await }
+            });
         let body = s.form("redirectCreate", (form::fields(s, locales), footer(s, "redirectCreateCancel", create)));
-        s.action("redirectCreate")
-            .label("New")
-            .icon("plus")
-            .color(Color::Primary)
-            .modal("New redirect", Some(body.into_node()), None)
+        s.action("redirectCreate").label("New").icon("plus").color(Color::Primary).modal(
+            "New redirect",
+            Some(body.into_node()),
+            None,
+        )
     }
 
     /// Opened by a row click; no button of its own, as in PHP.

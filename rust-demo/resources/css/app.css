@@ -28,3 +28,33 @@ footer nav {
 .cms-hero a {
     @apply mt-8 inline-block rounded-md bg-neutral-900 px-5 py-2.5 text-white;
 }
+
+.cms-contact-form,
+.cms-contact-form__success {
+    @apply mx-auto flex max-w-xl flex-col gap-4 px-6 py-12;
+}
+
+.cms-contact-form h2 {
+    @apply text-2xl font-semibold;
+}
+
+.cms-contact-form__field {
+    @apply flex flex-col gap-1 text-sm;
+}
+
+.cms-contact-form__field input,
+.cms-contact-form__field textarea {
+    @apply rounded-md border border-neutral-300 px-3 py-2 text-base;
+}
+
+.cms-contact-form__field em {
+    @apply text-red-600 not-italic;
+}
+
+.cms-contact-form button {
+    @apply self-start rounded-md bg-neutral-900 px-5 py-2.5 text-white disabled:opacity-50;
+}
+
+.cms-contact-form__error {
+    @apply rounded-md bg-red-50 px-3 py-2 text-red-700;
+}

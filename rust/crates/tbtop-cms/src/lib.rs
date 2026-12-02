@@ -39,14 +39,15 @@ mod seo;
 pub mod settings;
 pub mod site;
 pub mod store;
+pub mod submissions;
 
 pub use blocks::{Block, Input, ResolveContext, ResolveError, ResolvedBlock, SchemaContext};
 pub use layouts::Layout;
 pub use page_types::PageType;
 pub use provider::CmsServiceProvider;
 pub use registry::Registries;
-pub use site::{Site, SiteConfig};
 pub use settings::SettingsGroup;
+pub use site::{Site, SiteConfig};
 pub use tbtop_cms_macros::{block, layout, page_type, settings_group};
 
 #[doc(hidden)]

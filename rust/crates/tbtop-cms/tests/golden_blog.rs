@@ -1,7 +1,7 @@
 //! Replays the PHP golden `blog` scenario: a home page, a category with articles (live,
 //! noindex, draft, scheduled), a redirect and the site files (sitemap, robots, llms.txt,
-//! markdown twins). Known differences: see `golden/mod.rs`; the home page renders its Hero
-//! only (the `ContactForm` block is forms, not ported yet).
+//! markdown twins) and the home page's contact form (a submit, an invalid one). Known
+//! differences: see `golden/mod.rs`.
 
 mod golden;
 

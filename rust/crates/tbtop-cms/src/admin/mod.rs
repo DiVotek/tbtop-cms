@@ -1,5 +1,5 @@
-//! The cms admin on tbtop-admin: pages and their editor, redirects, site and SEO
-//! settings, and a page per host settings group.
+//! The cms admin on tbtop-admin: pages and their editor, redirects, form submissions, site
+//! and SEO settings, and a page per host settings group.
 //!
 //! ```ignore
 //! let admin = TabletopAdmin::in_memory(PanelConfig::new("admin", "/admin")).cms(cms.site());
@@ -10,6 +10,7 @@ mod page_edit;
 mod pages_index;
 mod redirects;
 mod settings;
+mod submissions;
 mod wiring;
 
 use std::sync::Arc;
@@ -23,6 +24,7 @@ pub use page_edit::PageEditPage;
 pub use pages_index::PagesIndexPage;
 pub use redirects::{REDIRECTS_SOURCE, RedirectsPage};
 pub use settings::{SeoSettingsPage, SettingsGroupPage, SiteSettingsPage};
+pub use submissions::{SUBMISSIONS_SOURCE, SubmissionPage, SubmissionsPage};
 
 /// Adds the cms pages to a panel.
 pub trait CmsAdmin {
@@ -45,10 +47,12 @@ impl CmsAdmin for TabletopAdmin {
 
 fn install(admin: TabletopAdmin, site: &Site, host: Option<Arc<dyn QueryDriver>>) -> TabletopAdmin {
     let mut admin = admin
-        .driver(Arc::new(CmsDriver::new("en", host)))
+        .driver(Arc::new(CmsDriver::new(site, "en", host)))
         .page(PagesIndexPage)
         .page(PageEditPage { site: site.clone() })
         .page(RedirectsPage { site: site.clone() })
+        .page(SubmissionsPage { site: site.clone() })
+        .page(SubmissionPage { site: site.clone() })
         .page(SiteSettingsPage { site: site.clone() })
         .page(SeoSettingsPage { site: site.clone() });
     for (order, key) in site.registries.settings_groups.keys().into_iter().enumerate() {

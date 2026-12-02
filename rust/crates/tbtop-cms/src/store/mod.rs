@@ -12,7 +12,7 @@ use async_trait::async_trait;
 use serde_json::Value;
 
 pub use memory::MemoryStore;
-pub use rows::{LanguageRow, LayoutRow, PageRow, RedirectRow, SlugRow};
+pub use rows::{LanguageRow, LayoutRow, LeadStatus, PageRow, RedirectRow, SlugRow, SubmissionRow, SubmissionStatus};
 pub use sql::SqlStore;
 
 #[derive(Debug, thiserror::Error)]
@@ -66,4 +66,28 @@ pub trait ContentStore: Send + Sync {
     async fn delete_redirect(&self, id: i64) -> Result<(), StoreError>;
     /// Upserts settings: `(key, raw JSON value)`.
     async fn save_settings(&self, values: &[(String, String)]) -> Result<(), StoreError>;
+    /// Stores a form submission (its `id` is ignored) at `now`; returns the new id.
+    async fn insert_submission(&self, row: &SubmissionRow, now: i64) -> Result<i64, StoreError>;
+    async fn submission(&self, id: i64) -> Result<Option<SubmissionRow>, StoreError>;
+    /// Applies `change` to the submissions among `ids` whose status is `only_from` (any status
+    /// when `None`); returns how many changed. A claim is `only_from: Some(Pending)`.
+    async fn update_submissions(
+        &self,
+        ids: &[i64],
+        change: &SubmissionChange,
+        only_from: Option<SubmissionStatus>,
+        now: i64,
+    ) -> Result<u64, StoreError>;
+    async fn delete_submissions(&self, ids: &[i64]) -> Result<u64, StoreError>;
+}
+
+/// The columns a submission update writes; `None` leaves a column as it is.
+#[derive(Clone, Debug, Default)]
+pub struct SubmissionChange {
+    pub status: Option<SubmissionStatus>,
+    /// `Some(None)` clears the error.
+    pub error: Option<Option<String>>,
+    pub lead_status: Option<LeadStatus>,
+    /// Sets `handled_at` to `now`.
+    pub handled: bool,
 }

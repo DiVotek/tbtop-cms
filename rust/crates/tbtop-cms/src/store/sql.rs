@@ -5,9 +5,12 @@ use std::collections::HashMap;
 use async_trait::async_trait;
 use laravel::db::{self, col};
 use laravel::time::Timestamp;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
-use super::{ContentStore, LanguageRow, LayoutRow, PageChanges, PageRow, RedirectRow, StoreError};
+use super::{
+    ContentStore, LanguageRow, LayoutRow, LeadStatus, PageChanges, PageRow, RedirectRow, StoreError, SubmissionChange,
+    SubmissionRow, SubmissionStatus,
+};
 
 fn err(e: impl std::fmt::Display) -> StoreError {
     StoreError(e.to_string())
@@ -106,6 +109,77 @@ impl From<RedirectRecord> for RedirectRow {
 }
 
 const REDIRECT_COLUMNS: [&str; 6] = ["id", "locale", "from_path", "to_path", "status_code", "is_auto"];
+
+#[derive(db::FromRow)]
+struct SubmissionRecord {
+    id: i64,
+    page_id: Option<i64>,
+    block_id: String,
+    kind: String,
+    locale: String,
+    #[db(json)]
+    payload: Option<Value>,
+    #[db(json)]
+    payload_order: Option<Value>,
+    status: String,
+    lead_status: String,
+    error: Option<String>,
+    handled_at: Option<Timestamp>,
+    created_at: Option<Timestamp>,
+    updated_at: Option<Timestamp>,
+}
+
+impl From<SubmissionRecord> for SubmissionRow {
+    fn from(r: SubmissionRecord) -> Self {
+        let payload = match r.payload {
+            Some(Value::Object(map)) => map,
+            _ => Map::new(),
+        };
+        SubmissionRow {
+            id: r.id,
+            page_id: r.page_id,
+            block_id: r.block_id,
+            kind: r.kind,
+            locale: r.locale,
+            payload: ordered(payload, r.payload_order.as_ref()),
+            status: SubmissionStatus::parse(&r.status).unwrap_or_default(),
+            lead_status: LeadStatus::parse(&r.lead_status).unwrap_or_default(),
+            error: r.error,
+            handled_at: r.handled_at.map(|t| t.as_second()),
+            created_at: r.created_at.map(|t| t.as_second()),
+            updated_at: r.updated_at.map(|t| t.as_second()),
+        }
+    }
+}
+
+/// The payload in submit order: a JSON column (MySQL's) may reorder object keys, so the
+/// order is kept beside it (PHP `OrderedPayload`). Keys missing from the order go last.
+fn ordered(mut payload: Map<String, Value>, order: Option<&Value>) -> Map<String, Value> {
+    let mut sorted = Map::new();
+    for key in order.and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
+        if let Some(value) = payload.remove(key) {
+            sorted.insert(key.to_string(), value);
+        }
+    }
+    sorted.extend(payload);
+    sorted
+}
+
+const SUBMISSION_COLUMNS: [&str; 13] = [
+    "id",
+    "page_id",
+    "block_id",
+    "kind",
+    "locale",
+    "payload",
+    "payload_order",
+    "status",
+    "lead_status",
+    "error",
+    "handled_at",
+    "created_at",
+    "updated_at",
+];
 
 #[derive(db::FromRow)]
 struct LayoutRecord {
@@ -291,8 +365,12 @@ impl ContentStore for SqlStore {
     }
 
     async fn redirect_by_id(&self, id: i64) -> Result<Option<RedirectRow>, StoreError> {
-        let row: Option<RedirectRecord> =
-            db::table("tbtop_redirects").select(REDIRECT_COLUMNS).filter(col("id").eq(id)).first().await.map_err(err)?;
+        let row: Option<RedirectRecord> = db::table("tbtop_redirects")
+            .select(REDIRECT_COLUMNS)
+            .filter(col("id").eq(id))
+            .first()
+            .await
+            .map_err(err)?;
         Ok(row.map(RedirectRow::from))
     }
 
@@ -321,9 +399,77 @@ impl ContentStore for SqlStore {
         if values.is_empty() {
             return Ok(());
         }
-        let rows: Vec<db::Values> =
-            values.iter().map(|(key, value)| db::Values::new().set("key", key.clone()).set("value", value.clone())).collect();
+        let rows: Vec<db::Values> = values
+            .iter()
+            .map(|(key, value)| db::Values::new().set("key", key.clone()).set("value", value.clone()))
+            .collect();
         db::table("tbtop_settings").upsert(rows, ["key"], ["value"]).await.map_err(err)?;
         Ok(())
+    }
+
+    async fn insert_submission(&self, row: &SubmissionRow, now: i64) -> Result<i64, StoreError> {
+        let now = Timestamp::from_second(now).map_err(err)?;
+        let order: Vec<&String> = row.payload.keys().collect();
+        let values = db::Values::new()
+            .set("page_id", row.page_id)
+            .set("block_id", row.block_id.clone())
+            .set("kind", row.kind.clone())
+            .set("locale", row.locale.clone())
+            .set("payload", Value::Object(row.payload.clone()).to_string())
+            .set("payload_order", serde_json::to_string(&order).map_err(err)?)
+            .set("status", row.status.as_str())
+            .set("lead_status", row.lead_status.as_str())
+            .set("error", row.error.clone())
+            .set("created_at", now)
+            .set("updated_at", now);
+        db::table("tbtop_form_submissions").insert_get_id(values, "id").await.map_err(err)
+    }
+
+    async fn submission(&self, id: i64) -> Result<Option<SubmissionRow>, StoreError> {
+        let row: Option<SubmissionRecord> = db::table("tbtop_form_submissions")
+            .select(SUBMISSION_COLUMNS)
+            .filter(col("id").eq(id))
+            .first()
+            .await
+            .map_err(err)?;
+        Ok(row.map(SubmissionRow::from))
+    }
+
+    async fn update_submissions(
+        &self,
+        ids: &[i64],
+        change: &SubmissionChange,
+        only_from: Option<SubmissionStatus>,
+        now: i64,
+    ) -> Result<u64, StoreError> {
+        if ids.is_empty() {
+            return Ok(0);
+        }
+        let now = Timestamp::from_second(now).map_err(err)?;
+        let mut values = db::Values::new().set("updated_at", now);
+        if let Some(status) = change.status {
+            values = values.set("status", status.as_str());
+        }
+        if let Some(error) = &change.error {
+            values = values.set("error", error.clone());
+        }
+        if let Some(lead) = change.lead_status {
+            values = values.set("lead_status", lead.as_str());
+        }
+        if change.handled {
+            values = values.set("handled_at", now);
+        }
+        let mut query = db::table("tbtop_form_submissions").filter(col("id").is_in(ids));
+        if let Some(from) = only_from {
+            query = query.filter(col("status").eq(from.as_str()));
+        }
+        query.update(values).await.map_err(err)
+    }
+
+    async fn delete_submissions(&self, ids: &[i64]) -> Result<u64, StoreError> {
+        if ids.is_empty() {
+            return Ok(0);
+        }
+        db::table("tbtop_form_submissions").filter(col("id").is_in(ids)).delete().await.map_err(err)
     }
 }

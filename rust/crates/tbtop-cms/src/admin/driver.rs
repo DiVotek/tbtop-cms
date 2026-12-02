@@ -9,6 +9,8 @@ use tbtop_admin::server::driver::Aggregate;
 use tbtop_admin::server::{SqlDriver, SqlSource};
 
 use super::redirects::REDIRECTS_SOURCE;
+use super::submissions::{SUBMISSIONS_SOURCE, lead_label};
+use crate::site::Site;
 
 /// The pages table's source name.
 pub const PAGES_SOURCE: &str = "cms_pages";
@@ -23,23 +25,33 @@ const PAGE_COLUMNS: [&str; 6] = ["id", "name", "title", "type", "status", "updat
 
 const REDIRECT_COLUMNS: [&str; 6] = ["id", "from_path", "to_path", "locale", "status_code", "is_auto"];
 
+const SUBMISSION_COLUMNS: [&str; 8] =
+    ["id", "payload", "kind", "page_id", "lead_status", "status", "locale", "created_at"];
+
+const CMS_SOURCES: [&str; 3] = [PAGES_SOURCE, REDIRECTS_SOURCE, SUBMISSIONS_SOURCE];
+
 pub struct CmsDriver {
     cms: SqlDriver,
     host: Option<Arc<dyn QueryDriver>>,
+    site: Site,
     locale: String,
 }
 
 impl CmsDriver {
     /// `locale`: which translation the admin tables show; `host`: the app's own driver.
-    pub fn new(locale: impl Into<String>, host: Option<Arc<dyn QueryDriver>>) -> Self {
+    pub fn new(site: &Site, locale: impl Into<String>, host: Option<Arc<dyn QueryDriver>>) -> Self {
         let pages = SqlSource::table("tbtop_pages").columns(PAGE_COLUMNS);
         let redirects = SqlSource::table("tbtop_redirects").columns(REDIRECT_COLUMNS);
-        let cms = SqlDriver::new().source(PAGES_SOURCE, pages).source(REDIRECTS_SOURCE, redirects);
-        Self { cms, host, locale: locale.into() }
+        let submissions = SqlSource::table("tbtop_form_submissions").columns(SUBMISSION_COLUMNS);
+        let cms = SqlDriver::new()
+            .source(PAGES_SOURCE, pages)
+            .source(REDIRECTS_SOURCE, redirects)
+            .source(SUBMISSIONS_SOURCE, submissions);
+        Self { cms, host, site: site.clone(), locale: locale.into() }
     }
 
     fn route(&self, source: &str) -> Result<&dyn QueryDriver, DriverError> {
-        if source == PAGES_SOURCE || source == REDIRECTS_SOURCE {
+        if CMS_SOURCES.contains(&source) {
             return Ok(&self.cms);
         }
         self.host.as_deref().ok_or_else(|| DriverError::Unsupported(format!("no driver for source `{source}`")))
@@ -68,6 +80,9 @@ impl QueryDriver for CmsDriver {
         if source == REDIRECTS_SOURCE {
             result.rows.iter_mut().for_each(redirect_labels);
         }
+        if source == SUBMISSIONS_SOURCE {
+            self.submission_cells(&mut result.rows).await?;
+        }
         Ok(result)
     }
 
@@ -87,6 +102,45 @@ impl QueryDriver for CmsDriver {
         field: &str,
     ) -> Result<Value, DriverError> {
         self.route(source)?.aggregate(source, query, func, field).await
+    }
+}
+
+impl CmsDriver {
+    /// The lead (`Ada · ada@example.test`) from the payload and the page's name, as PHP's
+    /// inbox formats them.
+    async fn submission_cells(&self, rows: &mut [Map<String, Value>]) -> Result<(), DriverError> {
+        let ids: Vec<i64> = rows.iter().filter_map(|r| r.get("page_id").and_then(Value::as_i64)).collect();
+        let pages = self.site.store.pages(&ids).await.map_err(DriverError::backend)?;
+        for row in rows {
+            row.retain(|k, _| SUBMISSION_COLUMNS.contains(&k.as_str()));
+            let payload = match row.get("payload") {
+                Some(Value::String(raw)) => serde_json::from_str(raw).unwrap_or(Value::Null),
+                Some(other) => other.clone(),
+                None => Value::Null,
+            };
+            let lead = payload.as_object().and_then(lead_label).unwrap_or_else(|| "Unknown lead".into());
+            row.insert("payload".into(), Value::from(lead));
+            let page_id = row.get("page_id").and_then(Value::as_i64);
+            let page = page_id.and_then(|id| pages.iter().find(|p| p.id == id));
+            let name = match page {
+                Some(page) => {
+                    let names = page.translations("name");
+                    let filled = |v: &&Value| v.as_str().is_some_and(|t| !t.is_empty());
+                    let text = names.get(&self.locale).filter(filled).or_else(|| names.values().find(filled));
+                    text.and_then(Value::as_str).map_or_else(|| format!("Page #{}", page.id), str::to_string)
+                }
+                None => "Deleted page".to_string(),
+            };
+            row.insert("page".into(), Value::from(name));
+            // tbtop-admin's SqlDriver sends the stored time; the column's format is applied
+            // on the server (as PHP's `ColumnProjection` does), so here.
+            if let Some(Value::String(raw)) = row.get("created_at")
+                && let Ok(time) = chrono::DateTime::parse_from_rfc3339(raw)
+            {
+                row.insert("created_at".into(), Value::from(time.format("%Y-%m-%d %H:%M").to_string()));
+            }
+        }
+        Ok(())
     }
 }
 

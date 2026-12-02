@@ -107,7 +107,11 @@ impl Registry<dyn SettingsGroup> {
     }
 
     fn insert_group(&self, key: String, group: Arc<dyn SettingsGroup>) -> Result<(), RegistryError> {
-        settings::check_key(&key).map_err(|reason| RegistryError::Invalid { what: self.what, key: key.clone(), reason })?;
+        settings::check_key(&key).map_err(|reason| RegistryError::Invalid {
+            what: self.what,
+            key: key.clone(),
+            reason,
+        })?;
         self.insert(key, group)
     }
 }

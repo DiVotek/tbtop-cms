@@ -32,7 +32,11 @@ fn invalid(field: &'static str, message: &'static str) -> RedirectError {
 
 impl Site {
     /// The row `input` would store, or why it may not.
-    pub(super) async fn check_redirect(&self, input: &RedirectInput, id: Option<i64>) -> Result<RedirectRow, RedirectError> {
+    pub(super) async fn check_redirect(
+        &self,
+        input: &RedirectInput,
+        id: Option<i64>,
+    ) -> Result<RedirectRow, RedirectError> {
         let from = normalize(&input.from);
         let raw_to = input.to.trim();
         if from.is_empty() || raw_to.is_empty() {
@@ -47,7 +51,8 @@ impl Site {
             return Err(invalid("status_code", "Status code must be 301 or 302."));
         }
         let locale = input.locale.clone().filter(|l| !l.is_empty());
-        let row = RedirectRow { id: 0, locale, from_path: from, to_path: to, status_code: input.status, is_auto: false };
+        let row =
+            RedirectRow { id: 0, locale, from_path: from, to_path: to, status_code: input.status, is_auto: false };
         self.check_unique(&row, id).await?;
         self.check_not_shadowing(&row).await?;
         self.check_acyclic(&row, id).await?;
@@ -99,9 +104,9 @@ impl Site {
         }
         let locales: Vec<Option<String>> = match &row.locale {
             Some(locale) => vec![Some(locale.clone())],
-            None => std::iter::once(None)
-                .chain(self.store.languages().await?.into_iter().map(|l| Some(l.locale)))
-                .collect(),
+            None => {
+                std::iter::once(None).chain(self.store.languages().await?.into_iter().map(|l| Some(l.locale))).collect()
+            }
         };
         for locale in locales {
             self.check_chain(&row.from_path, &row.to_path, locale.as_deref(), id).await?;
@@ -109,7 +114,13 @@ impl Site {
         Ok(())
     }
 
-    async fn check_chain(&self, from: &str, to: &str, locale: Option<&str>, id: Option<i64>) -> Result<(), RedirectError> {
+    async fn check_chain(
+        &self,
+        from: &str,
+        to: &str,
+        locale: Option<&str>,
+        id: Option<i64>,
+    ) -> Result<(), RedirectError> {
         let mut seen = vec![from.to_string()];
         let mut current = normalize(to);
         for _ in 0..MAX_HOPS {

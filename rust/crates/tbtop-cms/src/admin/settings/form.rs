@@ -23,7 +23,8 @@ impl SettingsForm {
         let form = s.form(name, (fields, s.actions_row([save]))).record(record).on_submit(move |ctx: FormSubmitCtx| {
             let (site, map) = (self.site.clone(), self.map.clone());
             async move {
-                let values = map.iter().filter_map(|(field, key)| ctx.data.get(field).map(|v| (key.clone(), v.clone())));
+                let values =
+                    map.iter().filter_map(|(field, key)| ctx.data.get(field).map(|v| (key.clone(), v.clone())));
                 site.save_settings(values.collect::<Vec<_>>()).await.map_err(AdminError::internal)?;
                 Ok(Effects::new().notify("Settings saved."))
             }

@@ -15,6 +15,7 @@ use tbtop_cms::prelude::*;
 use tbtop_cms::registry::Registries;
 use tbtop_cms::store::{
     ContentStore, LanguageRow, LayoutRow, MemoryStore, PageChanges, PageRow, RedirectRow, SlugRow, StoreError,
+    SubmissionChange, SubmissionRow, SubmissionStatus,
 };
 use tbtop_cms::{Site, SiteConfig};
 
@@ -93,6 +94,28 @@ impl ContentStore for Counting {
     }
     async fn save_settings(&self, values: &[(String, String)]) -> Result<(), StoreError> {
         self.inner.save_settings(values).await
+    }
+
+    async fn insert_submission(&self, row: &SubmissionRow, now: i64) -> Result<i64, StoreError> {
+        self.inner.insert_submission(row, now).await
+    }
+
+    async fn submission(&self, id: i64) -> Result<Option<SubmissionRow>, StoreError> {
+        self.inner.submission(id).await
+    }
+
+    async fn update_submissions(
+        &self,
+        ids: &[i64],
+        change: &SubmissionChange,
+        only_from: Option<SubmissionStatus>,
+        now: i64,
+    ) -> Result<u64, StoreError> {
+        self.inner.update_submissions(ids, change, only_from, now).await
+    }
+
+    async fn delete_submissions(&self, ids: &[i64]) -> Result<u64, StoreError> {
+        self.inner.delete_submissions(ids).await
     }
 }
 

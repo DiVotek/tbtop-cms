@@ -13,7 +13,7 @@ these crates, and where to look at the public API, is [`../rust-demo`](../rust-d
 
 | Module | What |
 |---|---|
-| `blocks/` | `Block`, its object-safe twin, `Input`, `ResolveContext`, the block list resolver, the built-in Hero |
+| `blocks/` | `Block`, its object-safe twin, `Input`, `ResolveContext`, the block list resolver, the built-in Hero and ContactForm |
 | `page_types/` | `PageType` and the built-in `page`, `category` and `article` types |
 | `layouts/` | `Layout`, the default Shell, `{key, data}` for the site |
 | `forms/` | Props from a form, one rule per field kind (PHP `FormResolver`); `FieldResolver` for kinds with their own resolver (`registries.fields`) |
@@ -28,23 +28,25 @@ these crates, and where to look at the public API, is [`../rust-demo`](../rust-d
 | `site/` | `Site::answer()`: a page (Inertia `Cms/Page`), a 404 page, a redirect, a markdown twin, `robots.txt`, `sitemap.xml`, `llms.txt`; the route handler, breadcrumbs |
 | `redirects/` | An editor's redirect saves: PHP's checks (local `from`, allow-listed hosts, 301/302, unique per locale, not a page's path, no loop), `Site::save_redirect` |
 | `settings/` | Settings as decoded JSON, `SettingsGroup` + `#[settings_group]`: stored as `{key}.{field}`, a public one is `cms.settings.{key}` on the site |
+| `submissions/` | Visitor forms: `FormBlock` (rules, labels, `handle`), the submit route (`POST /_cms/forms/{locale}/{page}/{block}`: honeypot, validation, stored row, the block's handler), `action` / `honeypotField` on a form block's props |
 | `store/` | `ContentStore` on `laravel::db` (`SqlStore`) or in memory, the golden fixture loader |
-| `admin/` | On tbtop-admin (`TabletopAdmin::cms(site)`): pages and the page editor, redirects, Site and SEO settings, a page per settings group |
+| `admin/` | On tbtop-admin (`TabletopAdmin::cms(site)`): pages and the page editor, redirects, the form submissions inbox and a page per submission, Site and SEO settings, a page per settings group |
 
 ```bash
-cargo test --workspace      # registries, fields, redirects, settings, golden blog (18) and closed-site (6) parity
+cargo test --workspace      # registries, fields, redirects, settings, golden blog (18 + 4 forms) and closed-site (6) parity
 cd ../rust-demo && cargo test   # golden landing parity (en, uk)
 ```
 
 The blog golden test (`crates/tbtop-cms/tests/golden_blog.rs`) replays every page, file and
 redirect case of `tests/Golden/fixtures/blog`: status, `Link` / `X-Robots-Tag` /
-`Location`, and the props or body. Known differences there: the workbench `ContactForm`
-block (forms) is not ported, so it is stripped from PHP's answer.
+`Location`, and the props or body. `golden_forms.rs` replays its form cases: a valid submit
+(the stored row, after delivery) and an invalid one (the 422 errors).
 
 ## Not ported in the spike
 
 Media (the library: `media` fields resolve empty, no image URLs), collections (`collection`
-fields resolve empty), forms and notifications, the API, shared blocks, host-declared
+fields resolve empty), notifications (a stored submission is marked delivered), forms
+addressed by name (`HasForm`), submission comments and retry, the API, shared blocks, host-declared
 system pages, secret settings, contacts collections (and their llms.txt lines), the
 layout cache, canonical overrides, `{date}` in title templates, page images in the
 sitemap, the empty-archive filter, paged archives, previews, the `tbtop-cms.seo.*` config

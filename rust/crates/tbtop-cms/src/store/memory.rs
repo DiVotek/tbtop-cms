@@ -3,7 +3,10 @@ use std::sync::RwLock;
 
 use async_trait::async_trait;
 
-use super::{ContentStore, LanguageRow, LayoutRow, PageChanges, PageRow, RedirectRow, SlugRow, StoreError};
+use super::{
+    ContentStore, LanguageRow, LayoutRow, PageChanges, PageRow, RedirectRow, SlugRow, StoreError, SubmissionChange,
+    SubmissionRow, SubmissionStatus,
+};
 
 /// Rows held in memory: a parity fixture's database, or a test's.
 #[derive(Debug, Default)]
@@ -14,6 +17,7 @@ pub struct MemoryStore {
     pub layouts: Vec<LayoutRow>,
     pub redirects: RwLock<Vec<RedirectRow>>,
     pub settings: RwLock<Vec<(String, Option<String>)>>,
+    pub submissions: RwLock<Vec<SubmissionRow>>,
 }
 
 impl MemoryStore {
@@ -115,8 +119,10 @@ impl ContentStore for MemoryStore {
             redirects.push(RedirectRow { id, ..row.clone() });
             return Ok(id);
         }
-        let stored =
-            redirects.iter_mut().find(|r| r.id == row.id).ok_or_else(|| StoreError(format!("no redirect {}", row.id)))?;
+        let stored = redirects
+            .iter_mut()
+            .find(|r| r.id == row.id)
+            .ok_or_else(|| StoreError(format!("no redirect {}", row.id)))?;
         *stored = row.clone();
         Ok(row.id)
     }
@@ -135,5 +141,51 @@ impl ContentStore for MemoryStore {
             }
         }
         Ok(())
+    }
+
+    async fn insert_submission(&self, row: &SubmissionRow, now: i64) -> Result<i64, StoreError> {
+        let mut submissions = self.submissions.write().expect("submissions lock");
+        let id = submissions.iter().map(|r| r.id).max().unwrap_or(0) + 1;
+        submissions.push(SubmissionRow { id, created_at: Some(now), updated_at: Some(now), ..row.clone() });
+        Ok(id)
+    }
+
+    async fn submission(&self, id: i64) -> Result<Option<SubmissionRow>, StoreError> {
+        Ok(self.submissions.read().expect("submissions lock").iter().find(|r| r.id == id).cloned())
+    }
+
+    async fn update_submissions(
+        &self,
+        ids: &[i64],
+        change: &SubmissionChange,
+        only_from: Option<SubmissionStatus>,
+        now: i64,
+    ) -> Result<u64, StoreError> {
+        let mut submissions = self.submissions.write().expect("submissions lock");
+        let mut changed = 0;
+        for row in submissions.iter_mut().filter(|r| ids.contains(&r.id) && only_from.is_none_or(|s| r.status == s)) {
+            if let Some(status) = change.status {
+                row.status = status;
+            }
+            if let Some(error) = &change.error {
+                row.error.clone_from(error);
+            }
+            if let Some(lead) = change.lead_status {
+                row.lead_status = lead;
+            }
+            if change.handled {
+                row.handled_at = Some(now);
+            }
+            row.updated_at = Some(now);
+            changed += 1;
+        }
+        Ok(changed)
+    }
+
+    async fn delete_submissions(&self, ids: &[i64]) -> Result<u64, StoreError> {
+        let mut submissions = self.submissions.write().expect("submissions lock");
+        let before = submissions.len();
+        submissions.retain(|r| !ids.contains(&r.id));
+        Ok((before - submissions.len()) as u64)
     }
 }

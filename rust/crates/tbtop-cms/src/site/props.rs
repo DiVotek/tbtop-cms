@@ -37,7 +37,8 @@ impl Site {
             ctx.fields = type_fields(t.page_type.as_ref(), page, &ctx).await;
         }
         let content = page.content.as_ref().and_then(Value::as_array).cloned().unwrap_or_default();
-        let blocks = resolve_list(&content, &ctx).await;
+        let mut blocks = resolve_list(&content, &ctx).await;
+        crate::submissions::bind_actions(self, &mut blocks, &locales.locale, page.id);
         let trail = self.breadcrumbs(page, locales, now).await?;
         let input = seo::SeoInput { locales, languages, blocks: &blocks, trail: &trail, now };
         let seo = seo::resolve(self, page, input).await?;

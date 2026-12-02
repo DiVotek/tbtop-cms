@@ -23,6 +23,7 @@ use crate::blocks::ResolveContext;
 use crate::locale::Locales;
 use crate::registry::Registries;
 use crate::store::{ContentStore, PageRow, StoreError};
+use crate::submissions::FormsConfig;
 
 pub use answer::{Answer, PageAnswer, SiteRequest, TextAnswer};
 pub(crate) use discovery::Discovery;
@@ -41,11 +42,19 @@ pub struct SiteConfig {
     pub debug: Option<bool>,
     /// Hosts an editor may redirect to (`tbtop-cms.redirects.allowed_external_hosts`).
     pub allowed_external_hosts: Vec<String>,
+    pub forms: FormsConfig,
 }
 
 impl Default for SiteConfig {
     fn default() -> Self {
-        Self { base_url: None, component: "Cms/Page".into(), root_kind: "Fragment".into(), debug: None, allowed_external_hosts: Vec::new() }
+        Self {
+            base_url: None,
+            component: "Cms/Page".into(),
+            root_kind: "Fragment".into(),
+            debug: None,
+            allowed_external_hosts: Vec::new(),
+            forms: FormsConfig::default(),
+        }
     }
 }
 
@@ -74,6 +83,9 @@ pub struct Site {
 pub enum SiteError {
     #[error(transparent)]
     Store(#[from] StoreError),
+    /// A form's validation could not run (a custom rule's check failed).
+    #[error("form submit: {0}")]
+    Submit(String),
 }
 
 impl Site {

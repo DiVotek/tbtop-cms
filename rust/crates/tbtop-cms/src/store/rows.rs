@@ -114,3 +114,68 @@ pub struct RedirectRow {
     #[serde(default)]
     pub is_auto: bool,
 }
+
+/// Where a submission's delivery stands (PHP `SubmissionStatus`).
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum SubmissionStatus {
+    #[default]
+    Pending,
+    /// Claimed by a delivery run.
+    Processing,
+    Handled,
+    Failed,
+}
+
+/// Where a submission sits in the manager's workflow (PHP `LeadStatus`); only `New`
+/// counts as unread.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum LeadStatus {
+    #[default]
+    New,
+    Read,
+    Processed,
+    Discarded,
+}
+
+macro_rules! text_enum {
+    ($name:ident { $($variant:ident => $text:literal),+ $(,)? }) => {
+        impl $name {
+            pub const ALL: &'static [Self] = &[$(Self::$variant),+];
+
+            pub fn as_str(self) -> &'static str {
+                match self { $(Self::$variant => $text),+ }
+            }
+
+            pub fn parse(text: &str) -> Option<Self> {
+                match text { $($text => Some(Self::$variant),)+ _ => None }
+            }
+        }
+    };
+}
+
+text_enum!(SubmissionStatus { Pending => "pending", Processing => "processing", Handled => "handled", Failed => "failed" });
+text_enum!(LeadStatus { New => "new", Read => "read", Processed => "processed", Discarded => "discarded" });
+
+/// A `tbtop_form_submissions` row.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+pub struct SubmissionRow {
+    /// 0 for a row not stored yet.
+    #[serde(default)]
+    pub id: i64,
+    pub page_id: Option<i64>,
+    /// The placed block's id (or a form's name).
+    pub block_id: String,
+    pub kind: String,
+    pub locale: String,
+    /// The validated fields, in the order the form's rules list them.
+    pub payload: Map<String, Value>,
+    pub status: SubmissionStatus,
+    pub lead_status: LeadStatus,
+    pub error: Option<String>,
+    /// When the block's own handler succeeded (Unix seconds); a retry never runs it again.
+    pub handled_at: Option<i64>,
+    pub created_at: Option<i64>,
+    pub updated_at: Option<i64>,
+}

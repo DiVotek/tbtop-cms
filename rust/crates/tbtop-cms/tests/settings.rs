@@ -82,7 +82,11 @@ async fn a_saved_group_reaches_the_site_flattened_to_the_locale() {
     site.save_group("private", private.as_ref(), &json!({ "token": "x" }).as_object().cloned().unwrap()).await.unwrap();
 
     let record = site.group_record("shop", shop.as_ref()).await.unwrap();
-    assert_eq!(Value::Object(record), json!({ "banner": { "en": "Sale", "uk": "Знижки" } }), "no default, no stray key");
+    assert_eq!(
+        Value::Object(record),
+        json!({ "banner": { "en": "Sale", "uk": "Знижки" } }),
+        "no default, no stray key"
+    );
 
     let props = |answer| match answer {
         Answer::Page(page) => page.props,

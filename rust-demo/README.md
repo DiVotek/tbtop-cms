@@ -10,7 +10,7 @@ cp .env.example .env                    # then set APP_KEY:
 sed -i "s|^APP_KEY=|APP_KEY=base64:$(head -c32 /dev/urandom | base64)|" .env
 mkdir -p storage/app
 cargo run -- migrate --force && cargo run -- db:seed --force
-cargo run -- serve                      # http://localhost:8000/about-us, /uk/pro-nas, /admin (pages, redirects, settings)
+cargo run -- serve                      # http://localhost:8000/about-us, /uk/pro-nas, /admin (pages, redirects, form submissions, settings)
 cargo test                              # golden landing parity (en, uk)
 ```
 
@@ -24,8 +24,11 @@ What the host writes, by file:
 | `src/cms/settings/announcement.rs` | A settings group: `#[settings_group]`, its own admin page, `cms.settings.announcement` (the bar in `Cms/Page.tsx`) |
 | `src/app.rs` | `CmsServiceProvider` and the admin panel |
 | `src/admin.rs` | The panel: `TabletopAdmin::in_memory(config).cms(site)` |
-| `src/routes/web.rs` | `route.fallback(tbtop_cms::site::show)` under the site's Inertia middleware |
+| `src/routes/web.rs` | The form submit route (`tbtop_cms::submissions::submit`, throttled) and `route.fallback(tbtop_cms::site::show)`, under the site's Inertia middleware |
 | `database/seeders/` | `db:seed` loads the golden `landing` rows |
-| `resources/js/` | The site's React side: `Cms/Page`, its layouts, the block catalog; `admin.tsx` |
+| `resources/js/` | The site's React side: `Cms/Page`, its layouts, the block catalog (the cms `ContactForm` from `@cms`); `admin.tsx` |
+
+To try a form: in the page editor, "+ Add block" → "Contact form", save, then send it from
+the page; it lands in Content → Form submissions.
 
 The panel has no sign-in yet, as in the admin's own Rust demo.
