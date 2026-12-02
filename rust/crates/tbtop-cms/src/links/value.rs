@@ -1,8 +1,11 @@
 //! A stored link value, parsed and checked. A port of PHP `LinkValue` + `LinkTarget`.
 
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum LinkType {
     Page,
     External,
@@ -40,6 +43,15 @@ pub struct LinkValue {
     pub anchor: Option<String>,
     /// Locale → text; a plain string is stored under `*`.
     pub labels: Option<Vec<(String, String)>>,
+}
+
+/// As lenient as [`LinkValue::parse`]: the page id as a number or a string, the label as a
+/// string or a locale map; extra keys are ignored.
+impl<'de> Deserialize<'de> for LinkValue {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let raw = Value::deserialize(deserializer)?;
+        Self::parse(&raw).ok_or_else(|| D::Error::custom("expected a link: {type: page|external|email|phone, ..}"))
+    }
 }
 
 /// Schemes an external link may use besides http(s).

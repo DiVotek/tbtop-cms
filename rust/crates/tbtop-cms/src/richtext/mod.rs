@@ -8,14 +8,10 @@ mod markdown;
 mod node;
 
 use serde_json::Value;
-use tbtop_admin::dsl::FieldBuilder;
+use tbtop_admin::dsl::{FieldBuilder, S};
 
-use crate::blocks::ResolveContext;
-use crate::forms::FieldResolver;
-use crate::locale::is_blank;
-
-/// The wire kind of a richtext field.
-pub const KIND: &str = "richtext";
+use crate::blocks::{ResolveContext, ResolveError};
+use crate::forms::FieldType;
 
 /// Whether a link may point here: relative URLs, and http(s)/mailto/tel.
 pub fn is_safe_url(url: &str) -> bool {
@@ -63,15 +59,26 @@ pub(crate) fn looks_like_html(text: &str) -> bool {
         && rest[tag.len()..].starts_with(|c: char| c.is_whitespace() || c == '/' || c == '>')
 }
 
-/// Resolves `richtext` fields to HTML, null when blank.
-pub struct RichtextResolver;
+/// The `richtext` field type: HTML, null when blank. The stored value stays JSON: an
+/// editor state, its JSON text or plain text.
+#[derive(Default)]
+pub struct Richtext;
 
-impl FieldResolver for RichtextResolver {
-    async fn resolve(&self, value: Value, _field: &FieldBuilder, _ctx: &ResolveContext) -> Value {
-        if is_blank(&value) {
-            return Value::Null;
-        }
-        let html = to_html(&value);
-        if html.is_empty() { Value::Null } else { Value::String(html) }
+impl FieldType for Richtext {
+    const KIND: &'static str = "richtext";
+    type Stored = Value;
+    type Prop = Option<String>;
+
+    fn field(s: &S, name: &str) -> FieldBuilder {
+        s.richtext(name).into()
+    }
+
+    async fn resolve(
+        &self,
+        value: Option<Value>,
+        _field: &FieldBuilder,
+        _ctx: &ResolveContext,
+    ) -> Result<Option<String>, ResolveError> {
+        Ok(value.map(|v| to_html(&v)).filter(|html| !html.is_empty()))
     }
 }

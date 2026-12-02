@@ -11,15 +11,20 @@
 //!   `layout = LandingLayout`.
 //! - `#[layout]`: key = struct name without a `Layout` suffix, snake_case. `#[layout(shell)]`
 //!   marks the Shell (key `shell`).
+//! - `#[field_type]` goes on the `impl FieldType for ..` block and fills in `KIND`: the type
+//!   name without a `Field` suffix, snake_case (`StarsField` -> `stars`). Override with
+//!   `#[field_type(kind = "..")]`, or write `const KIND` in the impl yourself.
 //!
 //! The struct must implement `Default` (the registry builds one instance) and the matching
-//! trait (`Block`, `PageType`, `Layout`).
+//! trait (`Block`, `FieldType`, `PageType`, `Layout`).
 
 use proc_macro::TokenStream;
 use quote::quote;
 use syn::parse::Parser;
 use syn::punctuated::Punctuated;
-use syn::{Expr, ExprLit, ItemStruct, Lit, Meta, Path, Token, parse_macro_input};
+use syn::{
+    Expr, ExprLit, ImplItem, ItemImpl, ItemStruct, Lit, Meta, Path, Token, Type, parse_macro_input, parse_quote,
+};
 
 #[derive(Default)]
 struct Args {
@@ -156,4 +161,56 @@ pub fn layout(attr: TokenStream, item: TokenStream) -> TokenStream {
         }
     }
     .into()
+}
+
+/// Registers a field type and fills in its `KIND`. See the crate docs.
+#[proc_macro_attribute]
+pub fn field_type(attr: TokenStream, item: TokenStream) -> TokenStream {
+    let args = match parse_args(attr, "kind") {
+        Ok(a) => a,
+        Err(e) => return e.to_compile_error().into(),
+    };
+    let mut item = parse_macro_input!(item as ItemImpl);
+    if let Err(e) = fill_kind(&mut item, args.name) {
+        return e.to_compile_error().into();
+    }
+    let self_ty = &item.self_ty;
+    quote! {
+        #item
+        ::tbtop_cms::__private::inventory::submit! {
+            ::tbtop_cms::__private::FieldTypeEntry::new(
+                <#self_ty as ::tbtop_cms::forms::FieldType>::KIND,
+                ::core::env!("CARGO_CRATE_NAME"),
+                || ::std::sync::Arc::new(<#self_ty as ::core::default::Default>::default()),
+            )
+        }
+    }
+    .into()
+}
+
+/// Adds `const KIND` to the impl unless it declares one; both at once is an error.
+fn fill_kind(item: &mut ItemImpl, kind: Option<String>) -> syn::Result<()> {
+    let declared = item.items.iter().any(|i| matches!(i, ImplItem::Const(c) if c.ident == "KIND"));
+    if declared {
+        return match kind {
+            Some(_) => Err(syn::Error::new_spanned(&item.self_ty, "`kind = ..` and `const KIND` both given")),
+            None => Ok(()),
+        };
+    }
+    let kind = match kind {
+        Some(kind) => kind,
+        None => snake(&strip_suffix(&type_name(&item.self_ty)?, "Field")),
+    };
+    item.items.insert(0, parse_quote! { const KIND: &'static str = #kind; });
+    Ok(())
+}
+
+fn type_name(ty: &Type) -> syn::Result<String> {
+    match ty {
+        Type::Path(p) => match p.path.segments.last() {
+            Some(segment) => Ok(segment.ident.to_string()),
+            None => Err(syn::Error::new_spanned(ty, "expected a type name")),
+        },
+        _ => Err(syn::Error::new_spanned(ty, "expected a type name; give `kind = \"..\"`")),
+    }
 }

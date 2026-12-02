@@ -5,6 +5,9 @@
 use serde_json::{Map, Value, json};
 use tbtop_admin::prelude::*;
 
+use futures::future::join_all;
+
+use crate::admin::EditorContext;
 use crate::registry::Registries;
 
 /// The stored envelope rows (`{id, kind, active, sort, data}`) in display order.
@@ -78,27 +81,23 @@ pub(super) fn new_row(kind: &str, rows: &[Value]) -> Value {
     json!({ "id": id, "kind": kind, "active": true, "sort": last + 1, "data": {} })
 }
 
-/// One tab per editable row: its fields (renamed, then passed through `wire`), active and
-/// sort, and a remove button.
-pub(super) fn tabs(
+/// One tab per editable row: its fields (renamed, then shown as their field type wants),
+/// active and sort, and a remove button.
+pub(super) async fn tabs(
     s: &S,
     rows: &[Map<String, Value>],
-    registries: &Registries,
-    wire: impl Fn(FieldBuilder) -> FieldBuilder,
+    editor: &EditorContext,
     remove: impl Fn(&str) -> ActionBuilder,
 ) -> Vec<TabPanel> {
     let mut tabs = Vec::new();
     for row in rows {
-        let Some(block) = registries.blocks.get(kind(row)) else { continue };
+        let Some(block) = editor.site.registries.blocks.get(kind(row)) else { continue };
         let id = id(row);
-        let fields: Vec<FieldBuilder> = block
-            .form(s)
-            .into_iter()
-            .map(|field| {
-                let name = key(&id, field.name());
-                wire(field.renamed(name))
-            })
-            .collect();
+        let renamed = block.form(s).into_iter().map(|field| {
+            let name = key(&id, field.name());
+            editor.field(field.renamed(name))
+        });
+        let fields: Vec<FieldBuilder> = join_all(renamed).await;
         let mut tab = s.tab(key(&id, "tab"), block.label().unwrap_or(kind(row))).schema((
             s.stack(fields),
             s.row((s.boolean(key(&id, "active")).label("Active"), s.number(key(&id, "sort")).label("Sort"))),

@@ -2,13 +2,15 @@
 //!
 //! Input is untrusted editor data already in the page's locale; every rule checks the
 //! value's type and yields null (or an empty list) instead of passing junk through. A kind
-//! with a registered [`FieldResolver`] (`link`, a host's own) resolves through it. The
+//! with a registered [`FieldType`] (`link`, `richtext`, `pages`, a host's own) resolves
+//! through it; a kind that is neither registered nor built in logs and yields null. The
 //! fields of a form, and the rows of a repeater, resolve together, so their lookups batch.
 //!
 //! Not ported in the spike (each logs and resolves empty): `media` and `collection`.
 
+mod erased;
+mod field_type;
 mod fields;
-mod resolver;
 mod rules;
 
 use futures::future::join_all;
@@ -18,9 +20,10 @@ use tbtop_admin::dsl::FieldBuilder;
 use crate::BoxFuture;
 use crate::blocks::{ResolveContext, resolve_list};
 
+pub use erased::AnyFieldType;
+pub use field_type::{FieldType, field};
 pub use fields::{BLOCKS_KIND, FIELD_MARKER, blocks};
 pub(crate) use fields::{FieldInfo, info, translatable_paths};
-pub use resolver::{AnyFieldResolver, FieldResolver};
 pub use rules::php_string;
 
 /// Every field of `fields` resolved from `input` by its kind.
@@ -46,10 +49,16 @@ async fn one(field: &FieldBuilder, info: &FieldInfo, value: Value, ctx: &Resolve
         BLOCKS_KIND => block_list(&value, ctx).await,
         "repeater" => Value::Array(repeater_rows(&info.children, &value, ctx).await),
         _ => match ctx.registries().fields.get(&info.resolver) {
-            Some(resolver) => resolver.resolve(value, field, ctx).await,
+            Some(field_type) => field_type.resolve(value, field, ctx).await,
+            None if info.marked || !rules::is_built_in(info) => unknown(info),
             None => rules::scalar(info, &value),
         },
     }
+}
+
+fn unknown(info: &FieldInfo) -> Value {
+    tracing::warn!(kind = info.resolver, field = info.name, "cms.field_kind_unknown");
+    Value::Null
 }
 
 async fn block_list(value: &Value, ctx: &ResolveContext) -> Value {

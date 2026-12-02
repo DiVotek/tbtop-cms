@@ -12,14 +12,16 @@ pub fn blocks(name: impl Into<String>) -> FieldBuilder {
     FieldBuilder::custom(BLOCKS_KIND, name)
 }
 
-/// The wire option naming a cms field kind that rides on an admin kind (a `pages` field is
-/// a `select` on the wire); resolvers are looked up by it before the wire kind.
+/// The wire option naming a cms field type that rides on an admin kind (a `pages` field is
+/// a `select` on the wire); field types are looked up by it before the wire kind.
 pub const FIELD_MARKER: &str = "cmsField";
 
 pub(crate) struct FieldInfo {
     pub kind: String,
-    /// The resolver key: the [`FIELD_MARKER`] option, else the wire kind.
+    /// The field type key: the [`FIELD_MARKER`] option, else the wire kind.
     pub resolver: String,
+    /// Whether the field carries a [`FIELD_MARKER`].
+    pub marked: bool,
     pub name: String,
     pub translatable: bool,
     pub multiple: bool,
@@ -32,9 +34,11 @@ pub(crate) struct FieldInfo {
 pub(crate) fn info(field: &FieldBuilder) -> FieldInfo {
     let node = field.clone().into_node();
     let flag = |key: &str| node.options.get(key).and_then(Value::as_bool) == Some(true);
+    let marker = node.options.get(FIELD_MARKER).and_then(Value::as_str);
     FieldInfo {
         kind: field.kind().to_string(),
-        resolver: node.options.get(FIELD_MARKER).and_then(Value::as_str).unwrap_or(field.kind()).to_string(),
+        resolver: marker.unwrap_or(field.kind()).to_string(),
+        marked: marker.is_some(),
         name: field.name().to_string(),
         translatable: flag("translatable"),
         multiple: flag("multiple"),

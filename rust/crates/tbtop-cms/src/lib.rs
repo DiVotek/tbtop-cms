@@ -44,13 +44,13 @@ pub use page_types::PageType;
 pub use provider::CmsServiceProvider;
 pub use registry::Registries;
 pub use site::{Site, SiteConfig};
-pub use tbtop_cms_macros::{block, layout, page_type};
+pub use tbtop_cms_macros::{block, field_type, layout, page_type};
 
 #[doc(hidden)]
 pub mod __private {
     pub use inventory;
 
-    pub use crate::registry::{BlockEntry, LayoutEntry, PageTypeEntry};
+    pub use crate::registry::{BlockEntry, FieldTypeEntry, LayoutEntry, PageTypeEntry};
 }
 
 /// A boxed `Send` future: what the object-safe registry traits return.

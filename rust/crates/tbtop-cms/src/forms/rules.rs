@@ -5,6 +5,39 @@ use serde_json::{Map, Value, json};
 use super::FieldInfo;
 use crate::locale::is_blank;
 
+/// Admin kinds resolved by the rules below; [`scalar`]'s default is a trimmed string.
+const BUILT_IN: [&str; 24] = [
+    "text",
+    "textarea",
+    "password",
+    "otp",
+    "number",
+    "slider",
+    "date",
+    "datetime",
+    "time",
+    "daterange",
+    "boolean",
+    "checkbox",
+    "checkboxlist",
+    "radio",
+    "togglebuttons",
+    "select",
+    "tags",
+    "colorpicker",
+    "keyvalue",
+    "slug",
+    "upload",
+    "relation",
+    "media",
+    "collection",
+];
+
+/// Whether the rules know the field's kind; a field with sub-fields passes through as is.
+pub(super) fn is_built_in(field: &FieldInfo) -> bool {
+    !field.children.is_empty() || BUILT_IN.contains(&field.kind.as_str())
+}
+
 pub(super) fn scalar(field: &FieldInfo, value: &Value) -> Value {
     let kind = field.kind.as_str();
     match kind {
