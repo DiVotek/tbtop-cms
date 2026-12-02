@@ -1,6 +1,7 @@
 //! The block editor: one tab per stored block, its fields renamed `block_{id}_{field}`,
 //! plus an "Add block" tab. A shared block's tab has no fields: it links to the shared
-//! block and can detach it; an inline block can be made shared. A port of PHP
+//! block and can detach it; an inline block can be made shared. A reference whose shared
+//! block is gone gets a tab that can only remove it. A port of PHP
 //! `PageEditBlockTabs` without the problem-blocks modal and starter blocks.
 
 use std::collections::HashMap;
@@ -118,6 +119,7 @@ pub(super) async fn tabs(
         let reference = shared_ref(&Value::Object(row.clone()));
         let source = reference.and_then(|r| shared.get(&r)).filter(|b| b.kind == kind(row));
         if reference.is_some() && source.is_none() {
+            tabs.push(missing_shared_tab(s, editor, &id));
             continue;
         }
         let body = match source {
@@ -157,4 +159,13 @@ pub(super) async fn tabs(
         tabs.push(tab);
     }
     Ok(tabs)
+}
+
+/// The tab of a reference whose shared block was deleted (or changed kind): nothing to
+/// edit, only a way to drop the row, so the page never hides a block it still stores.
+fn missing_shared_tab(s: &S, editor: &Editor, id: &str) -> TabPanel {
+    let info = "The shared block this place pointed to no longer exists. The site skips it; remove it here.";
+    s.tab(key(id, "tab"), "Shared block is missing")
+        .schema((s.display_text(info).variant(TextVariant::Muted), editor.remove_action(s, id)))
+        .badge("!")
 }

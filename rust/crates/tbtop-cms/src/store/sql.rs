@@ -346,6 +346,7 @@ struct LayoutRecord {
     content: Option<Value>,
     #[db(json)]
     data: Option<Value>,
+    updated_at: Option<Timestamp>,
 }
 
 /// What a token's `tokenable_type` says: the port has no user model of its own yet.
@@ -586,8 +587,16 @@ impl ContentStore for SqlStore {
 
     async fn layouts(&self) -> Result<Vec<LayoutRow>, StoreError> {
         let rows: Vec<LayoutRecord> =
-            db::table("tbtop_layouts").select(["slot", "content", "data"]).get().await.map_err(err)?;
-        Ok(rows.into_iter().map(|r| LayoutRow { slot: r.slot, content: r.content, data: r.data }).collect())
+            db::table("tbtop_layouts").select(["slot", "content", "data", "updated_at"]).get().await.map_err(err)?;
+        Ok(rows
+            .into_iter()
+            .map(|r| LayoutRow {
+                slot: r.slot,
+                content: r.content,
+                data: r.data,
+                updated_at: r.updated_at.map(|t| t.as_second()),
+            })
+            .collect())
     }
 
     async fn save_layout(&self, slot: &str, write: LayoutWrite, now: i64) -> Result<(), StoreError> {

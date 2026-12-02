@@ -60,7 +60,7 @@ fn site() -> Site {
         layouts: vec![LayoutRow {
             slot: "footer".into(),
             content: Some(json!([{ "id": "f", "kind": "other", "shared": 2 }])),
-            data: None,
+            ..LayoutRow::default()
         }]
         .into(),
         ..MemoryStore::default()

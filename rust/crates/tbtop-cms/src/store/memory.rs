@@ -112,7 +112,7 @@ impl ContentStore for MemoryStore {
         Ok(self.layouts.read().expect("layouts lock").clone())
     }
 
-    async fn save_layout(&self, slot: &str, write: LayoutWrite, _now: i64) -> Result<(), StoreError> {
+    async fn save_layout(&self, slot: &str, write: LayoutWrite, now: i64) -> Result<(), StoreError> {
         let mut layouts = self.layouts.write().expect("layouts lock");
         let index = match layouts.iter().position(|l| l.slot == slot) {
             Some(index) => index,
@@ -125,6 +125,7 @@ impl ContentStore for MemoryStore {
             LayoutWrite::Content(content) => layouts[index].content = Some(content),
             LayoutWrite::Data(data) => layouts[index].data = Some(data),
         }
+        layouts[index].updated_at = Some(now);
         Ok(())
     }
 

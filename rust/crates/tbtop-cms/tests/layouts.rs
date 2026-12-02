@@ -52,7 +52,12 @@ async fn a_write_keeps_the_other_column() {
     let rows = site.store.layouts().await.unwrap();
     assert_eq!(
         rows,
-        [LayoutRow { slot: "promo".into(), content: Some(json!([])), data: Some(json!({ "tagline": "b" })) }]
+        [LayoutRow {
+            slot: "promo".into(),
+            content: Some(json!([])),
+            data: Some(json!({ "tagline": "b" })),
+            updated_at: Some(3),
+        }]
     );
 }
 

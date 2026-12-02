@@ -91,6 +91,7 @@ pub fn load(input: &Value) -> (MemoryStore, i64) {
             slot: str_col(&r["slot"]).unwrap_or_default(),
             content: json_col(&r["content"]),
             data: json_col(&r["data"]),
+            updated_at: time_col(&r["updated_at"]),
         })
         .collect();
     let redirects = input["tables"]["tbtop_redirects"]

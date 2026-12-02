@@ -114,6 +114,9 @@ pub struct LayoutRow {
     pub content: Option<Value>,
     #[serde(default)]
     pub data: Option<Value>,
+    /// The last save (Unix seconds).
+    #[serde(default)]
+    pub updated_at: Option<i64>,
 }
 
 /// A `tbtop_page_slugs` row: the page's own segment (`slug`) and its full `path`.
