@@ -3,7 +3,7 @@ use std::sync::RwLock;
 
 use async_trait::async_trait;
 
-use super::{ContentStore, LanguageRow, LayoutRow, PageChanges, PageRow, SlugRow, StoreError};
+use super::{ContentStore, LanguageRow, LayoutRow, PageChanges, PageRow, RedirectRow, SlugRow, StoreError};
 
 /// Rows held in memory: a parity fixture's database, or a test's.
 #[derive(Debug, Default)]
@@ -12,6 +12,7 @@ pub struct MemoryStore {
     pub pages: RwLock<Vec<PageRow>>,
     pub page_slugs: Vec<SlugRow>,
     pub layouts: Vec<LayoutRow>,
+    pub redirects: Vec<RedirectRow>,
     pub settings: Vec<(String, Option<String>)>,
 }
 
@@ -53,6 +54,14 @@ impl ContentStore for MemoryStore {
         Ok(children)
     }
 
+    async fn indexable_pages(&self, now: i64) -> Result<Vec<PageRow>, StoreError> {
+        let pages = self.pages.read().expect("pages lock");
+        let mut listed: Vec<PageRow> =
+            pages.iter().filter(|p| p.is_live(now) && p.is_indexable != Some(false)).cloned().collect();
+        listed.sort_by_key(|p| p.id);
+        Ok(listed)
+    }
+
     async fn page_by_system_key(&self, key: &str) -> Result<Option<PageRow>, StoreError> {
         Ok(self.find(|p| p.system_key.as_deref() == Some(key)))
     }
@@ -60,6 +69,10 @@ impl ContentStore for MemoryStore {
     async fn paths(&self, locale: &str, ids: &[i64]) -> Result<HashMap<i64, String>, StoreError> {
         let slugs = self.page_slugs.iter().filter(|s| s.locale == locale && ids.contains(&s.page_id));
         Ok(slugs.map(|s| (s.page_id, s.path.clone())).collect())
+    }
+
+    async fn redirect(&self, from: &str, locale: Option<&str>) -> Result<Option<RedirectRow>, StoreError> {
+        Ok(self.redirects.iter().find(|r| r.from_path == from && r.locale.as_deref() == locale).cloned())
     }
 
     async fn layouts(&self) -> Result<Vec<LayoutRow>, StoreError> {

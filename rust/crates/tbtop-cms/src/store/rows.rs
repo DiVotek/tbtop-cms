@@ -97,3 +97,13 @@ pub struct SlugRow {
     pub locale: String,
     pub path: String,
 }
+
+/// A `tbtop_redirects` row: `from_path` → `to_path` (a path or an absolute URL).
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct RedirectRow {
+    #[serde(default)]
+    pub locale: Option<String>,
+    pub from_path: String,
+    pub to_path: String,
+    pub status_code: u16,
+}

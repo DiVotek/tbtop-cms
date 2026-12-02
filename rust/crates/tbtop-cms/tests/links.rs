@@ -12,7 +12,7 @@ use tbtop_cms::blocks::resolve_list;
 use tbtop_cms::locale::Locales;
 use tbtop_cms::prelude::*;
 use tbtop_cms::registry::Registries;
-use tbtop_cms::store::{ContentStore, LanguageRow, LayoutRow, MemoryStore, PageChanges, PageRow, SlugRow, StoreError};
+use tbtop_cms::store::{ContentStore, LanguageRow, LayoutRow, MemoryStore, PageChanges, PageRow, RedirectRow, SlugRow, StoreError};
 use tbtop_cms::{Site, SiteConfig};
 
 /// A block with two link fields, resolved by the default resolve.
@@ -54,12 +54,18 @@ impl ContentStore for Counting {
     async fn children(&self, parent_id: i64) -> Result<Vec<PageRow>, StoreError> {
         self.inner.children(parent_id).await
     }
+    async fn indexable_pages(&self, now: i64) -> Result<Vec<PageRow>, StoreError> {
+        self.inner.indexable_pages(now).await
+    }
     async fn page_by_system_key(&self, key: &str) -> Result<Option<PageRow>, StoreError> {
         self.inner.page_by_system_key(key).await
     }
     async fn paths(&self, locale: &str, ids: &[i64]) -> Result<HashMap<i64, String>, StoreError> {
         self.paths.fetch_add(1, Ordering::SeqCst);
         self.inner.paths(locale, ids).await
+    }
+    async fn redirect(&self, from: &str, locale: Option<&str>) -> Result<Option<RedirectRow>, StoreError> {
+        self.inner.redirect(from, locale).await
     }
     async fn layouts(&self) -> Result<Vec<LayoutRow>, StoreError> {
         self.inner.layouts().await

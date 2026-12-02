@@ -1,9 +1,14 @@
 //! The public site: a request path → the Inertia props `Cms/Page` renders. A port of PHP
 //! `PageController::props()` and the `ShareCmsProps` middleware.
 
+mod answer;
 mod breadcrumbs;
+mod discovery;
+mod errors;
+mod files;
 mod handler;
 mod props;
+mod redirects;
 mod shared;
 pub(crate) mod spec;
 mod system_pages;
@@ -18,6 +23,8 @@ use crate::locale::Locales;
 use crate::registry::Registries;
 use crate::store::{ContentStore, PageRow, StoreError};
 
+pub use answer::{Answer, PageAnswer, SiteRequest, TextAnswer};
+pub(crate) use discovery::Discovery;
 pub use handler::show;
 
 /// Site settings a host can change.
@@ -60,46 +67,79 @@ pub struct Site {
     pub config: SiteConfig,
 }
 
-/// A page answer: what the Inertia page object carries.
-#[derive(Debug)]
-pub struct PageAnswer {
-    pub component: String,
-    pub url: String,
-    pub props: Map<String, Value>,
-    /// The `Link` header: the page's markdown twin.
-    pub link: String,
-}
-
 #[derive(Debug, thiserror::Error)]
 pub enum SiteError {
-    #[error("not found")]
-    NotFound,
     #[error(transparent)]
     Store(#[from] StoreError),
 }
 
 impl Site {
     /// `GET {uri}` for a visitor (no preview), at `now` (Unix seconds).
-    pub async fn page(&self, uri: &str, now: i64) -> Result<PageAnswer, SiteError> {
+    pub async fn answer(&self, request: &SiteRequest, now: i64) -> Result<Answer, SiteError> {
         let languages = self.store.languages().await?;
         let default = languages.iter().find(|l| l.is_default).map(|l| l.locale.clone()).unwrap_or_default();
-        let (locale, path) = urls::split_locale(uri, &languages, &default);
+        let (locale, path) = urls::split_locale(request.path(), &languages, &default);
         let locales = Locales { locale, fallback: default, all: languages.iter().map(|l| l.locale.clone()).collect() };
-
-        let id = self.store.page_id_by_path(&locales.locale, &path).await?.ok_or(SiteError::NotFound)?;
-        let page = self.store.page(id).await?.filter(|p| p.is_live(now)).ok_or(SiteError::NotFound)?;
-
+        let discovery = Discovery::new(&self.frontend_settings().await?);
+        if let Some(file) = self.site_file(request.path(), &locales, &discovery, now).await? {
+            return Ok(file);
+        }
         let ctx = self.ctx(&locales, None, now);
+
+        let page = self.live_page(&locales.locale, &path, now).await?;
+        let Some(page) = page else {
+            if let Some(redirect) = self.redirect(&path, &locales, request.query()).await? {
+                return Ok(redirect);
+            }
+            return Ok(Answer::Page(self.not_found(request, &ctx, &languages).await?));
+        };
+
         let mut props = Map::new();
         props.insert("cms".into(), self.shared(&ctx, &languages).await?);
         props.insert("errors".into(), json!({}));
         props.extend(self.page_props(&page, &ctx, &path, &languages).await?);
+        let headers = self.advertise(&props, &path, &locales, &discovery);
+        Ok(Answer::Page(PageAnswer {
+            component: self.config.component.clone(),
+            url: request.uri.clone(),
+            props,
+            status: 200,
+            headers,
+        }))
+    }
 
-        let link = format!(
-            "<{}>; rel=\"alternate\"; type=\"text/markdown\"",
-            self.markdown_url(&path, &locales.locale, &locales.fallback)
-        );
-        Ok(PageAnswer { component: self.config.component.clone(), url: uri.to_string(), props, link })
+    async fn live_page(&self, locale: &str, path: &str, now: i64) -> Result<Option<PageRow>, SiteError> {
+        let Some(id) = self.store.page_id_by_path(locale, path).await? else { return Ok(None) };
+        Ok(self.store.page(id).await?.filter(|p| p.is_live(now)))
+    }
+
+    /// `X-Robots-Tag` from the page's own noindex verdict; `Link` to its markdown twin and
+    /// its locale's llms.txt.
+    fn advertise(
+        &self,
+        props: &Map<String, Value>,
+        path: &str,
+        locales: &Locales,
+        discovery: &Discovery,
+    ) -> Vec<(&'static str, String)> {
+        let mut headers = Vec::new();
+        if props["seo"]["noindex"] == json!(true) {
+            headers.push(("x-robots-tag", "noindex".to_string()));
+        }
+        let mut links = Vec::new();
+        if discovery.markdown {
+            headers.push(("vary", "Accept".to_string()));
+            let twin = self.markdown_url(path, &locales.locale, &locales.fallback);
+            links.push(format!("<{twin}>; rel=\"alternate\"; type=\"text/markdown\""));
+        }
+        if discovery.llms {
+            let llms = self.absolute(&self.url_path("llms.txt", &locales.locale, &locales.fallback));
+            links.push(format!("<{llms}>; rel=\"describedby\"; type=\"text/plain\""));
+        }
+        if !links.is_empty() {
+            headers.push(("link", links.join(", ")));
+        }
+        headers
     }
 
     fn ctx(&self, locales: &Locales, page: Option<PageRow>, now: i64) -> ResolveContext {

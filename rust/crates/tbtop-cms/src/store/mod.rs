@@ -12,7 +12,7 @@ use async_trait::async_trait;
 use serde_json::Value;
 
 pub use memory::MemoryStore;
-pub use rows::{LanguageRow, LayoutRow, PageRow, SlugRow};
+pub use rows::{LanguageRow, LayoutRow, PageRow, RedirectRow, SlugRow};
 pub use sql::SqlStore;
 
 #[derive(Debug, thiserror::Error)]
@@ -46,9 +46,13 @@ pub trait ContentStore: Send + Sync {
     async fn search_pages(&self, term: &str, limit: u64) -> Result<Vec<PageRow>, StoreError>;
     /// A page's children by `sort_order`, then id.
     async fn children(&self, parent_id: i64) -> Result<Vec<PageRow>, StoreError>;
+    /// Live, indexable pages at `now`, by id: what the sitemap and llms.txt list.
+    async fn indexable_pages(&self, now: i64) -> Result<Vec<PageRow>, StoreError>;
     async fn page_by_system_key(&self, key: &str) -> Result<Option<PageRow>, StoreError>;
     /// `page_id → path` in one locale.
     async fn paths(&self, locale: &str, ids: &[i64]) -> Result<HashMap<i64, String>, StoreError>;
+    /// The redirect from `from` in `locale`; `None` locale matches the any-locale rows only.
+    async fn redirect(&self, from: &str, locale: Option<&str>) -> Result<Option<RedirectRow>, StoreError>;
     async fn layouts(&self) -> Result<Vec<LayoutRow>, StoreError>;
     /// `tbtop_settings` as `(key, raw JSON value)`, in id order.
     async fn settings(&self) -> Result<Vec<(String, Option<String>)>, StoreError>;

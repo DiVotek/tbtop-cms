@@ -9,6 +9,7 @@ use std::sync::Arc;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use tbtop_cms::registry::{Discover, Registries};
+use tbtop_cms::site::{Answer, SiteRequest};
 use tbtop_cms::store::golden;
 use tbtop_cms::{Site, SiteConfig};
 
@@ -59,12 +60,15 @@ async fn replay(case: &str) {
     let (site, now) = site();
     let expected = fixture(case);
     let uri = expected["request"]["uri"].as_str().unwrap();
-    let answer = site.page(uri, now).await.expect("page renders");
+    let Answer::Page(answer) = site.answer(&SiteRequest::get(uri), now).await.expect("site answers") else {
+        panic!("{case}: not a page");
+    };
     let body = &expected["response"]["body"];
     assert_eq!(answer.component, body["component"]);
     assert_eq!(answer.url, body["url"]);
     assert_eq!(Value::Object(answer.props), without_legacy(body["props"].clone()));
-    assert_eq!(Some(answer.link.as_str()), expected["response"]["headers"]["link"].as_str());
+    let link = answer.headers.iter().find(|(name, _)| *name == "link").map(|(_, value)| value.as_str());
+    assert_eq!(link, expected["response"]["headers"]["link"].as_str());
 }
 
 #[tokio::test]

@@ -7,7 +7,7 @@ use laravel::db::{self, col};
 use laravel::time::Timestamp;
 use serde_json::Value;
 
-use super::{ContentStore, LanguageRow, LayoutRow, PageChanges, PageRow, StoreError};
+use super::{ContentStore, LanguageRow, LayoutRow, PageChanges, PageRow, RedirectRow, StoreError};
 
 fn err(e: impl std::fmt::Display) -> StoreError {
     StoreError(e.to_string())
@@ -80,6 +80,14 @@ struct LanguageRecord {
     og_locale: Option<String>,
     is_default: bool,
     is_frontend_active: bool,
+}
+
+#[derive(db::FromRow)]
+struct RedirectRecord {
+    locale: Option<String>,
+    from_path: String,
+    to_path: String,
+    status_code: i64,
 }
 
 #[derive(db::FromRow)]
@@ -188,6 +196,20 @@ impl ContentStore for SqlStore {
         Ok(rows.into_iter().map(PageRow::from).collect())
     }
 
+    async fn indexable_pages(&self, now: i64) -> Result<Vec<PageRow>, StoreError> {
+        let now = Timestamp::from_second(now).map_err(err)?;
+        let live = col("status").eq("published")
+            & (col("published_at").is_null() | col("published_at").le(now))
+            & (col("unpublish_at").is_null() | col("unpublish_at").gt(now));
+        let rows: Vec<PageRecord> = pages!()
+            .filter(live & col("is_indexable").eq(true))
+            .order_by(col("id").asc())
+            .get()
+            .await
+            .map_err(err)?;
+        Ok(rows.into_iter().map(PageRow::from).collect())
+    }
+
     async fn page_by_system_key(&self, key: &str) -> Result<Option<PageRow>, StoreError> {
         let row: Option<PageRecord> = pages!().filter(col("system_key").eq(key)).first().await.map_err(err)?;
         Ok(row.map(PageRow::from))
@@ -201,6 +223,25 @@ impl ContentStore for SqlStore {
             .await
             .map_err(err)?;
         Ok(rows.into_iter().collect())
+    }
+
+    async fn redirect(&self, from: &str, locale: Option<&str>) -> Result<Option<RedirectRow>, StoreError> {
+        let locale_matches = match locale {
+            Some(locale) => col("locale").eq(locale),
+            None => col("locale").is_null(),
+        };
+        let row: Option<RedirectRecord> = db::table("tbtop_redirects")
+            .select(["locale", "from_path", "to_path", "status_code"])
+            .filter(locale_matches & col("from_path").eq(from))
+            .first()
+            .await
+            .map_err(err)?;
+        Ok(row.map(|r| RedirectRow {
+            locale: r.locale,
+            from_path: r.from_path,
+            to_path: r.to_path,
+            status_code: u16::try_from(r.status_code).unwrap_or(301),
+        }))
     }
 
     async fn layouts(&self) -> Result<Vec<LayoutRow>, StoreError> {

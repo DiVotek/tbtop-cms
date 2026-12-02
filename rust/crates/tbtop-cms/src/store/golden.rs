@@ -6,7 +6,7 @@ use std::sync::RwLock;
 use chrono::NaiveDateTime;
 use serde_json::Value;
 
-use super::{LanguageRow, LayoutRow, MemoryStore, PageRow, SlugRow};
+use super::{LanguageRow, LayoutRow, MemoryStore, PageRow, RedirectRow, SlugRow};
 
 fn json_col(v: &Value) -> Option<Value> {
     match v {
@@ -89,6 +89,17 @@ pub fn load(input: &Value) -> (MemoryStore, i64) {
             data: json_col(&r["data"]),
         })
         .collect();
+    let redirects = input["tables"]["tbtop_redirects"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|r| RedirectRow {
+            locale: str_col(&r["locale"]),
+            from_path: str_col(&r["from_path"]).unwrap_or_default(),
+            to_path: str_col(&r["to_path"]).unwrap_or_default(),
+            status_code: r["status_code"].as_u64().and_then(|c| u16::try_from(c).ok()).unwrap_or(301),
+        })
+        .collect();
     let settings =
         rows(input, "tbtop_settings").map(|r| (str_col(&r["key"]).unwrap_or_default(), str_col(&r["value"]))).collect();
     let store = MemoryStore {
@@ -96,6 +107,7 @@ pub fn load(input: &Value) -> (MemoryStore, i64) {
         pages: RwLock::new(pages),
         page_slugs,
         layouts,
+        redirects,
         settings,
     };
     (store, now)

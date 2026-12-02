@@ -14,6 +14,7 @@ use pretty_assertions::assert_eq;
 use serde_json::Value;
 use tbtop_cms::registry::{Discover, Registries};
 use tbtop_cms::store::golden;
+use tbtop_cms::site::{Answer, SiteRequest};
 use tbtop_cms::{Site, SiteConfig};
 
 fn fixture(name: &str) -> Value {
@@ -55,42 +56,100 @@ fn without_contact_form(render: &mut Value) {
     }
 }
 
-async fn page(case: &str) {
+fn request(expected: &Value) -> SiteRequest {
+    let request = &expected["request"];
+    SiteRequest {
+        uri: request["uri"].as_str().unwrap().to_string(),
+        accept: request["headers"]["Accept"].as_str().map(str::to_string),
+        inertia: !request["headers"]["X-Inertia"].is_null(),
+    }
+}
+
+async fn replay(case: &str) {
     let (site, now) = site();
     let expected = fixture(&format!("{case}.json"));
-    let uri = expected["request"]["uri"].as_str().unwrap();
-    let body = &expected["response"]["body"];
-    let answer = site.page(uri, now).await.expect("page renders");
-    assert_eq!(answer.component, body["component"]);
-    assert_eq!(Value::Object(answer.props), expected_props(body), "{case}");
+    let response = &expected["response"];
+    let answer = site.answer(&request(&expected), now).await.expect("site answers");
+    assert_eq!(answer.status(), response["status"].as_u64().unwrap() as u16, "{case}: status");
+    for name in ["link", "x-robots-tag", "location"] {
+        assert_eq!(answer.header(name), response["headers"][name].as_str(), "{case}: {name}");
+    }
+    match answer {
+        Answer::Page(page) => {
+            let body = &response["body"];
+            assert_eq!(page.component, body["component"]);
+            assert_eq!(page.url, body["url"]);
+            assert_eq!(Value::Object(page.props), expected_props(body), "{case}");
+        }
+        Answer::Text(text) => {
+            assert_eq!(Some(text.content_type), response["headers"]["content-type"].as_str(), "{case}");
+            assert_eq!(text.body, response["body"].as_str().unwrap(), "{case}");
+        }
+        Answer::Redirect { .. } => {}
+    }
 }
 
 #[tokio::test]
 async fn category() {
-    page("category-en").await;
+    replay("category-en").await;
 }
 
 #[tokio::test]
 async fn article_en() {
-    page("article-en").await;
+    replay("article-en").await;
 }
 
 #[tokio::test]
 async fn article_uk() {
-    page("article-uk").await;
+    replay("article-uk").await;
 }
 
 #[tokio::test]
 async fn article_noindex() {
-    page("article-noindex-en").await;
+    replay("article-noindex-en").await;
 }
 
 #[tokio::test]
 async fn home_en() {
-    page("home-en").await;
+    replay("home-en").await;
 }
 
 #[tokio::test]
 async fn home_uk() {
-    page("home-uk").await;
+    replay("home-uk").await;
+}
+
+#[tokio::test]
+async fn draft_404() {
+    replay("draft-404").await;
+}
+
+#[tokio::test]
+async fn scheduled_404() {
+    replay("scheduled-404").await;
+}
+
+#[tokio::test]
+async fn missing_404() {
+    replay("missing-404").await;
+}
+
+#[tokio::test]
+async fn redirect() {
+    replay("redirect").await;
+}
+
+#[tokio::test]
+async fn robots() {
+    replay("robots").await;
+}
+
+#[tokio::test]
+async fn sitemap_index() {
+    replay("sitemap").await;
+}
+
+#[tokio::test]
+async fn sitemap_chunk() {
+    replay("sitemap-1").await;
 }

@@ -53,9 +53,7 @@ pub(crate) async fn resolve(site: &Site, page: &PageRow, input: SeoInput<'_>) ->
     let templates = text::Templates { settings: &settings, locale: &locales.locale };
 
     let label = own::label(page, locales);
-    let iso = |t: Option<i64>| {
-        t.and_then(|s| DateTime::<Utc>::from_timestamp(s, 0)).map(|d| d.format("%Y-%m-%dT%H:%M:%S+00:00").to_string())
-    };
+    let iso = |t: Option<i64>| t.and_then(atom);
     let ctx = schema::SchemaContext {
         name: if label.is_empty() { og_title.clone() } else { label },
         description: og_description.clone(),
@@ -117,6 +115,11 @@ pub(crate) async fn resolve(site: &Site, page: &PageRow, input: SeoInput<'_>) ->
     }
     seo.insert("jsonLd".into(), json!(json_ld));
     Ok(Value::Object(seo))
+}
+
+/// Unix seconds as PHP's `toAtomString()` in UTC (`2026-01-15T10:00:00+00:00`).
+pub(crate) fn atom(seconds: i64) -> Option<String> {
+    DateTime::<Utc>::from_timestamp(seconds, 0).map(|d| d.format("%Y-%m-%dT%H:%M:%S+00:00").to_string())
 }
 
 /// Every frontend locale the page has a slug in, as `(locale, absolute URL)`.
