@@ -363,3 +363,57 @@ pub struct NotFoundFilter {
     pub offset: u64,
     pub limit: u64,
 }
+
+/// A `tbtop_shared_blocks` row: one block's content that pages and layouts place by reference
+/// (`{"id", "kind", "shared": id}` in their block list).
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+pub struct SharedBlockRow {
+    /// 0 for a row not stored yet.
+    #[serde(default)]
+    pub id: i64,
+    pub name: String,
+    pub kind: String,
+    /// What a page row stores under `data`: field values by name, translatable ones as
+    /// locale maps.
+    #[serde(default)]
+    pub data: Map<String, Value>,
+    #[serde(default)]
+    pub lock_version: i64,
+    #[serde(default)]
+    pub updated_at: Option<i64>,
+}
+
+/// Where a shared block is placed: a page (soft-deleted ones too) or a layout slot.
+#[derive(Clone, Debug, PartialEq)]
+pub enum SharedPlacement {
+    Page { id: i64, name: Option<Value>, shared: i64 },
+    Layout { slot: String, shared: i64 },
+}
+
+impl SharedPlacement {
+    pub fn shared(&self) -> i64 {
+        match self {
+            Self::Page { shared, .. } | Self::Layout { shared, .. } => *shared,
+        }
+    }
+}
+
+/// The shared block a block-list row points at: `"shared": 7` or `"7"`.
+pub fn shared_ref(row: &Value) -> Option<i64> {
+    match row.get("shared")? {
+        Value::Number(n) => n.as_i64(),
+        Value::String(s) if !s.is_empty() && s.len() <= 18 && s.bytes().all(|b| b.is_ascii_digit()) => s.parse().ok(),
+        _ => None,
+    }
+}
+
+/// The distinct shared refs in a block list, in order.
+pub fn shared_refs(content: Option<&Value>) -> Vec<i64> {
+    let mut refs = Vec::new();
+    for row in content.and_then(Value::as_array).into_iter().flatten() {
+        if let Some(id) = shared_ref(row).filter(|id| !refs.contains(id)) {
+            refs.push(id);
+        }
+    }
+    refs
+}

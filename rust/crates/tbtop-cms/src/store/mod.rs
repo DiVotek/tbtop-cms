@@ -14,7 +14,8 @@ use serde_json::Value;
 pub use memory::MemoryStore;
 pub use rows::{
     ApiTokenRow, BellRow, EntryRow, LanguageRow, LayoutRow, LeadStatus, MediaRow, NotFoundFilter, NotFoundHit,
-    NotFoundRow, NotificationLogRow, PageRow, RedirectRow, SlugRow, SubmissionRow, SubmissionStatus,
+    NotFoundRow, NotificationLogRow, PageRow, RedirectRow, SharedBlockRow, SharedPlacement, SlugRow, SubmissionRow,
+    SubmissionStatus, shared_ref, shared_refs,
 };
 pub use sql::SqlStore;
 
@@ -120,6 +121,17 @@ pub trait ContentStore: Send + Sync {
     async fn delete_not_found(&self, ids: &[i64]) -> Result<u64, StoreError>;
     /// Deletes the rows last seen before `before`; returns how many.
     async fn prune_not_found(&self, before: i64) -> Result<u64, StoreError>;
+    /// Every shared block, by name.
+    async fn shared_blocks(&self) -> Result<Vec<SharedBlockRow>, StoreError>;
+    async fn shared_block(&self, id: i64) -> Result<Option<SharedBlockRow>, StoreError>;
+    /// Stores a new shared block (its `id` is ignored); returns the new id.
+    async fn insert_shared_block(&self, row: &SharedBlockRow, now: i64) -> Result<i64, StoreError>;
+    /// Writes `row` when its `lock_version` is the stored one, bumping it; `false` when
+    /// another save came first.
+    async fn update_shared_block(&self, row: &SharedBlockRow, now: i64) -> Result<bool, StoreError>;
+    async fn delete_shared_block(&self, id: i64) -> Result<(), StoreError>;
+    /// Every placement of a shared block in a page (soft-deleted too) or a layout.
+    async fn shared_placements(&self) -> Result<Vec<SharedPlacement>, StoreError>;
     /// Upserts settings: `(key, raw JSON value)`.
     async fn save_settings(&self, values: &[(String, String)]) -> Result<(), StoreError>;
     /// Stores a form submission (its `id` is ignored) at `now`; returns the new id.

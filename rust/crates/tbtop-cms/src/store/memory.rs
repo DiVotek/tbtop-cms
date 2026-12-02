@@ -5,8 +5,8 @@ use async_trait::async_trait;
 
 use super::{
     ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, MediaRow, NotFoundFilter, NotFoundHit,
-    NotFoundRow, NotificationLogRow, PageChanges, PageRow, RedirectRow, SlugRow, StoreError, SubmissionChange,
-    SubmissionRow,
+    NotFoundRow, NotificationLogRow, PageChanges, PageRow, RedirectRow, SharedBlockRow, SharedPlacement, SlugRow,
+    StoreError, SubmissionChange, SubmissionRow, shared_refs,
 };
 
 /// Rows held in memory: a parity fixture's database, or a test's.
@@ -25,6 +25,7 @@ pub struct MemoryStore {
     pub media: RwLock<Vec<MediaRow>>,
     pub entries: RwLock<Vec<EntryRow>>,
     pub not_found: RwLock<Vec<NotFoundRow>>,
+    pub shared_blocks: RwLock<Vec<SharedBlockRow>>,
 }
 
 /// A redirect from the row's path in its locale, or in every locale.
@@ -383,6 +384,52 @@ impl ContentStore for MemoryStore {
         let before = rows.len();
         rows.retain(|r| !ids.contains(&r.id));
         Ok((before - rows.len()) as u64)
+    }
+
+    async fn shared_blocks(&self) -> Result<Vec<SharedBlockRow>, StoreError> {
+        let mut rows = self.shared_blocks.read().expect("shared lock").clone();
+        rows.sort_by(|a, b| a.name.cmp(&b.name).then(a.id.cmp(&b.id)));
+        Ok(rows)
+    }
+
+    async fn shared_block(&self, id: i64) -> Result<Option<SharedBlockRow>, StoreError> {
+        Ok(self.shared_blocks.read().expect("shared lock").iter().find(|b| b.id == id).cloned())
+    }
+
+    async fn insert_shared_block(&self, row: &SharedBlockRow, now: i64) -> Result<i64, StoreError> {
+        let mut rows = self.shared_blocks.write().expect("shared lock");
+        let id = rows.iter().map(|b| b.id).max().unwrap_or(0) + 1;
+        rows.push(SharedBlockRow { id, lock_version: 0, updated_at: Some(now), ..row.clone() });
+        Ok(id)
+    }
+
+    async fn update_shared_block(&self, row: &SharedBlockRow, now: i64) -> Result<bool, StoreError> {
+        let mut rows = self.shared_blocks.write().expect("shared lock");
+        let Some(stored) = rows.iter_mut().find(|b| b.id == row.id && b.lock_version == row.lock_version) else {
+            return Ok(false);
+        };
+        *stored = SharedBlockRow { lock_version: row.lock_version + 1, updated_at: Some(now), ..row.clone() };
+        Ok(true)
+    }
+
+    async fn delete_shared_block(&self, id: i64) -> Result<(), StoreError> {
+        self.shared_blocks.write().expect("shared lock").retain(|b| b.id != id);
+        Ok(())
+    }
+
+    async fn shared_placements(&self) -> Result<Vec<SharedPlacement>, StoreError> {
+        let mut out = Vec::new();
+        for page in self.pages.read().expect("pages lock").iter() {
+            for shared in shared_refs(page.content.as_ref()) {
+                out.push(SharedPlacement::Page { id: page.id, name: page.name.clone(), shared });
+            }
+        }
+        for layout in &self.layouts {
+            for shared in shared_refs(layout.content.as_ref()) {
+                out.push(SharedPlacement::Layout { slot: layout.slot.clone(), shared });
+            }
+        }
+        Ok(out)
     }
 
     async fn prune_not_found(&self, before: i64) -> Result<u64, StoreError> {

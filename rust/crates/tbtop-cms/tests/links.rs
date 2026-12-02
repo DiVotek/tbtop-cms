@@ -15,8 +15,8 @@ use tbtop_cms::prelude::*;
 use tbtop_cms::registry::Registries;
 use tbtop_cms::store::{
     ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, MediaRow, MemoryStore, NotFoundFilter,
-    NotFoundHit, NotFoundRow, NotificationLogRow, PageChanges, PageRow, RedirectRow, SlugRow, StoreError,
-    SubmissionChange, SubmissionRow,
+    NotFoundHit, NotFoundRow, NotificationLogRow, PageChanges, PageRow, RedirectRow, SharedBlockRow, SharedPlacement,
+    SlugRow, StoreError, SubmissionChange, SubmissionRow,
 };
 use tbtop_cms::{Site, SiteConfig};
 
@@ -214,6 +214,24 @@ impl ContentStore for Counting {
     }
     async fn prune_not_found(&self, before: i64) -> Result<u64, StoreError> {
         self.inner.prune_not_found(before).await
+    }
+    async fn shared_blocks(&self) -> Result<Vec<SharedBlockRow>, StoreError> {
+        self.inner.shared_blocks().await
+    }
+    async fn shared_block(&self, id: i64) -> Result<Option<SharedBlockRow>, StoreError> {
+        self.inner.shared_block(id).await
+    }
+    async fn insert_shared_block(&self, row: &SharedBlockRow, now: i64) -> Result<i64, StoreError> {
+        self.inner.insert_shared_block(row, now).await
+    }
+    async fn update_shared_block(&self, row: &SharedBlockRow, now: i64) -> Result<bool, StoreError> {
+        self.inner.update_shared_block(row, now).await
+    }
+    async fn delete_shared_block(&self, id: i64) -> Result<(), StoreError> {
+        self.inner.delete_shared_block(id).await
+    }
+    async fn shared_placements(&self) -> Result<Vec<SharedPlacement>, StoreError> {
+        self.inner.shared_placements().await
     }
     async fn media(&self, ids: &[i64]) -> Result<Vec<MediaRow>, StoreError> {
         self.inner.media(ids).await

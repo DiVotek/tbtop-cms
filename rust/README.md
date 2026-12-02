@@ -13,7 +13,7 @@ these crates, and where to look at the public API, is [`../rust-demo`](../rust-d
 
 | Module | What |
 |---|---|
-| `blocks/` | `Block`, its object-safe twin, `Input`, `ResolveContext`, the block list resolver, the built-in Hero and ContactForm |
+| `blocks/` | `Block`, its object-safe twin, `Input`, `ResolveContext`, the block list resolver, the built-in Hero and ContactForm; a row `{"shared": id}` renders that `tbtop_shared_blocks` row's data (loaded once per request; a missing block or a kind mismatch is skipped) |
 | `page_types/` | `PageType` and the built-in `page`, `category` and `article` types |
 | `layouts/` | `Layout`, the default Shell, `{key, data}` for the site |
 | `forms/` | Props from a form, one rule per field kind (PHP `FormResolver`); `FieldType` for kinds with their own stored form, resolve and editor wiring (`registries.fields`), `field::<T>(s, name)` |
@@ -35,7 +35,7 @@ these crates, and where to look at the public API, is [`../rust-demo`](../rust-d
 | `store/` | `ContentStore` on `laravel::db` (`SqlStore`) or in memory, the golden fixture loader |
 | `notifications/` | `NotificationType` + `Channel` registries (`mail`, `telegram`, `bell` built in), `Site::notify` with the `tbtop_notification_log`, `BellStore` for the panel's bell. `submissions/notify.rs`: `form.submission` (templates, recipients from settings), delivery after the submit, `retry_submission` |
 | `api/` | The pages API under `/api/cms/v1` (one handler, `tbtop_cms::api::handle`): Sanctum-shaped tokens in `personal_access_tokens`, `TokenScope` (pages, parents, trees, types, actions, field groups), list / show / create / update / publish / delete, type fields, locales, the restricted HTML a richtext takes, the 404 log and redirects (`notfound:*`, `redirects:*`; a token deletes only its own redirects), `cms:api-token` |
-| `admin/` | On tbtop-admin (`TabletopAdmin::cms(site)`): pages and the page editor, redirects, the 404 log (create a redirect from a row, ignore, delete), collections (a tab per collection, the entry editor, `entry_search` for the field's picker), the form submissions inbox and a page per submission (with Retry), Site, SEO and Notifications settings, a page per settings group. Each cms table brings its own driver, so the panel's driver stays the host's |
+| `admin/` | On tbtop-admin (`TabletopAdmin::cms(site)`): pages and the page editor, redirects, the 404 log (create a redirect from a row, ignore, delete), collections (a tab per collection, the entry editor, `entry_search` for the field's picker), shared blocks (a list, an editor with where each is placed; in the page editor: place one, detach to a copy, make a block shared), the form submissions inbox and a page per submission (with Retry), Site, SEO and Notifications settings, a page per settings group. Each cms table brings its own driver, so the panel's driver stays the host's |
 
 ## Field types
 
@@ -155,7 +155,7 @@ the API cases: the token, locales, the list, one page, the article type's fields
 Notification templates edited in the admin, the merchant's SMTP settings (mail uses the
 app's mailer), test sends and the Telegram invite flow, per-admin bells (one panel-wide
 bell until the panel has users), forms addressed by name (`HasForm`), submission comments, in the API: media upload, the token's user (no users yet: no admin check, revisions, audit or
-`created_by`), the auto redirect on a slug change; shared blocks, host-declared
+`created_by`), the auto redirect on a slug change; host-declared
 system pages, the contacts props and llms.txt lines the built-in collections feed, the
 layout cache, canonical overrides, `{date}` in title templates, the empty-archive filter, paged archives, previews, the `tbtop-cms.seo.*` config
 keys (settings only), `robots.txt` config and extensions, UI string localization (en/uk

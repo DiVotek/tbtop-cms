@@ -1,14 +1,20 @@
 //! The block editor: one tab per stored block, its fields renamed `block_{id}_{field}`,
-//! plus an "Add block" tab. A port of PHP `PageEditBlockTabs` without shared blocks,
-//! the problem-blocks modal and starter blocks.
+//! plus an "Add block" tab. A shared block's tab has no fields: it links to the shared
+//! block and can detach it; an inline block can be made shared. A port of PHP
+//! `PageEditBlockTabs` without the problem-blocks modal and starter blocks.
+
+use std::collections::HashMap;
 
 use serde_json::{Map, Value, json};
 use tbtop_admin::prelude::*;
 
 use futures::future::join_all;
 
-use crate::admin::EditorContext;
+use super::Editor;
+use crate::admin::shared_blocks::kind_label;
+use crate::admin::{EditorContext, SharedBlockEditPage};
 use crate::registry::Registries;
+use crate::store::{SharedBlockRow, shared_ref};
 
 /// The stored envelope rows (`{id, kind, active, sort, data}`) in display order.
 pub(super) fn rows(content: Option<&Value>) -> Vec<Map<String, Value>> {
@@ -39,6 +45,9 @@ pub(super) fn record(rows: &[Map<String, Value>], registries: &Registries) -> Ma
         let data = row.get("data").and_then(Value::as_object);
         values.insert(key(&id, "active"), json!(row.get("active") != Some(&Value::Bool(false))));
         values.insert(key(&id, "sort"), row.get("sort").cloned().unwrap_or(json!(index)));
+        if shared_ref(&Value::Object(row.clone())).is_some() {
+            continue;
+        }
         for field in block.form(&S::new()) {
             if let Some(value) = data.and_then(|d| d.get(field.name())) {
                 values.insert(key(&id, field.name()), value.clone());
@@ -56,8 +65,9 @@ pub(super) fn apply(rows: &[Map<String, Value>], form: &Map<String, Value>, regi
             let mut row = row.clone();
             let Some(block) = registries.blocks.get(kind(&row)) else { return Value::Object(row) };
             let id = id(&row);
+            let shared = shared_ref(&Value::Object(row.clone())).is_some();
             let mut data = row.get("data").and_then(Value::as_object).cloned().unwrap_or_default();
-            for field in block.form(&S::new()) {
+            for field in block.form(&S::new()).into_iter().filter(|_| !shared) {
                 if let Some(value) = form.get(&key(&id, field.name())) {
                     data.insert(field.name().to_string(), value.clone());
                 }
@@ -68,7 +78,9 @@ pub(super) fn apply(rows: &[Map<String, Value>], form: &Map<String, Value>, regi
             if let Some(sort) = form.get(&key(&id, "sort")).and_then(Value::as_i64) {
                 row.insert("sort".into(), json!(sort));
             }
-            row.insert("data".into(), Value::Object(data));
+            if !shared {
+                row.insert("data".into(), Value::Object(data));
+            }
             Value::Object(row)
         })
         .collect()
@@ -81,32 +93,68 @@ pub(super) fn new_row(kind: &str, rows: &[Value]) -> Value {
     json!({ "id": id, "kind": kind, "active": true, "sort": last + 1, "data": {} })
 }
 
-/// One tab per editable row: its fields (renamed, then shown as their field type wants),
-/// active and sort, and a remove button.
+/// A new reference to `shared` after the last block.
+pub(super) fn new_shared_row(shared: &SharedBlockRow, rows: &[Value]) -> Value {
+    let mut row = new_row(&shared.kind, rows);
+    let row_map = row.as_object_mut().expect("a new row is an object");
+    row_map.remove("data");
+    row_map.insert("shared".into(), json!(shared.id));
+    row
+}
+
+/// One tab per editable row: its fields (renamed, then shown as their field type wants)
+/// or, for a shared one, where it comes from; active and sort, and the row's actions.
 pub(super) async fn tabs(
     s: &S,
     rows: &[Map<String, Value>],
-    editor: &EditorContext,
-    remove: impl Fn(&str) -> ActionBuilder,
-) -> Vec<TabPanel> {
+    fields: &EditorContext,
+    editor: &Editor,
+    shared: &HashMap<i64, SharedBlockRow>,
+) -> Result<Vec<TabPanel>, AdminError> {
     let mut tabs = Vec::new();
     for row in rows {
         let Some(block) = editor.site.registries.blocks.get(kind(row)) else { continue };
         let id = id(row);
-        let renamed = block.form(s).into_iter().map(|field| {
-            let name = key(&id, field.name());
-            editor.field(field.renamed(name))
-        });
-        let fields: Vec<FieldBuilder> = join_all(renamed).await;
-        let mut tab = s.tab(key(&id, "tab"), block.label().unwrap_or(kind(row))).schema((
-            s.stack(fields),
+        let reference = shared_ref(&Value::Object(row.clone()));
+        let source = reference.and_then(|r| shared.get(&r)).filter(|b| b.kind == kind(row));
+        if reference.is_some() && source.is_none() {
+            continue;
+        }
+        let body = match source {
+            Some(source) => {
+                let url = SharedBlockEditPage::url(&s.ctx, &[("shared", &source.id)])?;
+                let info = format!(
+                    "Shared block \"{}\": its content lives on the shared block and shows everywhere it is placed.",
+                    source.name
+                );
+                let actions = [
+                    s.action(format!("editShared_{id}")).label("Edit shared block").icon("pencil").url(url),
+                    editor.detach_action(s, &id),
+                ];
+                s.stack((s.display_text(info).variant(TextVariant::Muted), s.actions_row(actions))).into_node()
+            }
+            None => {
+                let renamed = block.form(s).into_iter().map(|field| {
+                    let name = key(&id, field.name());
+                    fields.field(field.renamed(name))
+                });
+                let inputs: Vec<FieldBuilder> = join_all(renamed).await;
+                s.stack((s.stack(inputs), s.actions_row([editor.share_action(s, &id)]))).into_node()
+            }
+        };
+        let label = match source {
+            Some(source) => format!("{} · {}", kind_label(&editor.site, kind(row)), source.name),
+            None => block.label().unwrap_or(kind(row)).to_string(),
+        };
+        let mut tab = s.tab(key(&id, "tab"), label).schema((
+            body,
             s.row((s.boolean(key(&id, "active")).label("Active"), s.number(key(&id, "sort")).label("Sort"))),
-            remove(&id),
+            editor.remove_action(s, &id),
         ));
         if row.get("active") == Some(&Value::Bool(false)) {
             tab = tab.badge("·");
         }
         tabs.push(tab);
     }
-    tabs
+    Ok(tabs)
 }

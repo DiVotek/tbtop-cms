@@ -14,7 +14,7 @@ use crate::blocks::{AnyBlock, Input};
 use crate::forms::translatable_paths;
 use crate::locale::Locales;
 use crate::site::{Site, SiteError};
-use crate::store::{PageRow, SubmissionChange, SubmissionRow, SubmissionStatus};
+use crate::store::{PageRow, SubmissionChange, SubmissionRow, SubmissionStatus, shared_ref};
 
 /// Which form a submit is for: the route's segments.
 #[derive(Clone, Debug, Default)]
@@ -168,8 +168,8 @@ impl Site {
         Ok(Locales { locale: locale.to_string(), fallback: default, all })
     }
 
-    /// The page's own blocks first, then the layouts' blocks areas; inactive rows, shared
-    /// rows and blocks that are not forms do not count.
+    /// The page's own blocks first, then the layouts' blocks areas; a shared row reads its
+    /// shared block's data; inactive rows and blocks that are not forms do not count.
     pub(super) async fn locate(
         &self,
         page: &PageRow,
@@ -182,14 +182,18 @@ impl Site {
             raw = layouts.iter().filter_map(|l| l.content.as_ref()).find_map(|c| find_block(c, block_id)).cloned();
         }
         let Some(raw) = raw else { return Ok(None) };
-        if raw.get("shared").is_some_and(|s| !s.is_null()) {
-            return Ok(None);
-        }
         let kind = raw.get("kind").and_then(Value::as_str).unwrap_or_default().to_string();
         let Some(block) = self.registries.blocks.get(&kind).filter(|b| b.as_form().is_some()) else {
             return Ok(None);
         };
-        let data = raw.get("data").and_then(Value::as_object).cloned().unwrap_or_default();
+        // A form placed by reference is configured on the shared block, not on the row.
+        let data = match shared_ref(&raw) {
+            Some(shared) => match self.store.shared_block(shared).await?.filter(|b| b.kind == kind) {
+                Some(shared) => shared.data,
+                None => return Ok(None),
+            },
+            None => raw.get("data").and_then(Value::as_object).cloned().unwrap_or_default(),
+        };
         let paths = translatable_paths(&block.form(&S::new()));
         Ok(Some(Located { kind, data: Input::new(locales.flatten(&data, Some(&paths))), block }))
     }

@@ -19,6 +19,7 @@ mod page_edit;
 mod pages_index;
 mod redirects;
 mod settings;
+mod shared_blocks;
 mod submissions;
 
 use tbtop_admin::prelude::TabletopAdmin;
@@ -33,6 +34,7 @@ pub use page_edit::PageEditPage;
 pub use pages_index::PagesIndexPage;
 pub use redirects::{REDIRECTS_SOURCE, RedirectsPage};
 pub use settings::{NotificationSettingsPage, SeoSettingsPage, SettingsGroupPage, SiteSettingsPage};
+pub use shared_blocks::{SharedBlockEditPage, SharedBlocksPage};
 pub use submissions::{SUBMISSIONS_SOURCE, SubmissionPage, SubmissionsPage};
 
 /// Adds the cms pages to a panel.
@@ -55,6 +57,8 @@ fn install(admin: TabletopAdmin, site: &Site) -> TabletopAdmin {
         .page(PageEditPage { site: site.clone() })
         .page(RedirectsPage { site: site.clone() })
         .page(NotFoundLogPage { site: site.clone() })
+        .page(SharedBlocksPage { site: site.clone() })
+        .page(SharedBlockEditPage { site: site.clone() })
         .page(SubmissionsPage { site: site.clone() })
         .page(SubmissionPage { site: site.clone() })
         .page(SiteSettingsPage { site: site.clone() })

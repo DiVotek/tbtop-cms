@@ -15,7 +15,7 @@ use crate::locale::Locales;
 use crate::media::{MediaDetails, MediaImage, media_id};
 use crate::registry::Registries;
 use crate::site::Site;
-use crate::store::{MediaRow, PageRow};
+use crate::store::{MediaRow, PageRow, SharedBlockRow};
 
 /// What a block can read while resolving: the locale, the page and its type fields, and
 /// lookups (`page`, `link`) batched across every block of the request.
@@ -31,15 +31,29 @@ pub struct ResolveContext {
     loaders: Arc<Loaders>,
     /// Collections resolved in this request, by key.
     collections: CollectionMemo,
+    /// Every shared block, read on the request's first reference.
+    shared_blocks: SharedMemo,
 }
 
 /// Each collection's entries, loaded once per request.
 type CollectionMemo = Arc<Mutex<HashMap<String, Shared<BoxFuture<'static, Arc<Vec<Map<String, Value>>>>>>>>;
 
+/// The shared blocks by id, loaded once per request.
+type SharedMemo = Arc<Mutex<Option<Shared<BoxFuture<'static, Arc<HashMap<i64, SharedBlockRow>>>>>>>;
+
 impl ResolveContext {
     pub fn new(site: &Site, locales: Locales, page: Option<PageRow>, now: i64) -> Self {
         let loaders = Arc::new(Loaders::new(site.store.clone(), &locales.locale));
-        Self { locales, page, fields: Map::new(), site: site.clone(), now, loaders, collections: Arc::default() }
+        Self {
+            locales,
+            page,
+            fields: Map::new(),
+            site: site.clone(),
+            now,
+            loaders,
+            collections: Arc::default(),
+            shared_blocks: Arc::default(),
+        }
     }
 
     /// The same request (locale, loaders) for another page, or for none (a layout).
@@ -72,6 +86,27 @@ impl ResolveContext {
             None
         });
         found.filter(|p| p.is_live(self.now))
+    }
+
+    /// The shared block `id`; `None` when it does not exist. Every shared block is read
+    /// once per request, on the first reference (PHP `SharedBlocks::find`).
+    pub async fn shared_block(&self, id: i64) -> Option<SharedBlockRow> {
+        let pending = {
+            let mut memo = self.shared_blocks.lock().expect("shared blocks lock");
+            memo.get_or_insert_with(|| {
+                let store = self.site.store.clone();
+                let load: BoxFuture<'static, _> = Box::pin(async move {
+                    let rows = store.shared_blocks().await.unwrap_or_else(|e| {
+                        tracing::warn!(error = %e, "cms.shared_blocks_lookup_failed");
+                        Vec::new()
+                    });
+                    Arc::new(rows.into_iter().map(|row| (row.id, row)).collect())
+                });
+                load.shared()
+            })
+            .clone()
+        };
+        pending.await.get(&id).cloned()
     }
 
     /// The published entries of a collection, each `{id, ...fields}` in this locale, in the

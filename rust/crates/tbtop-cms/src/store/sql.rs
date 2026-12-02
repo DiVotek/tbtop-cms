@@ -9,8 +9,8 @@ use serde_json::{Map, Value};
 
 use super::{
     ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, LeadStatus, MediaRow, NotFoundFilter,
-    NotFoundHit, NotFoundRow, NotificationLogRow, PageChanges, PageRow, RedirectRow, SlugRow, StoreError,
-    SubmissionChange, SubmissionRow, SubmissionStatus,
+    NotFoundHit, NotFoundRow, NotificationLogRow, PageChanges, PageRow, RedirectRow, SharedBlockRow, SharedPlacement,
+    SlugRow, StoreError, SubmissionChange, SubmissionRow, SubmissionStatus, shared_refs,
 };
 
 fn err(e: impl std::fmt::Display) -> StoreError {
@@ -159,6 +159,42 @@ const NOT_FOUND_COLUMNS: [&str; 9] =
 fn path_hash(path: &str) -> String {
     use sha2::{Digest, Sha256};
     Sha256::digest(path.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+#[derive(db::FromRow)]
+struct SharedBlockRecord {
+    id: i64,
+    name: String,
+    kind: String,
+    #[db(json)]
+    data: Option<Value>,
+    lock_version: i64,
+    updated_at: Option<Timestamp>,
+}
+
+impl From<SharedBlockRecord> for SharedBlockRow {
+    fn from(r: SharedBlockRecord) -> Self {
+        SharedBlockRow {
+            id: r.id,
+            name: r.name,
+            kind: r.kind,
+            data: r.data.and_then(|d| d.as_object().cloned()).unwrap_or_default(),
+            lock_version: r.lock_version,
+            updated_at: r.updated_at.map(|t| t.as_second()),
+        }
+    }
+}
+
+const SHARED: &str = "tbtop_shared_blocks";
+const SHARED_COLUMNS: [&str; 6] = ["id", "name", "kind", "data", "lock_version", "updated_at"];
+
+#[derive(db::FromRow)]
+struct ContentRecord {
+    id: i64,
+    #[db(json)]
+    name: Option<Value>,
+    #[db(json)]
+    content: Option<Value>,
 }
 
 /// Sets `has_redirect` on 404 rows: one query for their paths.
@@ -922,6 +958,73 @@ impl ContentStore for SqlStore {
             return Ok(0);
         }
         db::table(NOT_FOUND).filter(col("id").is_in(ids.to_vec())).delete().await.map_err(err)
+    }
+
+    async fn shared_blocks(&self) -> Result<Vec<SharedBlockRow>, StoreError> {
+        let rows: Vec<SharedBlockRecord> =
+            db::table(SHARED).select(SHARED_COLUMNS).order_by("name").order_by("id").get().await.map_err(err)?;
+        Ok(rows.into_iter().map(SharedBlockRow::from).collect())
+    }
+
+    async fn shared_block(&self, id: i64) -> Result<Option<SharedBlockRow>, StoreError> {
+        let row: Option<SharedBlockRecord> =
+            db::table(SHARED).select(SHARED_COLUMNS).filter(col("id").eq(id)).first().await.map_err(err)?;
+        Ok(row.map(SharedBlockRow::from))
+    }
+
+    async fn insert_shared_block(&self, row: &SharedBlockRow, now: i64) -> Result<i64, StoreError> {
+        let now = Timestamp::from_second(now).map_err(err)?;
+        let values = db::Values::new()
+            .set("name", row.name.clone())
+            .set("kind", row.kind.clone())
+            .set("data", Value::Object(row.data.clone()).to_string())
+            .set("lock_version", 0)
+            .set("created_at", now)
+            .set("updated_at", now);
+        db::table(SHARED).insert_get_id(values, "id").await.map_err(err)
+    }
+
+    async fn update_shared_block(&self, row: &SharedBlockRow, now: i64) -> Result<bool, StoreError> {
+        let now = Timestamp::from_second(now).map_err(err)?;
+        let values = db::Values::new()
+            .set("name", row.name.clone())
+            .set("data", Value::Object(row.data.clone()).to_string())
+            .set("lock_version", row.lock_version + 1)
+            .set("updated_at", now);
+        let changed = db::table(SHARED)
+            .filter(col("id").eq(row.id) & col("lock_version").eq(row.lock_version))
+            .update(values)
+            .await
+            .map_err(err)?;
+        Ok(changed > 0)
+    }
+
+    async fn delete_shared_block(&self, id: i64) -> Result<(), StoreError> {
+        db::table(SHARED).filter(col("id").eq(id)).delete().await.map_err(err)?;
+        Ok(())
+    }
+
+    async fn shared_placements(&self) -> Result<Vec<SharedPlacement>, StoreError> {
+        // A scan, as PHP's fallback for drivers without JSON tables.
+        let pages: Vec<ContentRecord> = db::table("tbtop_pages")
+            .select(["id", "name", "content"])
+            .order_by("sort_order")
+            .order_by("id")
+            .get()
+            .await
+            .map_err(err)?;
+        let mut out = Vec::new();
+        for page in pages {
+            for shared in shared_refs(page.content.as_ref()) {
+                out.push(SharedPlacement::Page { id: page.id, name: page.name.clone(), shared });
+            }
+        }
+        for layout in self.layouts().await? {
+            for shared in shared_refs(layout.content.as_ref()) {
+                out.push(SharedPlacement::Layout { slot: layout.slot.clone(), shared });
+            }
+        }
+        Ok(out)
     }
 
     async fn prune_not_found(&self, before: i64) -> Result<u64, StoreError> {
