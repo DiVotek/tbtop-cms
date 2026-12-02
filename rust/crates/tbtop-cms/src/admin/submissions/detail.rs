@@ -68,7 +68,7 @@ impl SubmissionPage {
         let delivery = s.display_value(row.status.as_str()).badge([
             ("pending", BadgeSpec::new("Pending", Color::Warning)),
             ("processing", BadgeSpec::new("Sending", Color::Warning)),
-            ("handled", BadgeSpec::new("Delivered", Color::Success)),
+            ("handled", BadgeSpec::new("Handled", Color::Success)),
             ("failed", BadgeSpec::new("Failed", Color::Danger)),
         ]);
         let mut rows = vec![

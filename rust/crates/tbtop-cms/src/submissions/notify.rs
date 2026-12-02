@@ -252,8 +252,8 @@ impl Site {
         };
         if row.handled_at.is_none() {
             let form = located.block.as_form().expect("located blocks are forms");
-            let ctx = SubmitContext { locale: locales.locale.clone(), default_locale: locales.fallback.clone(), page };
-            if let Err(e) = form.handle(&row.payload, &located.data, &ctx).await {
+            let ctx = SubmitContext::retry(self.origin(page, &locales, &row.block_id, &located.kind, now), id);
+            if let Err(e) = form.rerun(&row.payload, &located.data, &ctx).await {
                 return Ok(Some(e.to_string()));
             }
             let handled = SubmissionChange { handled: true, ..SubmissionChange::default() };

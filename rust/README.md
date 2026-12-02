@@ -28,7 +28,7 @@ these crates, and where to look at the public API, is [`../rust-demo`](../rust-d
 | `site/` | `Site::answer()`: a page (Inertia `Cms/Page`), a 404 page, a redirect, a markdown twin, `robots.txt`, `sitemap.xml`, `llms.txt`; the route handler, breadcrumbs |
 | `redirects/` | An editor's redirect saves: PHP's checks (local `from`, allow-listed hosts, 301/302, unique per locale, not a page's path, no loop), `Site::save_redirect` |
 | `settings/` | Settings as decoded JSON, `SettingsGroup` + `#[settings_group]`: stored as `{key}.{field}`, a public one is `cms.settings.{key}` on the site |
-| `submissions/` | Visitor forms: `FormBlock` (rules, labels, `handle`), the submit route (`POST /_cms/forms/{locale}/{page}/{block}`: honeypot, validation, stored row, the block's handler), `action` / `honeypotField` on a form block's props |
+| `submissions/` | Visitor forms: `FormBlock` on a typed `Request` (`#[block(request = ..)]`), `SubmitContext::save`, `Payload` for runtime fields, the submit route (`POST /_cms/forms/{locale}/{page}/{block}`: honeypot, `authorize`, validation, the block's `handle`), `action` / `honeypotField` on a form block's props. `validation.rs` holds the workarounds for what `laravel::validation` 0.1 keeps private |
 | `store/` | `ContentStore` on `laravel::db` (`SqlStore`) or in memory, the golden fixture loader |
 | `notifications/` | `NotificationType` + `Channel` registries (`mail`, `telegram`, `bell` built in), `Site::notify` with the `tbtop_notification_log`, `BellStore` for the panel's bell. `submissions/notify.rs`: `form.submission` (templates, recipients from settings), delivery after the submit, `retry_submission` |
 | `api/` | The pages API under `/api/cms/v1` (one handler, `tbtop_cms::api::handle`): Sanctum-shaped tokens in `personal_access_tokens`, `TokenScope` (pages, parents, trees, types, actions, field groups), list / show / create / update / publish / delete, type fields, locales, the restricted HTML a richtext takes, `cms:api-token` |
@@ -67,8 +67,76 @@ registered nor a built-in admin kind logs a warning and resolves to null; the bl
 page still render. Scalar kinds (`text`, `number`, `select`, …) stay plain rules, and
 `repeater` / `blocks` recurse before the registry.
 
+## Form blocks
+
+A form block names its Request, a `#[laravel::input]` struct, like a Laravel form request:
+the fields, their rules, `transform` and `authorize` are declared once. That is all a block
+needs to validate a submission and save it to the inbox:
+
+```rust
+#[laravel::input]
+#[validate(anyone)]
+#[derive(Serialize)]
+pub struct StoreCallback {
+    #[validate(required, max_length(40))]
+    pub phone: String,
+    #[validate(accepted)]
+    #[serde(default, skip_serializing)] // checked, not kept
+    pub consent: bool,
+}
+
+#[block(request = StoreCallback)] // writes `impl FormBlock` and registers it as a form
+#[derive(Default)]
+pub struct CallbackBlock;
+```
+
+To do more, write `impl FormBlock` yourself; `#[block]` registers the block as a form
+wherever that impl is (no `as_form`):
+
+```rust
+impl FormBlock for CallbackBlock {
+    type Request = StoreCallback;
+
+    // The block's own rules, from its data. They run after the Request's, on the
+    // transformed values.
+    async fn rules(&self, data: &Input, _: &SubmitContext, rules: SubmitRules) -> Result<SubmitRules, SubmitError> {
+        Ok(rules.field("topic", [Rule::required(), Rule::one_of(data.strings("topics"))]).label("topic", "Topic"))
+    }
+
+    async fn handle(&self, input: StoreCallback, _: &Input, ctx: &SubmitContext) -> Result<(), SubmitError> {
+        let submission = ctx.save(&input).await?; // first
+        Crm::dispatch(&input).await?;             // then the outside world
+        submission.mark(LeadStatus::Processed).await
+    }
+}
+```
+
+- `ctx.save(&input)` stores what the Request serializes to, with the page, block, kind and
+  locale, and returns the `Submission` (`id`, `mark`). With `FormsConfig.store = false` it
+  stores nothing, and a later error shows the visitor the error (nothing to retry). Not calling it (the block keeps the lead in its own model) is allowed.
+- An error before `save`: the visitor sees the generic error, nothing is kept. An error after
+  it: the row is `Failed` with the error, it is logged, and the visitor sees success, so they
+  do not send it twice. An admin's Retry runs `handle` again on the stored row (`save` hands
+  back that row), so a field skipped on save needs `#[serde(default)]`.
+- The team's notifications go out only for a saved submission whose `handle` succeeded.
+- A form built at runtime (a form builder by `formId`) takes `type Request = Payload` and
+  names its fields in `rules`; only those fields are kept.
+- Inbox labels: the labels the block's `rules` set, then `field_labels` over them
+  (translations). A Request's own `#[validate(label = ..)]` is not readable yet (below).
+- The React side: `useCmsForm(props, initial)` from `@cms` posts to `action` with the
+  honeypot, and gives `field(name)` (text), `checkbox(name)` (a boolean), `errors`, `formError`, `processing` and `isSent`;
+  `ContactForm` is built on it.
+
+Validation: the Request goes through `request.validate::<T>()` (`authorize` → 403,
+decoding, `transform`, its rules) as in any handler; the block's `rules` then run on the
+submitted values with the Request's fields as it transformed them, and both errors are shown
+together. Workarounds until `laravel::validation` exposes them (`submissions/validation.rs`):
+a Request's labels and field names cannot be read from `Rules`, and the block's rules run
+through `Rules::validate` without the request (rules that read the request, such as `unique`
+with `ignore = user`, cannot be block rules).
+
 ```bash
-cargo test --workspace      # registries, field types, links, redirects, settings, notifications, the API, golden blog (18 + 4 forms + 6 API) and closed-site (6) parity
+cargo test --workspace      # registries, field types, links, redirects, settings, notifications, form blocks, the API, golden blog (18 + 4 forms + 6 API) and closed-site (6) parity
 cd ../rust-demo && cargo test   # golden landing parity (en, uk)
 ```
 
