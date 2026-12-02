@@ -1,4 +1,4 @@
-//! Runtime-fillable registries for blocks, field resolvers, page types and layouts.
+//! Runtime-fillable registries for blocks, field types, page types and layouts.
 //!
 //! The attribute macros submit an entry per struct at link time and
 //! [`Registries::discover`] copies them in at boot. Anything else (a test, a plugin loaded
@@ -12,12 +12,12 @@ use std::sync::{Arc, RwLock};
 use indexmap::IndexMap;
 
 use crate::blocks::{AnyBlock, Block};
-use crate::forms::{AnyFieldResolver, FieldResolver};
+use crate::forms::{AnyFieldType, FieldType};
 use crate::layouts::{AnyLayout, Layout};
 use crate::page_types::{AnyPageType, PageType};
 use crate::settings::{self, SettingsGroup};
 
-pub use discover::{BlockEntry, Discover, LayoutEntry, PageTypeEntry, SettingsGroupEntry};
+pub use discover::{BlockEntry, Discover, FieldTypeEntry, LayoutEntry, PageTypeEntry, SettingsGroupEntry};
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum RegistryError {
@@ -72,10 +72,10 @@ impl Registry<dyn AnyBlock> {
     }
 }
 
-impl Registry<dyn AnyFieldResolver> {
-    /// Adds the resolver of a field kind; a kind without one resolves by the built-in rules.
-    pub fn register(&self, kind: impl Into<String>, resolver: impl FieldResolver) -> Result<(), RegistryError> {
-        self.insert(kind.into(), Arc::new(resolver))
+impl Registry<dyn AnyFieldType> {
+    /// Adds a field type under its `KIND`. A second one under the same kind is an error.
+    pub fn register<T: FieldType>(&self, field_type: T) -> Result<(), RegistryError> {
+        self.insert(T::KIND.into(), Arc::new(field_type))
     }
 }
 
@@ -107,7 +107,11 @@ impl Registry<dyn SettingsGroup> {
     }
 
     fn insert_group(&self, key: String, group: Arc<dyn SettingsGroup>) -> Result<(), RegistryError> {
-        settings::check_key(&key).map_err(|reason| RegistryError::Invalid { what: self.what, key: key.clone(), reason })?;
+        settings::check_key(&key).map_err(|reason| RegistryError::Invalid {
+            what: self.what,
+            key: key.clone(),
+            reason,
+        })?;
         self.insert(key, group)
     }
 }
@@ -122,8 +126,8 @@ pub struct RegisteredType {
 /// The registries the cms reads; one per application.
 pub struct Registries {
     pub blocks: Registry<dyn AnyBlock>,
-    /// Field kind → resolver; `link`, `richtext` and `pages` are built in.
-    pub fields: Registry<dyn AnyFieldResolver>,
+    /// Field kind → field type; `link`, `richtext` and `pages` are built in.
+    pub fields: Registry<dyn AnyFieldType>,
     pub page_types: Registry<RegisteredType>,
     pub layouts: Registry<dyn AnyLayout>,
     /// Host settings groups by key, in menu order.
@@ -134,14 +138,14 @@ impl Default for Registries {
     fn default() -> Self {
         let registries = Self {
             blocks: Registry::new("Block"),
-            fields: Registry::new("Field resolver"),
+            fields: Registry::new("Field type"),
             page_types: Registry::new("Page type"),
             layouts: Registry::new("Layout"),
             settings_groups: Registry::new("Settings group"),
         };
-        registries.fields.register(crate::links::KIND, crate::links::LinkResolver).expect("empty registry");
-        registries.fields.register(crate::richtext::KIND, crate::richtext::RichtextResolver).expect("empty registry");
-        registries.fields.register(crate::page_refs::KIND, crate::page_refs::PagesResolver).expect("empty registry");
+        registries.fields.register(crate::links::Link).expect("empty registry");
+        registries.fields.register(crate::richtext::Richtext).expect("empty registry");
+        registries.fields.register(crate::page_refs::Pages).expect("empty registry");
         let types = &registries.page_types;
         types.register("page", crate::page_types::BasicPage, None).expect("empty registry");
         types.register("category", crate::page_types::CategoryType, None).expect("empty registry");

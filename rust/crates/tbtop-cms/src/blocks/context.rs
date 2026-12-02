@@ -65,7 +65,10 @@ impl ResolveContext {
 
     /// The page's site URL (`/uk/pro-nas`) in this locale; `None` without a slug there.
     pub async fn page_url(&self, id: i64) -> Option<String> {
-        let path = self.loaders.paths.load(id).await.ok().flatten()?;
+        let path = self.loaders.paths.load(id).await.unwrap_or_else(|e| {
+            tracing::warn!(id, error = %e, "cms.page_path_lookup_failed");
+            None
+        })?;
         Some(self.site.url_path(&path, &self.locales.locale, &self.locales.fallback))
     }
 }

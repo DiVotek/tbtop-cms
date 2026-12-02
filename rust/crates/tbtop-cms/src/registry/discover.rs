@@ -1,9 +1,10 @@
-//! Link-time registrations from `#[block]`, `#[page_type]` and `#[layout]`.
+//! Link-time registrations from `#[block]`, `#[field_type]`, `#[page_type]` and `#[layout]`.
 
 use std::sync::Arc;
 
 use super::{RegisteredType, Registries, RegistryError};
 use crate::blocks::AnyBlock;
+use crate::forms::AnyFieldType;
 use crate::layouts::AnyLayout;
 use crate::page_types::AnyPageType;
 use crate::settings::SettingsGroup;
@@ -17,6 +18,19 @@ pub struct BlockEntry {
 
 impl BlockEntry {
     pub const fn new(kind: &'static str, crate_name: &'static str, make: fn() -> Arc<dyn AnyBlock>) -> Self {
+        Self { kind, crate_name, make }
+    }
+}
+
+/// A `#[field_type]` registration (built by the macro).
+pub struct FieldTypeEntry {
+    kind: &'static str,
+    crate_name: &'static str,
+    make: fn() -> Arc<dyn AnyFieldType>,
+}
+
+impl FieldTypeEntry {
+    pub const fn new(kind: &'static str, crate_name: &'static str, make: fn() -> Arc<dyn AnyFieldType>) -> Self {
         Self { kind, crate_name, make }
     }
 }
@@ -73,6 +87,7 @@ impl SettingsGroupEntry {
 }
 
 inventory::collect!(BlockEntry);
+inventory::collect!(FieldTypeEntry);
 inventory::collect!(SettingsGroupEntry);
 inventory::collect!(PageTypeEntry);
 inventory::collect!(LayoutEntry);
@@ -102,6 +117,9 @@ impl Registries {
     pub fn discover(&self, which: &Discover) -> Result<(), RegistryError> {
         for entry in inventory::iter::<BlockEntry>.into_iter().filter(|e| which.includes(e.crate_name)) {
             self.blocks.insert(entry.kind.into(), (entry.make)())?;
+        }
+        for entry in inventory::iter::<FieldTypeEntry>.into_iter().filter(|e| which.includes(e.crate_name)) {
+            self.fields.insert(entry.kind.into(), (entry.make)())?;
         }
         // Link order is not stable: host page types list by key, after the built-ins.
         let mut types: Vec<&PageTypeEntry> =
