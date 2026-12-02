@@ -35,7 +35,7 @@ these crates, and where to look at the public API, is [`../rust-demo`](../rust-d
 | `store/` | `ContentStore` on `laravel::db` (`SqlStore`) or in memory, the golden fixture loader |
 | `notifications/` | `NotificationType` + `Channel` registries (`mail`, `telegram`, `bell` built in), `Site::notify` with the `tbtop_notification_log`, `BellStore` for the panel's bell. `submissions/notify.rs`: `form.submission` (templates, recipients from settings), delivery after the submit, `retry_submission` |
 | `api/` | The pages API under `/api/cms/v1` (one handler, `tbtop_cms::api::handle`): Sanctum-shaped tokens in `personal_access_tokens`, `TokenScope` (pages, parents, trees, types, actions, field groups), list / show / create / update / publish / delete, type fields, locales, the restricted HTML a richtext takes, the 404 log and redirects (`notfound:*`, `redirects:*`; a token deletes only its own redirects), `cms:api-token` |
-| `admin/` | On tbtop-admin (`TabletopAdmin::cms(site)`): pages and the page editor, redirects, the 404 log (create a redirect from a row, ignore, delete), collections (a tab per collection, the entry editor, `entry_search` for the field's picker), layouts (a card per layout, its own fields, each block area in the page editor's block tabs), shared blocks (a list, an editor with where each is placed; in the page editor: place one, detach to a copy, make a block shared), the form submissions inbox and a page per submission (with Retry), Site, SEO and Notifications settings, a page per settings group. Each cms table brings its own driver, so the panel's driver stays the host's |
+| `admin/` | On tbtop-admin (`TabletopAdmin::cms(site)`): pages and the page editor, redirects, the 404 log (create a redirect from a row, ignore, delete), collections (a tab per collection, the entry editor; the field's picker at `{panel}/entry-search`, behind the panel's sign-in), layouts (a card per layout, its own fields, each block area in the page editor's block tabs), shared blocks (a list, an editor with where each is placed; in the page editor: place one, detach to a copy, make a block shared), the form submissions inbox and a page per submission (with Retry), Site, SEO and Notifications settings, a page per settings group. Each cms table brings its own driver, so the panel's driver stays the host's |
 
 ## Field types
 
@@ -121,11 +121,47 @@ impl FormBlock for CallbackBlock {
   it: the row is `Failed` with the error, it is logged, and the visitor sees success, so they
   do not send it twice. An admin's Retry runs `handle` again on the stored row (`save` hands
   back that row), so a field skipped on save needs `#[serde(default)]`.
-- The team's notifications go out only for a saved submission whose `handle` succeeded.
+- The team's notifications go out only for a saved submission whose `handle` succeeded. An
+  error after `save` leaves the row `Failed` with Retry and tells the team nothing. For the
+  notification to go out whatever the outside call does, handle its error in `handle`
+  (log it, keep going) or put the call on a queue; an error `handle` swallows means
+  `Handled`, without Retry:
+
+  ```rust
+  let submission = ctx.save(&input).await?;
+  if let Err(e) = Crm::dispatch(&input).await {
+      tracing::warn!(error = %e, "crm.dispatch.failed"); // no Retry for this one
+  }
+  submission.mark(LeadStatus::Processed).await
+  ```
 - A form built at runtime (a form builder by `formId`) takes `type Request = Payload` and
   names its fields in `rules`; only those fields are kept.
-- Inbox labels: the labels the block's `rules` set, then `field_labels` over them
-  (translations). A Request's own `#[validate(label = ..)]` is not readable yet (below).
+- Labels come from two places until `laravel::validation` exposes a Request's labels
+  (below). In the visitor's errors, a Request field is named by its `#[validate(label = ..)]`
+  (else its field name: "The name field is required."); `SubmitRules::label` names only the
+  block's own rules. In the inbox, the labels the block's `rules` set, then `field_labels`
+  over them (translations). A Request field labelled in both places:
+
+  ```rust
+  #[laravel::input]
+  #[validate(anyone)]
+  #[derive(Serialize)]
+  pub struct StoreCallback {
+      #[validate(required, label = "Your name")] // "The Your name field is required."
+      pub name: String,
+      #[validate(required, label = "Call time")]
+      pub call_time: String,
+  }
+
+  impl FormBlock for CallbackBlock {
+      type Request = StoreCallback;
+
+      async fn rules(&self, _: &Input, _: &SubmitContext, rules: SubmitRules) -> Result<SubmitRules, SubmitError> {
+          // The inbox's column names; the errors above stay the Request's.
+          Ok(rules.label("name", "Your name").label("call_time", "Call time"))
+      }
+  }
+  ```
 - The React side: `useCmsForm(props, initial)` from `@cms` posts to `action` with the
   honeypot, and gives `field(name)` (text), `checkbox(name)` (a boolean), `errors`, `formError`, `processing` and `isSent`;
   `ContactForm` is built on it.
