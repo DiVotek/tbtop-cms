@@ -92,3 +92,20 @@ func TestLlmsTxtTitlesArticlesByANoindexCategory(t *testing.T) {
 		t.Errorf("the article is not under its category:\n%s", body)
 	}
 }
+
+// A form block in a layout posts to the page it is shown on, as one in the
+// page's own content does.
+func TestAFormBlockInALayoutGetsItsAction(t *testing.T) {
+	var input goldenInput
+	readJSON(t, fixtures+"/landing/input.json", &input)
+	client := newClient(t)
+	seed(t, client, input)
+	form := `[{"id":"01JFORMINLAYOUT00000000001","kind":"ContactForm","active":true,"data":{"heading":{"en":"Write to us"}}}]`
+	if _, err := db.Table("tbtop_layouts").WhereEq("slot", "promo.banner").Update(client.Context(), db.Values{"content": form}); err != nil {
+		t.Fatal(err)
+	}
+	body := client.WithHeader("X-Inertia", "true").Get("/about-us").AssertOK().Body
+	if !strings.Contains(body, `"action":"http://localhost/_cms/forms/en/1/01JFORMINLAYOUT00000000001"`) {
+		t.Errorf("the layout's form block has no action:\n%s", truncate(body))
+	}
+}

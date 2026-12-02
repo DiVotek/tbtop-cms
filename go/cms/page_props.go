@@ -95,7 +95,7 @@ func (c *CMS) pageProps(rc *ResolveContext, page *PageRow, path string, language
 		if err != nil {
 			return nil, err
 		}
-		layout = c.layoutForSite(rc.forPage(nil), t.layout, rows)
+		layout = c.layoutForSite(rc.forPage(page), t.layout, rows)
 	}
 	var image any
 	if page.Image != nil && *page.Image != "" {
