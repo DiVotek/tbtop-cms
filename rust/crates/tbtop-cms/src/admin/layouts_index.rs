@@ -41,9 +41,13 @@ impl LayoutsPage {
     }
 
     fn used_by(&self, key: &str) -> String {
-        match key {
-            "shell" => "Every page".into(),
-            _ => wrapped_types(&self.site, key).join(", "),
+        if key == "shell" {
+            return "Every page".into();
+        }
+        let types = wrapped_types(&self.site, key);
+        match types.is_empty() {
+            true => "No page type uses it yet".into(),
+            false => types.join(", "),
         }
     }
 }

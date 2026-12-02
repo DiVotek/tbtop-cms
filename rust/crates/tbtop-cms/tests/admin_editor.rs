@@ -121,6 +121,7 @@ async fn layouts_are_listed_in_a_table_that_opens_each_layout() {
     let rows = res.json()["data"]["data"].clone();
     let promo = rows.as_array().unwrap().iter().find(|r| r["label"] == "Promo").expect("the Promo row").clone();
     assert_eq!(promo["areas"], json!(2), "{promo}");
+    assert_eq!(promo["used_by"], "No page type uses it yet", "{promo}");
     assert_eq!(promo["updated_at"], "2025-11-24 16:00", "{promo}");
     assert_eq!(promo["_recordUrl"], "/cp/cms/layouts/promo", "{promo}");
 }
