@@ -375,3 +375,15 @@ func TestEditingARedirectDeletedMeanwhileIsNotFound(t *testing.T) {
 		t.Errorf("%d redirects", n)
 	}
 }
+
+// Setting a lead back to new leaves the page: opening it again would mark it
+// read at once.
+func TestALeadSetBackToNewStaysNew(t *testing.T) {
+	client, panel := landingAdmin(t)
+	insertSubmission(t, client, 1, `{"name":"Ada"}`, `["name"]`)
+	page := panel.Page("cms/submissions/{submission}", admintest.Params{"submission": 1}).AssertOK()
+	page.CallAction("lead_new").AssertRedirect(panel.Page("cms/submissions").URL())
+	if got := column(t, client, "tbtop_form_submissions", "lead_status", "id", 1); got != "new" {
+		t.Errorf("lead_status = %v, want new", got)
+	}
+}
