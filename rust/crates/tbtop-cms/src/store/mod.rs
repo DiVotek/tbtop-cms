@@ -44,6 +44,8 @@ pub trait ContentStore: Send + Sync {
     async fn pages(&self, ids: &[i64]) -> Result<Vec<PageRow>, StoreError>;
     /// Pages whose name contains `term` (any locale, blank = all), by `sort_order` then id.
     async fn search_pages(&self, term: &str, limit: u64) -> Result<Vec<PageRow>, StoreError>;
+    /// A page's children by `sort_order`, then id.
+    async fn children(&self, parent_id: i64) -> Result<Vec<PageRow>, StoreError>;
     async fn page_by_system_key(&self, key: &str) -> Result<Option<PageRow>, StoreError>;
     /// `page_id → path` in one locale.
     async fn paths(&self, locale: &str, ids: &[i64]) -> Result<HashMap<i64, String>, StoreError>;

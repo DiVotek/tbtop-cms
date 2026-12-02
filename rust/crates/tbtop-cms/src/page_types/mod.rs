@@ -21,6 +21,12 @@ pub trait PageType: Send + Sync + 'static {
         Vec::new()
     }
 
+    /// schema.org types a page of this type may be; the first is the default (a page picks
+    /// another in `seo.schema.type`).
+    fn schema_types(&self) -> &[&'static str] {
+        &["WebPage", "AboutPage", "ContactPage", "ItemPage"]
+    }
+
     /// `page.fields` from the stored values, already in the page's locale.
     fn resolve(
         &self,
@@ -35,6 +41,7 @@ pub trait PageType: Send + Sync + 'static {
 pub trait AnyPageType: Send + Sync {
     fn label(&self) -> Option<&str>;
     fn fields(&self, s: &S) -> Vec<FieldBuilder>;
+    fn schema_types(&self) -> &[&'static str];
     fn resolve<'a>(
         &'a self,
         input: &'a Map<String, Value>,
@@ -49,6 +56,10 @@ impl<T: PageType> AnyPageType for T {
 
     fn fields(&self, s: &S) -> Vec<FieldBuilder> {
         PageType::fields(self, s)
+    }
+
+    fn schema_types(&self) -> &[&'static str] {
+        PageType::schema_types(self)
     }
 
     fn resolve<'a>(
@@ -66,3 +77,25 @@ impl<T: PageType> AnyPageType for T {
 pub struct BasicPage;
 
 impl PageType for BasicPage {}
+
+/// A section of articles (a blog, news), possibly nested.
+#[crate::page_type(key = "category")]
+#[derive(Default)]
+pub struct CategoryType;
+
+impl PageType for CategoryType {
+    fn schema_types(&self) -> &[&'static str] {
+        &["CollectionPage"]
+    }
+}
+
+/// A post under a category.
+#[crate::page_type(key = "article")]
+#[derive(Default)]
+pub struct ArticleType;
+
+impl PageType for ArticleType {
+    fn schema_types(&self) -> &[&'static str] {
+        &["Article", "NewsArticle", "BlogPosting"]
+    }
+}

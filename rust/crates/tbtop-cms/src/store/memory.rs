@@ -46,6 +46,13 @@ impl ContentStore for MemoryStore {
         Ok(pages.iter().filter(named).take(limit as usize).cloned().collect())
     }
 
+    async fn children(&self, parent_id: i64) -> Result<Vec<PageRow>, StoreError> {
+        let mut children: Vec<PageRow> =
+            self.pages.read().expect("pages lock").iter().filter(|p| p.parent_id == Some(parent_id)).cloned().collect();
+        children.sort_by_key(|p| (p.sort_order, p.id));
+        Ok(children)
+    }
+
     async fn page_by_system_key(&self, key: &str) -> Result<Option<PageRow>, StoreError> {
         Ok(self.find(|p| p.system_key.as_deref() == Some(key)))
     }

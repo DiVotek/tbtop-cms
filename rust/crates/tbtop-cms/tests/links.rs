@@ -51,6 +51,9 @@ impl ContentStore for Counting {
     async fn search_pages(&self, term: &str, limit: u64) -> Result<Vec<PageRow>, StoreError> {
         self.inner.search_pages(term, limit).await
     }
+    async fn children(&self, parent_id: i64) -> Result<Vec<PageRow>, StoreError> {
+        self.inner.children(parent_id).await
+    }
     async fn page_by_system_key(&self, key: &str) -> Result<Option<PageRow>, StoreError> {
         self.inner.page_by_system_key(key).await
     }

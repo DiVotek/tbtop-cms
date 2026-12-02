@@ -72,6 +72,7 @@ pub fn load(input: &Value) -> (MemoryStore, i64) {
             summary: json_col(&r["summary"]),
             body: json_col(&r["body"]),
             image: str_col(&r["image"]),
+            sort_order: r["sort_order"].as_i64().unwrap_or(0),
         })
         .collect();
     let page_slugs = rows(input, "tbtop_page_slugs")

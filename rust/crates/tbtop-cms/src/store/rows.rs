@@ -43,6 +43,9 @@ pub struct PageRow {
     pub body: Option<Value>,
     #[serde(default)]
     pub image: Option<String>,
+    /// Order among siblings.
+    #[serde(default)]
+    pub sort_order: i64,
 }
 
 impl PageRow {

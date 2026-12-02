@@ -3,12 +3,14 @@
 use serde_json::{Map, Value, json};
 use tbtop_admin::dsl::S;
 
-use super::{Site, SiteError, seo, spec};
+use super::{Site, SiteError, spec};
 use crate::blocks::{ResolveContext, resolve_list};
 use crate::forms::translatable_paths;
 use crate::layouts;
 use crate::locale::{Locales, is_blank};
 use crate::page_types::AnyPageType;
+use crate::richtext;
+use crate::seo;
 use crate::store::{LanguageRow, PageRow};
 
 impl Site {
@@ -42,8 +44,7 @@ impl Site {
             "title": text("title"),
             "heading": text("heading"),
             "summary": text("summary"),
-            // Richtext → HTML is not ported in the spike: a filled body renders as "".
-            "body": "",
+            "body": page_body(page, locales),
             // Media URLs are not ported in the spike.
             "image": Value::Null,
             "fields": ctx.fields,
@@ -53,8 +54,10 @@ impl Site {
         let mut out = Map::new();
         out.insert("page".into(), page_json);
         out.insert("render".into(), spec::assemble(&blocks, &self.config.root_kind));
-        out.insert("seo".into(), seo::resolve(self, page, locales, languages, &blocks).await?);
-        out.insert("breadcrumbs".into(), self.breadcrumbs(page, locales, now).await?);
+        let trail = self.breadcrumbs(page, locales, now).await?;
+        let input = seo::SeoInput { locales, languages, blocks: &blocks, trail: &trail, now };
+        out.insert("seo".into(), seo::resolve(self, page, input).await?);
+        out.insert("breadcrumbs".into(), trail);
         out.insert("path".into(), json!(path));
         out.insert("isPreview".into(), json!(false));
         Ok(out)
@@ -77,6 +80,17 @@ async fn type_fields(page_type: &dyn AnyPageType, page: &PageRow, ctx: &ResolveC
         tracing::warn!(page = page.id, error = %e, "page.fields_resolve_failed");
         Map::new()
     })
+}
+
+/// The body's HTML in the locale, else the default locale.
+fn page_body(page: &PageRow, locales: &Locales) -> String {
+    let map = page.translations("body");
+    [&locales.locale, &locales.fallback]
+        .into_iter()
+        .filter_map(|candidate| map.get(candidate.as_str()))
+        .find(|v| !is_blank(v))
+        .map(richtext::to_html)
+        .unwrap_or_default()
 }
 
 /// A translatable column in the locale, else the default locale; `None` when blank.

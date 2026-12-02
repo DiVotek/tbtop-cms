@@ -21,8 +21,7 @@ impl Site {
             "defaultLocale": locales.fallback,
             "languages": frontend,
             "shell": self.layout("shell", ctx).await?,
-            // System pages are not ported in the spike; PHP sends `[]` when none has a URL.
-            "systemPages": [],
+            "systemPages": self.system_page_urls(locales, ctx.now).await?,
             "debug": self.config.debug(),
             "strings": { "previewBanner": preview_banner(&locales.locale) },
         }))

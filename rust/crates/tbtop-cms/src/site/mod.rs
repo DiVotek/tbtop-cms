@@ -4,9 +4,9 @@
 mod breadcrumbs;
 mod handler;
 mod props;
-mod seo;
 mod shared;
 pub(crate) mod spec;
+mod system_pages;
 mod urls;
 
 use std::sync::Arc;

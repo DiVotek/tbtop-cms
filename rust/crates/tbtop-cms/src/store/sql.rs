@@ -43,6 +43,7 @@ struct PageRecord {
     #[db(json)]
     body: Option<Value>,
     image: Option<String>,
+    sort_order: i64,
 }
 
 impl From<PageRecord> for PageRow {
@@ -67,6 +68,7 @@ impl From<PageRecord> for PageRow {
             summary: r.summary,
             body: r.body,
             image: r.image,
+            sort_order: r.sort_order,
         }
     }
 }
@@ -89,7 +91,7 @@ struct LayoutRecord {
     data: Option<Value>,
 }
 
-const PAGE_COLUMNS: [&str; 19] = [
+const PAGE_COLUMNS: [&str; 20] = [
     "id",
     "type",
     "subtype",
@@ -109,6 +111,7 @@ const PAGE_COLUMNS: [&str; 19] = [
     "summary",
     "body",
     "image",
+    "sort_order",
 ];
 
 macro_rules! pages {
@@ -168,6 +171,17 @@ impl ContentStore for SqlStore {
             .order_by(col("sort_order").asc())
             .order_by(col("id").asc())
             .limit(limit)
+            .get()
+            .await
+            .map_err(err)?;
+        Ok(rows.into_iter().map(PageRow::from).collect())
+    }
+
+    async fn children(&self, parent_id: i64) -> Result<Vec<PageRow>, StoreError> {
+        let rows: Vec<PageRecord> = pages!()
+            .filter(col("parent_id").eq(parent_id))
+            .order_by(col("sort_order").asc())
+            .order_by(col("id").asc())
             .get()
             .await
             .map_err(err)?;

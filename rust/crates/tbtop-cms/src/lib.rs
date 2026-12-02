@@ -31,6 +31,8 @@ pub mod page_types;
 pub mod prelude;
 mod provider;
 pub mod registry;
+pub mod richtext;
+mod seo;
 pub mod site;
 pub mod store;
 
