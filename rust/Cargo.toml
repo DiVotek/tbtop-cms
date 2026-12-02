@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/tbtop-cms", "crates/tbtop-cms-macros", "apps/spike"]
+members = ["crates/tbtop-cms", "crates/tbtop-cms-macros"]
 
 [workspace.package]
 version = "0.0.1"
@@ -11,7 +11,7 @@ repository = "https://github.com/DiVotek/tbtop-cms"
 
 [workspace.dependencies]
 laravel = { package = "laravel-rust", version = "0.1", default-features = false }
-tbtop-admin = { git = "https://github.com/DiVotek/tbtop", branch = "devin/1796156064-laravel-rust-port" }
+tbtop-admin = { git = "https://github.com/DiVotek/tbtop", branch = "claude/project-thread-l0h7l9" }
 tbtop-cms = { path = "crates/tbtop-cms" }
 tbtop-cms-macros = { path = "crates/tbtop-cms-macros", version = "0.0.1" }
 serde = { version = "1", features = ["derive"] }

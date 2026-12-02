@@ -1,0 +1,30 @@
+# tbtop-cms Rust demo
+
+A Laravel for Rust application on [`tbtop-cms`](../rust): the site of the PHP golden
+`landing` scenario at `/`, its admin at `/admin`. It is laid out like a new
+`laravel new --rust` application, and it is where the cms public API is reviewed.
+
+```bash
+bun install && bun run build            # the site and admin assets
+cp .env.example .env                    # then set APP_KEY:
+sed -i "s|^APP_KEY=|APP_KEY=base64:$(head -c32 /dev/urandom | base64)|" .env
+mkdir -p storage/app
+cargo run -- migrate --force && cargo run -- db:seed --force
+cargo run -- serve                      # http://localhost:8000/about-us, /uk/pro-nas, /admin
+cargo test                              # golden landing parity (en, uk)
+```
+
+What the host writes, by file:
+
+| File | What |
+|---|---|
+| `src/cms/blocks/faq.rs` | A block: `#[block]`, its form, `async fn resolve`, a schema.org node |
+| `src/cms/layouts/promo.rs` | A layout with a tagline and a block list |
+| `src/cms/page_types/landing.rs` | A page type rendered in that layout |
+| `src/app.rs` | `CmsServiceProvider` and the admin panel |
+| `src/admin.rs` | The panel: `TabletopAdmin::in_memory(config).cms(site)` |
+| `src/routes/web.rs` | `route.fallback(tbtop_cms::site::show)` under the site's Inertia middleware |
+| `database/seeders/` | `db:seed` loads the golden `landing` rows |
+| `resources/js/` | The site's React side: `Cms/Page`, its layouts, the block catalog; `admin.tsx` |
+
+The panel has no sign-in yet, as in the admin's own Rust demo.

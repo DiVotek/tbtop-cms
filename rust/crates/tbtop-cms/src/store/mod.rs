@@ -1,0 +1,51 @@
+//! What the cms reads from and writes to the database, behind a trait: [`SqlStore`] runs on
+//! Laravel for Rust's query builder, [`MemoryStore`] holds rows from a fixture.
+
+pub mod golden;
+mod memory;
+mod rows;
+mod sql;
+
+use std::collections::HashMap;
+
+use async_trait::async_trait;
+use serde_json::Value;
+
+pub use memory::MemoryStore;
+pub use rows::{LanguageRow, LayoutRow, PageRow, SlugRow};
+pub use sql::SqlStore;
+
+#[derive(Debug, thiserror::Error)]
+#[error("cms store: {0}")]
+pub struct StoreError(pub String);
+
+/// What the page editor writes back: translatable columns as locale maps, the rest as
+/// stored.
+#[derive(Clone, Debug, Default)]
+pub struct PageChanges {
+    pub name: Value,
+    pub title: Value,
+    pub heading: Value,
+    pub summary: Value,
+    pub status: String,
+    pub fields: Value,
+    pub seo: Value,
+    /// The block envelope list (`{id, kind, active, sort, data}`).
+    pub content: Value,
+}
+
+#[async_trait]
+pub trait ContentStore: Send + Sync {
+    /// Languages ordered by `sort_order`, then id; soft-deleted ones left out.
+    async fn languages(&self) -> Result<Vec<LanguageRow>, StoreError>;
+    async fn page_id_by_path(&self, locale: &str, path: &str) -> Result<Option<i64>, StoreError>;
+    async fn page(&self, id: i64) -> Result<Option<PageRow>, StoreError>;
+    async fn page_by_system_key(&self, key: &str) -> Result<Option<PageRow>, StoreError>;
+    /// `page_id → path` in one locale.
+    async fn paths(&self, locale: &str, ids: &[i64]) -> Result<HashMap<i64, String>, StoreError>;
+    async fn layouts(&self) -> Result<Vec<LayoutRow>, StoreError>;
+    /// `tbtop_settings` as `(key, raw JSON value)`, in id order.
+    async fn settings(&self) -> Result<Vec<(String, Option<String>)>, StoreError>;
+    /// Writes the editor's changes; `updated_at` becomes `now` (Unix seconds).
+    async fn save_page(&self, id: i64, changes: &PageChanges, now: i64) -> Result<(), StoreError>;
+}

@@ -1,0 +1,69 @@
+use std::collections::HashMap;
+use std::sync::RwLock;
+
+use async_trait::async_trait;
+
+use super::{ContentStore, LanguageRow, LayoutRow, PageChanges, PageRow, SlugRow, StoreError};
+
+/// Rows held in memory: a parity fixture's database, or a test's.
+#[derive(Debug, Default)]
+pub struct MemoryStore {
+    pub languages: Vec<LanguageRow>,
+    pub pages: RwLock<Vec<PageRow>>,
+    pub page_slugs: Vec<SlugRow>,
+    pub layouts: Vec<LayoutRow>,
+    pub settings: Vec<(String, Option<String>)>,
+}
+
+impl MemoryStore {
+    fn find(&self, matches: impl Fn(&PageRow) -> bool) -> Option<PageRow> {
+        self.pages.read().expect("pages lock").iter().find(|p| matches(p)).cloned()
+    }
+}
+
+#[async_trait]
+impl ContentStore for MemoryStore {
+    async fn languages(&self) -> Result<Vec<LanguageRow>, StoreError> {
+        Ok(self.languages.clone())
+    }
+
+    async fn page_id_by_path(&self, locale: &str, path: &str) -> Result<Option<i64>, StoreError> {
+        Ok(self.page_slugs.iter().find(|s| s.locale == locale && s.path == path).map(|s| s.page_id))
+    }
+
+    async fn page(&self, id: i64) -> Result<Option<PageRow>, StoreError> {
+        Ok(self.find(|p| p.id == id))
+    }
+
+    async fn page_by_system_key(&self, key: &str) -> Result<Option<PageRow>, StoreError> {
+        Ok(self.find(|p| p.system_key.as_deref() == Some(key)))
+    }
+
+    async fn paths(&self, locale: &str, ids: &[i64]) -> Result<HashMap<i64, String>, StoreError> {
+        let slugs = self.page_slugs.iter().filter(|s| s.locale == locale && ids.contains(&s.page_id));
+        Ok(slugs.map(|s| (s.page_id, s.path.clone())).collect())
+    }
+
+    async fn layouts(&self) -> Result<Vec<LayoutRow>, StoreError> {
+        Ok(self.layouts.clone())
+    }
+
+    async fn settings(&self) -> Result<Vec<(String, Option<String>)>, StoreError> {
+        Ok(self.settings.clone())
+    }
+
+    async fn save_page(&self, id: i64, changes: &PageChanges, now: i64) -> Result<(), StoreError> {
+        let mut pages = self.pages.write().expect("pages lock");
+        let page = pages.iter_mut().find(|p| p.id == id).ok_or_else(|| StoreError(format!("no page {id}")))?;
+        page.name = Some(changes.name.clone());
+        page.title = Some(changes.title.clone());
+        page.heading = Some(changes.heading.clone());
+        page.summary = Some(changes.summary.clone());
+        page.status = changes.status.clone();
+        page.fields = Some(changes.fields.clone());
+        page.seo = Some(changes.seo.clone());
+        page.content = Some(changes.content.clone());
+        page.updated_at = Some(now);
+        Ok(())
+    }
+}

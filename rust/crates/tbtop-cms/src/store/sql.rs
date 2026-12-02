@@ -1,0 +1,201 @@
+//! `ContentStore` on Laravel for Rust's query builder (`db::table`).
+
+use std::collections::HashMap;
+
+use async_trait::async_trait;
+use laravel::db::{self, col};
+use laravel::time::Timestamp;
+use serde_json::Value;
+
+use super::{ContentStore, LanguageRow, LayoutRow, PageChanges, PageRow, StoreError};
+
+fn err(e: impl std::fmt::Display) -> StoreError {
+    StoreError(e.to_string())
+}
+
+#[derive(db::FromRow)]
+struct PageRecord {
+    id: i64,
+    #[db(rename = "type")]
+    page_type: String,
+    subtype: Option<String>,
+    parent_id: Option<i64>,
+    status: String,
+    published_at: Option<Timestamp>,
+    unpublish_at: Option<Timestamp>,
+    updated_at: Option<Timestamp>,
+    is_indexable: bool,
+    #[db(json)]
+    seo: Option<Value>,
+    system_key: Option<String>,
+    #[db(json)]
+    content: Option<Value>,
+    #[db(json)]
+    fields: Option<Value>,
+    #[db(json)]
+    name: Option<Value>,
+    #[db(json)]
+    title: Option<Value>,
+    #[db(json)]
+    heading: Option<Value>,
+    #[db(json)]
+    summary: Option<Value>,
+    #[db(json)]
+    body: Option<Value>,
+    image: Option<String>,
+}
+
+impl From<PageRecord> for PageRow {
+    fn from(r: PageRecord) -> Self {
+        PageRow {
+            id: r.id,
+            page_type: r.page_type,
+            subtype: r.subtype,
+            parent_id: r.parent_id,
+            status: r.status,
+            published_at: r.published_at.map(|t| t.as_second()),
+            unpublish_at: r.unpublish_at.map(|t| t.as_second()),
+            updated_at: r.updated_at.map(|t| t.as_second()),
+            is_indexable: Some(r.is_indexable),
+            seo: r.seo,
+            system_key: r.system_key,
+            content: r.content,
+            fields: r.fields,
+            name: r.name,
+            title: r.title,
+            heading: r.heading,
+            summary: r.summary,
+            body: r.body,
+            image: r.image,
+        }
+    }
+}
+
+#[derive(db::FromRow)]
+struct LanguageRecord {
+    name: String,
+    locale: String,
+    og_locale: Option<String>,
+    is_default: bool,
+    is_frontend_active: bool,
+}
+
+#[derive(db::FromRow)]
+struct LayoutRecord {
+    slot: String,
+    #[db(json)]
+    content: Option<Value>,
+    #[db(json)]
+    data: Option<Value>,
+}
+
+const PAGE_COLUMNS: [&str; 19] = [
+    "id",
+    "type",
+    "subtype",
+    "parent_id",
+    "status",
+    "published_at",
+    "unpublish_at",
+    "updated_at",
+    "is_indexable",
+    "seo",
+    "system_key",
+    "content",
+    "fields",
+    "name",
+    "title",
+    "heading",
+    "summary",
+    "body",
+    "image",
+];
+
+macro_rules! pages {
+    () => {
+        db::table("tbtop_pages").select(PAGE_COLUMNS).filter(col("deleted_at").is_null())
+    };
+}
+
+/// The app's default connection.
+#[derive(Clone, Default)]
+pub struct SqlStore;
+
+#[async_trait]
+impl ContentStore for SqlStore {
+    async fn languages(&self) -> Result<Vec<LanguageRow>, StoreError> {
+        let rows: Vec<LanguageRecord> = db::table("tbtop_languages")
+            .select(["name", "locale", "og_locale", "is_default", "is_frontend_active"])
+            .filter(col("deleted_at").is_null())
+            .order_by("sort_order")
+            .order_by("id")
+            .get()
+            .await
+            .map_err(err)?;
+        Ok(rows
+            .into_iter()
+            .map(|r| LanguageRow {
+                name: r.name,
+                locale: r.locale,
+                og_locale: r.og_locale,
+                is_default: r.is_default,
+                is_frontend_active: r.is_frontend_active,
+            })
+            .collect())
+    }
+
+    async fn page_id_by_path(&self, locale: &str, path: &str) -> Result<Option<i64>, StoreError> {
+        db::table("tbtop_page_slugs")
+            .filter(col("locale").eq(locale) & col("path").eq(path))
+            .value("page_id")
+            .await
+            .map_err(err)
+    }
+
+    async fn page(&self, id: i64) -> Result<Option<PageRow>, StoreError> {
+        let row: Option<PageRecord> = pages!().filter(col("id").eq(id)).first().await.map_err(err)?;
+        Ok(row.map(PageRow::from))
+    }
+
+    async fn page_by_system_key(&self, key: &str) -> Result<Option<PageRow>, StoreError> {
+        let row: Option<PageRecord> = pages!().filter(col("system_key").eq(key)).first().await.map_err(err)?;
+        Ok(row.map(PageRow::from))
+    }
+
+    async fn paths(&self, locale: &str, ids: &[i64]) -> Result<HashMap<i64, String>, StoreError> {
+        let rows: Vec<(i64, String)> = db::table("tbtop_page_slugs")
+            .select(["page_id", "path"])
+            .filter(col("locale").eq(locale) & col("page_id").is_in(ids))
+            .get()
+            .await
+            .map_err(err)?;
+        Ok(rows.into_iter().collect())
+    }
+
+    async fn layouts(&self) -> Result<Vec<LayoutRow>, StoreError> {
+        let rows: Vec<LayoutRecord> =
+            db::table("tbtop_layouts").select(["slot", "content", "data"]).get().await.map_err(err)?;
+        Ok(rows.into_iter().map(|r| LayoutRow { slot: r.slot, content: r.content, data: r.data }).collect())
+    }
+
+    async fn settings(&self) -> Result<Vec<(String, Option<String>)>, StoreError> {
+        db::table("tbtop_settings").select(["key", "value"]).order_by("id").get().await.map_err(err)
+    }
+
+    async fn save_page(&self, id: i64, changes: &PageChanges, now: i64) -> Result<(), StoreError> {
+        let json = |v: &Value| v.to_string();
+        let updated_at = Timestamp::from_second(now).map_err(err)?;
+        let values = db::Values::new()
+            .set("name", json(&changes.name))
+            .set("title", json(&changes.title))
+            .set("heading", json(&changes.heading))
+            .set("summary", json(&changes.summary))
+            .set("status", changes.status.clone())
+            .set("fields", json(&changes.fields))
+            .set("seo", json(&changes.seo))
+            .set("content", json(&changes.content))
+            .set("updated_at", updated_at);
+        db::table("tbtop_pages").filter(col("id").eq(id)).update(values).await.map_err(err)?;
+        Ok(())
+    }
+}

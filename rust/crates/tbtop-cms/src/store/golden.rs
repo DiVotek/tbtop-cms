@@ -1,0 +1,101 @@
+//! Loads a PHP golden fixture's `input.json` (raw SQLite rows: JSON columns as strings,
+//! booleans as 0/1, `Y-m-d H:i:s` UTC timestamps) into a [`MemoryStore`].
+
+use std::sync::RwLock;
+
+use chrono::NaiveDateTime;
+use serde_json::Value;
+
+use super::{LanguageRow, LayoutRow, MemoryStore, PageRow, SlugRow};
+
+fn json_col(v: &Value) -> Option<Value> {
+    match v {
+        Value::String(s) => serde_json::from_str(s).ok(),
+        Value::Null => None,
+        other => Some(other.clone()),
+    }
+}
+
+fn time_col(v: &Value) -> Option<i64> {
+    let s = v.as_str()?;
+    NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S").ok().map(|t| t.and_utc().timestamp())
+}
+
+fn bool_col(v: &Value) -> bool {
+    matches!(v, Value::Bool(true)) || v.as_i64() == Some(1)
+}
+
+fn str_col(v: &Value) -> Option<String> {
+    v.as_str().map(str::to_string)
+}
+
+fn rows<'a>(input: &'a Value, table: &str) -> impl Iterator<Item = &'a Value> {
+    input["tables"][table].as_array().into_iter().flatten().filter(|r| r["deleted_at"].is_null())
+}
+
+/// The store, and the frozen "now" (Unix seconds) the fixture was captured at.
+pub fn load(input: &Value) -> (MemoryStore, i64) {
+    let now =
+        input["now"].as_str().and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok()).map_or(0, |t| t.timestamp());
+    let mut languages: Vec<(i64, i64, LanguageRow)> = rows(input, "tbtop_languages")
+        .map(|r| {
+            let row = LanguageRow {
+                name: str_col(&r["name"]).unwrap_or_default(),
+                locale: str_col(&r["locale"]).unwrap_or_default(),
+                og_locale: str_col(&r["og_locale"]),
+                is_default: bool_col(&r["is_default"]),
+                is_frontend_active: bool_col(&r["is_frontend_active"]),
+            };
+            (r["sort_order"].as_i64().unwrap_or(0), r["id"].as_i64().unwrap_or(0), row)
+        })
+        .collect();
+    languages.sort_by_key(|(sort, id, _)| (*sort, *id));
+
+    let pages: Vec<PageRow> = rows(input, "tbtop_pages")
+        .map(|r| PageRow {
+            id: r["id"].as_i64().unwrap_or(0),
+            page_type: str_col(&r["type"]).unwrap_or_default(),
+            subtype: str_col(&r["subtype"]),
+            parent_id: r["parent_id"].as_i64(),
+            status: str_col(&r["status"]).unwrap_or_default(),
+            published_at: time_col(&r["published_at"]),
+            unpublish_at: time_col(&r["unpublish_at"]),
+            updated_at: time_col(&r["updated_at"]),
+            is_indexable: Some(bool_col(&r["is_indexable"])),
+            seo: json_col(&r["seo"]),
+            system_key: str_col(&r["system_key"]),
+            content: json_col(&r["content"]),
+            fields: json_col(&r["fields"]),
+            name: json_col(&r["name"]),
+            title: json_col(&r["title"]),
+            heading: json_col(&r["heading"]),
+            summary: json_col(&r["summary"]),
+            body: json_col(&r["body"]),
+            image: str_col(&r["image"]),
+        })
+        .collect();
+    let page_slugs = rows(input, "tbtop_page_slugs")
+        .map(|r| SlugRow {
+            page_id: r["page_id"].as_i64().unwrap_or(0),
+            locale: str_col(&r["locale"]).unwrap_or_default(),
+            path: str_col(&r["path"]).unwrap_or_default(),
+        })
+        .collect();
+    let layouts = rows(input, "tbtop_layouts")
+        .map(|r| LayoutRow {
+            slot: str_col(&r["slot"]).unwrap_or_default(),
+            content: json_col(&r["content"]),
+            data: json_col(&r["data"]),
+        })
+        .collect();
+    let settings =
+        rows(input, "tbtop_settings").map(|r| (str_col(&r["key"]).unwrap_or_default(), str_col(&r["value"]))).collect();
+    let store = MemoryStore {
+        languages: languages.into_iter().map(|(_, _, l)| l).collect(),
+        pages: RwLock::new(pages),
+        page_slugs,
+        layouts,
+        settings,
+    };
+    (store, now)
+}

@@ -1,0 +1,61 @@
+//! Replays the PHP golden `landing` scenario and compares the Inertia props.
+//!
+//! Known differences, agreed to drop: `cms.layout` (the pre-layouts block lists) and the
+//! `site.contacts.*` lists in `cms.settings`.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use pretty_assertions::assert_eq;
+use serde_json::Value;
+use tbtop_cms::registry::{Discover, Registries};
+use tbtop_cms::store::golden;
+use tbtop_cms::{Site, SiteConfig};
+
+// Link the app so its blocks, layouts and page types are registered.
+use app as _;
+
+fn fixture(name: &str) -> Value {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tests/Golden/fixtures/landing").join(name);
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    serde_json::from_str(&text).unwrap()
+}
+
+fn site() -> (Site, i64) {
+    let (store, now) = golden::load(&fixture("input.json"));
+    let registries = Registries::default();
+    registries.discover(&Discover::All).unwrap();
+    let config = SiteConfig { base_url: Some("http://localhost".into()), debug: Some(false), ..SiteConfig::default() };
+    (Site { registries: Arc::new(registries), store: Arc::new(store), config }, now)
+}
+
+/// PHP's props without what the Rust side no longer sends.
+fn without_legacy(mut props: Value) -> Value {
+    let cms = props["cms"].as_object_mut().unwrap();
+    cms.remove("layout");
+    let settings = cms["settings"].as_object_mut().unwrap();
+    settings.retain(|key, _| !key.starts_with("site.contacts."));
+    props
+}
+
+async fn replay(case: &str) {
+    let (site, now) = site();
+    let expected = fixture(case);
+    let uri = expected["request"]["uri"].as_str().unwrap();
+    let answer = site.page(uri, now).await.expect("page renders");
+    let body = &expected["response"]["body"];
+    assert_eq!(answer.component, body["component"]);
+    assert_eq!(answer.url, body["url"]);
+    assert_eq!(Value::Object(answer.props), without_legacy(body["props"].clone()));
+    assert_eq!(Some(answer.link.as_str()), expected["response"]["headers"]["link"].as_str());
+}
+
+#[tokio::test]
+async fn landing_en() {
+    replay("page-en.json").await;
+}
+
+#[tokio::test]
+async fn landing_uk() {
+    replay("page-uk.json").await;
+}

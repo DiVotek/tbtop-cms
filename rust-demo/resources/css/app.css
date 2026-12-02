@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@source "../js";
+@source "../../../resources/js/cms";
+
+body {
+    @apply bg-white text-neutral-900 antialiased;
+    font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+header nav,
+footer nav {
+    @apply flex gap-4 px-6 py-3 text-sm;
+}
+
+.cms-hero {
+    @apply mx-auto max-w-3xl px-6 py-16 text-center;
+}
+
+.cms-hero h1 {
+    @apply text-4xl font-semibold tracking-tight;
+}
+
+.cms-hero p {
+    @apply mt-4 text-lg text-neutral-600;
+}
+
+.cms-hero a {
+    @apply mt-8 inline-block rounded-md bg-neutral-900 px-5 py-2.5 text-white;
+}

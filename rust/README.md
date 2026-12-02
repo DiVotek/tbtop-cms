@@ -1,54 +1,39 @@
 # tbtop-cms for Laravel for Rust (spike)
 
-A go/no-go spike, not a release. PHP (`src/`) stays the source of truth; this workspace
-replays its golden fixtures (`tests/Golden/fixtures`) to prove the Rust side answers the same.
+A go/no-go spike, not a release. PHP (`src/`) stays the source of truth; the PHP golden
+fixtures (`tests/Golden/fixtures`) prove the Rust side answers the same. The app that uses
+these crates, and where to look at the public API, is [`../rust-demo`](../rust-demo).
 
 | Crate | What |
 |---|---|
-| `crates/tbtop-cms` | Registries, block content resolver, form resolver, locale flattening, layouts + Shell, page props, SEO subset, `ContentStore` (SQL on `laravel::db` + in-memory), `CmsServiceProvider`, admin pages table |
-| `crates/tbtop-cms-macros` | `#[block]`, `#[page_type]`, `#[layout]`: submit a registration through `inventory` |
-| `apps/spike` | The golden `landing` host (`LandingType`, `PromoLayout`, `faq`) as a Laravel for Rust app |
+| `crates/tbtop-cms` | Blocks, page types, layouts, the site's page props, the content store, the admin pages |
+| `crates/tbtop-cms-macros` | `#[block]`, `#[page_type]`, `#[layout]`: register a struct at link time |
+
+`crates/tbtop-cms/src`, one module per feature:
+
+| Module | What |
+|---|---|
+| `blocks/` | `Block`, its object-safe twin, `Input`, `ResolveContext`, the block list resolver, the built-in Hero |
+| `page_types/` | `PageType` and the built-in `page` type |
+| `layouts/` | `Layout`, the default Shell, `{key, data}` for the site |
+| `forms/` | Props from a form, one rule per field kind (PHP `FormResolver`) |
+| `locale/` | Locale maps flattened to one locale, blank values |
+| `registry/` | The registries (fillable at runtime) and link-time discovery |
+| `site/` | `Site::page()`: the Inertia props of `Cms/Page`, its route handler, SEO, breadcrumbs |
+| `store/` | `ContentStore` on `laravel::db` (`SqlStore`) or in memory, the golden fixture loader |
+| `admin/` | The pages table and the page editor on tbtop-admin (`TabletopAdmin::cms(site)`) |
 
 ```bash
-cargo test --workspace                       # golden landing parity (en, uk) + registry tests
-cargo test -p tbtop-cms-spike --test golden_blog_probe -- --ignored --nocapture   # gaps on `blog`
-
-cd apps/spike
-export DB_CONNECTION=sqlite DATABASE_URL="sqlite://$PWD/storage/spike.sqlite?mode=rwc" APP_URL=http://localhost
-export APP_KEY="base64:$(head -c32 /dev/urandom | base64)"
-mkdir -p storage
-../../target/debug/tbtop-cms-spike migrate --force
-../../target/debug/tbtop-cms-spike golden:seed landing
-../../target/debug/tbtop-cms-spike serve --port 8091
-curl -H 'X-Inertia: true' localhost:8091/uk/pro-nas
-curl -H 'Accept: application/json' localhost:8091/admin/cms/pages/tables/cms_pages
+cargo test --workspace      # registries, runtime blocks
+cd ../rust-demo && cargo test   # golden landing parity (en, uk)
 ```
-
-## Host API
-
-```rust
-#[tbtop_cms::block(kind = "faq")]          // kind defaults to the struct name without `Block`
-#[derive(Default)]
-pub struct FaqBlock;
-
-impl Block for FaqBlock {
-    fn form(&self, s: &S) -> Vec<FieldBuilder> { fields![s.text("heading").translatable()] }
-    // resolve(): optional, default = every field by its kind
-}
-
-#[tbtop_cms::page_type(layout = PromoLayout)]   // key "landing" from `LandingType`
-#[derive(Default)]
-pub struct LandingType;
-impl PageType for LandingType {}
-```
-
-Registries are runtime-fillable: `registries.blocks.register("Pricing", Arc::new(block))`
-takes any `Arc<dyn Block>`, so a block declared elsewhere (e.g. JS in a sandbox) plugs in
-the same way as an attribute one.
 
 ## Not ported in the spike
 
-Richtext → HTML, media URLs, link/pages fields, shared blocks, system pages, settings
-groups, contacts collections, the layout cache, SEO beyond the default path (templates,
-per-page overrides other than title/description, article/identity/breadcrumb nodes, OG
-image), markdown/llms.txt/sitemap, forms, API, localization of UI strings.
+Richtext → HTML, media URLs, link/pages/collection fields, shared blocks, system pages,
+settings groups, contacts collections, the layout cache, SEO beyond the default path,
+markdown/llms.txt/sitemap, forms, the API, UI string localization; in the editor: slugs,
+revisions, locking, subtypes, the layout editor.
+
+Dropped on purpose (agreed): `cms.layout` (pre-layouts block lists) and the
+`site.contacts.*` lists in `cms.settings`.

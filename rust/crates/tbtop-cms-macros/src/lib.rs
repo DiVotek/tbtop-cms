@@ -91,7 +91,7 @@ pub fn block(attr: TokenStream, item: TokenStream) -> TokenStream {
             pub const KIND: &'static str = #kind;
         }
         ::tbtop_cms::__private::inventory::submit! {
-            ::tbtop_cms::BlockEntry::new(#kind, ::core::env!("CARGO_CRATE_NAME"), || {
+            ::tbtop_cms::__private::BlockEntry::new(#kind, ::core::env!("CARGO_CRATE_NAME"), || {
                 ::std::sync::Arc::new(<#ident as ::core::default::Default>::default())
             })
         }
@@ -120,7 +120,7 @@ pub fn page_type(attr: TokenStream, item: TokenStream) -> TokenStream {
             pub const KEY: &'static str = #key;
         }
         ::tbtop_cms::__private::inventory::submit! {
-            ::tbtop_cms::PageTypeEntry::new(#key, #layout, ::core::env!("CARGO_CRATE_NAME"), || {
+            ::tbtop_cms::__private::PageTypeEntry::new(#key, #layout, ::core::env!("CARGO_CRATE_NAME"), || {
                 ::std::sync::Arc::new(<#ident as ::core::default::Default>::default())
             })
         }
@@ -150,7 +150,7 @@ pub fn layout(attr: TokenStream, item: TokenStream) -> TokenStream {
             pub const KEY: &'static str = #key;
         }
         ::tbtop_cms::__private::inventory::submit! {
-            ::tbtop_cms::LayoutEntry::new(#key, #shell, ::core::env!("CARGO_CRATE_NAME"), || {
+            ::tbtop_cms::__private::LayoutEntry::new(#key, #shell, ::core::env!("CARGO_CRATE_NAME"), || {
                 ::std::sync::Arc::new(<#ident as ::core::default::Default>::default())
             })
         }

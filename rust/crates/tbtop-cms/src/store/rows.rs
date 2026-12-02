@@ -1,0 +1,96 @@
+//! The rows the site reads.
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+/// A `tbtop_pages` row, the columns the site needs.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+pub struct PageRow {
+    pub id: i64,
+    #[serde(rename = "type")]
+    pub page_type: String,
+    #[serde(default)]
+    pub subtype: Option<String>,
+    #[serde(default)]
+    pub parent_id: Option<i64>,
+    pub status: String,
+    /// Unix seconds; the store converts its column type.
+    #[serde(default)]
+    pub published_at: Option<i64>,
+    #[serde(default)]
+    pub unpublish_at: Option<i64>,
+    #[serde(default)]
+    pub updated_at: Option<i64>,
+    #[serde(default)]
+    pub is_indexable: Option<bool>,
+    #[serde(default)]
+    pub seo: Option<Value>,
+    #[serde(default)]
+    pub system_key: Option<String>,
+    #[serde(default)]
+    pub content: Option<Value>,
+    #[serde(default)]
+    pub fields: Option<Value>,
+    #[serde(default)]
+    pub name: Option<Value>,
+    #[serde(default)]
+    pub title: Option<Value>,
+    #[serde(default)]
+    pub heading: Option<Value>,
+    #[serde(default)]
+    pub summary: Option<Value>,
+    #[serde(default)]
+    pub body: Option<Value>,
+    #[serde(default)]
+    pub image: Option<String>,
+}
+
+impl PageRow {
+    /// Published, past `published_at`, before `unpublish_at` (PHP `scopeLive`).
+    pub fn is_live(&self, now: i64) -> bool {
+        self.status == "published"
+            && self.published_at.is_none_or(|t| t <= now)
+            && self.unpublish_at.is_none_or(|t| t > now)
+    }
+
+    /// A translatable column's locale map (`{"en": ..}`), empty when unset.
+    pub fn translations(&self, column: &str) -> Map<String, Value> {
+        let v = match column {
+            "name" => &self.name,
+            "title" => &self.title,
+            "heading" => &self.heading,
+            "summary" => &self.summary,
+            "body" => &self.body,
+            _ => &None,
+        };
+        v.as_ref().and_then(Value::as_object).cloned().unwrap_or_default()
+    }
+}
+
+/// A `tbtop_languages` row.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct LanguageRow {
+    pub name: String,
+    pub locale: String,
+    #[serde(default)]
+    pub og_locale: Option<String>,
+    pub is_default: bool,
+    pub is_frontend_active: bool,
+}
+
+/// A `tbtop_layouts` row: a layout's own values (`data`) or a blocks area (`content`).
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+pub struct LayoutRow {
+    pub slot: String,
+    #[serde(default)]
+    pub content: Option<Value>,
+    #[serde(default)]
+    pub data: Option<Value>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct SlugRow {
+    pub page_id: i64,
+    pub locale: String,
+    pub path: String,
+}

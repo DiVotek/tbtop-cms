@@ -3813,7 +3813,7 @@ dependencies = [
 [[package]]
 name = "tbtop-admin"
 version = "0.9.1"
-source = "git+https://github.com/DiVotek/tbtop?branch=devin%2F1796156064-laravel-rust-port#553d58df43830ee37ee4ccc289a52d4d5c6d0182"
+source = "git+https://github.com/DiVotek/tbtop?branch=claude%2Fproject-thread-l0h7l9#aa45b2bf5a10d053b6d4a7c5fec0b72871faacce"
 dependencies = [
  "ammonia",
  "async-trait",
@@ -3830,6 +3830,7 @@ dependencies = [
  "rust_xlsxwriter",
  "serde",
  "serde_json",
+ "serde_path_to_error",
  "sha2 0.10.9",
  "thiserror",
  "tokio",
@@ -3864,19 +3865,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
-]
-
-[[package]]
-name = "tbtop-cms-spike"
-version = "0.0.1"
-dependencies = [
- "laravel-rust",
- "pretty_assertions",
- "serde",
- "serde_json",
- "tbtop-admin",
- "tbtop-cms",
- "tokio",
 ]
 
 [[package]]

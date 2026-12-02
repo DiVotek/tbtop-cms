@@ -1,44 +1,51 @@
-//! tbtop cms core for Laravel for Rust (spike).
+//! tbtop cms for Laravel for Rust (spike).
 //!
-//! Blocks, page types and layouts are plain structs with an attribute:
+//! A host declares blocks, page types and layouts as plain structs with an attribute, and
+//! registers [`CmsServiceProvider`]; the provider collects them at boot and serves the
+//! site's pages as Inertia props.
 //!
 //! ```ignore
-//! #[tbtop_cms::block(kind = "faq")]
-//! #[derive(Default)]
-//! pub struct Faq;
-//! impl tbtop_cms::Block for Faq { /* form(), resolve() */ }
-//! ```
+//! use tbtop_cms::prelude::*;
 //!
-//! [`CmsServiceProvider`] collects them at boot into [`Registries`], which also take entries
-//! at runtime, and serves the site's pages as Inertia props.
+//! #[block(kind = "faq")]
+//! #[derive(Default)]
+//! pub struct FaqBlock;
+//!
+//! impl Block for FaqBlock {
+//!     fn form(&self, s: &S) -> Vec<FieldBuilder> {
+//!         fields![s.text("heading").translatable()]
+//!     }
+//! }
+//! ```
 
 extern crate self as tbtop_cms;
 
 pub mod admin;
-pub mod block;
-pub mod builtin;
-pub mod content;
-pub mod fields;
-pub mod form_resolver;
-pub mod layout;
+pub mod blocks;
+pub mod forms;
+pub mod layouts;
 pub mod locale;
-pub mod page_type;
-pub mod provider;
+pub mod page_types;
+pub mod prelude;
+mod provider;
 pub mod registry;
-mod seo;
 pub mod site;
-pub mod spec;
 pub mod store;
 
-pub use block::{Block, BlockError, ResolveContext, ResolvedBlock, SchemaContext};
-pub use layout::Layout;
-pub use page_type::PageType;
+pub use blocks::{Block, Input, ResolveContext, ResolveError, ResolvedBlock, SchemaContext};
+pub use layouts::Layout;
+pub use page_types::PageType;
 pub use provider::CmsServiceProvider;
-pub use registry::{BlockEntry, Discover, LayoutEntry, PageTypeEntry, Registries, RegistryError};
+pub use registry::Registries;
 pub use site::{Site, SiteConfig};
 pub use tbtop_cms_macros::{block, layout, page_type};
 
 #[doc(hidden)]
 pub mod __private {
     pub use inventory;
+
+    pub use crate::registry::{BlockEntry, LayoutEntry, PageTypeEntry};
 }
+
+/// A boxed `Send` future: what the object-safe registry traits return.
+pub(crate) type BoxFuture<'a, T> = std::pin::Pin<Box<dyn std::future::Future<Output = T> + Send + 'a>>;
