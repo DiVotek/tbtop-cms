@@ -33,7 +33,9 @@ fn values(row: &Value) -> Values {
             Value::Number(n) if n.is_i64() => values.set(column, n.as_i64()),
             Value::Number(n) => values.set(column, n.as_f64()),
             Value::Bool(b) => values.set(column, *b),
-            _ => values.set(column, Option::<String>::None),
+            Value::Null => values.set(column, Option::<String>::None),
+            // A JSON column given as a value, not as its encoded string: store it encoded.
+            Value::Array(_) | Value::Object(_) => values.set(column, value.to_string()),
         };
     }
     values
