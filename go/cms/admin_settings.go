@@ -19,8 +19,9 @@ type settingsForm struct {
 	fields [][2]string
 	// defaults are what a field shows until its key is saved.
 	defaults map[string]any
-	// secrets are fields stored encrypted: shown empty, and left empty they
-	// keep the saved value.
+	// secrets are fields stored encrypted, each a Secret().Clearable()
+	// password: the form shows only whether one is saved, left alone it keeps
+	// the saved value, and Clear removes it.
 	secrets []string
 }
 
@@ -32,10 +33,9 @@ func (f settingsForm) view(s *admin.S, ctx *admin.PageCtx, name string, fields a
 	}
 	record := map[string]any{}
 	for _, pair := range f.fields {
-		if slices.Contains(f.secrets, pair[0]) {
-			continue
-		}
 		if v, ok := stored[pair[1]]; ok {
+			// A secret's sealed value only tells the field it is set: the
+			// form strips it before the record reaches the browser.
 			record[pair[0]] = v
 		} else if v, ok := f.defaults[pair[0]]; ok {
 			record[pair[0]] = v
@@ -45,7 +45,7 @@ func (f settingsForm) view(s *admin.S, ctx *admin.PageCtx, name string, fields a
 
 	return s.Form(name, fields, s.ActionsRow(save)).Record(record).
 		OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
-			values := map[string]any{}
+			values, cleared := map[string]any{}, []string{}
 			for _, pair := range f.fields {
 				v, ok := in[pair[0]]
 				if !ok {
@@ -54,6 +54,8 @@ func (f settingsForm) view(s *admin.S, ctx *admin.PageCtx, name string, fields a
 				if slices.Contains(f.secrets, pair[0]) {
 					plain, _ := v.(string)
 					if plain == "" {
+						cleared = append(cleared, pair[1])
+
 						continue
 					}
 					sealed, err := crypt.EncryptString(actx, plain)
@@ -65,6 +67,9 @@ func (f settingsForm) view(s *admin.S, ctx *admin.PageCtx, name string, fields a
 				values[pair[1]] = v
 			}
 			if err := f.c.store.saveSettings(actx, values); err != nil {
+				return nil, err
+			}
+			if err := f.c.store.forgetSettings(actx, cleared); err != nil {
 				return nil, err
 			}
 
@@ -160,7 +165,7 @@ func (c *CMS) notificationSettingsView(s *admin.S, ctx *admin.PageCtx) (admin.No
 			HelperText(tr(ctx.Ctx, "settings.notifications.helpers.recipients")),
 	).Title(tr(ctx.Ctx, "settings.port.mail")).Variant("card")
 	telegram := s.Section(
-		s.Password("telegram_bot_token").Label(tr(ctx.Ctx, "settings.notifications.fields.telegram_bot_token")).
+		s.Password("telegram_bot_token").Secret().Clearable().Label(tr(ctx.Ctx, "settings.notifications.fields.telegram_bot_token")).
 			Rules("max:255").HelperText(tr(ctx.Ctx, "settings.port.token_from_botfather_stored_encrypted")),
 		s.Tags("telegram_chat_ids").Label(tr(ctx.Ctx, "settings.notifications.fields.telegram_chat_ids")).
 			HelperText(tr(ctx.Ctx, "settings.port.chat_ids_helper")),

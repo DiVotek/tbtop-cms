@@ -123,3 +123,25 @@ func TestARetryRunsAFailedHandlerAgain(t *testing.T) {
 		t.Errorf("the team was told about a submission the block did not take")
 	}
 }
+
+// A saved bot token is kept when the field is left alone and removed by Clear.
+func TestTheBotTokenIsKeptOrCleared(t *testing.T) {
+	client, panel := blogAdmin(t)
+	stored := func() int {
+		n, _ := db.Table("tbtop_settings").WhereEq("key", "notifications.telegram.bot_token").Count(client.Context())
+
+		return n
+	}
+	saveNotificationSettings(panel, admintest.Bag{"telegram_bot_token": "123:secret"})
+	sealed := column(t, client, "tbtop_settings", "value", "key", "notifications.telegram.bot_token")
+
+	saveNotificationSettings(panel, admintest.Bag{"telegram_chat_ids": []any{"42"}})
+	if got := column(t, client, "tbtop_settings", "value", "key", "notifications.telegram.bot_token"); got != sealed {
+		t.Errorf("a save without the token changed it: %v", got)
+	}
+
+	saveNotificationSettings(panel, admintest.Bag{"telegram_bot_token": nil})
+	if n := stored(); n != 0 {
+		t.Errorf("Clear left the bot token saved")
+	}
+}
