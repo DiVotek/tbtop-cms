@@ -24,7 +24,7 @@ What the host writes, by file:
 | `src/cms/layouts/promo.rs` | A layout with a tagline and a block list |
 | `src/cms/page_types/landing.rs` | A page type rendered in that layout |
 | `src/cms/settings/announcement.rs` | A settings group: `#[settings_group]`, its own admin page, `cms.settings.announcement` (the bar in `Cms/Page.tsx`) |
-| `src/app.rs` | The host's `users` migration and session guard (`with_auth`), `CmsServiceProvider` and the admin panel |
+| `src/app.rs` | The host's `users` + `sessions` migrations and session guard (`with_auth`; `SESSION_DRIVER=database`, so signing out revokes the session), `CmsServiceProvider` and the admin panel |
 | `src/models/user.rs` | The host's `User` (`#[derive(Authenticatable)]`) |
 | `src/profile.rs` | The profile page: the admin's `ProfilePage`, saved on `User` |
 | `src/admin.rs` | The panel: `require_auth("/admin/login")`, `TabletopAdmin::in_memory(config).cms(site)` (which gates it to the cms admins), the login and profile pages, the cms `BellStore`, a header with the bell and the user menu, the media library on `tbtop_media` with files on the `public` disk |

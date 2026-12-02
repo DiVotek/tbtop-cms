@@ -44,3 +44,23 @@ async fn the_seeded_admin_signs_in_and_a_user_without_access_is_refused() {
         .assert_status(302)
         .assert_header("location", "/admin/login");
 }
+
+#[tokio::test]
+async fn signing_out_revokes_the_session_cookie_on_the_database_driver() {
+    let app = app::testing::configure().with_envs([("SESSION_DRIVER", "database")]).create();
+    app.command("migrate").await.assert_successful();
+    app.command("db:seed").await.assert_successful();
+
+    let admin = sign_in(&app, "admin@admin.com", "password").await;
+    admin.assert_status(303).assert_header("location", "/admin");
+    app.get("/admin/profile").with_cookies_from(&admin).await.assert_ok();
+
+    app.post("/admin/logout").with_cookies_from(&admin).await.assert_status(302);
+
+    // The cookie a thief copied before the sign-out no longer opens the panel.
+    app.get("/admin/profile")
+        .with_cookies_from(&admin)
+        .await
+        .assert_status(302)
+        .assert_header("location", "/admin/login");
+}
