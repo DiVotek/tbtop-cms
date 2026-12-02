@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
+	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
@@ -144,4 +145,19 @@ func TestTheBotTokenIsKeptOrCleared(t *testing.T) {
 	if n := stored(); n != 0 {
 		t.Errorf("Clear left the bot token saved")
 	}
+}
+
+// A host group's secret password is stored encrypted, like the bot token.
+func TestAGroupSecretIsStoredEncrypted(t *testing.T) {
+	client, panel := blogAdmin(t)
+	panel.Page("cms/settings/shop").Form("settingsGroup").Fill(admintest.Bag{"api_key": "sk_live_1"}).
+		Submit().AssertHasNoErrors()
+	sealed, _ := column(t, client, "tbtop_settings", "value", "key", "shop.api_key").(string)
+	if sealed == "" || strings.Contains(sealed, "sk_live_1") {
+		t.Fatalf("shop.api_key = %q, want it encrypted", sealed)
+	}
+	if plain, err := crypt.DecryptString(client.Context(), sealed); err != nil || plain != "sk_live_1" {
+		t.Errorf("decrypted = %q, %v", plain, err)
+	}
+	panel.Page("cms/settings/shop").AssertFieldValue("api_key", nil)
 }

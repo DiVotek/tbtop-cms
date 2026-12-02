@@ -108,6 +108,9 @@ func (c *CMS) settingsGroupPage(g SettingsGroup, index int) *admin.Page {
 			form := settingsForm{c: c, defaults: map[string]any{}}
 			for _, f := range formFields(nodes) {
 				form.fields = append(form.fields, [2]string{f.FieldName(), g.Key() + "." + f.FieldName()})
+				if isSecretField(f) {
+					form.secrets = append(form.secrets, f.FieldName())
+				}
 				if d := access(f).DefaultValue(); d != nil {
 					form.defaults[f.FieldName()] = d
 				}

@@ -29,7 +29,9 @@ type SettingsGroup interface {
 	// or notifications.
 	Key() string
 	Label() string
-	// Fields are top-level fields; names may not contain dots.
+	// Fields are top-level fields; names may not contain dots. A
+	// Secret() password is stored encrypted and left out of the site's
+	// values: read it with crypt.DecryptString on its Settings value.
 	Fields(s *admin.S) []admin.Node
 }
 
@@ -66,6 +68,26 @@ func isPublic(g SettingsGroup) bool {
 	return ok && p.Public()
 }
 
+// isSecretField is a Secret() password: stored encrypted, never resolved
+// for the site (PHP SettingsGroup::isSecretField).
+func isSecretField(f admin.Field) bool {
+	p, ok := f.(*admin.PasswordField)
+
+	return ok && p.IsSecret()
+}
+
+// dataFields are fields without the secret ones.
+func dataFields(fields []admin.Field) []admin.Field {
+	var out []admin.Field
+	for _, f := range fields {
+		if !isSecretField(f) {
+			out = append(out, f)
+		}
+	}
+
+	return out
+}
+
 // groupValues are a group's stored values by field name, the field's default
 // when it was never saved.
 func groupValues(g SettingsGroup, fields []admin.Field, stored map[string]any) map[string]any {
@@ -97,9 +119,10 @@ func (c *CMS) publicGroups(rc *ResolveContext) (map[string]any, error) {
 			}
 		}
 		nodes := g.Fields(admin.NewS(nil))
-		values := groupValues(g, formFields(nodes), stored)
+		fields := dataFields(formFields(nodes))
+		values := groupValues(g, fields, stored)
 		input := rc.Locales.Flatten(values, translatablePaths(nodes))
-		out[g.Key()] = resolveForm(rc, nodes, input)
+		out[g.Key()] = resolveFields(rc, fields, input)
 	}
 
 	return out, nil
