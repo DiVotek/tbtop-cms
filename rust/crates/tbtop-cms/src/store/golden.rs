@@ -104,6 +104,7 @@ pub fn load(input: &Value) -> (MemoryStore, i64) {
             to_path: str_col(&r["to_path"]).unwrap_or_default(),
             status_code: r["status_code"].as_u64().and_then(|c| u16::try_from(c).ok()).unwrap_or(301),
             is_auto: bool_col(&r["is_auto"]),
+            ..RedirectRow::default()
         })
         .collect();
     let api_tokens = rows(input, "personal_access_tokens")
@@ -144,6 +145,7 @@ pub fn load(input: &Value) -> (MemoryStore, i64) {
         api_tokens: RwLock::new(api_tokens),
         media: RwLock::new(media),
         entries: RwLock::default(),
+        not_found: RwLock::default(),
     };
     (store, now)
 }

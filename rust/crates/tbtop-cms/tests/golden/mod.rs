@@ -46,6 +46,7 @@ fn request(expected: &Value) -> SiteRequest {
         uri: request["uri"].as_str().unwrap().to_string(),
         accept: request["headers"]["Accept"].as_str().map(str::to_string),
         inertia: !request["headers"]["X-Inertia"].is_null(),
+        ..SiteRequest::default()
     }
 }
 

@@ -13,8 +13,8 @@ use serde_json::Value;
 
 pub use memory::MemoryStore;
 pub use rows::{
-    ApiTokenRow, BellRow, EntryRow, LanguageRow, LayoutRow, LeadStatus, MediaRow, NotificationLogRow, PageRow,
-    RedirectRow, SlugRow, SubmissionRow, SubmissionStatus,
+    ApiTokenRow, BellRow, EntryRow, LanguageRow, LayoutRow, LeadStatus, MediaRow, NotFoundFilter, NotFoundHit,
+    NotFoundRow, NotificationLogRow, PageRow, RedirectRow, SlugRow, SubmissionRow, SubmissionStatus,
 };
 pub use sql::SqlStore;
 
@@ -98,6 +98,28 @@ pub trait ContentStore: Send + Sync {
     /// Inserts `row` (id 0) or updates the row with its id; returns the id.
     async fn save_redirect(&self, row: &RedirectRow, now: i64) -> Result<i64, StoreError>;
     async fn delete_redirect(&self, id: i64) -> Result<(), StoreError>;
+    /// Marks the redirect as created by API token `token`.
+    async fn set_redirect_token(&self, id: i64, token: i64) -> Result<(), StoreError>;
+    /// Redirects newest first, in `locale` alone when given; with the total.
+    async fn redirects_page(
+        &self,
+        locale: Option<&str>,
+        offset: u64,
+        limit: u64,
+    ) -> Result<(Vec<RedirectRow>, u64), StoreError>;
+    /// Counts a miss: a new row, or one more hit (and the last referer and user agent) on the
+    /// row for its locale and path.
+    async fn record_not_found(&self, hit: &NotFoundHit, now: i64) -> Result<(), StoreError>;
+    /// The 404 rows `filter` takes, newest first, with the total.
+    async fn not_found_hits(&self, filter: &NotFoundFilter) -> Result<(Vec<NotFoundRow>, u64), StoreError>;
+    async fn not_found_hit(&self, id: i64) -> Result<Option<NotFoundRow>, StoreError>;
+    /// Sets `is_ignored` on the rows among `ids`; returns the ids that changed.
+    async fn set_not_found_ignored(&self, ids: &[i64], ignored: bool) -> Result<Vec<i64>, StoreError>;
+    /// Ignores the row of `locale` (empty for none) and `path`, if there is one.
+    async fn ignore_not_found_path(&self, locale: &str, path: &str) -> Result<(), StoreError>;
+    async fn delete_not_found(&self, ids: &[i64]) -> Result<u64, StoreError>;
+    /// Deletes the rows last seen before `before`; returns how many.
+    async fn prune_not_found(&self, before: i64) -> Result<u64, StoreError>;
     /// Upserts settings: `(key, raw JSON value)`.
     async fn save_settings(&self, values: &[(String, String)]) -> Result<(), StoreError>;
     /// Stores a form submission (its `id` is ignored) at `now`; returns the new id.

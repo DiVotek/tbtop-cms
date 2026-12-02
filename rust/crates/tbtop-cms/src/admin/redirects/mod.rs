@@ -1,7 +1,7 @@
 //! `/admin/cms/redirects`: the redirects table, a create modal, an edit modal on row click
 //! and delete. A port of PHP `RedirectsPage` (no "updated by" column: no users yet).
 
-mod form;
+pub(in crate::admin) mod form;
 
 use serde::Deserialize;
 use serde_json::Value;

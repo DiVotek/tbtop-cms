@@ -14,7 +14,7 @@ pub struct SeoSettingsPage {
 }
 
 /// Field → store key of every field that is not per page type.
-const MAP: [(&str, &str); 18] = [
+const MAP: [(&str, &str); 20] = [
     ("seo_indexing_enabled", "seo.indexing_enabled"),
     ("seo_sitemap_per_chunk", "seo.sitemap_per_chunk"),
     ("seo_robots_extra", "seo.robots_extra"),
@@ -33,6 +33,8 @@ const MAP: [(&str, &str); 18] = [
     ("seo_content_signals_enabled", "seo.content_signals.enabled"),
     ("seo_content_signals_search", "seo.content_signals.search"),
     ("seo_content_signals_ai_input", "seo.content_signals.ai_input"),
+    ("seo_not_found_enabled", "seo.not_found.enabled"),
+    ("seo_not_found_retention_days", "seo.not_found.retention_days"),
 ];
 
 #[async_trait]
@@ -73,6 +75,7 @@ impl Page for SeoSettingsPage {
             s.tab("types", "Page types").schema(type_templates(s, &types)),
             s.tab("social", "Social").schema(social(s)),
             s.tab("ai", "AI").schema(ai(s, &types)),
+            s.tab("not_found", "404 log").schema(not_found(s)),
         ]);
         form.page(s, "seoSettings", tabs.into_node()).await
     }
@@ -180,6 +183,18 @@ fn social(s: &S) -> Node {
                 FieldOption::new("summary_large_image", "Summary with large image"),
             ])
             .helper_text("How links to this site are presented when shared on X (Twitter)."),
+    ))
+}
+
+fn not_found(s: &S) -> Node {
+    s.stack((
+        s.boolean("seo_not_found_enabled").label("Record missed paths").default_value(true).helper_text(
+            "When off, requests that resolve to nothing are still 404s — they just stop being recorded in the 404 log.",
+        ),
+        s.number("seo_not_found_retention_days").label("Retention (days)").min(1).default_value(90).helper_text(
+            "Rows not seen within this many days are deleted by the cms:not-found:prune command. The host must \
+             schedule it; it does not run on its own.",
+        ),
     ))
 }
 

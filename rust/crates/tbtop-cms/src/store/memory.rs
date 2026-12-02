@@ -4,8 +4,9 @@ use std::sync::RwLock;
 use async_trait::async_trait;
 
 use super::{
-    ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, MediaRow, NotificationLogRow,
-    PageChanges, PageRow, RedirectRow, SlugRow, StoreError, SubmissionChange, SubmissionRow,
+    ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, MediaRow, NotFoundFilter, NotFoundHit,
+    NotFoundRow, NotificationLogRow, PageChanges, PageRow, RedirectRow, SlugRow, StoreError, SubmissionChange,
+    SubmissionRow,
 };
 
 /// Rows held in memory: a parity fixture's database, or a test's.
@@ -23,6 +24,12 @@ pub struct MemoryStore {
     pub api_tokens: RwLock<Vec<ApiTokenRow>>,
     pub media: RwLock<Vec<MediaRow>>,
     pub entries: RwLock<Vec<EntryRow>>,
+    pub not_found: RwLock<Vec<NotFoundRow>>,
+}
+
+/// A redirect from the row's path in its locale, or in every locale.
+fn has_redirect(redirects: &[RedirectRow], row: &NotFoundRow) -> bool {
+    redirects.iter().any(|r| r.from_path == row.path && r.locale.as_deref().is_none_or(|l| l == row.locale))
 }
 
 /// A bell entry `user` sees: theirs, or a panel-wide one.
@@ -251,20 +258,138 @@ impl ContentStore for MemoryStore {
         let mut redirects = self.redirects.write().expect("redirects lock");
         if row.id == 0 {
             let id = redirects.iter().map(|r| r.id).max().unwrap_or(0) + 1;
-            redirects.push(RedirectRow { id, ..row.clone() });
+            redirects.push(RedirectRow { id, created_at: Some(_now), ..row.clone() });
             return Ok(id);
         }
         let stored = redirects
             .iter_mut()
             .find(|r| r.id == row.id)
             .ok_or_else(|| StoreError(format!("no redirect {}", row.id)))?;
-        *stored = row.clone();
+        *stored = RedirectRow {
+            created_via_token_id: stored.created_via_token_id,
+            created_at: stored.created_at,
+            ..row.clone()
+        };
         Ok(row.id)
     }
 
     async fn delete_redirect(&self, id: i64) -> Result<(), StoreError> {
         self.redirects.write().expect("redirects lock").retain(|r| r.id != id);
         Ok(())
+    }
+
+    async fn set_redirect_token(&self, id: i64, token: i64) -> Result<(), StoreError> {
+        let mut redirects = self.redirects.write().expect("redirects lock");
+        if let Some(row) = redirects.iter_mut().find(|r| r.id == id) {
+            row.created_via_token_id = Some(token);
+        }
+        Ok(())
+    }
+
+    async fn redirects_page(
+        &self,
+        locale: Option<&str>,
+        offset: u64,
+        limit: u64,
+    ) -> Result<(Vec<RedirectRow>, u64), StoreError> {
+        let mut rows: Vec<RedirectRow> = self
+            .redirects
+            .read()
+            .expect("redirects lock")
+            .iter()
+            .filter(|r| locale.is_none_or(|l| r.locale.as_deref() == Some(l)))
+            .cloned()
+            .collect();
+        rows.sort_by_key(|r| std::cmp::Reverse(r.id));
+        let total = rows.len() as u64;
+        Ok((rows.into_iter().skip(offset as usize).take(limit as usize).collect(), total))
+    }
+
+    async fn record_not_found(&self, hit: &NotFoundHit, now: i64) -> Result<(), StoreError> {
+        let mut rows = self.not_found.write().expect("not_found lock");
+        if let Some(row) = rows.iter_mut().find(|r| r.locale == hit.locale && r.path == hit.path) {
+            row.hits += 1;
+            row.last_seen_at = now;
+            row.last_referer.clone_from(&hit.referer);
+            row.last_user_agent.clone_from(&hit.user_agent);
+            return Ok(());
+        }
+        let id = rows.iter().map(|r| r.id).max().unwrap_or(0) + 1;
+        rows.push(NotFoundRow {
+            id,
+            locale: hit.locale.clone(),
+            path: hit.path.clone(),
+            hits: 1,
+            last_referer: hit.referer.clone(),
+            last_user_agent: hit.user_agent.clone(),
+            first_seen_at: now,
+            last_seen_at: now,
+            is_ignored: false,
+            has_redirect: false,
+        });
+        Ok(())
+    }
+
+    async fn not_found_hits(&self, filter: &NotFoundFilter) -> Result<(Vec<NotFoundRow>, u64), StoreError> {
+        let redirects = self.redirects.read().expect("redirects lock").clone();
+        let mut rows: Vec<NotFoundRow> = self
+            .not_found
+            .read()
+            .expect("not_found lock")
+            .iter()
+            .map(|r| NotFoundRow { has_redirect: has_redirect(&redirects, r), ..r.clone() })
+            .filter(|r| {
+                filter.ignored.is_none_or(|i| r.is_ignored == i)
+                    && filter.min_hits.is_none_or(|m| r.hits >= m)
+                    && filter.since.is_none_or(|s| r.last_seen_at >= s)
+                    && filter.locale.as_deref().is_none_or(|l| r.locale == l)
+                    && filter.has_redirect.is_none_or(|h| r.has_redirect == h)
+            })
+            .collect();
+        rows.sort_by_key(|r| std::cmp::Reverse((r.last_seen_at, r.id)));
+        let total = rows.len() as u64;
+        Ok((rows.into_iter().skip(filter.offset as usize).take(filter.limit as usize).collect(), total))
+    }
+
+    async fn not_found_hit(&self, id: i64) -> Result<Option<NotFoundRow>, StoreError> {
+        let redirects = self.redirects.read().expect("redirects lock").clone();
+        let rows = self.not_found.read().expect("not_found lock");
+        Ok(rows
+            .iter()
+            .find(|r| r.id == id)
+            .map(|r| NotFoundRow { has_redirect: has_redirect(&redirects, r), ..r.clone() }))
+    }
+
+    async fn set_not_found_ignored(&self, ids: &[i64], ignored: bool) -> Result<Vec<i64>, StoreError> {
+        let mut rows = self.not_found.write().expect("not_found lock");
+        let mut changed = Vec::new();
+        for row in rows.iter_mut().filter(|r| ids.contains(&r.id) && r.is_ignored != ignored) {
+            row.is_ignored = ignored;
+            changed.push(row.id);
+        }
+        Ok(changed)
+    }
+
+    async fn ignore_not_found_path(&self, locale: &str, path: &str) -> Result<(), StoreError> {
+        let mut rows = self.not_found.write().expect("not_found lock");
+        if let Some(row) = rows.iter_mut().find(|r| r.locale == locale && r.path == path) {
+            row.is_ignored = true;
+        }
+        Ok(())
+    }
+
+    async fn delete_not_found(&self, ids: &[i64]) -> Result<u64, StoreError> {
+        let mut rows = self.not_found.write().expect("not_found lock");
+        let before = rows.len();
+        rows.retain(|r| !ids.contains(&r.id));
+        Ok((before - rows.len()) as u64)
+    }
+
+    async fn prune_not_found(&self, before: i64) -> Result<u64, StoreError> {
+        let mut rows = self.not_found.write().expect("not_found lock");
+        let count = rows.len();
+        rows.retain(|r| r.last_seen_at >= before);
+        Ok((count - rows.len()) as u64)
     }
 
     async fn save_settings(&self, values: &[(String, String)]) -> Result<(), StoreError> {

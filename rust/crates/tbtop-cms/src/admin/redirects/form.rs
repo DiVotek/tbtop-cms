@@ -9,9 +9,9 @@ use crate::redirects::{RedirectError, RedirectInput};
 use crate::site::Site;
 
 /// The select value for "every locale": the client's select forbids an empty value.
-pub(super) const ALL_LOCALES: &str = "all";
+pub(in crate::admin) const ALL_LOCALES: &str = "all";
 
-pub(super) fn fields(s: &S, locales: &[FieldOption]) -> Node {
+pub(in crate::admin) fn fields(s: &S, locales: &[FieldOption]) -> Node {
     s.stack((
         s.text("from_path").label("From path").required().helper_text("Path without locale prefix, e.g. old-page."),
         s.text("to_path").label("To URL or path").required().helper_text("Local path or full external URL."),
@@ -20,12 +20,12 @@ pub(super) fn fields(s: &S, locales: &[FieldOption]) -> Node {
     ))
 }
 
-pub(super) fn statuses() -> [FieldOption; 2] {
+pub(in crate::admin) fn statuses() -> [FieldOption; 2] {
     [FieldOption::new("301", "301 Permanent"), FieldOption::new("302", "302 Temporary")]
 }
 
 /// "All locales", then each frontend language.
-pub(super) async fn locale_options(site: &Site) -> Result<Vec<FieldOption>, AdminError> {
+pub(in crate::admin) async fn locale_options(site: &Site) -> Result<Vec<FieldOption>, AdminError> {
     let languages = site.store.languages().await.map_err(AdminError::internal)?;
     let mut options = vec![FieldOption::new(ALL_LOCALES, "All locales")];
     options.extend(languages.into_iter().filter(|l| l.is_frontend_active).map(|l| FieldOption::new(l.locale, l.name)));
@@ -61,7 +61,7 @@ pub(super) async fn save(
     }
 }
 
-fn input(form: &Map<String, Value>) -> RedirectInput {
+pub(in crate::admin) fn input(form: &Map<String, Value>) -> RedirectInput {
     let text = |key: &str| form.get(key).and_then(Value::as_str).unwrap_or_default().trim().to_string();
     let locale = text("locale");
     RedirectInput {

@@ -28,13 +28,14 @@ these crates, and where to look at the public API, is [`../rust-demo`](../rust-d
 | `locale/` | Locale maps flattened to one locale, blank values |
 | `registry/` | The registries (fillable at runtime) and link-time discovery |
 | `site/` | `Site::answer()`: a page (Inertia `Cms/Page`), a 404 page, a redirect, a markdown twin, `robots.txt`, `sitemap.xml`, `llms.txt`; the route handler, breadcrumbs |
+| `not_found/` | The 404 log: a miss (past the redirects) counted per locale and path after the response, scanner noise dropped (`SiteConfig.not_found_ignore`), `seo.not_found.enabled`, `cms:not-found:prune` (`seo.not_found.retention_days`; the host schedules it) |
 | `redirects/` | An editor's redirect saves: PHP's checks (local `from`, allow-listed hosts, 301/302, unique per locale, not a page's path, no loop), `Site::save_redirect` |
 | `settings/` | Settings as decoded JSON, `SettingsGroup` + `#[settings_group]`: stored as `{key}.{field}`, a public one is `cms.settings.{key}` on the site |
 | `submissions/` | Visitor forms: `FormBlock` on a typed `Request` (`#[block(request = ..)]`), `SubmitContext::save`, `Payload` for runtime fields, the submit route (`POST /_cms/forms/{locale}/{page}/{block}`: honeypot, `authorize`, validation, the block's `handle`), `action` / `honeypotField` on a form block's props. `validation.rs` holds the workarounds for what `laravel::validation` 0.1 keeps private |
 | `store/` | `ContentStore` on `laravel::db` (`SqlStore`) or in memory, the golden fixture loader |
 | `notifications/` | `NotificationType` + `Channel` registries (`mail`, `telegram`, `bell` built in), `Site::notify` with the `tbtop_notification_log`, `BellStore` for the panel's bell. `submissions/notify.rs`: `form.submission` (templates, recipients from settings), delivery after the submit, `retry_submission` |
-| `api/` | The pages API under `/api/cms/v1` (one handler, `tbtop_cms::api::handle`): Sanctum-shaped tokens in `personal_access_tokens`, `TokenScope` (pages, parents, trees, types, actions, field groups), list / show / create / update / publish / delete, type fields, locales, the restricted HTML a richtext takes, `cms:api-token` |
-| `admin/` | On tbtop-admin (`TabletopAdmin::cms(site)`): pages and the page editor, redirects, collections (a tab per collection, the entry editor, `entry_search` for the field's picker), the form submissions inbox and a page per submission (with Retry), Site, SEO and Notifications settings, a page per settings group. Each cms table brings its own driver, so the panel's driver stays the host's |
+| `api/` | The pages API under `/api/cms/v1` (one handler, `tbtop_cms::api::handle`): Sanctum-shaped tokens in `personal_access_tokens`, `TokenScope` (pages, parents, trees, types, actions, field groups), list / show / create / update / publish / delete, type fields, locales, the restricted HTML a richtext takes, the 404 log and redirects (`notfound:*`, `redirects:*`; a token deletes only its own redirects), `cms:api-token` |
+| `admin/` | On tbtop-admin (`TabletopAdmin::cms(site)`): pages and the page editor, redirects, the 404 log (create a redirect from a row, ignore, delete), collections (a tab per collection, the entry editor, `entry_search` for the field's picker), the form submissions inbox and a page per submission (with Retry), Site, SEO and Notifications settings, a page per settings group. Each cms table brings its own driver, so the panel's driver stays the host's |
 
 ## Field types
 
@@ -153,15 +154,14 @@ the API cases: the token, locales, the list, one page, the article type's fields
 
 Notification templates edited in the admin, the merchant's SMTP settings (mail uses the
 app's mailer), test sends and the Telegram invite flow, per-admin bells (one panel-wide
-bell until the panel has users), forms addressed by name (`HasForm`), submission comments, in the API: media upload, the 404 log
-and redirects endpoints, the token's user (no users yet: no admin check, revisions, audit or
+bell until the panel has users), forms addressed by name (`HasForm`), submission comments, in the API: media upload, the token's user (no users yet: no admin check, revisions, audit or
 `created_by`), the auto redirect on a slug change; shared blocks, host-declared
 system pages, the contacts props and llms.txt lines the built-in collections feed, the
 layout cache, canonical overrides, `{date}` in title templates, the empty-archive filter, paged archives, previews, the `tbtop-cms.seo.*` config
 keys (settings only), `robots.txt` config and extensions, UI string localization (en/uk
 strings are inline); in the editor: slugs, revisions, locking, subtypes, the layout
-editor, link shape validation on save; in settings: the SEO identity, integrations, 404 log and
-IndexNow tabs.
+editor, link shape validation on save; in settings: the SEO identity, integrations and IndexNow
+tabs; the audit of 404 log and redirect changes.
 
 Dropped on purpose (agreed): `cms.layout` (pre-layouts block lists) and the
 `site.contacts.*` lists in `cms.settings`.

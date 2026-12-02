@@ -14,8 +14,9 @@ use tbtop_cms::locale::Locales;
 use tbtop_cms::prelude::*;
 use tbtop_cms::registry::Registries;
 use tbtop_cms::store::{
-    ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, MediaRow, MemoryStore,
-    NotificationLogRow, PageChanges, PageRow, RedirectRow, SlugRow, StoreError, SubmissionChange, SubmissionRow,
+    ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, MediaRow, MemoryStore, NotFoundFilter,
+    NotFoundHit, NotFoundRow, NotificationLogRow, PageChanges, PageRow, RedirectRow, SlugRow, StoreError,
+    SubmissionChange, SubmissionRow,
 };
 use tbtop_cms::{Site, SiteConfig};
 
@@ -181,6 +182,38 @@ impl ContentStore for Counting {
     }
     async fn delete_entry(&self, id: i64) -> Result<(), StoreError> {
         self.inner.delete_entry(id).await
+    }
+    async fn set_redirect_token(&self, id: i64, token: i64) -> Result<(), StoreError> {
+        self.inner.set_redirect_token(id, token).await
+    }
+    async fn redirects_page(
+        &self,
+        locale: Option<&str>,
+        offset: u64,
+        limit: u64,
+    ) -> Result<(Vec<RedirectRow>, u64), StoreError> {
+        self.inner.redirects_page(locale, offset, limit).await
+    }
+    async fn record_not_found(&self, hit: &NotFoundHit, now: i64) -> Result<(), StoreError> {
+        self.inner.record_not_found(hit, now).await
+    }
+    async fn not_found_hits(&self, filter: &NotFoundFilter) -> Result<(Vec<NotFoundRow>, u64), StoreError> {
+        self.inner.not_found_hits(filter).await
+    }
+    async fn not_found_hit(&self, id: i64) -> Result<Option<NotFoundRow>, StoreError> {
+        self.inner.not_found_hit(id).await
+    }
+    async fn set_not_found_ignored(&self, ids: &[i64], ignored: bool) -> Result<Vec<i64>, StoreError> {
+        self.inner.set_not_found_ignored(ids, ignored).await
+    }
+    async fn ignore_not_found_path(&self, locale: &str, path: &str) -> Result<(), StoreError> {
+        self.inner.ignore_not_found_path(locale, path).await
+    }
+    async fn delete_not_found(&self, ids: &[i64]) -> Result<u64, StoreError> {
+        self.inner.delete_not_found(ids).await
+    }
+    async fn prune_not_found(&self, before: i64) -> Result<u64, StoreError> {
+        self.inner.prune_not_found(before).await
     }
     async fn media(&self, ids: &[i64]) -> Result<Vec<MediaRow>, StoreError> {
         self.inner.media(ids).await

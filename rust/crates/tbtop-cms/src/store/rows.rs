@@ -159,6 +159,11 @@ pub struct RedirectRow {
     /// Created by a slug change rather than by an editor.
     #[serde(default)]
     pub is_auto: bool,
+    /// The API token that created it: only that token may delete it through the API.
+    #[serde(default)]
+    pub created_via_token_id: Option<i64>,
+    #[serde(default)]
+    pub created_at: Option<i64>,
 }
 
 /// Where a submission's delivery stands (PHP `SubmissionStatus`).
@@ -316,4 +321,45 @@ impl EntryRow {
     pub fn is_published(&self) -> bool {
         self.status == Self::PUBLISHED
     }
+}
+
+/// A 404 the site answered, as the handler saw it: the path without its locale prefix.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct NotFoundHit {
+    pub locale: String,
+    pub path: String,
+    pub referer: Option<String>,
+    pub user_agent: Option<String>,
+}
+
+/// A `tbtop_not_found_hits` row: one path's misses, counted.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+pub struct NotFoundRow {
+    pub id: i64,
+    /// Empty when the locale could not be told.
+    pub locale: String,
+    pub path: String,
+    pub hits: i64,
+    pub last_referer: Option<String>,
+    pub last_user_agent: Option<String>,
+    pub first_seen_at: i64,
+    pub last_seen_at: i64,
+    pub is_ignored: bool,
+    /// A redirect from this path in its locale, or in every locale, exists.
+    #[serde(default)]
+    pub has_redirect: bool,
+}
+
+/// Which 404 rows to list, newest first.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct NotFoundFilter {
+    /// `Some(false)` the active ones, `Some(true)` the ignored ones, `None` both.
+    pub ignored: Option<bool>,
+    pub min_hits: Option<i64>,
+    /// Seen at or after (Unix seconds).
+    pub since: Option<i64>,
+    pub locale: Option<String>,
+    pub has_redirect: Option<bool>,
+    pub offset: u64,
+    pub limit: u64,
 }

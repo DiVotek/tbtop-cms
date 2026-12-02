@@ -43,4 +43,7 @@ To try the API: `cargo run -- cms:api-token --pages=1` prints a bearer once; the
 To try collections: Content → Collections → Reviews → "New Review", tie it to a page under
 "About", then add a "Reviews" block to that page and pick "Related to the page".
 
+A path nothing answers lands in Content → 404 log (after the response); `cargo run --
+cms:not-found:prune` deletes rows past the retention set in Settings → SEO → 404 log.
+
 The panel has no sign-in yet, as in the admin's own Rust demo.

@@ -2,6 +2,8 @@
 
 use serde_json::{Map, Value};
 
+use crate::store::NotFoundHit;
+
 /// The parts of a request the site reads.
 #[derive(Clone, Debug, Default)]
 pub struct SiteRequest {
@@ -11,6 +13,9 @@ pub struct SiteRequest {
     pub accept: Option<String>,
     /// Whether the `X-Inertia` header is set.
     pub inertia: bool,
+    /// The `Referer` and `User-Agent` headers, for the 404 log.
+    pub referer: Option<String>,
+    pub user_agent: Option<String>,
 }
 
 impl SiteRequest {
@@ -42,6 +47,9 @@ pub struct PageAnswer {
     pub props: Map<String, Value>,
     pub status: u16,
     pub headers: Vec<(&'static str, String)>,
+    /// A path no page or redirect answers: what the 404 log records
+    /// ([`Site::record_not_found`](crate::site::Site::record_not_found)) after the response.
+    pub miss: Option<NotFoundHit>,
 }
 
 /// A plain-text answer: markdown, XML, robots.txt, llms.txt.

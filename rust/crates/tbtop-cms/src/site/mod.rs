@@ -22,7 +22,7 @@ use serde_json::{Map, Value, json};
 use crate::blocks::ResolveContext;
 use crate::locale::Locales;
 use crate::registry::Registries;
-use crate::store::{ContentStore, PageRow, StoreError};
+use crate::store::{ContentStore, NotFoundHit, PageRow, StoreError};
 use crate::submissions::FormsConfig;
 
 pub use answer::{Answer, PageAnswer, SiteRequest, TextAnswer};
@@ -48,6 +48,8 @@ pub struct SiteConfig {
     /// `(disk, URL base)` for media files: `public` → `/storage` by default. An external
     /// disk takes an absolute base (`https://cdn.example.com`).
     pub media_disks: Vec<(String, String)>,
+    /// Path fragments the 404 log drops as scanner noise (`tbtop-cms.not_found.ignore`).
+    pub not_found_ignore: Vec<String>,
 }
 
 impl Default for SiteConfig {
@@ -61,6 +63,7 @@ impl Default for SiteConfig {
             forms: FormsConfig::default(),
             admin_path: "/admin".into(),
             media_disks: vec![("public".into(), "/storage".into())],
+            not_found_ignore: crate::not_found::DEFAULT_IGNORE.iter().map(|s| s.to_string()).collect(),
         }
     }
 }
@@ -119,7 +122,14 @@ impl Site {
             if let Some(redirect) = self.redirect(&path, &locales, request.query()).await? {
                 return Ok(redirect);
             }
-            return Ok(Answer::Page(self.not_found(request, &ctx, &languages).await?));
+            let mut answer = self.not_found(request, &ctx, &languages).await?;
+            answer.miss = Some(NotFoundHit {
+                locale: locales.locale.clone(),
+                path: path.clone(),
+                referer: request.referer.clone(),
+                user_agent: request.user_agent.clone(),
+            });
+            return Ok(Answer::Page(answer));
         };
 
         if wants_markdown {
@@ -136,6 +146,7 @@ impl Site {
             props,
             status: 200,
             headers,
+            miss: None,
         }))
     }
 

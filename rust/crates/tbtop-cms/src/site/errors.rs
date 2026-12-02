@@ -37,6 +37,7 @@ impl Site {
             props,
             status: 404,
             headers: Vec::new(),
+            miss: None,
         })
     }
 

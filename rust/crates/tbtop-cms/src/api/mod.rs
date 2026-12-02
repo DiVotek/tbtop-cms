@@ -9,8 +9,13 @@
 //! | `PATCH pages/{id}` | `pages:update` |
 //! | `POST pages/{id}/publish` | `pages:publish` |
 //! | `DELETE pages/{id}` | `pages:delete` |
+//! | `GET not-found` | `notfound:read` |
+//! | `POST not-found/{id}/ignore`, `POST not-found/{id}/unignore` | `notfound:write` |
+//! | `GET redirects` | `redirects:read` |
+//! | `POST redirects`, `DELETE redirects/{id}` (one this token made) | `redirects:write` |
 //!
-//! Every write action also takes `pages:write`. The host mounts the one handler in its `api`
+//! Every write action on pages also takes `pages:write`; the site abilities are named one by
+//! one. The host mounts the one handler in its `api`
 //! routes (prefixed `/api`), with a throttle as PHP does (`tbtop-cms.api.throttle`, 60 a
 //! minute):
 //!
@@ -24,8 +29,7 @@
 //!
 //! `cms:api-token --parents=10` issues a token ([`api_token`]).
 //!
-//! Not ported yet: media upload, the 404 log and redirects endpoints (they come with media
-//! and the 404 log), and the token's user: the port has no users, so a token is not tied to
+//! Not ported yet: media upload, and the token's user: the port has no users, so a token is not tied to
 //! a CMS admin, and revisions, the audit log and `created_by` are not written.
 
 mod command;
@@ -35,6 +39,7 @@ mod locales;
 mod pages;
 mod resource;
 mod scope;
+mod site_log;
 mod slugs;
 mod token;
 mod validate;
@@ -100,6 +105,11 @@ enum Route<'a> {
     Update(&'a str),
     Publish(&'a str),
     Delete(&'a str),
+    NotFound,
+    Ignore(&'a str, bool),
+    Redirects,
+    CreateRedirect,
+    DeleteRedirect(&'a str),
 }
 
 impl<'a> Route<'a> {
@@ -116,6 +126,12 @@ impl<'a> Route<'a> {
             ("PATCH", ["pages", id]) if numeric(id) => Self::Update(id),
             ("POST", ["pages", id, "publish"]) if numeric(id) => Self::Publish(id),
             ("DELETE", ["pages", id]) if numeric(id) => Self::Delete(id),
+            ("GET" | "HEAD", ["not-found"]) => Self::NotFound,
+            ("POST", ["not-found", id, "ignore"]) if numeric(id) => Self::Ignore(id, true),
+            ("POST", ["not-found", id, "unignore"]) if numeric(id) => Self::Ignore(id, false),
+            ("GET" | "HEAD", ["redirects"]) => Self::Redirects,
+            ("POST", ["redirects"]) => Self::CreateRedirect,
+            ("DELETE", ["redirects", id]) if numeric(id) => Self::DeleteRedirect(id),
             _ => return None,
         })
     }
@@ -123,12 +139,28 @@ impl<'a> Route<'a> {
     /// The action the route needs; `None` for one any token may call.
     fn action(&self) -> Option<TokenAction> {
         Some(match self {
-            Self::Token => return None,
+            Self::Token
+            | Self::NotFound
+            | Self::Ignore(..)
+            | Self::Redirects
+            | Self::CreateRedirect
+            | Self::DeleteRedirect(_) => return None,
             Self::Locales | Self::Pages | Self::Page(_) | Self::TypeFields(_) => TokenAction::Read,
             Self::Create => TokenAction::Create,
             Self::Update(_) => TokenAction::Update,
             Self::Publish(_) => TokenAction::Publish,
             Self::Delete(_) => TokenAction::Delete,
+        })
+    }
+
+    /// The site ability the route needs, for the 404 log and redirects.
+    fn site_ability(&self) -> Option<SiteAbility> {
+        Some(match self {
+            Self::NotFound => SiteAbility::NotFoundRead,
+            Self::Ignore(..) => SiteAbility::NotFoundWrite,
+            Self::Redirects => SiteAbility::RedirectsRead,
+            Self::CreateRedirect | Self::DeleteRedirect(_) => SiteAbility::RedirectsWrite,
+            _ => return None,
         })
     }
 }
@@ -147,8 +179,20 @@ impl Site {
         if route.action().is_some_and(|action| !token.scope.can(action)) {
             return Ok(ApiAnswer::message(403, "Invalid ability provided."));
         }
-        let call = pages::Call::new(self, &token, now).await?;
+        if route.site_ability().is_some_and(|ability| !token.scope.can_site(ability)) {
+            return Ok(ApiAnswer::message(403, "This token lacks the ability this endpoint needs."));
+        }
         let input = &request.input;
+        let site = site_log::SiteCall { site: self, token: &token, now };
+        match route {
+            Route::NotFound => return site.not_found(input).await,
+            Route::Ignore(id, ignored) => return site.set_ignored(id, ignored).await,
+            Route::Redirects => return site.redirects(input).await,
+            Route::CreateRedirect => return site.create_redirect(input).await,
+            Route::DeleteRedirect(id) => return site.delete_redirect(id).await,
+            _ => {}
+        }
+        let call = pages::Call::new(self, &token, now).await?;
         match route {
             Route::Token => Ok(call.token()),
             Route::Locales => Ok(call.locales()),
@@ -159,6 +203,7 @@ impl Site {
             Route::Update(id) => call.update(id, input).await,
             Route::Publish(id) => call.publish(id, input).await,
             Route::Delete(id) => call.delete(id).await,
+            _ => unreachable!("site routes answered above"),
         }
     }
 }

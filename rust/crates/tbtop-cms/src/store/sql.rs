@@ -8,9 +8,9 @@ use laravel::time::Timestamp;
 use serde_json::{Map, Value};
 
 use super::{
-    ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, LeadStatus, MediaRow,
-    NotificationLogRow, PageChanges, PageRow, RedirectRow, SlugRow, StoreError, SubmissionChange, SubmissionRow,
-    SubmissionStatus,
+    ApiTokenRow, BellRow, Claim, ContentStore, EntryRow, LanguageRow, LayoutRow, LeadStatus, MediaRow, NotFoundFilter,
+    NotFoundHit, NotFoundRow, NotificationLogRow, PageChanges, PageRow, RedirectRow, SlugRow, StoreError,
+    SubmissionChange, SubmissionRow, SubmissionStatus,
 };
 
 fn err(e: impl std::fmt::Display) -> StoreError {
@@ -99,6 +99,8 @@ struct RedirectRecord {
     to_path: String,
     status_code: i64,
     is_auto: bool,
+    created_via_token_id: Option<i64>,
+    created_at: Option<Timestamp>,
 }
 
 impl From<RedirectRecord> for RedirectRow {
@@ -110,11 +112,87 @@ impl From<RedirectRecord> for RedirectRow {
             to_path: r.to_path,
             status_code: u16::try_from(r.status_code).unwrap_or(301),
             is_auto: r.is_auto,
+            created_via_token_id: r.created_via_token_id,
+            created_at: r.created_at.map(|t| t.as_second()),
         }
     }
 }
 
-const REDIRECT_COLUMNS: [&str; 6] = ["id", "locale", "from_path", "to_path", "status_code", "is_auto"];
+const REDIRECT_COLUMNS: [&str; 8] =
+    ["id", "locale", "from_path", "to_path", "status_code", "is_auto", "created_via_token_id", "created_at"];
+
+#[derive(db::FromRow)]
+struct NotFoundRecord {
+    id: i64,
+    locale: String,
+    path: String,
+    hits: i64,
+    last_referer: Option<String>,
+    last_user_agent: Option<String>,
+    first_seen_at: Timestamp,
+    last_seen_at: Timestamp,
+    is_ignored: bool,
+}
+
+impl From<NotFoundRecord> for NotFoundRow {
+    fn from(r: NotFoundRecord) -> Self {
+        NotFoundRow {
+            id: r.id,
+            locale: r.locale,
+            path: r.path,
+            hits: r.hits,
+            last_referer: r.last_referer,
+            last_user_agent: r.last_user_agent,
+            first_seen_at: r.first_seen_at.as_second(),
+            last_seen_at: r.last_seen_at.as_second(),
+            is_ignored: r.is_ignored,
+            has_redirect: false,
+        }
+    }
+}
+
+const NOT_FOUND: &str = "tbtop_not_found_hits";
+const NOT_FOUND_COLUMNS: [&str; 9] =
+    ["id", "locale", "path", "hits", "last_referer", "last_user_agent", "first_seen_at", "last_seen_at", "is_ignored"];
+
+/// The 404 log's key: the sha256 of the path (MySQL cannot index an unbounded text column).
+fn path_hash(path: &str) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(path.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Sets `has_redirect` on 404 rows: one query for their paths.
+async fn flag_redirects(rows: &mut [NotFoundRow]) -> Result<(), StoreError> {
+    if rows.is_empty() {
+        return Ok(());
+    }
+    let paths: Vec<String> = rows.iter().map(|r| r.path.clone()).collect();
+    let redirects: Vec<(String, Option<String>)> = db::table("tbtop_redirects")
+        .select(["from_path", "locale"])
+        .filter(col("from_path").is_in(paths))
+        .get()
+        .await
+        .map_err(err)?;
+    for row in rows {
+        row.has_redirect = redirects
+            .iter()
+            .any(|(from, locale)| *from == row.path && locale.as_deref().is_none_or(|l| l == row.locale));
+    }
+    Ok(())
+}
+
+/// A redirect from the hit's path, in the hit's locale or in every locale (PHP
+/// `NotFoundHits::redirectExists`).
+fn redirect_exists() -> db::Condition {
+    let same_locale = db::any([
+        col("tbtop_redirects.locale").eq(col("tbtop_not_found_hits.locale")),
+        col("tbtop_redirects.locale").is_null(),
+    ]);
+    db::exists(
+        db::table("tbtop_redirects")
+            .filter(col("tbtop_redirects.from_path").eq(col("tbtop_not_found_hits.path")) & same_locale),
+    )
+}
 
 #[derive(db::FromRow)]
 struct SubmissionRecord {
@@ -717,6 +795,138 @@ impl ContentStore for SqlStore {
     async fn delete_redirect(&self, id: i64) -> Result<(), StoreError> {
         db::table("tbtop_redirects").filter(col("id").eq(id)).delete().await.map_err(err)?;
         Ok(())
+    }
+
+    async fn set_redirect_token(&self, id: i64, token: i64) -> Result<(), StoreError> {
+        let values = db::Values::new().set("created_via_token_id", token);
+        db::table("tbtop_redirects").filter(col("id").eq(id)).update(values).await.map_err(err)?;
+        Ok(())
+    }
+
+    async fn redirects_page(
+        &self,
+        locale: Option<&str>,
+        offset: u64,
+        limit: u64,
+    ) -> Result<(Vec<RedirectRow>, u64), StoreError> {
+        let query = match locale {
+            Some(locale) => db::table("tbtop_redirects").filter(col("locale").eq(locale)),
+            None => db::table("tbtop_redirects"),
+        };
+        let total = query.count().await.map_err(err)?;
+        let rows: Vec<RedirectRecord> = query
+            .select(REDIRECT_COLUMNS)
+            .order_by(col("id").desc())
+            .offset(offset)
+            .limit(limit)
+            .get()
+            .await
+            .map_err(err)?;
+        Ok((rows.into_iter().map(RedirectRow::from).collect(), total))
+    }
+
+    async fn record_not_found(&self, hit: &NotFoundHit, now: i64) -> Result<(), StoreError> {
+        let now = Timestamp::from_second(now).map_err(err)?;
+        let row = db::Values::new()
+            .set("locale", hit.locale.clone())
+            .set("path", hit.path.clone())
+            .set("path_hash", path_hash(&hit.path))
+            .set("hits", 1)
+            .set("last_referer", hit.referer.clone())
+            .set("last_user_agent", hit.user_agent.clone())
+            .set("first_seen_at", now)
+            .set("last_seen_at", now)
+            .set("is_ignored", false)
+            .set("created_at", now)
+            .set("updated_at", now);
+        // Qualified: postgres sees the target row and the excluded one, a bare `hits` is ambiguous.
+        let updates = db::Values::new()
+            .set("hits", col("tbtop_not_found_hits.hits") + 1)
+            .set("last_seen_at", now)
+            .set("last_referer", hit.referer.clone())
+            .set("last_user_agent", hit.user_agent.clone())
+            .set("updated_at", now);
+        db::table(NOT_FOUND).upsert(row, ["locale", "path_hash"], updates).await.map_err(err)?;
+        Ok(())
+    }
+
+    async fn not_found_hits(&self, filter: &NotFoundFilter) -> Result<(Vec<NotFoundRow>, u64), StoreError> {
+        let mut query = db::table(NOT_FOUND);
+        if let Some(ignored) = filter.ignored {
+            query = query.filter(col("is_ignored").eq(ignored));
+        }
+        if let Some(min) = filter.min_hits {
+            query = query.filter(col("hits").ge(min));
+        }
+        if let Some(since) = filter.since {
+            query = query.filter(col("last_seen_at").ge(Timestamp::from_second(since).map_err(err)?));
+        }
+        if let Some(locale) = &filter.locale {
+            query = query.filter(col("locale").eq(locale.clone()));
+        }
+        match filter.has_redirect {
+            Some(true) => query = query.filter(redirect_exists()),
+            Some(false) => query = query.filter(!redirect_exists()),
+            None => {}
+        }
+        let total = query.count().await.map_err(err)?;
+        let rows: Vec<NotFoundRecord> = query
+            .select(NOT_FOUND_COLUMNS)
+            .order_by(col("last_seen_at").desc())
+            .order_by(col("id").desc())
+            .offset(filter.offset)
+            .limit(filter.limit)
+            .get()
+            .await
+            .map_err(err)?;
+        let mut rows: Vec<NotFoundRow> = rows.into_iter().map(NotFoundRow::from).collect();
+        flag_redirects(&mut rows).await?;
+        Ok((rows, total))
+    }
+
+    async fn not_found_hit(&self, id: i64) -> Result<Option<NotFoundRow>, StoreError> {
+        let row: Option<NotFoundRecord> =
+            db::table(NOT_FOUND).select(NOT_FOUND_COLUMNS).filter(col("id").eq(id)).first().await.map_err(err)?;
+        let mut rows: Vec<NotFoundRow> = row.into_iter().map(NotFoundRow::from).collect();
+        flag_redirects(&mut rows).await?;
+        Ok(rows.pop())
+    }
+
+    async fn set_not_found_ignored(&self, ids: &[i64], ignored: bool) -> Result<Vec<i64>, StoreError> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let ids = ids.to_vec();
+        let changing = db::table(NOT_FOUND).filter(col("id").is_in(ids) & col("is_ignored").eq(!ignored));
+        let changed: Vec<(i64,)> = changing.clone().select(["id"]).get().await.map_err(err)?;
+        let changed: Vec<i64> = changed.into_iter().map(|(id,)| id).collect();
+        if !changed.is_empty() {
+            let values = db::Values::new().set("is_ignored", ignored);
+            db::table(NOT_FOUND).filter(col("id").is_in(changed.clone())).update(values).await.map_err(err)?;
+        }
+        Ok(changed)
+    }
+
+    async fn ignore_not_found_path(&self, locale: &str, path: &str) -> Result<(), StoreError> {
+        let values = db::Values::new().set("is_ignored", true);
+        db::table(NOT_FOUND)
+            .filter(col("locale").eq(locale) & col("path_hash").eq(path_hash(path)))
+            .update(values)
+            .await
+            .map_err(err)?;
+        Ok(())
+    }
+
+    async fn delete_not_found(&self, ids: &[i64]) -> Result<u64, StoreError> {
+        if ids.is_empty() {
+            return Ok(0);
+        }
+        db::table(NOT_FOUND).filter(col("id").is_in(ids.to_vec())).delete().await.map_err(err)
+    }
+
+    async fn prune_not_found(&self, before: i64) -> Result<u64, StoreError> {
+        let before = Timestamp::from_second(before).map_err(err)?;
+        db::table(NOT_FOUND).filter(col("last_seen_at").lt(before)).delete().await.map_err(err)
     }
 
     async fn save_settings(&self, values: &[(String, String)]) -> Result<(), StoreError> {

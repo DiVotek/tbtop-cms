@@ -52,7 +52,7 @@ impl Site {
         }
         let locale = input.locale.clone().filter(|l| !l.is_empty());
         let row =
-            RedirectRow { id: 0, locale, from_path: from, to_path: to, status_code: input.status, is_auto: false };
+            RedirectRow { locale, from_path: from, to_path: to, status_code: input.status, ..RedirectRow::default() };
         self.check_unique(&row, id).await?;
         self.check_not_shadowing(&row).await?;
         self.check_acyclic(&row, id).await?;
