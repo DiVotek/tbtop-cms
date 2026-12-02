@@ -5,7 +5,7 @@
 //! with a registered [`FieldResolver`] (`link`, a host's own) resolves through it. The
 //! fields of a form, and the rows of a repeater, resolve together, so their lookups batch.
 //!
-//! Not ported in the spike (each logs and yields null): `media`, `pages` and `collection`.
+//! Not ported in the spike (each logs and resolves empty): `media` and `collection`.
 
 mod fields;
 mod resolver;
