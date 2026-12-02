@@ -1,7 +1,6 @@
-//! `/admin/cms/layouts`: the registered layouts as cards (which pages they wrap, their block
-//! areas); `/admin/cms/layouts/{layout}`: a card per block area, then the layout's own fields;
+//! `/admin/cms/layouts/{layout}`: a card per block area, then the layout's own fields;
 //! `/admin/cms/layouts/{layout}/areas/{area}`: the area's blocks in the page editor's block
-//! tabs. A port of PHP `LayoutPage`, `LayoutEditPage` and `LayoutAreaEditPage` (no
+//! tabs. A port of PHP `LayoutEditPage` and `LayoutAreaEditPage` (no
 //! problem-blocks modal, no audit).
 
 use std::sync::Arc;
@@ -16,10 +15,6 @@ use crate::layouts::AnyLayout;
 use crate::site::Site;
 use crate::store::{LayoutRow, LayoutWrite};
 
-pub struct LayoutsPage {
-    pub(in crate::admin) site: Site,
-}
-
 pub struct LayoutEditPage {
     pub(in crate::admin) site: Site,
 }
@@ -33,7 +28,7 @@ fn internal(e: impl std::error::Error + Send + Sync + 'static) -> AdminError {
 }
 
 /// The layout's block list fields: `(name, label)`.
-fn areas(layout: &dyn AnyLayout) -> Vec<(String, String)> {
+pub(super) fn areas(layout: &dyn AnyLayout) -> Vec<(String, String)> {
     layout
         .fields(&S::new())
         .iter()
@@ -61,70 +56,26 @@ fn layout_param(site: &Site, s: &S) -> Result<(String, Arc<dyn AnyLayout>), Admi
     Ok((key, layout))
 }
 
+/// The labels of the page types a layout wraps (the Shell wraps every page instead).
+pub(super) fn wrapped_types(site: &Site, key: &str) -> Vec<String> {
+    let types = &site.registries.page_types;
+    types
+        .keys()
+        .into_iter()
+        .filter(|t| types.get(t).is_some_and(|r| r.layout.as_deref() == Some(key)))
+        .map(|t| types.get(&t).and_then(|r| r.page_type.label().map(str::to_string)).unwrap_or(t))
+        .collect()
+}
+
 /// Which pages a layout wraps: the Shell every page, any other the page types naming it.
 fn used_by(site: &Site, key: &str) -> String {
     if key == "shell" {
         return "Every page".into();
     }
-    let types: Vec<String> = site
-        .registries
-        .page_types
-        .keys()
-        .into_iter()
-        .filter(|t| site.registries.page_types.get(t).is_some_and(|r| r.layout.as_deref() == Some(key)))
-        .map(|t| site.registries.page_types.get(&t).and_then(|r| r.page_type.label().map(str::to_string)).unwrap_or(t))
-        .collect();
+    let types = wrapped_types(site, key);
     match types.is_empty() {
         true => "No page type uses it yet".into(),
         false => format!("Wraps: {}", types.join(", ")),
-    }
-}
-
-#[async_trait]
-impl Page for LayoutsPage {
-    fn path(&self) -> &str {
-        "cms/layouts"
-    }
-
-    fn title(&self) -> &str {
-        "Layouts"
-    }
-
-    fn nav_group(&self) -> Option<&str> {
-        Some("Design")
-    }
-
-    fn icon(&self) -> Option<&str> {
-        Some("panels-top-left")
-    }
-
-    fn nav_sort(&self) -> i32 {
-        40
-    }
-
-    async fn structure(&self, s: &S) -> Result<Node, AdminError> {
-        let mut cards = Vec::new();
-        for key in self.site.registries.layouts.keys() {
-            let Some(layout) = self.site.registries.layouts.get(&key) else { continue };
-            let areas = areas(layout.as_ref());
-            let summary = match areas.len() {
-                0 => "No block areas".to_string(),
-                _ => format!("Areas: {}", areas.iter().map(|(_, label)| label.as_str()).collect::<Vec<_>>().join(", ")),
-            };
-            let url = LayoutEditPage::url(&s.ctx, &[("layout", &key)])?;
-            let edit = s.action(format!("layoutEdit_{key}")).label("Edit").icon("pencil").url(url);
-            cards.push(
-                s.section()
-                    .title(layout.label().to_string())
-                    .description(used_by(&self.site, &key))
-                    .schema((s.display_text(summary).variant(TextVariant::Muted), s.actions_row([edit])))
-                    .into_node(),
-            );
-        }
-        Ok(s.stack((
-            s.display_text("What wraps a page, filled once for every page that uses it.").variant(TextVariant::Muted),
-            s.grid(3).gap(4).schema(cards),
-        )))
     }
 }
 

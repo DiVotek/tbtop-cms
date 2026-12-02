@@ -245,6 +245,8 @@ impl Editor {
         s.action(format!("shareBlock_{id}"))
             .label("Make shared")
             .icon("copy")
+            .color(Color::Primary)
+            .outlined()
             .confirm(
                 "Make this block shared?",
                 Some("Its content moves to a new shared block that other pages can place."),
