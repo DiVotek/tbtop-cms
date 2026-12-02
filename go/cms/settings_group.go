@@ -1,0 +1,112 @@
+package cms
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+	"slices"
+
+	"github.com/DiVotek/tbtop/packages/go/admin"
+)
+
+// SettingsGroup is a host's own site settings, with an admin page under
+// Settings. Each field is stored as "{key}.{field}"; a field's Default is the
+// value until an editor saves one, Translatable stores one per locale.
+//
+//	type Shop struct{}
+//
+//	func (Shop) Key() string   { return "shop" }
+//	func (Shop) Label() string { return "Shop" }
+//	func (Shop) Fields(s *admin.S) []admin.Node {
+//		return []admin.Node{s.Text("currency").Default("EUR"), s.Text("banner").Translatable()}
+//	}
+//	func (Shop) Public() bool { return true }
+//
+// Optional: [Described] for a line under the title, [PublicSettings] to hand
+// the values to the site.
+type SettingsGroup interface {
+	// Key is [a-z][a-z0-9_]*, at most 64 characters, and not site, seo, mail
+	// or notifications.
+	Key() string
+	Label() string
+	// Fields are top-level fields; names may not contain dots.
+	Fields(s *admin.S) []admin.Node
+}
+
+// PublicSettings is a SettingsGroup the site reads: its values, resolved
+// in the page's locale, are cms.settings.{key}.
+type PublicSettings interface {
+	Public() bool
+}
+
+// reservedSettingsKeys are the prefixes the built-in settings pages store under.
+var reservedSettingsKeys = []string{"site", "seo", "mail", "notifications"}
+
+var settingsKey = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+
+func (c *CMS) addSettingsGroup(g SettingsGroup) error {
+	key := g.Key()
+	if !settingsKey.MatchString(key) {
+		return fmt.Errorf("Settings group [%s] must match [a-z][a-z0-9_]*, at most 64 characters", key)
+	}
+	if slices.Contains(reservedSettingsKeys, key) {
+		return fmt.Errorf("Settings group [%s] is used by the built-in settings", key)
+	}
+	if slices.ContainsFunc(c.groups, func(o SettingsGroup) bool { return o.Key() == key }) {
+		return fmt.Errorf("Settings group [%s] is already registered", key)
+	}
+	c.groups = append(c.groups, g)
+
+	return nil
+}
+
+func isPublic(g SettingsGroup) bool {
+	p, ok := g.(PublicSettings)
+
+	return ok && p.Public()
+}
+
+// groupValues are a group's stored values by field name, the field's default
+// when it was never saved.
+func groupValues(g SettingsGroup, fields []admin.Field, stored map[string]any) map[string]any {
+	values := map[string]any{}
+	for _, field := range fields {
+		name := field.FieldName()
+		if v, ok := stored[g.Key()+"."+name]; ok {
+			values[name] = v
+		} else {
+			values[name] = access(field).DefaultValue()
+		}
+	}
+
+	return values
+}
+
+// publicGroups are the public groups resolved in the request's locale, by key.
+func (c *CMS) publicGroups(rc *ResolveContext) (map[string]any, error) {
+	out := map[string]any{}
+	var stored map[string]any
+	for _, g := range c.groups {
+		if !isPublic(g) {
+			continue
+		}
+		if stored == nil {
+			var err error
+			if stored, err = c.store.settingsMap(rc); err != nil {
+				return nil, err
+			}
+		}
+		nodes := g.Fields(admin.NewS(nil))
+		values := groupValues(g, formFields(nodes), stored)
+		input := rc.Locales.Flatten(values, translatablePaths(nodes))
+		out[g.Key()] = resolveForm(rc, nodes, input)
+	}
+
+	return out, nil
+}
+
+// Settings are every stored setting by key ("site.name", "shop.currency"),
+// JSON-decoded.
+func (c *CMS) Settings(ctx context.Context) (map[string]any, error) {
+	return c.store.settingsMap(ctx)
+}

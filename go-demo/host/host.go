@@ -13,9 +13,9 @@ import (
 // Landing is a page type in the promo layout.
 type Landing struct{}
 
-func (Landing) Key() string           { return "landing" }
+func (Landing) Key() string                  { return "landing" }
 func (Landing) Fields(*admin.S) []admin.Node { return nil }
-func (Landing) Layout() string        { return "promo" }
+func (Landing) Layout() string               { return "promo" }
 
 // Promo is a layout with a tagline and a banner block list.
 type Promo struct{}
@@ -125,4 +125,17 @@ func asMap(v any) map[string]any {
 	m, _ := v.(map[string]any)
 
 	return m
+}
+
+// Shop is a host settings group: its own page under Settings.
+type Shop struct{}
+
+func (Shop) Key() string         { return "shop" }
+func (Shop) Label() string       { return "Shop" }
+func (Shop) Description() string { return "What the checkout shows." }
+func (Shop) Fields(s *admin.S) []admin.Node {
+	return []admin.Node{
+		s.Text("currency").Label("Currency").Default("EUR").Required(),
+		s.Text("banner").Label("Banner").Translatable(),
+	}
 }

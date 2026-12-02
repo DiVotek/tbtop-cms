@@ -399,6 +399,13 @@ func (c *CMS) shared(rc *ResolveContext, languages []LanguageRow, formPage *Page
 	for key, value := range c.contacts(rc) {
 		settings[key] = value
 	}
+	groups, err := c.publicGroups(rc)
+	if err != nil {
+		return nil, err
+	}
+	for key, value := range groups {
+		settings[key] = value
+	}
 	rows, err := c.store.layouts(rc)
 	if err != nil {
 		return nil, err

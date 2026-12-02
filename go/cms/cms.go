@@ -21,6 +21,7 @@ package cms
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	laravel "go.laravel.com"
@@ -40,6 +41,8 @@ type Config struct {
 	PageTypes []PageType
 	// Layouts are what wraps a page. One keyed "shell" replaces DefaultShell.
 	Layouts []Layout
+	// SettingsGroups are the host's own settings, a page each under Settings.
+	SettingsGroups []SettingsGroup
 
 	// BaseURL is the site's absolute base URL without a trailing slash; ""
 	// takes the application's APP_URL.
@@ -118,9 +121,12 @@ type CMS struct {
 	pageTypes  map[string]*pageTypeEntry
 	typeOrder  []string
 	layouts    map[string]Layout
-	appURL     string
-	appDebug   bool
-	store      store
+	// layoutOrder is the shell first, then the host's layouts as registered.
+	layoutOrder []string
+	groups      []SettingsGroup
+	appURL      string
+	appDebug    bool
+	store       store
 }
 
 // New returns the package for laravel.Options.Packages. It panics on a
@@ -181,6 +187,12 @@ func build(cfg Config) (*CMS, error) {
 	if _, ok := c.layouts[ShellKey]; !ok {
 		c.layouts[ShellKey] = DefaultShell{}
 	}
+	c.layoutOrder = append([]string{ShellKey}, slices.DeleteFunc(c.layoutOrder, func(k string) bool { return k == ShellKey })...)
+	for _, g := range cfg.SettingsGroups {
+		if err := c.addSettingsGroup(g); err != nil {
+			return nil, err
+		}
+	}
 	for _, t := range append(builtInPageTypes(), cfg.PageTypes...) {
 		if err := c.addPageType(t); err != nil {
 			return nil, err
@@ -235,6 +247,7 @@ func (c *CMS) addLayout(l Layout) error {
 		return fmt.Errorf("Layout [%s] is already registered", l.Key())
 	}
 	c.layouts[l.Key()] = l
+	c.layoutOrder = append(c.layoutOrder, l.Key())
 
 	return nil
 }

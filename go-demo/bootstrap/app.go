@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"github.com/DiVotek/tbtop/packages/go/admin"
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
@@ -24,14 +25,27 @@ func CMS() *cms.CMS {
 			cms.WithResolve(blocks.ContactForm{}),
 			cms.WithResolve(host.Faq{}),
 		},
-		PageTypes: []cms.PageType{host.Landing{}},
-		Layouts:   []cms.Layout{host.Promo{}},
+		PageTypes:      []cms.PageType{host.Landing{}},
+		Layouts:        []cms.Layout{host.Promo{}},
+		SettingsGroups: []cms.SettingsGroup{host.Shop{}},
+	})
+}
+
+// Panel is the admin with the cms pages; guests may use it until the demo
+// has sign-in.
+func Panel(site *cms.CMS) *admin.Panel {
+	return site.Admin(&admin.Panel{
+		ID: "admin", Prefix: "/admin", Brand: "tbtop cms", AllowGuests: true,
+		Locales: []string{"en", "uk"}, Locale: "en", ContentLocales: []string{"en", "uk"},
+		Driver: admin.SQLDriver{},
 	})
 }
 
 func Options() laravel.Options {
+	site := CMS()
+
 	return laravel.Options{
-		Packages: []laravel.Package{CMS()},
+		Packages: []laravel.Package{site, admin.New(Panel(site))},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			m.Web.Append(inertia.Middleware{Version: func(*web.Request) string { return "" }})
 		},

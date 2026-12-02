@@ -1,0 +1,226 @@
+package tests
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+
+	"demo/bootstrap"
+)
+
+const hero = "01JGOLDEN00000000000HERO01"
+
+// landingAdmin is the landing scenario's database behind the admin panel.
+func landingAdmin(t *testing.T) (*laraveltest.Client, *admintest.Panel) {
+	t.Helper()
+	var input goldenInput
+	readJSON(t, fixtures+"/landing/input.json", &input)
+	now, _ := time.Parse(time.RFC3339, input.Now)
+	client := newClient(t)
+	client.TravelTo(now)
+	seed(t, client, input)
+
+	return client, admintest.New(t, client.Client, "/admin")
+}
+
+// column is one stored column of one row, JSON-decoded when it holds JSON.
+func column(t *testing.T, client *laraveltest.Client, table, col string, where ...any) any {
+	t.Helper()
+	q := db.Table(table)
+	for i := 0; i+1 < len(where); i += 2 {
+		q = q.WhereEq(where[i].(string), where[i+1])
+	}
+	raw, err := q.Value[any](client.Context(), col)
+	if err != nil {
+		t.Fatalf("%s.%s: %v", table, col, err)
+	}
+	if b, ok := raw.([]byte); ok {
+		raw = string(b)
+	}
+	if s, ok := raw.(string); ok {
+		var v any
+		if json.Unmarshal([]byte(s), &v) == nil {
+			return v
+		}
+	}
+
+	return raw
+}
+
+func TestEveryCmsAdminPageRenders(t *testing.T) {
+	client, panel := landingAdmin(t)
+	if err := db.Table("tbtop_shared_blocks").Insert(client.Context(), db.Values{
+		"name": "Banner", "kind": "Hero", "data": `{"title":{"en":"Hi"}}`, "lock_version": 0,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	panel.CheckPages(bootstrap.Panel(bootstrap.CMS()), map[string]admintest.Params{
+		"cms/pages/{page}/edit":             {"page": 1},
+		"cms/layouts/{layout}":              {"layout": "promo"},
+		"cms/layouts/{layout}/areas/{area}": {"layout": "promo", "area": "banner"},
+		"cms/shared-blocks/{shared}/edit":   {"shared": 1},
+	})
+}
+
+func TestThePageEditorSavesTheFormAndTheBlocks(t *testing.T) {
+	client, panel := landingAdmin(t)
+	page := panel.Page("cms/pages/{page}/edit", admintest.Params{"page": 1}).AssertOK().
+		AssertFieldValue("block_"+hero+"_ctaHref", "https://example.com/contact")
+	page.Form("pageEditor").Fill(admintest.Bag{
+		"name":                      map[string]any{"en": "About", "uk": "Про нас"},
+		"block_" + hero + "_title":  map[string]any{"en": "New title", "uk": "Новий"},
+		"block_" + hero + "_active": false,
+	}).Submit().AssertHasNoErrors().AssertRedirect()
+
+	if got := column(t, client, "tbtop_pages", "name", "id", 1); got.(map[string]any)["en"] != "About" {
+		t.Errorf("name = %v", got)
+	}
+	content := column(t, client, "tbtop_pages", "content", "id", 1).([]any)
+	first := content[0].(map[string]any)
+	if first["active"] != false || first["data"].(map[string]any)["title"].(map[string]any)["en"] != "New title" {
+		t.Errorf("hero = %v", first)
+	}
+	if len(content) != 4 || content[3].(map[string]any)["kind"] != "Gallery" {
+		t.Errorf("a block of an unregistered kind must be kept: %v", content)
+	}
+}
+
+func TestAnUnsafeLinkIsRefused(t *testing.T) {
+	_, panel := landingAdmin(t)
+	panel.Page("cms/pages/{page}/edit", admintest.Params{"page": 1}).Form("pageEditor").
+		Fill(admintest.Bag{"block_" + hero + "_ctaHref": "javascript:alert(1)"}).
+		Submit().AssertHasErrors("block_" + hero + "_ctaHref")
+}
+
+func TestBlocksAreAddedSharedDetachedAndRemoved(t *testing.T) {
+	client, panel := landingAdmin(t)
+	edit := func() *admintest.Page { return panel.Page("cms/pages/{page}/edit", admintest.Params{"page": 1}) }
+	edit().CallAction("addBlock_faq").AssertNotified("Block added.").AssertRedirect()
+	content := column(t, client, "tbtop_pages", "content", "id", 1).([]any)
+	if len(content) != 5 || content[4].(map[string]any)["kind"] != "faq" {
+		t.Fatalf("content = %v", content)
+	}
+
+	edit().CallAction("shareBlock_" + hero).AssertNotified("Shared: edit it on its own page from now on.")
+	name := column(t, client, "tbtop_shared_blocks", "name", "id", 1)
+	if name != "Hero (About us)" {
+		t.Errorf("shared block name = %v", name)
+	}
+	row := column(t, client, "tbtop_pages", "content", "id", 1).([]any)[0].(map[string]any)
+	if row["shared"] != float64(1) || row["data"] != nil {
+		t.Errorf("the row must reference the shared block: %v", row)
+	}
+	panel.Page("cms/shared-blocks").AssertOK().AssertActionHidden("sharedBlockDelete_1")
+
+	edit().CallAction("detachShared_" + hero).AssertNotified("Detached: this copy is edited here now.")
+	row = column(t, client, "tbtop_pages", "content", "id", 1).([]any)[0].(map[string]any)
+	if row["shared"] != nil || row["data"].(map[string]any)["ctaHref"] != "https://example.com/contact" {
+		t.Errorf("detach must copy the data back: %v", row)
+	}
+
+	edit().CallAction("removeBlock_" + hero).AssertNotified("Block removed.")
+	if content := column(t, client, "tbtop_pages", "content", "id", 1).([]any); len(content) != 4 {
+		t.Errorf("content = %v", content)
+	}
+}
+
+func TestASharedBlockIsCreatedEditedWithALockAndDeleted(t *testing.T) {
+	client, panel := landingAdmin(t)
+	panel.Page("cms/shared-blocks").OpenAction("sharedBlockCreate").
+		Fill(admintest.Bag{"name": "Banner", "kind": "Hero"}).CallAction("sharedBlockCreateSave").
+		AssertModalClosed().AssertRedirect("/admin/cms/shared-blocks/1/edit")
+
+	editor := panel.Page("cms/shared-blocks/{shared}/edit", admintest.Params{"shared": 1}).AssertOK()
+	editor.Form("sharedBlockEditor").Fill(admintest.Bag{"name": "Big banner", "data_title": map[string]any{"en": "Hi"}}).
+		Submit().AssertHasNoErrors().AssertNotified("Saved.")
+	if v := column(t, client, "tbtop_shared_blocks", "lock_version", "id", 1); v != int64(1) {
+		t.Errorf("lock_version = %v", v)
+	}
+	// The form still holds lock_version 0: someone else saved in between.
+	editor.Form("sharedBlockEditor").Fill(admintest.Bag{"name": "Stale", "data_title": map[string]any{"en": "Old"}}).Submit().
+		AssertNotified("Someone else saved this block. Reload to see their changes.", "error")
+
+	panel.Page("cms/shared-blocks").CallAction("sharedBlockDelete_1").AssertNotified("Deleted.")
+	n, _ := db.Table("tbtop_shared_blocks").Count(client.Context())
+	if n != 0 {
+		t.Errorf("%d shared blocks left", n)
+	}
+}
+
+func TestRedirectsAreCheckedBeforeTheySave(t *testing.T) {
+	client, panel := landingAdmin(t)
+	create := func(from, to string) *admintest.Result {
+		return panel.Page("cms/redirects").OpenAction("redirectCreate").
+			Fill(admintest.Bag{"from_path": from, "to_path": to, "locale": "all", "status_code": "301"}).
+			CallAction("redirectCreateSave")
+	}
+	create("/old", "/new").AssertNotified("Redirect created").AssertTableRefreshed("cms_redirects")
+	create("new", "old").AssertHalted("This redirect would create a loop.")
+	create("x", "https://evil.example/").AssertHalted("External redirect host is not allowlisted. Add it to tbtop-cms.redirects.allowed_external_hosts to allow it.")
+	create("about-us", "/elsewhere").AssertHalted("A page already exists at this path.")
+
+	table := panel.Page("cms/redirects").Table("cms_redirects").Fetch().AssertCountRecords(1)
+	table.AssertCell(1, "locale", "All locales").AssertCell(1, "status_code", "301 Permanent")
+	table.OpenRowAction("redirectEdit", 1).AssertFormData(admintest.Bag{
+		"from_path": "old", "to_path": "new", "locale": "all", "status_code": "301",
+	})
+	table.CallRowAction("redirectDelete", 1).AssertNotified("Redirect deleted")
+	if n, _ := db.Table("tbtop_redirects").Count(client.Context()); n != 0 {
+		t.Errorf("%d redirects left", n)
+	}
+}
+
+func TestALayoutSavesItsFieldsAndItsAreas(t *testing.T) {
+	client, panel := landingAdmin(t)
+	panel.Page("cms/layouts").Table("layouts").Fetch().AssertCountRecords(2)
+	panel.Page("cms/layouts/{layout}", admintest.Params{"layout": "promo"}).Form("layoutFields").
+		Fill(admintest.Bag{"tagline": map[string]any{"en": "Fast", "uk": "Швидко"}}).Submit().AssertNotified("Saved.")
+	data := column(t, client, "tbtop_layouts", "data", "slot", "promo").(map[string]any)
+	if data["tagline"].(map[string]any)["en"] != "Fast" {
+		t.Errorf("promo data = %v", data)
+	}
+
+	panel.Page("cms/layouts/{layout}/areas/{area}", admintest.Params{"layout": "promo", "area": "banner"}).
+		CallAction("addBlock_faq").AssertNotified("Block added.")
+	content := column(t, client, "tbtop_layouts", "content", "slot", "promo.banner").([]any)
+	if len(content) != 2 || content[1].(map[string]any)["kind"] != "faq" {
+		t.Errorf("banner = %v", content)
+	}
+	panel.Page("cms/layouts/{layout}", admintest.Params{"layout": "nope"}).AssertStatus(404)
+}
+
+func TestSettingsPagesWriteTheirKeys(t *testing.T) {
+	client, panel := landingAdmin(t)
+	panel.Page("cms/site-settings").AssertFieldValue("site_name", "Acme").Form("siteSettings").
+		Fill(admintest.Bag{"site_name": "Acme Inc"}).Submit().AssertNotified("Settings saved.")
+	if v := column(t, client, "tbtop_settings", "value", "key", "site.name"); v != "Acme Inc" {
+		t.Errorf("site.name = %v", v)
+	}
+
+	panel.Page("cms/seo-settings").AssertFieldValue("seo_twitter_card", "auto").Form("seoSettings").
+		Fill(admintest.Bag{"seo_type_landing_title": map[string]any{"en": "{title} | Landing"}}).Submit().AssertHasNoErrors()
+	if v := column(t, client, "tbtop_settings", "value", "key", "seo.type_templates.landing.title"); v.(map[string]any)["en"] != "{title} | Landing" {
+		t.Errorf("type template = %v", v)
+	}
+
+	shop := panel.Page("cms/settings/shop").AssertFieldValue("currency", "EUR")
+	shop.Form("settingsGroup").Fill(admintest.Bag{"currency": "UAH"}).Submit().AssertNotified("Settings saved.")
+	if v := column(t, client, "tbtop_settings", "value", "key", "shop.currency"); v != "UAH" {
+		t.Errorf("shop.currency = %v", v)
+	}
+}
+
+func TestTheCmsPagesSitInTheirNavGroups(t *testing.T) {
+	_, panel := landingAdmin(t)
+	body := panel.Page("cms/pages").AssertOK().Response().Body
+	for _, want := range []string{`"Content"`, `"Design"`, `"Settings"`, `/admin/cms/shared-blocks`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the shell lacks %s", want)
+		}
+	}
+}

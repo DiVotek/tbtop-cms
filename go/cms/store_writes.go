@@ -1,0 +1,222 @@
+package cms
+
+import (
+	"context"
+	"go.laravel.com/db"
+)
+
+// pageChanges are the columns the page editor writes.
+type pageChanges struct {
+	Name, Title, Heading, Summary map[string]any
+	Status                        string
+	Fields, Seo                   map[string]any
+	Content                       []any
+	// Image is the media id; "" clears it.
+	Image string
+}
+
+// jsonColumn is a value as a JSON column stores it.
+func jsonColumn(v any) string {
+	raw, err := marshal(v)
+	if err != nil {
+		return "null"
+	}
+
+	return string(raw)
+}
+
+func (store) savePage(ctx context.Context, id int64, ch pageChanges) error {
+	var image any
+	if ch.Image != "" {
+		image = ch.Image
+	}
+	_, err := db.Table(tablePages).WhereEq("id", id).Update(ctx, db.Values{
+		"name":       jsonColumn(orEmptyMap(ch.Name)),
+		"title":      jsonColumn(orEmptyMap(ch.Title)),
+		"heading":    jsonColumn(orEmptyMap(ch.Heading)),
+		"summary":    jsonColumn(orEmptyMap(ch.Summary)),
+		"status":     ch.Status,
+		"fields":     jsonColumn(orEmptyMap(ch.Fields)),
+		"seo":        jsonColumn(orEmptyMap(ch.Seo)),
+		"content":    jsonColumn(orEmptyList(ch.Content)),
+		"image":      image,
+		"updated_at": now(ctx),
+	})
+
+	return err
+}
+
+func orEmptyMap(m map[string]any) map[string]any {
+	if m == nil {
+		return map[string]any{}
+	}
+
+	return m
+}
+
+// layoutColumn is what a layout save writes: a block list into content (the
+// row of an area, "{layout}.{field}") or the layout's own values into data.
+type layoutColumn string
+
+const (
+	layoutContent layoutColumn = "content"
+	layoutData    layoutColumn = "data"
+)
+
+func (store) saveLayout(ctx context.Context, slot string, column layoutColumn, value any) error {
+	at := now(ctx)
+	encoded := jsonColumn(value)
+	_, err := db.Table(tableLayouts).Upsert(ctx,
+		[]db.Values{{"slot": slot, string(column): encoded, "created_at": at, "updated_at": at}},
+		[]string{"slot"}, []string{string(column), "updated_at"})
+
+	return err
+}
+
+func (store) sharedBlock(ctx context.Context, id int64) (*SharedBlockRow, error) {
+	rows, err := db.Table(tableSharedBlocks).WhereEq("id", id).Limit(1).Get[SharedBlockRow](ctx)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+
+	return &rows[0], nil
+}
+
+func (store) insertSharedBlock(ctx context.Context, name, kind string, data map[string]any) (int64, error) {
+	at := now(ctx)
+
+	return db.Table(tableSharedBlocks).InsertGetID(ctx, db.Values{
+		"name": name, "kind": kind, "data": jsonColumn(orEmptyMap(data)), "lock_version": 0,
+		"created_at": at, "updated_at": at,
+	})
+}
+
+// updateSharedBlock saves name and data over the row at lockVersion; false
+// when someone else saved it in between.
+func (store) updateSharedBlock(ctx context.Context, id, lockVersion int64, name string, data map[string]any) (bool, error) {
+	changed, err := db.Table(tableSharedBlocks).WhereEq("id", id).WhereEq("lock_version", lockVersion).Update(ctx, db.Values{
+		"name": name, "data": jsonColumn(orEmptyMap(data)), "lock_version": lockVersion + 1, "updated_at": now(ctx),
+	})
+
+	return changed > 0, err
+}
+
+func (store) deleteSharedBlock(ctx context.Context, id int64) error {
+	_, err := db.Table(tableSharedBlocks).WhereEq("id", id).Delete(ctx)
+
+	return err
+}
+
+// sharedPlacement is where a shared block is placed: a page (soft-deleted ones
+// too) or a layout slot.
+type sharedPlacement struct {
+	Shared   int64
+	PageID   int64
+	PageName map[string]any
+	Slot     string
+}
+
+type contentScan struct {
+	ID      int64   `db:"id"`
+	Name    *string `db:"name"`
+	Content *string `db:"content"`
+}
+
+// sharedPlacements scans pages and layouts for shared refs, as PHP's fallback
+// for drivers without JSON tables.
+func (s store) sharedPlacements(ctx context.Context) ([]sharedPlacement, error) {
+	pages, err := db.Table(tablePages).Select("id", "name", "content").OrderBy("sort_order").OrderBy("id").Get[contentScan](ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []sharedPlacement
+	for _, page := range pages {
+		for _, shared := range sharedRefs(asList(decodeJSON(page.Content))) {
+			out = append(out, sharedPlacement{Shared: shared, PageID: page.ID, PageName: asMap(decodeJSON(page.Name))})
+		}
+	}
+	layouts, err := s.layouts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, layout := range layouts {
+		for _, shared := range sharedRefs(asList(decodeJSON(layout.RawContent))) {
+			out = append(out, sharedPlacement{Shared: shared, Slot: layout.Slot})
+		}
+	}
+
+	return out, nil
+}
+
+// sharedRefs are the distinct shared refs in a block list, in order.
+func sharedRefs(content []any) []int64 {
+	var out []int64
+	seen := map[int64]bool{}
+	for _, raw := range content {
+		if id, ok := sharedRef(asMap(raw)); ok && !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+
+	return out
+}
+
+func (store) redirectByID(ctx context.Context, id int64) (*RedirectRow, error) {
+	rows, err := db.Table(tableRedirects).WhereEq("id", id).Limit(1).Get[RedirectRow](ctx)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+
+	return &rows[0], nil
+}
+
+// redirectsFrom are every redirect from from, in any locale.
+func (store) redirectsFrom(ctx context.Context, from string) ([]RedirectRow, error) {
+	return db.Table(tableRedirects).WhereEq("from_path", from).OrderBy("id").Get[RedirectRow](ctx)
+}
+
+// saveRedirect inserts row (ID 0) or updates it; an editor's save clears is_auto.
+func (store) saveRedirect(ctx context.Context, row RedirectRow) (int64, error) {
+	at := now(ctx)
+	values := db.Values{
+		"locale": row.Locale, "from_path": row.FromPath, "to_path": row.ToPath,
+		"status_code": row.StatusCode, "is_auto": row.IsAuto, "updated_at": at,
+	}
+	if row.ID == 0 {
+		values["created_at"] = at
+
+		return db.Table(tableRedirects).InsertGetID(ctx, values)
+	}
+	_, err := db.Table(tableRedirects).WhereEq("id", row.ID).Update(ctx, values)
+
+	return row.ID, err
+}
+
+func (store) deleteRedirect(ctx context.Context, id int64) error {
+	_, err := db.Table(tableRedirects).WhereEq("id", id).Delete(ctx)
+
+	return err
+}
+
+// settingsMap is every stored setting, JSON-decoded; a value that fails to
+// decode is left out.
+func (s store) settingsMap(ctx context.Context) (map[string]any, error) {
+	rows, err := s.settings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{}
+	for _, row := range rows {
+		if row.Value == nil {
+			out[row.Key] = nil
+
+			continue
+		}
+		if v := decodeJSON(row.Value); v != nil || *row.Value == "null" {
+			out[row.Key] = v
+		}
+	}
+
+	return out, nil
+}

@@ -20,6 +20,15 @@ cms.New(cms.Config{
 ```
 
 `*cms.CMS` is a `laravel.Package`: list it in `laravel.Options.Packages`.
+`Admin` adds the cms pages (pages and their editor, redirects, layouts,
+shared blocks, site, SEO and settings-group pages) to a tbtop admin panel:
+
+```go
+site := cms.New(cms.Config{...})
+panel := site.Admin(&admin.Panel{Prefix: "/admin", Driver: admin.SQLDriver{}, ...})
+
+laravel.Options{Packages: []laravel.Package{site, admin.New(panel)}}
+```
 
 | Package | What |
 |---|---|
@@ -30,6 +39,6 @@ cms.New(cms.Config{
 | `cms/lang` | the package strings (synced from `resources/lang` by `bin/sync-lang`) |
 
 ```bash
-cd go-demo && GOTOOLCHAIN=auto go test ./...   # golden replay + site tests
+cd go-demo && GOTOOLCHAIN=auto go test ./...   # golden replay, site and admin tests
 cd go && GOTOOLCHAIN=auto go test ./...        # unit tests
 ```
