@@ -337,7 +337,7 @@ func (e *blockEditor) tabs(s *admin.S, ctx *admin.PageCtx, ec *EditorContext) ([
 			tabs = append(tabs, tab)
 		}
 	}
-	add := []admin.Node{s.ActionsRow(e.addActions(s)...)}
+	add := []admin.Node{e.c.blockPicker(s, ctx.Ctx, e.addAction(s))}
 	if len(shared) > 0 {
 		var actions []*admin.ActionBuilder
 		for _, b := range shared {
@@ -351,14 +351,11 @@ func (e *blockEditor) tabs(s *admin.S, ctx *admin.PageCtx, ec *EditorContext) ([
 	return tabs, nil
 }
 
-func (e *blockEditor) addActions(s *admin.S) []*admin.ActionBuilder {
-	var out []*admin.ActionBuilder
-	for _, kind := range e.c.blockOrder {
-		out = append(out, s.Action("addBlock_"+kind).Label(e.c.kindLabel(kind)).Icon("plus").WithoutValidation(e.skipsGate()).
-			Handle(e.handler(&blockChange{op: "add", kind: kind}), admin.NeedForm))
+func (e *blockEditor) addAction(s *admin.S) func(kind string) *admin.ActionBuilder {
+	return func(kind string) *admin.ActionBuilder {
+		return s.Action("addBlock_"+kind).WithoutValidation(e.skipsGate()).
+			Handle(e.handler(&blockChange{op: "add", kind: kind}), admin.NeedForm)
 	}
-
-	return out
 }
 
 // tab is one stored row's tab: its fields (renamed, then as their field type
@@ -402,22 +399,13 @@ func (e *blockEditor) tab(s *admin.S, ctx *admin.PageCtx, ec *EditorContext, row
 }
 
 // renamedForm is a form's nodes with every submitted field renamed and shown
-// as its field type wants it in the editor.
+// as its field type wants it in the editor, at any depth.
 func (c *CMS) renamedForm(nodes []admin.Node, rename func(string) string, ec *EditorContext) []admin.Node {
-	shown := map[admin.Field]admin.Field{}
 	for _, f := range formFields(nodes) {
 		admin.Rename(f, rename(f.FieldName()))
-		shown[f] = c.editorField(f, ec)
-	}
-	out := make([]admin.Node, len(nodes))
-	for i, n := range nodes {
-		out[i] = n
-		if f, ok := n.(admin.Field); ok && shown[f] != nil {
-			out[i] = shown[f]
-		}
 	}
 
-	return out
+	return admin.ReplaceFields(nodes, func(f admin.Field) admin.Field { return c.editorField(f, ec) })
 }
 
 func (e *blockEditor) detachAction(s *admin.S, ctx *admin.Ctx, id string) *admin.ActionBuilder {

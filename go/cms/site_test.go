@@ -200,3 +200,77 @@ func TestAFieldTypeBuildsTypedFieldsAndChecksItsMethodsAtStart(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// starsPicker's editor shows its field as a new select, not the slider changed.
+type starsPicker struct{ stars }
+
+func (starsPicker) Kind() string { return "starsPicker" }
+func (starsPicker) Editor(f admin.Field, _ *EditorContext) admin.Field {
+	return admin.NewS(nil).Select(f.FieldName())
+}
+
+func TestAnEditorsNewFieldTakesItsPlaceAtAnyDepth(t *testing.T) {
+	site, err := build(Config{FieldTypes: []FieldType{starsPicker{}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := admin.NewS(nil)
+	nodes := site.renamedForm([]admin.Node{
+		Field[starsPicker](s, "top"),
+		s.Section(Field[starsPicker](s, "inSection")),
+		s.Repeater("rows").Fields(Field[starsPicker](s, "inRow")),
+	}, func(name string) string { return "block_1_" + name }, &EditorContext{})
+	fields := admin.FieldsByKey(nodeList(nodes), "")
+	for _, key := range []string{"block_1_top", "block_1_inSection", "block_1_rows.*.inRow"} {
+		if _, ok := fields[key].(*admin.SelectField); !ok {
+			t.Errorf("%s = %T, want the editor's select", key, fields[key])
+		}
+	}
+}
+
+type note struct {
+	Text string `json:"text"`
+}
+
+func (note) Rules() map[string][]string { return nil }
+
+type noteForm struct{ Accepts[note] }
+
+func (noteForm) Kind() string                              { return "noteForm" }
+func (noteForm) Form(s *admin.S) []admin.Node              { return []admin.Node{s.Text("text")} }
+func (noteForm) Handle(*SubmitContext, Input, *note) error { return nil }
+
+// wrongHandle takes the request by value: it would never be called.
+type wrongHandle struct{ Accepts[note] }
+
+func (wrongHandle) Kind() string                             { return "wrongHandle" }
+func (wrongHandle) Form(s *admin.S) []admin.Node             { return nil }
+func (wrongHandle) Handle(*SubmitContext, Input, note) error { return nil }
+
+type wrongCheck struct{ Accepts[note] }
+
+func (wrongCheck) Kind() string                             { return "wrongCheck" }
+func (wrongCheck) Form(s *admin.S) []admin.Node             { return nil }
+func (wrongCheck) Check(*SubmitContext, Input, *note) error { return nil }
+
+type handleWithoutRequest struct{}
+
+func (handleWithoutRequest) Kind() string                              { return "noRequest" }
+func (handleWithoutRequest) Form(s *admin.S) []admin.Node              { return nil }
+func (handleWithoutRequest) Handle(*SubmitContext, Input, *note) error { return nil }
+
+func TestAFormBlocksHooksAreCheckedAtStart(t *testing.T) {
+	if _, err := build(Config{Blocks: []Block{noteForm{}}}); err != nil {
+		t.Fatal(err)
+	}
+	for block, want := range map[Block]string{
+		wrongHandle{}:          "block [wrongHandle]: Handle is func(*cms.SubmitContext, cms.Input, cms.note) error, want func(*cms.SubmitContext, cms.Input, *cms.note) error",
+		wrongCheck{}:           "block [wrongCheck]: Check is func(*cms.SubmitContext, cms.Input, *cms.note) error, want func(*cms.SubmitContext, cms.Input, *cms.note) (validation.Errors, error)",
+		handleWithoutRequest{}: "block [noRequest]: Handle needs a request: embed cms.Accepts[YourRequest]",
+	} {
+		_, err := build(Config{Blocks: []Block{block}})
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%T: error %v, want %q", block, err, want)
+		}
+	}
+}

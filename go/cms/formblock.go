@@ -3,6 +3,7 @@ package cms
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 
 	"go.laravel.com/validation"
@@ -14,7 +15,8 @@ import (
 // struct with json tags, a Rules method and, if it needs one, Authorize. A
 // submit is validated into an R exactly as r.Validate[R]() does, then handed
 // to the block's [FormHandler] Handle, or saved to the inbox when the block
-// has none. Its props get action (where to POST) and honeypotField.
+// has none. Handle, Check and FieldLabels are checked against R when the cms
+// starts: a wrong signature is a start error, not a hook never called. Its props get action (where to POST) and honeypotField.
 //
 // A form whose fields are known only at runtime (a form builder) takes
 // [Payload] as R.
@@ -58,6 +60,11 @@ type Payload map[string]any
 func (Accepts[R]) formSpec() *formSpec {
 	return &formSpec{
 		request: reflect.TypeFor[R](),
+		hooks: map[string]reflect.Type{
+			"Handle":      reflect.TypeFor[FormHandler[R]](),
+			"Check":       reflect.TypeFor[FormChecker[R]](),
+			"FieldLabels": reflect.TypeFor[FieldLabeler](),
+		},
 		take: func(r *web.Request, sc *SubmitContext, block Block, in Input) error {
 			form, err := bindForm[R](r, block, in, sc.Locale)
 			if err != nil {
@@ -147,4 +154,36 @@ type formSpec struct {
 	take func(r *web.Request, sc *SubmitContext, block Block, in Input) error
 	// rerun hands a stored payload to the block again (an admin's retry).
 	rerun func(sc *SubmitContext, block Block, in Input, payload []byte) error
+	// hooks are the block's optional methods by name, as the interface each must satisfy.
+	hooks map[string]reflect.Type
 }
+
+var submitContextType = reflect.TypeFor[*SubmitContext]()
+
+// checkFormHooks refuses at start a form hook (Handle, Check, FieldLabels)
+// whose signature does not match the block's request, and a Handle or Check
+// on a block that accepts no request: either would never be called.
+func checkFormHooks(b Block, kind string, form *formSpec) error {
+	t := reflect.TypeOf(b)
+	for _, name := range []string{"Handle", "Check", "FieldLabels"} {
+		method, ok := t.MethodByName(name)
+		if !ok {
+			continue
+		}
+		if form == nil {
+			if name != "FieldLabels" && method.Type.NumIn() > 1 && method.Type.In(1) == submitContextType {
+				return fmt.Errorf("block [%s]: %s needs a request: embed cms.Accepts[YourRequest]", kind, name)
+			}
+
+			continue
+		}
+		if want := form.hooks[name]; !t.Implements(want) {
+			return fmt.Errorf("block [%s]: %s is %s, want %s", kind, name, signature(method.Type), hookSignature(want))
+		}
+	}
+
+	return nil
+}
+
+// hookSignature prints an interface's one method as the block declares it.
+func hookSignature(iface reflect.Type) string { return funcSignature(iface.Method(0).Type, 0) }

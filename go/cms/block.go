@@ -145,6 +145,9 @@ func newBlockEntry(b Block) (*blockEntry, error) {
 	if f, ok := entry.block.(formBlock); ok {
 		entry.form = f.formSpec()
 	}
+	if err := checkFormHooks(b, entry.kind, entry.form); err != nil {
+		return nil, err
+	}
 
 	return entry, nil
 }

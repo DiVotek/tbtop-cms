@@ -121,7 +121,10 @@ A form block embeds `cms.Accepts[R]`, R being a laravel-go form (json tags,
 (Form submissions in the admin), or hands it to the block's
 `Handle(sc *cms.SubmitContext, in cms.Input, r *R) error`; `Check` adds the
 block's own checks, `FieldLabels` names the fields, and `cms.Payload` is the R
-of a form built at runtime.
+of a form built at runtime. These methods are checked against R when the cms
+starts: a `Handle` that takes `R` instead of `*R`, or a `Handle` on a block
+without `Accepts`, is a start error naming the block and the signature it
+needs.
 
 A saved submission rings the admin bell, and mails or sends to Telegram as set
 on Settings → Notifications (the bot token is stored encrypted with the app
