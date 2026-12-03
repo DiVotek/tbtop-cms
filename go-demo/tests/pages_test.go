@@ -138,3 +138,57 @@ func TestTheEditorChecksTheTreeAndTheSchedule(t *testing.T) {
 		t.Errorf("is_indexable = %v", v)
 	}
 }
+
+// PHP checks the tree only when type or parent change: a page whose stored
+// place broke the rules (a parentless article from before the rule) still
+// saves its text.
+func TestAnUnmovedPageSavesWhateverItsPlace(t *testing.T) {
+	client, panel := blogAdmin(t)
+	if _, err := db.Table("tbtop_pages").WhereEq("id", 11).Update(client.Context(), db.Values{"parent_id": nil}); err != nil {
+		t.Fatal(err)
+	}
+	pageEditor(panel, 11).Form("pageEditor").Fill(admintest.Bag{"heading": map[string]any{"en": "Kept"}}).Submit().
+		AssertHasNoErrors().AssertRedirect()
+	if h := column(t, client, "tbtop_pages", "heading", "id", 11).(map[string]any); h["en"] != "Kept" {
+		t.Errorf("heading = %v", h)
+	}
+}
+
+// A new page goes last among its live siblings: a trashed one holds no place
+// (PHP's Page::query() leaves the trash out).
+func TestANewPageSortsAfterItsLiveSiblingsOnly(t *testing.T) {
+	client, panel := blogAdmin(t)
+	if _, err := db.Table("tbtop_pages").WhereEq("id", 14).Update(client.Context(), db.Values{"sort_order": 99}); err != nil {
+		t.Fatal(err)
+	}
+	pageEditor(panel, 14).CallAction("pageEditDelete").AssertNotified("Page deleted")
+	orders, err := db.Table("tbtop_pages").WhereEq("parent_id", 10).WhereNull("deleted_at").Pluck[int64](client.Context(), "sort_order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := int64(0)
+	for _, o := range orders {
+		want = max(want, o+1)
+	}
+	panel.Page("cms/pages").OpenAction("pageCreate").Fill(admintest.Bag{
+		"name": map[string]any{"en": "Next"}, "slug": map[string]any{"en": "next"}, "type": "article", "parent_id": "10",
+	}).CallAction("pageCreateSave").AssertNotified("Page created")
+	if got := column(t, client, "tbtop_pages", "sort_order", "id", 15); got != want {
+		t.Errorf("sort_order = %v, want %d", got, want)
+	}
+}
+
+// A copy is a new page, so PHP's creating() checks its place: a page whose
+// type lost its registration is not copied.
+func TestAPageOfAnUnregisteredTypeIsNotDuplicated(t *testing.T) {
+	client, panel := blogAdmin(t)
+	if _, err := db.Table("tbtop_pages").WhereEq("id", 13).Update(client.Context(), db.Values{"type": "legacy"}); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := db.Table("tbtop_pages").Count(client.Context())
+	panel.Page("cms/pages").Table("cms_pages").CallRowAction("pageDuplicate", 13).
+		AssertNotified("Page type [legacy] is not registered.", "error")
+	if n, _ := db.Table("tbtop_pages").Count(client.Context()); n != before {
+		t.Errorf("pages = %d, want %d", n, before)
+	}
+}
