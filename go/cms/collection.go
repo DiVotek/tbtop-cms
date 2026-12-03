@@ -81,13 +81,62 @@ func (c *CMS) addCollection(col Collection) error {
 	if _, taken := c.collections[key]; taken {
 		return fmt.Errorf("Collection [%s] is already registered", key)
 	}
-	for _, f := range formFields(col.Fields(admin.NewS(nil))) {
-		if slices.Contains(reservedFields, f.FieldName()) {
-			return fmt.Errorf("Collection [%s] has a field named [%s], which the entry form keeps for itself", key, f.FieldName())
+	// The admin names a collection's table entries_{key} with - as _.
+	for _, known := range c.collectionKeys {
+		if strings.ReplaceAll(known, "-", "_") == strings.ReplaceAll(key, "-", "_") {
+			return fmt.Errorf("Collection [%s] clashes with [%s]: keys may not differ only by - and _", key, known)
 		}
+	}
+	if err := checkEntryFields(col); err != nil {
+		return err
 	}
 	c.collections[key] = col
 	c.collectionKeys = append(c.collectionKeys, key)
+
+	return nil
+}
+
+// checkEntryFields refuses a reserved field name, a title or related field
+// the form does not have (a typo would leave every entry untitled or
+// unrelated, silently), and a collection field at any depth: an entry
+// picking entries would nest collection reads, and one picking its own
+// collection would recurse on every render.
+func checkEntryFields(col Collection) error {
+	key := col.Key()
+	fields := collectionFields(col)
+	var names, pagesFields []string
+	for _, f := range fields {
+		if slices.Contains(reservedFields, f.FieldName()) {
+			return fmt.Errorf("Collection [%s] has a field named [%s], which the entry form keeps for itself", key, f.FieldName())
+		}
+		names = append(names, f.FieldName())
+		if infoOf(f, false).resolver == (Pages{}).Kind() {
+			pagesFields = append(pagesFields, f.FieldName())
+		}
+	}
+	if title := titleField(col); len(names) > 0 && !slices.Contains(names, title) {
+		return fmt.Errorf("Collection [%s]: the title field [%s] is not a field of its form", key, title)
+	}
+	if related := relatedField(col); related != "" && !slices.Contains(pagesFields, related) {
+		return fmt.Errorf("Collection [%s]: the related field [%s] is not a pages field of its form", key, related)
+	}
+	var nested func(fields []admin.Field) string
+	nested = func(fields []admin.Field) string {
+		for _, f := range fields {
+			info := infoOf(f, false)
+			if info.resolver == (CollectionField{}).Kind() {
+				return f.FieldName()
+			}
+			if name := nested(info.children); name != "" {
+				return name
+			}
+		}
+
+		return ""
+	}
+	if name := nested(fields); name != "" {
+		return fmt.Errorf("Collection [%s]: a collection field cannot hold another collection field [%s]", key, name)
+	}
 
 	return nil
 }
@@ -523,11 +572,6 @@ func (c *CMS) checkCollectionFields() error {
 	}
 	for _, kind := range c.blockOrder {
 		if err := check("Block ["+kind+"]", formFields(c.blocks[kind].fields(admin.NewS(nil)))); err != nil {
-			return err
-		}
-	}
-	for _, key := range c.collectionKeys {
-		if err := check("Collection ["+key+"]", collectionFields(c.collections[key])); err != nil {
 			return err
 		}
 	}
