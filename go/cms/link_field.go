@@ -218,19 +218,17 @@ func (c *CMS) linkPageSearch(r *web.Request) *web.Response {
 	if !ok {
 		return web.JSON(map[string]any{"options": []any{}})
 	}
+	q = q.Limit(linkPageSearchLimit)
+	if term := strings.TrimSpace(search); term != "" && locale != "" {
+		q = admin.WhereContains(q, "name->"+locale, term)
+	}
 	rows, err := q.Get[pageNameRow](r.Context())
 	if err != nil {
 		return web.Fail(err)
 	}
-	term := strings.ToLower(strings.TrimSpace(search))
 	options := []any{}
 	for _, row := range rows {
-		if len(options) == linkPageSearchLimit {
-			break
-		}
-		if term == "" || nameHolds(row.names(), locale, term) {
-			options = append(options, linkOption(row, locale, locales))
-		}
+		options = append(options, linkOption(row, locale, locales))
 	}
 
 	return web.JSON(map[string]any{"options": options})

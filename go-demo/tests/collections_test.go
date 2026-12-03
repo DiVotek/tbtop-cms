@@ -132,6 +132,12 @@ func TestThePickerSearchesAndAForeignIdIsRefused(t *testing.T) {
 	if asJSON(got["options"]) != `[{"draft":false,"label":"Ada","value":"1"},{"draft":true,"label":"Adam","value":"2"}]` {
 		t.Errorf("search = %v", got)
 	}
+	insertEntry(t, client, "reviews", "published", 3, map[string]any{"author": "Олена 50%"})
+	insertEntry(t, client, "reviews", "published", 4, map[string]any{"author": "Олена 500"})
+	got = status(t, client.PostJSON("/admin/entry-search", map[string]any{"collection": "reviews", "search": "Олена 50%"}), 200)
+	if asJSON(got["options"]) != `[{"draft":false,"label":"Олена 50%","value":"4"}]` {
+		t.Errorf("a literal %% = %v", got)
+	}
 	got = status(t, client.PostJSON("/admin/entry-search", map[string]any{"collection": "reviews", "ids": []any{2, "3", 1}}), 200)
 	if asJSON(got["options"]) != `[{"draft":true,"label":"Adam","value":"2"},{"draft":false,"label":"Ada","value":"1"}]` {
 		t.Errorf("by ids = %v", got)

@@ -245,25 +245,14 @@ func (store) entry(ctx context.Context, id int64) (*EntryRow, error) {
 }
 
 // searchEntries are the first limit entries whose title holds term (any
-// case), drafts included. In memory: a LIKE would need an escape clause the
-// query builder does not write, and a collection is small.
-func (st store) searchEntries(ctx context.Context, key, term string, limit int) ([]EntryRow, error) {
-	rows, err := st.entries(ctx, key, true)
-	if err != nil {
-		return nil, err
-	}
-	term = strings.ToLower(term)
-	var out []EntryRow
-	for _, row := range rows {
-		if len(out) == limit {
-			break
-		}
-		if term == "" || strings.Contains(strings.ToLower(row.Title), term) {
-			out = append(out, row)
-		}
+// case, % and _ literal), drafts included, in the editor's order.
+func (store) searchEntries(ctx context.Context, key, term string, limit int) ([]EntryRow, error) {
+	q := entriesQuery(key).Limit(limit)
+	if term != "" {
+		q = admin.WhereContains(q, "title", term)
 	}
 
-	return out, nil
+	return q.Get[EntryRow](ctx)
 }
 
 // entriesByID are the collection's entries with these ids, drafts too.

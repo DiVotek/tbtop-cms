@@ -63,8 +63,8 @@ func (r pageNameRow) label(locale string) string {
 }
 
 // pageChoices answers the pages field: the stored keys' labels, or the
-// pages by the editor's order whose name in locale holds the term, case
-// folded in every script.
+// first limit pages by the editor's order whose name in locale holds the term
+// (any case, % and _ literal).
 func (c *CMS) pageChoices(ctx context.Context, lookup admin.Lookup, locale string, except int64) ([]admin.Choice, error) {
 	q := db.Table(tablePages).Select("id", "name").WhereNull("deleted_at").OrderBy("sort_order").OrderBy("id")
 	if lookup.Keys != nil {
@@ -73,32 +73,25 @@ func (c *CMS) pageChoices(ctx context.Context, lookup admin.Lookup, locale strin
 			return []admin.Choice{}, nil
 		}
 		q = q.WhereIn("id", ids)
-	} else if except > 0 {
-		q = q.WhereNe("id", except)
+	} else {
+		if except > 0 {
+			q = q.WhereNe("id", except)
+		}
+		q = q.Limit(cmpOrInt(lookup.Limit, pagesSearchLimit))
+		if term := strings.TrimSpace(lookup.Search); term != "" {
+			q = admin.WhereContains(q, "name->"+locale, term)
+		}
 	}
 	rows, err := q.Get[pageNameRow](ctx)
 	if err != nil {
 		return nil, err
 	}
-	term := strings.ToLower(strings.TrimSpace(lookup.Search))
-	limit := cmpOrInt(lookup.Limit, pagesSearchLimit)
-	out := []admin.Choice{}
+	out := make([]admin.Choice, 0, len(rows))
 	for _, row := range rows {
-		if lookup.Keys == nil && len(out) == limit {
-			break
-		}
-		if lookup.Keys == nil && term != "" && !nameHolds(row.names(), locale, term) {
-			continue
-		}
 		out = append(out, admin.Choice{Value: strconv.FormatInt(row.ID, 10), Label: row.label(locale)})
 	}
 
 	return out, nil
-}
-
-// nameHolds reports the name in locale contains term (already lower-cased).
-func nameHolds(names map[string]any, locale, term string) bool {
-	return strings.Contains(strings.ToLower(asString(names[locale])), term)
 }
 
 // pageRefCheck is the page_ref rule: each picked id is a page that exists
