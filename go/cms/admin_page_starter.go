@@ -44,14 +44,13 @@ func (c *CMS) starterTab(s *admin.S, ctx *admin.Ctx, page *PageRow, typ string) 
 	if len(rows) == 0 {
 		rows = []admin.Node{s.DisplayText(tr(ctx, "pages.starter_blocks.empty")).Variant("muted")}
 	}
-	var add []*admin.ActionBuilder
-	for _, kind := range c.blockOrder {
-		add = append(add, s.Action("pageStarterBlockAdd_"+typ+"_"+kind).Label(c.kindLabel(kind)).Icon("plus").
+	add := c.blockPicker(s, ctx, func(kind string) *admin.ActionBuilder {
+		return s.Action("pageStarterBlockAdd_" + typ + "_" + kind).
 			Handle(c.starterHandler(page.ID, typ, tr(ctx, "pages.starter_blocks.added"), func(els []map[string]any) ([]map[string]any, bool) {
 				return append(els, map[string]any{"id": newBlockID(), "kind": kind}), true
-			})))
-	}
-	body := []admin.Node{s.Section(s.Stack(rows...)).Variant("card"), s.ActionsRow(add...)}
+			}))
+	})
+	body := []admin.Node{s.Section(s.Stack(rows...)).Variant("card"), add}
 	if len(elements) > 0 {
 		body = append(body, s.Flex(c.starterApply(s, ctx, page, typ), s.Spacer()))
 	}

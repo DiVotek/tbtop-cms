@@ -115,6 +115,8 @@ func ids(raw []string) []int64 {
 type ProductGrid struct{}
 
 func (ProductGrid) Kind() string        { return "productGrid" }
+func (ProductGrid) Category() string    { return "Shop" }
+func (ProductGrid) Description() string { return "Rows of picked products, each with its category." }
 func (ProductGrid) Category() string    { return "shop" }
 func (ProductGrid) Description() string { return "Rows of products with a title each." }
 func (ProductGrid) Form(s *admin.S) []admin.Node {
@@ -131,8 +133,10 @@ func (ProductGrid) Form(s *admin.S) []admin.Node {
 // come from another query than ProductGrid's same-named field.
 type Accessories struct{}
 
-func (Accessories) Kind() string     { return "accessories" }
-func (Accessories) Category() string { return "shop" }
+func (Accessories) Kind() string        { return "accessories" }
+func (Accessories) Category() string    { return "Shop" }
+func (Accessories) Description() string { return "Products picked per category." }
+func (Accessories) Category() string    { return "shop" }
 func (Accessories) Form(s *admin.S) []admin.Node {
 	return []admin.Node{
 		s.Repeater("rows").Label("Rows").Fields(
@@ -160,8 +164,10 @@ type SpotlightProps struct {
 	Product ProductCard `json:"product"`
 }
 
-func (Spotlight) Kind() string     { return "productSpotlight" }
-func (Spotlight) Category() string { return "shop" }
+func (Spotlight) Kind() string        { return "productSpotlight" }
+func (Spotlight) Category() string    { return "Shop" }
+func (Spotlight) Description() string { return "One product, hidden when it is gone." }
+func (Spotlight) Category() string    { return "shop" }
 func (Spotlight) Form(s *admin.S) []admin.Node {
 	return []admin.Node{
 		s.Text("heading").Label("Heading").Translatable(),

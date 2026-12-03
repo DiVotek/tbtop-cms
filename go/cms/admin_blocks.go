@@ -337,7 +337,7 @@ func (e *blockEditor) tabs(s *admin.S, ctx *admin.PageCtx, ec *EditorContext) ([
 			tabs = append(tabs, tab)
 		}
 	}
-	add := []admin.Node{s.ActionsRow(e.addActions(s)...)}
+	add := []admin.Node{e.c.blockPicker(s, ctx.Ctx, e.addAction(s))}
 	if len(shared) > 0 {
 		var actions []*admin.ActionBuilder
 		for _, b := range shared {
@@ -351,14 +351,11 @@ func (e *blockEditor) tabs(s *admin.S, ctx *admin.PageCtx, ec *EditorContext) ([
 	return tabs, nil
 }
 
-func (e *blockEditor) addActions(s *admin.S) []*admin.ActionBuilder {
-	var out []*admin.ActionBuilder
-	for _, kind := range e.c.blockOrder {
-		out = append(out, s.Action("addBlock_"+kind).Label(e.c.kindLabel(kind)).Icon("plus").WithoutValidation(e.skipsGate()).
-			Handle(e.handler(&blockChange{op: "add", kind: kind}), admin.NeedForm))
+func (e *blockEditor) addAction(s *admin.S) func(kind string) *admin.ActionBuilder {
+	return func(kind string) *admin.ActionBuilder {
+		return s.Action("addBlock_"+kind).WithoutValidation(e.skipsGate()).
+			Handle(e.handler(&blockChange{op: "add", kind: kind}), admin.NeedForm)
 	}
-
-	return out
 }
 
 // tab is one stored row's tab: its fields (renamed, then as their field type
