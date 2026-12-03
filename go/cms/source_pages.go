@@ -147,10 +147,12 @@ type EnsuredSourcePage struct {
 }
 
 // Find is the page of typ for sourceID, a trashed one included (DeletedAt
-// set); nil when there is none.
+// set); nil when there is none. A page out of the trash wins over a
+// trashed one, so a second page of the object (written by hand or by two
+// syncs racing) is never restored next to the live one.
 func (sp SourcePages) Find(ctx context.Context, typ, sourceID string) (*PageRow, error) {
 	rows, err := db.Table(tablePages).Select(pageColumns...).WhereEq("type", typ).WhereEq("source_id", sourceID).
-		OrderBy("id").Limit(1).Get[PageRow](ctx)
+		OrderByRaw("case when deleted_at is null then 0 else 1 end").OrderBy("id").Limit(1).Get[PageRow](ctx)
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
