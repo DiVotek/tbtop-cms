@@ -11,11 +11,10 @@ import (
 	"go.laravel.com/auth"
 )
 
-/* The page editor: a status bar, General and SEO tabs, one tab per block and
-an "Add block" tab, a sidebar (publication, structure, ordering, image) and
-a footer with Delete. Save, add and remove write the page and reload the
-editor. A port of PHP PageEditPage (no revisions, subtypes, preview link,
-SERP/OG previews or SEO checklist). */
+/* The page editor: a status bar (admin_page_status.go), General and SEO
+tabs, one tab per block and an "Add block" tab, a sidebar (publication,
+structure, ordering, image) and a footer with Delete. Save, add and remove
+write the page and reload the editor. A port of PHP PageEditPage. */
 
 // errPageConflict: the page was saved by someone else since the form loaded.
 var errPageConflict = errors.New("cms: the page changed since the form loaded")
@@ -92,7 +91,11 @@ func (c *CMS) pageEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	tabs := append([]*admin.TabSpec{c.generalTab(s, ctx.Ctx, page, ec), c.seoTab(s, ctx.Ctx, page)}, blockTabs...)
+	seo, err := c.seoTab(s, ctx.Ctx, page)
+	if err != nil {
+		return nil, err
+	}
+	tabs := append([]*admin.TabSpec{c.generalTab(s, ctx.Ctx, page, ec), seo}, blockTabs...)
 	save := func(name string) []admin.Node { return c.saveActions(s, ctx.Ctx, name, confirms) }
 	var path *string
 	if row := findSlug(slugs, ctx.DefaultLocale()); row != nil {
@@ -188,39 +191,11 @@ func (c *CMS) generalTab(s *admin.S, ctx *admin.Ctx, page *PageRow, ec *EditorCo
 		s.Richtext("body").Label(tr(ctx, "pages.fields.body")).Translatable(),
 	)
 	fields = append(fields, c.typeFieldNodes(s, ctx, page, ec)...)
+	if starter := c.starterSection(s, ctx, page); starter != nil {
+		fields = append(fields, starter)
+	}
 
 	return s.Tab(tr(ctx, "pages.tabs_edit.general")).Name("general").Children(fields...)
-}
-
-func (c *CMS) seoTab(s *admin.S, ctx *admin.Ctx, page *PageRow) *admin.TabSpec {
-	fields := []admin.Node{
-		// seo.title, as PHP: the title column has no field and is left alone.
-		s.Text("seo_title").Label(tr(ctx, "pages.fields.seo_title")).Translatable().HelperText(tr(ctx, "pages.fields.seo_title_hint")),
-		s.Textarea("seo_description").Label(tr(ctx, "pages.fields.seo_description")).Translatable().
-			HelperText(tr(ctx, "pages.fields.seo_description_hint")),
-		s.Text("seo_focus_keyword").Label(tr(ctx, "pages.fields.seo_focus_keyword")).Translatable().
-			HelperText(tr(ctx, "pages.fields.seo_focus_keyword_hint")),
-		s.Section(
-			s.Text("og_title").Label(tr(ctx, "pages.fields.og_title")).Translatable(),
-			s.Textarea("og_description").Label(tr(ctx, "pages.fields.og_description")).Translatable(),
-			s.Media("og_image").Label(tr(ctx, "pages.fields.og_image")).Accept("image/*"),
-		).Title(tr(ctx, "pages.sections.social")),
-		s.Text("seo_canonical").Label(tr(ctx, "pages.fields.seo_canonical")).Translatable().
-			Rules("nullable", "url:http,https").HelperText(tr(ctx, "pages.fields.seo_canonical_hint")),
-	}
-	if e, ok := c.mostSpecific(page); ok {
-		if keys := e.schemaTypes(); len(keys) >= 2 {
-			options := make([]admin.Choice, 0, len(keys))
-			for _, key := range keys {
-				options = append(options, admin.Opt(key, schemaTypeLabel(ctx, key)))
-			}
-			fields = append(fields, s.Section(
-				s.Select("schema_type").Label(tr(ctx, "pages.fields.schema_type")).Options(options...),
-			).Title(tr(ctx, "pages.sections.schema")))
-		}
-	}
-
-	return s.Tab(tr(ctx, "pages.tabs_edit.seo")).Name("seo").Children(fields...)
 }
 
 func schemaTypeLabel(ctx *admin.Ctx, key string) string {

@@ -61,8 +61,10 @@ type PageRow struct {
 	RawSummary  *string `db:"summary"`
 	RawBody     *string `db:"body"`
 	RawSeo      *string `db:"seo"`
-	CreatedBy   *string `db:"created_by"`
-	UpdatedBy   *string `db:"updated_by"`
+	// RawStarter is a category's starter blocks per new-child type.
+	RawStarter *string `db:"starter_blocks"`
+	CreatedBy  *string `db:"created_by"`
+	UpdatedBy  *string `db:"updated_by"`
 
 	decoded map[string]any
 }
@@ -70,7 +72,7 @@ type PageRow struct {
 var pageColumns = []string{
 	"id", "type", "subtype", "parent_id", "status", "published_at", "unpublish_at", "created_at", "updated_at",
 	"deleted_at", "is_indexable", "is_system", "system_key", "sort_order", "lock_version", "image", "content",
-	"fields", "name", "title", "heading", "summary", "body", "seo", "created_by", "updated_by",
+	"fields", "name", "title", "heading", "summary", "body", "seo", "starter_blocks", "created_by", "updated_by",
 }
 
 // IsLive reports published, past published_at and before unpublish_at (PHP scopeLive).
@@ -114,6 +116,8 @@ func (p *PageRow) json(column string) any {
 		raw = p.RawContent
 	case "fields":
 		raw = p.RawFields
+	case "starter_blocks":
+		raw = p.RawStarter
 	case "name":
 		raw = p.RawName
 	case "title":
