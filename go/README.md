@@ -140,10 +140,16 @@ lists entries with `cms.CollectionPick(s, "reviews", "reviews")` (`.Single()`,
 to the page or by hand, and the site gets `[{id, ...fields}]` of the published
 ones. Code reads them with `rc.Collection("reviews")`.
 
+A page type with `ArchiveOf() string` is an archive: other pages pick its
+pages through that `cms.Pages` field (a topic through services' `topics`).
+While no live page picks one, it is noindex and left out of the sitemap, so
+empty tag pages do not dilute the site. The picks live in `tbtop_page_refs`,
+written on every page save; `cms:page-refs:rebuild` recomputes it.
+
 Setup and upkeep commands: `cms:install` (runs `migrate --force` unless
 `--skip-migrations`, seeds `Config.Languages`, creates the home and error
 pages), `cms:system-pages` (the missing system pages), `cms:doctor` (health
-checks, exit 1 on an error) and `cms:not-found:prune` (schedule it daily: it
+checks, exit 1 on an error), `cms:page-refs:rebuild` and `cms:not-found:prune` (schedule it daily: it
 keeps `seo.not_found.retention_days`, 90 by default). The site counts every
 404 past the redirects in the 404 log (Content → 404 log), except scanner
 noise (`Config.NotFoundIgnore`) and while `seo.not_found.enabled` is off.

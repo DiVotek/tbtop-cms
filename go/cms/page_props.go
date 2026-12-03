@@ -35,6 +35,14 @@ func (c *CMS) resolvePage(rc *ResolveContext, page *PageRow, languages []Languag
 	if err != nil {
 		return nil, err
 	}
+	// An archive no live page picks is noindex (PHP EmptyArchives).
+	empty, err := c.isEmptyArchive(rc, page)
+	if err != nil {
+		return nil, err
+	}
+	if empty {
+		seo["noindex"] = true
+	}
 
 	return &resolvedPage{ctx: ctx, blocks: blocks, trail: trail, seo: seo}, nil
 }

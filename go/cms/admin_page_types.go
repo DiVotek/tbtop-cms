@@ -134,8 +134,14 @@ func (c *CMS) typeFieldRecord(page *PageRow) map[string]any {
 	stored := page.Fields()
 	out := map[string]any{}
 	for _, sec := range c.typeSections(page) {
-		for _, name := range fieldNamesOf(sec.entry.pageType.Fields(admin.NewS(nil))) {
-			out[typeInputName(sec.subtype, name)] = stored[name]
+		for _, f := range formFields(sec.entry.pageType.Fields(admin.NewS(nil))) {
+			value, ok := stored[f.FieldName()]
+			// A multiple field never saved starts as an empty list, not null,
+			// which its array rule refuses.
+			if (!ok || value == nil) && infoOf(f, false).multiple {
+				value = []any{}
+			}
+			out[typeInputName(sec.subtype, f.FieldName())] = value
 		}
 	}
 

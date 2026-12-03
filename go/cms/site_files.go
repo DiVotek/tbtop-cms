@@ -174,6 +174,9 @@ func (c *CMS) sitemapPages(ctx context.Context, at time.Time) ([]PageRow, int, e
 		return nil, 0, err
 	}
 	pages = slices.DeleteFunc(pages, func(p PageRow) bool { return p.isErrorPage() })
+	if pages, err = c.withoutEmptyArchives(ctx, pages, at); err != nil {
+		return nil, 0, err
+	}
 
 	return pages, max(budget/max(frontend, 1), 1), nil
 }

@@ -179,6 +179,9 @@ func (c *CMS) restoreRevision(ctx context.Context, pageID, id int64, userID stri
 	if _, err := db.Table(tablePages).WhereEq("id", pageID).Update(ctx, values); err != nil {
 		return false, err
 	}
+	if err := c.writePageRefs(ctx, pageID); err != nil {
+		return false, err
+	}
 
 	return true, c.recordRevision(ctx, pageID, "restore", userID)
 }

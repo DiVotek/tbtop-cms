@@ -112,6 +112,9 @@ func (c *CMS) duplicatePage(ctx context.Context, t translate, id int64, userID s
 	if err != nil {
 		return 0, "", err
 	}
+	if err := c.writePageRefs(ctx, copyID); err != nil {
+		return 0, "", err
+	}
 	if err := c.recordRevision(ctx, copyID, "create", userID); err != nil {
 		return 0, "", err
 	}
@@ -215,8 +218,10 @@ func (c *CMS) forceDeletePage(ctx context.Context, t translate, page *PageRow) (
 	if has {
 		return t("pages.validation.delete_has_children"), nil
 	}
-	if _, err := db.Table(tableSlugs).WhereEq("page_id", page.ID).Delete(ctx); err != nil {
-		return "", err
+	for _, table := range []string{tableSlugs, tablePageRefs} {
+		if _, err := db.Table(table).WhereEq("page_id", page.ID).Delete(ctx); err != nil {
+			return "", err
+		}
 	}
 	_, err = db.Table(tablePages).WhereEq("id", page.ID).Delete(ctx)
 

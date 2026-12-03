@@ -12,7 +12,7 @@ import (
 // stored on pages.fields and resolved into page.fields.
 //
 // Optional: [Labeled], [InLayout], [SchemaTyped], [PageTypeResolver],
-// [PageTypeMarkdown], [Nesting], [Subtype], [ChildSubtyped].
+// [PageTypeMarkdown], [Nesting], [Subtype], [ChildSubtyped], [ArchiveType].
 type PageType interface {
 	Key() string
 	// Fields are the type fields; nil for none.

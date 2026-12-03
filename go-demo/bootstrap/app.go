@@ -38,7 +38,7 @@ func CMS() *cms.CMS {
 			host.Spotlight{},
 		},
 		FieldTypes:     []cms.FieldType{host.ProductPick{}},
-		PageTypes:      []cms.PageType{host.Landing{}, host.Service{}, host.Services{}},
+		PageTypes:      []cms.PageType{host.Landing{}, host.Service{}, host.Services{}, host.Topic{}},
 		Layouts:        []cms.Layout{host.Promo{}},
 		SettingsGroups: []cms.SettingsGroup{host.Shop{}},
 		Collections:    []cms.Collection{host.Reviews{}},

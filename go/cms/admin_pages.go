@@ -376,6 +376,9 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]
 	if !saved {
 		return "", errPageConflict
 	}
+	if err := c.writePageRefs(ctx, page.ID); err != nil {
+		return "", err
+	}
 	if err := c.recordSave(ctx, page, ch.UpdatedBy); err != nil {
 		return "", err
 	}
