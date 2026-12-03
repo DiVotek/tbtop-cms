@@ -17,11 +17,14 @@ import (
 
 /* cms:doctor: the health checks that apply to a Go host, one line each and a
 summary; exit 1 on an error. A port of PHP DoctorCommand with the checks of
-the database and the registries: owner and default language, system pages,
-block rows the site skips, page types, the pages API, and static robots.txt /
-llms.txt under public/. Not ported: the PHP-only wiring checks (Inertia root
-view, JS entry, versions, Sanctum, activity log, scheduler, media disk,
-APP_URL, agent docs). */
+the database and the registries (owner and default language, system pages,
+block rows the site skips, page types, Shell block lists, the pages API), the
+host's wiring (media disk, notification settings, scheduler heartbeat,
+APP_URL, session driver: doctor_wiring.go) and static robots.txt / llms.txt
+under public/. Not ported: the PHP-only checks (Inertia root view, JS entry,
+package versions, routes, activity log, agent docs, block discovery and
+types, schema type keys: Go has no schema type registry; subtype pairs and
+bases: Go refuses them at boot). */
 
 // HealthStatus is a check's outcome.
 type HealthStatus string
@@ -67,11 +70,16 @@ func (c *CMS) Health(ctx context.Context, locale string) ([]HealthResult, error)
 
 func (c *CMS) healthChecks() []healthCheck {
 	return []healthCheck{
+		{"media_disk_writable", c.checkMediaDisk},
+		{"notifications_configured", c.checkNotifications},
+		{"scheduler_heartbeat", checkSchedulerHeartbeat},
+		{"app_url", c.checkAppURL},
 		{"owner_and_default_language", c.checkOwnerAndLanguage},
 		{"system_pages", c.checkSystemPages},
 		{"unregistered_block_rows", c.checkBlockRows(false)},
 		{"broken_shared_references", c.checkBlockRows(true)},
 		{"page_types", c.checkPageTypes},
+		{"orphaned_shell_blocks", c.checkShellBlocks},
 		{"pages_api", c.checkPagesAPI},
 		{"robots_txt", staticFileCheck("robots_txt", "robots.txt", HealthError)},
 		{"llms_txt", staticFileCheck("llms_txt", "llms.txt", HealthWarning)},

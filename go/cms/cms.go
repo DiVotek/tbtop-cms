@@ -81,6 +81,10 @@ type Config struct {
 	Channels []Channel
 	// NotFoundIgnore are path fragments the 404 log drops as scanner noise.
 	NotFoundIgnore []string
+	// NoNotFoundPrune leaves cms:not-found:prune off the scheduler, for a
+	// host that prunes the 404 log another way or keeps every row (PHP
+	// tbtop-cms.not_found.auto_prune false).
+	NoNotFoundPrune bool
 	// Languages are what cms:install seeds, in sort order.
 	Languages []LanguageRow
 	// UsersTable is the host's users table cms:admin:* reads and writes ("users").
@@ -452,6 +456,7 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 	app.Services(c)
 	app.Migrations(c.Migrations()...)
 	app.Commands(&adminCreateCommand{}, adminGrantCommand{}, adminRevokeCommand{}, &apiTokenCommand{}, notFoundPruneCommand{}, pageRefsRebuildCommand{}, &installCommand{}, systemPagesCommand{}, doctorCommand{}, &blockTypesCommand{})
+	app.Schedule(c.schedule)
 	if c.cfg.API.Enabled {
 		app.Bare(func(route *routing.Router, _ *config.Config) { c.apiRoutes(route) })
 	}
