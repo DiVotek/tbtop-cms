@@ -2,6 +2,7 @@ package cms
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -39,16 +40,23 @@ func (c *CMS) pagesIndexPage() *admin.Page {
 type pageListData struct {
 	names map[int64]string
 	paths map[int64]string
+	// authors are the names of the users who last updated a page, by user id.
+	authors map[string]string
 }
 
 func (c *CMS) loadPageListData(ctx context.Context, def string) (pageListData, error) {
 	d := pageListData{names: map[int64]string{}, paths: map[int64]string{}}
-	rows, err := db.Table(tablePages).Select("id", "name").Get[PageRow](ctx)
+	rows, err := db.Table(tablePages).Select("id", "name", "updated_by").Get[PageRow](ctx)
 	if err != nil {
 		return d, err
 	}
+	var editors []string
 	for i := range rows {
 		d.names[rows[i].ID] = rows[i].NameIn(def)
+		editors = append(editors, optionalText(rows[i].UpdatedBy))
+	}
+	if d.authors, err = c.authorNames(ctx, editors); err != nil {
+		return d, err
 	}
 	slugs, err := db.Table(tableSlugs).WhereEq("locale", def).Get[SlugRow](ctx)
 	for _, s := range slugs {
@@ -77,7 +85,7 @@ func (c *CMS) pagesList(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	table := s.Table(pagesTable).
 		Source(admin.TableSource{Table: tablePages}).
 		Query(func(*admin.Ctx) (any, error) { return db.Table(tablePages), nil }).
-		Selects("id", "parent_id", "status", "published_at", "unpublish_at", "title", "summary", "is_indexable").
+		Selects("id", "parent_id", "status", "published_at", "unpublish_at", "title", "summary", "is_indexable", "updated_by").
 		Columns(
 			admin.Col("name").Label(t("pages.columns.title")).Translatable().Emphasized().Sortable(),
 			admin.Col("type").Label(t("pages.columns.type")).Muted().Uppercase().
@@ -110,6 +118,9 @@ func (c *CMS) pagesList(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 					t("pages.seo_state.pass"): {Color: admin.ColorSuccess},
 				}),
 			admin.Col("updated_at").Label(t("pages.columns.updated")).Date(t("pages.date_format")).Muted().Sortable(),
+			// Off by default: the status bar and Revisions show authorship on the editor.
+			admin.Col("updated_by_name").Label(t("pages.columns.updated_by")).Muted().Computed().Toggleable(true, true).
+				FormatUsing(func(_ any, row admin.Row) any { return data.authors[fmt.Sprint(row["updated_by"])] }),
 			admin.Col("deleted_at").Label(t("pages.columns.deleted_at")).Date(t("pages.date_format")).Toggleable(true, true),
 			// Projected for the view-on-site link's "/{path}"; nil for a page
 			// with no slug (an error page, a trashed one).

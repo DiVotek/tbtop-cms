@@ -296,6 +296,9 @@ func (a *apiCall) create() (apiAnswer, error) {
 	w := newPageWrite(&PageRow{Type: articleType, ParentID: &parentID, Status: "draft", IsIndexable: true})
 	slugs := w.overlay(a.input, fields)
 	id, err := a.c.store.insertPage(a, w, a.token.userID)
+	if err == nil {
+		err = a.c.recordRevision(a, id, "create", a.token.userID)
+	}
 	if err != nil {
 		return apiAnswer{}, err
 	}
@@ -336,6 +339,9 @@ func (a *apiCall) update() (apiAnswer, error) {
 	w := newPageWrite(p)
 	slugs := w.overlay(a.input, fields)
 	if err := a.c.store.updatePage(a, p.ID, w.values(), a.token.userID); err != nil {
+		return apiAnswer{}, err
+	}
+	if err := a.c.recordSave(a, p, a.token.userID); err != nil {
 		return apiAnswer{}, err
 	}
 

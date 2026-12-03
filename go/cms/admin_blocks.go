@@ -2,6 +2,7 @@ package cms
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -193,6 +194,11 @@ func (e *blockEditor) save(ctx *admin.ActionCtx, form map[string]any, change *bl
 	}
 	if e.target.page != nil {
 		msg, err := e.c.savePageForm(ctx, e.target.page, form, content)
+		// A stale form reloads with the latest version, as PHP's answer: the
+		// message says the edits were dropped and Revisions has the rest.
+		if errors.Is(err, errPageConflict) {
+			return admin.NewEffects().Notify(tr(ctx.Ctx, "pages.conflict.message"), "error").Redirect(e.reload), nil
+		}
 		if err != nil {
 			return nil, err
 		}

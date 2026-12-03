@@ -131,6 +131,9 @@ func (c *CMS) createSystemPage(ctx context.Context, p systemPage, locale string,
 	if err != nil {
 		return err
 	}
+	if err := c.recordRevision(ctx, id, "create", ""); err != nil {
+		return err
+	}
 	page, err := c.store.page(ctx, id)
 	if err != nil || page == nil {
 		return err

@@ -47,6 +47,9 @@ func (c *CMS) createPage(ctx context.Context, t translate, in newPage, userID st
 	if err != nil {
 		return 0, "", err
 	}
+	if err := c.recordRevision(ctx, id, "create", userID); err != nil {
+		return 0, "", err
+	}
 	sort, err := c.store.nextSortOrder(ctx, in.ParentID)
 	if err != nil {
 		return 0, "", err
@@ -104,6 +107,9 @@ func (c *CMS) duplicatePage(ctx context.Context, t translate, id int64, userID s
 		"created_by": userKeyValue(userID), "updated_by": userKeyValue(userID), "created_at": at, "updated_at": at,
 	})
 	if err != nil {
+		return 0, "", err
+	}
+	if err := c.recordRevision(ctx, copyID, "create", userID); err != nil {
 		return 0, "", err
 	}
 	page, err := c.store.page(ctx, copyID)

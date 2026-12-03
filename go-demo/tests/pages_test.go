@@ -115,7 +115,8 @@ func TestAStaleEditorFormIsRefused(t *testing.T) {
 	editor := pageEditor(panel, 11)
 	pageEditor(panel, 11).Form("pageEditor").Fill(admintest.Bag{"heading": map[string]any{"en": "First"}}).Submit().AssertHasNoErrors()
 	editor.Form("pageEditor").Fill(admintest.Bag{"heading": map[string]any{"en": "Second"}}).Submit().
-		AssertNotified("This page was changed by someone else while you were editing, so your unsaved edits were not saved. Reload the page to see the latest version.", "error")
+		AssertNotified("This page was changed by someone else while you were editing, so your unsaved edits were not applied — the form now shows the latest version. You can restore any earlier version from Revisions.", "error").
+		AssertRedirect("/admin/cms/pages/11/edit")
 	if h := column(t, client, "tbtop_pages", "heading", "id", 11).(map[string]any); h["en"] != "First" {
 		t.Errorf("heading = %v", h)
 	}

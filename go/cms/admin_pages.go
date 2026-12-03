@@ -2,6 +2,7 @@ package cms
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +16,9 @@ an "Add block" tab, a sidebar (publication, structure, ordering, image) and
 a footer with Delete. Save, add and remove write the page and reload the
 editor. A port of PHP PageEditPage (no revisions, subtypes, preview link,
 SERP/OG previews or SEO checklist). */
+
+// errPageConflict: the page was saved by someone else since the form loaded.
+var errPageConflict = errors.New("cms: the page changed since the form loaded")
 
 // typeFieldPrefix renames a page type's own fields on the editor form.
 const typeFieldPrefix = "field_"
@@ -98,9 +102,13 @@ func (c *CMS) pageEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	if !page.IsSystem && !hasChildren {
 		footer = append([]admin.Node{c.pageDeleteAction(s, ctx.Ctx, page)}, footer...)
 	}
+	statusBar, err := c.pageStatusBar(s, ctx, page, path, save("saveTop"))
+	if err != nil {
+		return nil, err
+	}
 	form := s.Form("pageEditor",
 		s.Number("lock_version").SetMeta("hidden", true),
-		c.pageStatusBar(s, ctx, page, path, save("saveTop")),
+		statusBar,
 		s.Grid(admin.Breakpoints{SM: 1, LG: 3},
 			s.Stack(s.Tabs(tabs...)).ColSpan(admin.Breakpoints{SM: 1, LG: 2}),
 			c.pageSidebar(s, ctx.Ctx, page),
@@ -113,39 +121,6 @@ func (c *CMS) pageEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 		})
 
 	return s.Stack(form), nil
-}
-
-// pageStatusBar is the editor's top bar: state badge, schedule note, the
-// unsaved marker, the last update, View on site and Save.
-func (c *CMS) pageStatusBar(s *admin.S, ctx *admin.PageCtx, page *PageRow, path *string, save []admin.Node) admin.Node {
-	state := displayState(page, now(ctx))
-	label := tr(ctx.Ctx, "pages.status."+state)
-	colors := map[string]admin.Color{"draft": admin.ColorWarning, "scheduled": admin.ColorGray, "published": admin.ColorSuccess, "expired": admin.ColorGray}
-	nodes := []admin.Node{s.DisplayValue(label).Badge(admin.Badges{label: {Color: colors[state]}})}
-	when := func(at *time.Time) string {
-		if at == nil {
-			return ""
-		}
-
-		return at.In(zone(ctx.Ctx.Timezone)).Format("02.01.2006 15:04")
-	}
-	switch state {
-	case "scheduled":
-		nodes = append(nodes, muted(s, tr(ctx.Ctx, "pages.status_bar.scheduled_for", "datetime", when(page.PublishedAt))))
-	case "expired":
-		nodes = append(nodes, muted(s, tr(ctx.Ctx, "pages.status_bar.expired_at", "datetime", when(page.UnpublishAt))))
-	}
-	nodes = append(nodes, s.UnsavedIndicator(), s.Spacer())
-	if page.UpdatedAt != nil {
-		nodes = append(nodes, muted(s, tr(ctx.Ctx, "pages.status_bar.updated")+" "+when(page.UpdatedAt)))
-	}
-	if path != nil {
-		nodes = append(nodes, s.Action("pageEditView").Label(tr(ctx.Ctx, "pages.actions.view_on_site")).Icon("external-link").
-			URL("/"+strings.TrimLeft(*path, "/")).OpenURLInNewTab())
-	}
-	nodes = append(nodes, save...)
-
-	return s.Flex(nodes...).Align("center").Gap(3).Wrap().Card().Class("text-xs")
 }
 
 // pageSidebar: publication, structure, ordering and image cards.
@@ -363,7 +338,7 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]
 	if v, ok := form["lock_version"]; ok && v != nil {
 		if n, isInt := asInteger(v); isInt {
 			if n != page.LockVersion {
-				return t("pages.port.conflict"), nil
+				return "", errPageConflict
 			}
 			ch.ExpectedLock = n
 		}
@@ -424,7 +399,10 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]
 		return "", err
 	}
 	if !saved {
-		return t("pages.port.conflict"), nil
+		return "", errPageConflict
+	}
+	if err := c.recordSave(ctx, page, ch.UpdatedBy); err != nil {
+		return "", err
 	}
 	fresh, err := c.store.page(ctx, page.ID)
 	if err != nil || fresh == nil {

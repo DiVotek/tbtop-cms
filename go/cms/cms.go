@@ -25,6 +25,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -94,6 +95,26 @@ type Config struct {
 	API APIConfig
 	// Profile configures the admin's profile page.
 	Profile ProfileConfig
+	// Revisions configures the page editor's content snapshots.
+	Revisions RevisionsConfig
+	// Preview configures the signed draft preview links.
+	Preview PreviewConfig
+}
+
+// RevisionsConfig configures page revisions, PHP tbtop-cms.revisions.
+type RevisionsConfig struct {
+	// Keep is how many snapshots a page keeps, the newest (25).
+	Keep int
+	// Off records no snapshots and hides the editor's Revisions panel, as
+	// PHP's keep 0; rows already stored stay.
+	Off bool
+}
+
+// PreviewConfig configures preview links, PHP tbtop-cms.preview.
+type PreviewConfig struct {
+	// LinkTTL is how long a signed preview link opens a page that is not
+	// live (72 hours).
+	LinkTTL time.Duration
 }
 
 // ProfileConfig configures the admin's profile page.
@@ -268,6 +289,12 @@ func build(cfg Config) (*CMS, error) {
 	}
 	if cfg.Languages == nil {
 		cfg.Languages = defaultLanguages()
+	}
+	if cfg.Revisions.Keep <= 0 {
+		cfg.Revisions.Keep = 25
+	}
+	if cfg.Preview.LinkTTL <= 0 {
+		cfg.Preview.LinkTTL = 72 * time.Hour
 	}
 	c := &CMS{
 		cfg:         cfg,

@@ -27,6 +27,9 @@ func (c *CMS) Migrations() []db.Migration {
 		{Name: "2026_12_02_000010_create_tbtop_user_profiles_table", Run: func(ctx context.Context) error {
 			return createProfiles(ctx, key, c.cfg.UsersTable)
 		}},
+		{Name: "2026_12_03_000001_create_tbtop_page_revisions_table", Run: func(ctx context.Context) error {
+			return createPageRevisions(ctx, key)
+		}},
 	}
 }
 
