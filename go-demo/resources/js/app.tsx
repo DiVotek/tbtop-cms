@@ -8,6 +8,9 @@ import { createRoot } from "react-dom/client";
 // The go-demo's client: the tbtop admin and the cms site page, as the PHP
 // workbench's app.tsx.
 createInertiaApp({
+    // The Go cms renders the page's head on the server and ships it as the
+    // head prop: client visits keep it, and CmsHead steps aside.
+    serverHead: true,
     resolve: (name) => {
         if (name === "admin/page") {
             return AdminPage as ResolvedComponent;

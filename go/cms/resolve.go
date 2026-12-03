@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
+	"go.laravel.com/web"
 )
 
 // ResolveContext is what a block, a field type or a layout can read while
@@ -31,6 +32,10 @@ type ResolveContext struct {
 	formPage *PageRow
 	// collections resolved in this request, by key.
 	collections *onceMap[[]map[string]any]
+	// identity is the site identity, read once per request.
+	identity *onceMap[Identity]
+	// request is the site request being rendered; nil outside one.
+	request *web.Request
 }
 
 // The cms's own lookups, batched like a host's sources.
@@ -104,7 +109,15 @@ func (c *CMS) newResolveContext(ctx context.Context, locales Locales, at time.Ti
 		batch:       batch,
 		task:        root,
 		collections: &onceMap[[]map[string]any]{},
+		identity:    &onceMap[Identity]{},
+		request:     requestOf(ctx),
 	}
+}
+
+func requestOf(ctx context.Context) *web.Request {
+	r, _ := ctx.(*web.Request)
+
+	return r
 }
 
 // forPage is the same request (locale, lookups) for another page, or for
@@ -125,6 +138,20 @@ func (rc *ResolveContext) Locale() string { return rc.Locales.Locale }
 
 // Now is the time the request renders at (publish windows).
 func (rc *ResolveContext) Now() time.Time { return rc.now }
+
+// Request is the site request being rendered; nil when the cms resolves
+// outside one (the SEO report, the sitemap, llms.txt, the admin's SEO preview).
+func (rc *ResolveContext) Request() *web.Request { return rc.request }
+
+// Query is the request's query parameter name (?kind=news, ?page=2); "" when
+// it is missing or there is no request.
+func (rc *ResolveContext) Query(name string) string {
+	if rc.request == nil {
+		return ""
+	}
+
+	return rc.request.URL.Query().Get(name)
+}
 
 // Field is one of the page's resolved type fields.
 func (rc *ResolveContext) Field(name string) any { return rc.Fields[name] }

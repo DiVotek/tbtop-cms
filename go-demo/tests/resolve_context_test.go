@@ -1,0 +1,129 @@
+package tests
+
+import (
+	"testing"
+	"time"
+
+	"github.com/DiVotek/tbtop/packages/go/admin"
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+
+	"github.com/DiVotek/tbtop-cms/go/cms"
+
+	"demo/bootstrap"
+)
+
+// visitCard shows what a block reads off the request and the site identity.
+type visitCard struct{}
+
+func (visitCard) Kind() string               { return "VisitCard" }
+func (visitCard) Form(*admin.S) []admin.Node { return nil }
+func (visitCard) Resolve(rc *cms.ResolveContext, _ cms.Input) (map[string]any, error) {
+	return map[string]any{
+		"kind":       rc.Query("kind"),
+		"hasRequest": rc.Request() != nil,
+		"identity":   rc.Identity(),
+	}, nil
+}
+
+func visitCardClient(t *testing.T) *laraveltest.Client {
+	t.Helper()
+	client := laraveltest.New(t,
+		bootstrap.OptionsWith(func(c *cms.Config) { c.Blocks = append(c.Blocks, visitCard{}) }, nil),
+		laraveltest.Env(map[string]string{
+			"APP_ENV": "testing", "DATABASE_URL": "sqlite:storage/testing.sqlite", "APP_URL": "http://localhost",
+			"APP_DEBUG": "false", "CACHE_STORE": "memory", "SESSION_DRIVER": "memory",
+		}),
+		laraveltest.RefreshDatabase,
+	)
+	var input goldenInput
+	readJSON(t, fixtures+"/landing/input.json", &input)
+	now, _ := time.Parse(time.RFC3339, input.Now)
+	client.TravelTo(now)
+	seed(t, client, input)
+	settings := map[string]string{
+		"seo.identity.type":                `"local_business"`,
+		"seo.identity.subtype":             `"Restaurant"`,
+		"seo.identity.name":                `"Acme Bistro"`,
+		"seo.identity.legal_name":          `"Acme LLC"`,
+		"seo.identity.address.street":      `{"en":"1 Main St","uk":"вул. Головна, 1"}`,
+		"seo.identity.address.locality":    `{"en":"Kyiv","uk":"Київ"}`,
+		"seo.identity.address.country":     `"ua"`,
+		"seo.identity.address.postal_code": `"01001"`,
+		"seo.identity.geo.latitude":        `"50.45"`,
+		"seo.identity.geo.longitude":       `30.52`,
+		"seo.identity.opening_hours":       `[{"days":["Saturday","Monday"],"opens":"09:00","closes":"18:00"},{"days":["Sunday"],"opens":"9am","closes":"18:00"}]`,
+	}
+	exec(t, client, func() error {
+		ctx := client.Context()
+		for key, value := range settings {
+			if _, err := db.Table("tbtop_settings").WhereEq("key", key).Delete(ctx); err != nil {
+				return err
+			}
+			if err := db.Table("tbtop_settings").Insert(ctx, db.Values{"key": key, "value": value}); err != nil {
+				return err
+			}
+		}
+		_, err := db.Table("tbtop_pages").WhereEq("id", 1).Update(ctx, db.Values{
+			"content": `[{"id":"visit","kind":"VisitCard","active":true,"data":{}}]`,
+		})
+
+		return err
+	})
+	staleContent(t, client)
+
+	return client
+}
+
+func visitCardProps(t *testing.T, client *laraveltest.Client, uri string) map[string]any {
+	t.Helper()
+	render := inertiaProps(t, client, uri)["render"].(map[string]any)
+	block, ok := render["elements"].(map[string]any)["visit"].(map[string]any)
+	if !ok {
+		t.Fatalf("%s renders no VisitCard: %v", uri, render)
+	}
+
+	return block["props"].(map[string]any)
+}
+
+// A block reads the request's query (?kind=, ?page=) through the resolve
+// context, without asserting its context to *web.Request.
+func TestABlockReadsTheRequestQuery(t *testing.T) {
+	client := visitCardClient(t)
+
+	props := visitCardProps(t, client, "/about-us?kind=news&page=2")
+	if props["kind"] != "news" || props["hasRequest"] != true {
+		t.Fatalf("kind = %v, hasRequest = %v; want news and true", props["kind"], props["hasRequest"])
+	}
+	if props := visitCardProps(t, client, "/about-us"); props["kind"] != "" {
+		t.Fatalf("kind without a query = %q, want empty", props["kind"])
+	}
+}
+
+// A block reads the site identity as the JSON-LD claims it: translated
+// address, a country code only when valid, coordinates and the valid opening
+// hours with their days in week order.
+func TestABlockReadsTheSiteIdentityInThePageLocale(t *testing.T) {
+	client := visitCardClient(t)
+
+	identity := visitCardProps(t, client, "/uk/pro-nas")["identity"].(map[string]any)
+	if identity["kind"] != "local_business" || identity["schemaType"] != "Restaurant" || identity["name"] != "Acme Bistro" || identity["legalName"] != "Acme LLC" {
+		t.Fatalf("identity = %v", identity)
+	}
+	address := identity["address"].(map[string]any)
+	if address["street"] != "вул. Головна, 1" || address["locality"] != "Київ" || address["country"] != "UA" || address["postalCode"] != "01001" {
+		t.Fatalf("address = %v", address)
+	}
+	geo := identity["geo"].(map[string]any)
+	if geo["latitude"] != 50.45 || geo["longitude"] != 30.52 {
+		t.Fatalf("geo = %v", geo)
+	}
+	hours := identity["openingHours"].([]any)
+	if len(hours) != 1 {
+		t.Fatalf("opening hours = %v, want the one valid row", hours)
+	}
+	row := hours[0].(map[string]any)
+	if days := row["days"].([]any); len(days) != 2 || days[0] != "Monday" || days[1] != "Saturday" || row["opens"] != "09:00" {
+		t.Fatalf("hours row = %v", row)
+	}
+}

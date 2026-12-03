@@ -50,7 +50,9 @@ func (i siteIdentity) kind() string {
 
 func (i siteIdentity) id() string { return i.c.baseURL() + "/#identity" }
 
-func (i siteIdentity) isOrganisation() bool { return slices.Contains(organisationTypes, i.kind()) }
+func (i siteIdentity) isOrganisation() bool { return isOrganisationKind(i.kind()) }
+
+func isOrganisationKind(kind string) bool { return slices.Contains(organisationTypes, kind) }
 
 func schemaTypeFor(kind string) string {
 	switch kind {
@@ -186,6 +188,28 @@ func (i siteIdentity) properties(node *Object, locales Locales, contacts siteCon
 }
 
 func (i siteIdentity) address(locales Locales) *Object {
+	a := i.postalAddress(locales)
+	if a == nil {
+		return nil
+	}
+	node := Obj("@type", "PostalAddress")
+	for _, kv := range [][2]string{
+		{"streetAddress", a.Street},
+		{"addressLocality", a.Locality},
+		{"addressRegion", a.Region},
+		{"postalCode", a.PostalCode},
+		{"addressCountry", a.Country},
+	} {
+		if kv[1] != "" {
+			node.Set(kv[0], kv[1])
+		}
+	}
+
+	return node
+}
+
+// postalAddress is nil without a street and a locality.
+func (i siteIdentity) postalAddress(locales Locales) *PostalAddress {
 	translated := func(key string) string {
 		return localizedWithFallback(i.settings[key], locales.Locale, locales.Fallback)
 	}
@@ -197,20 +221,14 @@ func (i siteIdentity) address(locales Locales) *Object {
 	if !countryPattern.MatchString(country) {
 		country = ""
 	}
-	node := Obj("@type", "PostalAddress")
-	for _, kv := range [][2]string{
-		{"streetAddress", street},
-		{"addressLocality", locality},
-		{"addressRegion", translated("seo.identity.address.region")},
-		{"postalCode", i.str("seo.identity.address.postal_code")},
-		{"addressCountry", country},
-	} {
-		if kv[1] != "" {
-			node.Set(kv[0], kv[1])
-		}
-	}
 
-	return node
+	return &PostalAddress{
+		Street:     street,
+		Locality:   locality,
+		Region:     translated("seo.identity.address.region"),
+		PostalCode: i.str("seo.identity.address.postal_code"),
+		Country:    country,
+	}
 }
 
 func numeric(v any) (float64, bool) {
@@ -227,27 +245,50 @@ func numeric(v any) (float64, bool) {
 }
 
 func (i siteIdentity) geo() *Object {
+	p := i.geoPoint()
+	if p == nil {
+		return nil
+	}
+
+	return Obj("@type", "GeoCoordinates", "latitude", p.Latitude, "longitude", p.Longitude)
+}
+
+func (i siteIdentity) geoPoint() *GeoPoint {
 	lat, ok1 := numeric(i.settings["seo.identity.geo.latitude"])
 	lng, ok2 := numeric(i.settings["seo.identity.geo.longitude"])
 	if !ok1 || !ok2 || math.Abs(lat) > 90 || math.Abs(lng) > 180 {
 		return nil
 	}
 
-	return Obj("@type", "GeoCoordinates", "latitude", lat, "longitude", lng)
+	return &GeoPoint{Latitude: lat, Longitude: lng}
 }
 
 func (i siteIdentity) openingHours() []any {
 	specs := []any{}
+	for _, row := range i.openingHourRows() {
+		days := make([]any, len(row.Days))
+		for d, day := range row.Days {
+			days[d] = "https://schema.org/" + day
+		}
+		specs = append(specs, Obj("@type", "OpeningHoursSpecification", "dayOfWeek", days, "opens", row.Opens, "closes", row.Closes))
+	}
+
+	return specs
+}
+
+// openingHourRows are the rows with a day and valid times.
+func (i siteIdentity) openingHourRows() []OpeningHours {
+	rows := []OpeningHours{}
 	for _, raw := range orderedValues(i.settings["seo.identity.opening_hours"]) {
 		row, ok := raw.(map[string]any)
 		if !ok {
 			continue
 		}
 		picked := orderedValues(row["days"])
-		days := []any{}
+		days := []string{}
 		for _, day := range weekDays {
 			if slices.Contains(picked, any(day)) {
-				days = append(days, "https://schema.org/"+day)
+				days = append(days, day)
 			}
 		}
 		opens, _ := row["opens"].(string)
@@ -255,10 +296,10 @@ func (i siteIdentity) openingHours() []any {
 		if len(days) == 0 || !timePattern.MatchString(opens) || !timePattern.MatchString(closes) {
 			continue
 		}
-		specs = append(specs, Obj("@type", "OpeningHoursSpecification", "dayOfWeek", days, "opens", opens, "closes", closes))
+		rows = append(rows, OpeningHours{Days: days, Opens: opens, Closes: closes})
 	}
 
-	return specs
+	return rows
 }
 
 // profileURLValid: an absolute http(s) URL with a host (PHP ProfileUrl::valid).

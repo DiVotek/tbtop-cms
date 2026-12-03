@@ -90,6 +90,39 @@ goroutine `Resolve` starts itself it returns `cms.ErrLoadOutsideResolve`
 waiting `Load` with the context's error; a panic in one block is logged and
 leaves only that block out.
 
+Besides the page (`rc.Page`, `rc.Field`), the locale and the lookups, a
+block, a field type or a type's `ResolveFields` reads:
+
+- `rc.Query("page")`: a query parameter of the site request (`?kind=news`,
+  `?page=2`), "" when missing. `rc.Request()` is the `*web.Request` itself;
+  both are empty when the cms resolves outside a site request (the SEO
+  report, the sitemap, llms.txt).
+- `rc.Identity()`: who runs the site (Settings → SEO → Identity) in the
+  rendered locale, as the JSON-LD claims it: `Kind`, `SchemaType`, `Name`
+  (else the site name), and for an organisation `LegalName`, `Logo` and
+  `Address` (translated, `Country` only as a valid two-letter code), for a
+  local business `Geo` and the valid `OpeningHours` rows, days in week order.
+  Read once per request. Phones, emails and socials are the contacts
+  collection: `rc.Collection(cms.PhonesKey)`.
+
+**The page head.** The cms puts the page's SEO into the response head on the server
+(`go.laravel.com/head`), so crawlers read the title, canonical, hreflang,
+Open Graph and JSON-LD on the first visit, with or without SSR. Laravel for
+Go ships the same tags as the Inertia `head` prop; turn on `serverHead` so
+client visits keep them current:
+
+```tsx
+createInertiaApp({ serverHead: true, resolve, setup });
+```
+
+`<CmsHead>` (and `<CmsPage>`, which renders it) steps aside when the page
+has that `head` prop, so the SSR HTML holds one head, not the server's and
+CmsHead's under different `data-inertia` keys. Without `serverHead` the
+client drops the server's tags on its first render: the HTML crawlers fetch
+keeps them, a JS-rendering crawler does not. One difference from PHP:
+`og:locale:alternate` names the first other language only (the head keeps
+one tag per meta name).
+
 `Kind()` is stored in every page and names the React component, so it stays
 explicit. `Label()` is optional: without it the admin shows the kind as words
 (`productSpotlight` is "Product Spotlight", as PHP `Str::headline`).

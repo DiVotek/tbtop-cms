@@ -1,4 +1,4 @@
-import { Head } from "@inertiajs/react";
+import { Head, usePage } from "@inertiajs/react";
 import type { DetailedHTMLProps, LinkHTMLAttributes } from "react";
 
 // Inertia's <Head> renders children through its own string builder (Head.ts,
@@ -48,7 +48,17 @@ export interface Seo {
     jsonLd: Record<string, unknown>[];
 }
 
+/**
+ * The page's <head> from its seo prop. A server that renders the head itself
+ * and ships it as the Inertia `head` prop (Laravel for Go) owns it: CmsHead
+ * steps aside, and the app turns on `serverHead: true` in createInertiaApp so
+ * client visits keep it current. Two heads with different keys would both land
+ * in the SSR HTML.
+ */
 export function CmsHead({ seo }: { seo: Seo }) {
+    if (Array.isArray(usePage().props.head)) {
+        return null;
+    }
     const showAlternates = seo.alternates.length > 1;
 
     return (
