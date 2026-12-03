@@ -91,9 +91,10 @@ type APIConfig struct {
 	// PerMinute is the requests a token's user may make a minute (60); a
 	// negative value turns the limit off.
 	PerMinute int
-	// TokenableType is personal_access_tokens.tokenable_type for a token
-	// cms:api-token issues: the PHP host's user model when the two share a
-	// database (App\Models\User).
+	// TokenableType is personal_access_tokens.tokenable_type of the host's
+	// users: cms:api-token writes it and only tokens of that type
+	// authenticate. The PHP host's user model when the two share a database
+	// (App\Models\User).
 	TokenableType string
 }
 

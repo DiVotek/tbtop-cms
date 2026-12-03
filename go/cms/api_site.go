@@ -99,7 +99,7 @@ func localeFilter(input map[string]any, errs *apiErrors) string {
 }
 
 // notFound is GET not-found: state (active, ignored, all), min_hits, since,
-// locale, has_redirect, per_page; most hits first.
+// locale, has_redirect, per_page; the latest seen first.
 func (a *apiCall) notFound() (apiAnswer, error) {
 	var errs apiErrors
 	q := db.Table(tableNotFound).Select(notFoundColumns...)
@@ -152,7 +152,7 @@ func (a *apiCall) notFound() (apiAnswer, error) {
 		return apiAnswer{}, err
 	}
 	page := pageNumber(a.input)
-	rows, err := q.OrderByDesc("hits").OrderByDesc("last_seen_at").OrderByDesc("id").
+	rows, err := q.OrderByDesc("last_seen_at").OrderByDesc("id").
 		Offset(int((page - 1) * per)).Limit(int(per)).Get[NotFoundRow](a)
 	if err != nil {
 		return apiAnswer{}, err
@@ -199,7 +199,7 @@ func (a *apiCall) redirectJSON(r *RedirectRow) *Object {
 	)
 }
 
-// redirects is GET redirects: newest first, locale and per_page.
+// redirects is GET redirects: the last made first, locale and per_page.
 func (a *apiCall) redirects() (apiAnswer, error) {
 	var errs apiErrors
 	locale := localeFilter(a.input, &errs)
@@ -216,7 +216,7 @@ func (a *apiCall) redirects() (apiAnswer, error) {
 		return apiAnswer{}, err
 	}
 	page := pageNumber(a.input)
-	rows, err := q.OrderByDesc("created_at").OrderByDesc("id").Offset(int((page - 1) * per)).Limit(int(per)).Get[RedirectRow](a)
+	rows, err := q.OrderByDesc("id").Offset(int((page - 1) * per)).Limit(int(per)).Get[RedirectRow](a)
 	if err != nil {
 		return apiAnswer{}, err
 	}
