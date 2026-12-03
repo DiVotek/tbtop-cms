@@ -110,6 +110,10 @@ A profile row references its user and goes with it (cascade), and
 `created_by`, `updated_by` and `user_id` take the key shape of
 `Config.UserKey`: `cms.UserKeyInt` (default), `cms.UserKeyUUID` or
 `cms.UserKeyULID`, as PHP derives it from the user model.
+
+Dates in the admin use the app timezone: `APP_TIMEZONE` (an IANA name, as
+Laravel's `config('app.timezone')`, default UTC); `Panel.Timezone` overrides
+it. Tables show dates in it, submitted datetimes are read in it.
 The host's sign-in handler calls `cms.SignIn`, which does what PHP's
 `LoginPage` does: 5 failures a minute per email and IP (a success clears
 them), and a user without access gets the wrong-password error and stays a

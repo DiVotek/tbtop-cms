@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/DiVotek/tbtop-cms/go v0.0.0
-	github.com/DiVotek/tbtop/packages/go v0.0.0-20261203092035-b59df0630c73
+	github.com/DiVotek/tbtop/packages/go v0.0.0-20261203093005-5e1ea0b4ea46
 	go.laravel.com v0.1.0
 )
 
