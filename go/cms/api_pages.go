@@ -623,10 +623,14 @@ func (store) updatePage(ctx context.Context, id int64, values db.Values, userID 
 	return err
 }
 
-// trashPage soft-deletes a page, as the admin's delete does.
+// trashPage soft-deletes a page, as the admin's delete does; its slugs go
+// with it, so its paths 404 and are free again (PHP PageObserver::deleting).
 func (store) trashPage(ctx context.Context, id int64, userID string) error {
 	at := now(ctx)
-	_, err := db.Table(tablePages).WhereEq("id", id).Update(ctx, db.Values{"deleted_at": at, "updated_at": at, "updated_by": userID})
+	if _, err := db.Table(tablePages).WhereEq("id", id).Update(ctx, db.Values{"deleted_at": at, "updated_at": at, "updated_by": userID}); err != nil {
+		return err
+	}
+	_, err := db.Table(tableSlugs).WhereEq("page_id", id).Delete(ctx)
 
 	return err
 }

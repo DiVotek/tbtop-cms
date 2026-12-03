@@ -192,8 +192,13 @@ func (e *blockEditor) save(ctx *admin.ActionCtx, form map[string]any, change *bl
 		}
 	}
 	if e.target.page != nil {
-		if err := e.c.store.savePage(ctx, e.target.page.ID, pageFormChanges(form, e.target.page, content)); err != nil {
+		msg, err := e.c.savePageForm(ctx, e.target.page, form, content)
+		if err != nil {
 			return nil, err
+		}
+		// Refused: the editor keeps the unsaved edits, PHP's notify-only answer.
+		if msg != "" {
+			return admin.NewEffects().Notify(msg, "error"), nil
 		}
 	} else if err := e.c.store.saveLayout(ctx, e.target.slot, layoutContent, content); err != nil {
 		return nil, err

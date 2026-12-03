@@ -12,8 +12,8 @@ import (
 /* A page's slugs and paths per frontend locale, written after each API save.
 A port of the part of PHP PageSlugWriter a page write runs: a slug from the
 author's override or the name, a numbered suffix when the path is taken, and
-the children's paths moved along. Not ported (as in Rust): the automatic
-redirect from the old path. */
+the children's paths moved along, and a 301 from a page's old path to its
+new one (PHP PageSlugRedirects + RedirectWriter). */
 
 const maxSlug = 120
 
@@ -179,7 +179,16 @@ func (w slugWriter) write(ctx context.Context, pageID int64, locale, base, paren
 				return false, nil
 			}
 
-			return true, w.c.store.saveSlug(ctx, SlugRow{PageID: pageID, Locale: locale, Slug: slug, Path: path})
+			if err := w.c.store.saveSlug(ctx, SlugRow{PageID: pageID, Locale: locale, Slug: slug, Path: path}); err != nil {
+				return false, err
+			}
+			if existing != nil && existing.Path != path {
+				if err := w.c.store.recordMove(ctx, locale, existing.Path, path); err != nil {
+					return false, err
+				}
+			}
+
+			return true, w.c.store.clearRedirectAt(ctx, locale, path)
 		}
 		slug = fmt.Sprintf("%s-%d", base, suffix)
 	}
@@ -215,4 +224,34 @@ func (store) saveSlug(ctx context.Context, row SlugRow) error {
 	return db.Table(tableSlugs).Insert(ctx, db.Values{
 		"page_id": row.PageID, "locale": row.Locale, "slug": row.Slug, "path": row.Path, "created_at": at, "updated_at": at,
 	})
+}
+
+// recordMove is PHP RedirectWriter::recordMove: the automatic redirects that
+// led to from now lead to to, and from itself redirects (301) to to.
+func (store) recordMove(ctx context.Context, locale, from, to string) error {
+	from, to = normalizePath(from), normalizePath(to)
+	if from == "" || from == to {
+		return nil
+	}
+	at := now(ctx)
+	if _, err := db.Table(tableRedirects).WhereEq("locale", locale).WhereEq("is_auto", true).WhereEq("to_path", from).
+		Update(ctx, db.Values{"to_path": to, "updated_at": at}); err != nil {
+		return err
+	}
+	n, err := db.Table(tableRedirects).WhereEq("locale", locale).WhereEq("from_path", from).
+		Update(ctx, db.Values{"to_path": to, "status_code": 301, "is_auto": true, "updated_at": at})
+	if err != nil || n > 0 {
+		return err
+	}
+
+	return db.Table(tableRedirects).Insert(ctx, db.Values{
+		"locale": locale, "from_path": from, "to_path": to, "status_code": 301, "is_auto": true, "created_at": at, "updated_at": at,
+	})
+}
+
+// clearRedirectAt drops the redirects from path in locale: a page lives there now.
+func (store) clearRedirectAt(ctx context.Context, locale, path string) error {
+	_, err := db.Table(tableRedirects).WhereEq("locale", locale).WhereEq("from_path", normalizePath(path)).Delete(ctx)
+
+	return err
 }

@@ -2,20 +2,35 @@ package cms
 
 import (
 	"context"
+	"time"
+
 	"go.laravel.com/db"
 )
 
 // pageChanges are the columns the page editor writes.
 type pageChanges struct {
 	Name, Heading, Summary map[string]any
-	Status                 string
-	Fields, Seo            map[string]any
-	Content                []any
+	// Body is nil when the form has no body field: the column is kept.
+	Body        *map[string]any
+	Status      string
+	Fields, Seo map[string]any
+	Content     []any
 	// Image is the media id; "" clears it.
-	Image string
+	Image       string
+	IsIndexable bool
+	SortOrder   int64
 	// FirstPublish stamps published_at with now: the first publish of a page
 	// with no date set (PHP PageObserver::stampFirstPublish).
 	FirstPublish bool
+	// Hierarchy writes Type, ParentID and the schedule; a system page keeps them.
+	Hierarchy                bool
+	Type                     string
+	ParentID                 *int64
+	PublishedAt, UnpublishAt *time.Time
+	// ExpectedLock is the lock_version the form was loaded at, -1 for none:
+	// the save is refused when someone saved in between.
+	ExpectedLock int64
+	UpdatedBy    string
 }
 
 // jsonColumn is a value as a JSON column stores it.
@@ -28,32 +43,49 @@ func jsonColumn(v any) string {
 	return string(raw)
 }
 
-func (store) savePage(ctx context.Context, id int64, ch pageChanges) error {
+// savePage writes ch; false when the row moved past ch.ExpectedLock.
+func (store) savePage(ctx context.Context, id int64, ch pageChanges) (bool, error) {
 	var image any
 	if ch.Image != "" {
 		image = ch.Image
 	}
 	at := now(ctx)
 	values := db.Values{
-		"name":       jsonColumn(orEmptyMap(ch.Name)),
-		"heading":    jsonColumn(orEmptyMap(ch.Heading)),
-		"summary":    jsonColumn(orEmptyMap(ch.Summary)),
-		"status":     ch.Status,
-		"fields":     jsonColumn(orEmptyMap(ch.Fields)),
-		"seo":        jsonColumn(orEmptyMap(ch.Seo)),
-		"content":    jsonColumn(orEmptyList(ch.Content)),
-		"image":      image,
-		"updated_at": at,
+		"name":         jsonColumn(orEmptyMap(ch.Name)),
+		"heading":      jsonColumn(orEmptyMap(ch.Heading)),
+		"summary":      jsonColumn(orEmptyMap(ch.Summary)),
+		"status":       ch.Status,
+		"fields":       jsonColumn(orEmptyMap(ch.Fields)),
+		"seo":          jsonColumn(orEmptyMap(ch.Seo)),
+		"content":      jsonColumn(orEmptyList(ch.Content)),
+		"image":        image,
+		"is_indexable": ch.IsIndexable,
+		"sort_order":   ch.SortOrder,
+		"updated_at":   at,
 		// Every write moves the version, so an open form loaded before it
 		// (PHP's editor, the API) sees the conflict.
 		"lock_version": db.Raw("lock_version + 1"),
 	}
+	if ch.Body != nil {
+		values["body"] = jsonColumn(*ch.Body)
+	}
+	if ch.UpdatedBy != "" {
+		values["updated_by"] = ch.UpdatedBy
+	}
+	if ch.Hierarchy {
+		values["type"], values["parent_id"] = ch.Type, ch.ParentID
+		values["published_at"], values["unpublish_at"] = ch.PublishedAt, ch.UnpublishAt
+	}
 	if ch.FirstPublish {
 		values["published_at"] = at
 	}
-	_, err := db.Table(tablePages).WhereEq("id", id).Update(ctx, values)
+	q := db.Table(tablePages).WhereEq("id", id)
+	if ch.ExpectedLock >= 0 {
+		q = q.WhereEq("lock_version", ch.ExpectedLock)
+	}
+	n, err := q.Update(ctx, values)
 
-	return err
+	return n > 0, err
 }
 
 func orEmptyMap(m map[string]any) map[string]any {

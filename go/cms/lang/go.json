@@ -92,6 +92,7 @@
     },
     "pages": {
       "port": {
+        "conflict": "This page was changed by someone else while you were editing, so your unsaved edits were not saved. Reload the page to see the latest version.",
         "add_block": "Add block",
         "block_added": "Block added.",
         "block_removed": "Block removed.",
@@ -254,6 +255,7 @@
     },
     "pages": {
       "port": {
+        "conflict": "Поки ви редагували, сторінку змінив хтось інший, тож ваші незбережені зміни не записано. Перезавантажте сторінку, щоб побачити останню версію.",
         "add_block": "Додати блок",
         "block_added": "Блок додано.",
         "block_removed": "Блок видалено.",
