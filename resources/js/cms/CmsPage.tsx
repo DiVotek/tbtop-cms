@@ -1,7 +1,7 @@
 import { Link, usePage } from "@inertiajs/react";
 import { JSONUIProvider } from "@json-render/react";
 import type { CSSProperties } from "react";
-import type { RenderSpec } from "./blockErrors";
+import { hasElements, type RenderSpec } from "./blockErrors";
 import { CmsHead, type Seo } from "./CmsHead";
 import { type LayoutComponent, useCmsRender, withCmsLayouts } from "./CmsLayout";
 import { CmsRenderer } from "./CmsRenderer";
@@ -11,6 +11,7 @@ interface CmsPageProps {
     render: RenderSpec;
     seo: Seo;
     isPreview?: boolean;
+    path?: string | null;
     cms?: { debug?: boolean; strings?: { previewBanner?: string } };
     [key: string]: unknown;
 }
@@ -26,12 +27,24 @@ const bannerStyle: CSSProperties = {
     textAlign: "center",
 };
 
+/** The spec's root draws something: an empty Fragment, or no spec at all, does not. */
+function hasBlocks(spec: unknown): boolean {
+    if (!hasElements(spec)) {
+        return false;
+    }
+    const root = (spec.elements as Record<string, { children?: unknown[] } | undefined>)[spec.root];
+
+    return Array.isArray(root?.children) && root.children.length > 0;
+}
+
 /** The page itself, without layouts: wrap it with withCmsLayouts() for your own Shell and Layouts. */
 export function CmsPageContent() {
-    const { page, render, seo, isPreview, cms } = usePage<CmsPageProps>().props;
+    const { page, render, seo, isPreview, path, cms } = usePage<CmsPageProps>().props;
     const { catalog, registry } = useCmsRender();
-    // A 404/500 with no error page in the database comes with no blocks, only a heading (FallbackProps).
-    const fallbackHeading = page?.id === null ? page.heading : null;
+    // A 404/500 with no error page in the database comes with no blocks, only a heading (FallbackProps);
+    // an error page (no path of its own) whose editor added no blocks shows its heading the same way.
+    const isErrorPage = page?.id === null || (path === null && !hasBlocks(render));
+    const fallbackHeading = isErrorPage ? page?.heading : null;
 
     return (
         <>
