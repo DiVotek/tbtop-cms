@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -113,10 +114,11 @@ type Submission struct {
 }
 
 // Save stores the submission in the inbox: what v marshals to (a JSON
-// object), with the page, block, kind and locale. To keep fewer fields than
-// the request checks, save a smaller value: a json:"-" field of the request
-// is never bound, so it cannot hide a field it validates. An admin's retry
-// decodes the stored object back into the request. With Config.Forms.Discard it stores nothing. A second call
+// object), with the page, block, kind and locale. A field tagged inbox:"-"
+// is bound and checked as usual but left out of the stored object (a consent
+// box, a captcha token); json:"-" would not do, since laravel-go never binds
+// such a field. An admin's retry decodes the stored object back into the
+// request, the left-out fields at their zero value. With Config.Forms.Discard it stores nothing. A second call
 // hands back the same submission.
 func (sc *SubmitContext) Save(v any) (*Submission, error) {
 	if sc.saved {
@@ -152,6 +154,9 @@ func (store) insertSubmission(sc *SubmitContext, v any) (int64, error) {
 	}
 	order, err := objectKeys(raw)
 	if err != nil {
+		return 0, err
+	}
+	if raw, order, err = withoutInboxFields(raw, order, inboxDropped(reflect.TypeOf(v))); err != nil {
 		return 0, err
 	}
 	orderJSON, _ := marshal(order)
@@ -288,4 +293,66 @@ func LeadLabel(payload *Object) string {
 	}
 
 	return ""
+}
+
+// inboxDropped are the JSON names of t's fields tagged inbox:"-", embedded
+// structs' included.
+func inboxDropped(t reflect.Type) map[string]bool {
+	for t != nil && t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	out := map[string]bool{}
+	if t == nil || t.Kind() != reflect.Struct {
+		return out
+	}
+	for i := range t.NumField() {
+		f := t.Field(i)
+		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		if f.Anonymous && name == "" {
+			for k := range inboxDropped(f.Type) {
+				out[k] = true
+			}
+
+			continue
+		}
+		if f.Tag.Get("inbox") != "-" || !f.IsExported() || name == "-" {
+			continue
+		}
+		if name == "" {
+			name = f.Name
+		}
+		out[name] = true
+	}
+
+	return out
+}
+
+// withoutInboxFields drops the dropped keys from a JSON object and its order.
+func withoutInboxFields(raw []byte, order []string, dropped map[string]bool) ([]byte, []string, error) {
+	if len(dropped) == 0 {
+		return raw, order, nil
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return nil, nil, err
+	}
+	var buf bytes.Buffer
+	buf.WriteByte('{')
+	kept := []string{}
+	for _, key := range order {
+		if dropped[key] {
+			continue
+		}
+		if len(kept) > 0 {
+			buf.WriteByte(',')
+		}
+		name, _ := json.Marshal(key)
+		buf.Write(name)
+		buf.WriteByte(':')
+		buf.Write(fields[key])
+		kept = append(kept, key)
+	}
+	buf.WriteByte('}')
+
+	return buf.Bytes(), kept, nil
 }
