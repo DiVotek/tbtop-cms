@@ -248,12 +248,22 @@ the Shell no longer declares. The site counts every
 404 past the redirects in the 404 log (Content → 404 log), except scanner
 noise (`Config.NotFoundIgnore`) and while `seo.not_found.enabled` is off.
 
+Every admin and API write (pages, redirects, languages, layouts, shared
+blocks, collection entries, submissions, the 404 log, settings, profiles,
+admin access) goes to the `tbtop-cms` log of the `activity_log` table, as
+PHP's spatie log does: the changed fields with their before and after,
+block lists summed up, page bodies and SEO named without their values,
+secrets redacted. Settings → Audit log lists and filters it (ability
+`tbtop-cms.audit`). The table belongs to `activitylog`, a separate package
+the host can use for its own models.
+
 | Package | What |
 |---|---|
 | `cms` | registries, migrations, the site route (pages, markdown twins, robots.txt, sitemap, llms.txt), SEO |
 | `cms/blocks` | the stock Hero and ContactForm blocks |
 | `cms/richtext` | Lexical JSON ↔ HTML ↔ markdown |
 | `cms/mdtext` | markdown escaping helpers |
+| `activitylog` | spatie/laravel-activitylog for laravel-go: model events and manual entries, the cms audit log writes through it |
 | `cms/lang` | the package strings (synced from `resources/lang` by `bin/sync-lang`) |
 
 ```bash

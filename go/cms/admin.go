@@ -48,6 +48,7 @@ func (c *CMS) ExtendPanel(p *admin.Panel) error {
 		c.section(c.submissionsPage(), AbilitySubmissions), c.section(c.submissionPage(), AbilitySubmissions),
 		c.section(c.siteSettingsPage(), AbilitySettings), c.section(c.seoSettingsPage(), AbilitySettings),
 		c.section(c.notificationSettingsPage(), AbilitySettings),
+		c.section(c.auditLogPage(), AbilityAudit), c.section(c.auditActivityPage(), AbilityAudit),
 	)
 	for i, g := range c.groups {
 		p.Pages = append(p.Pages, c.section(c.settingsGroupPage(g, i), AbilitySettings))

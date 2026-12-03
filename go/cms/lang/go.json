@@ -196,6 +196,11 @@
         "placed_on": "Placed on",
         "someone_else_saved_this_block": "Someone else saved this block. Reload to see their changes."
       }
+    },
+    "audit": {
+      "types": {
+        "entry": "Collection entry"
+      }
     }
   },
   "uk": {
@@ -394,6 +399,11 @@
         "pick_a_block_type": "Виберіть тип блоку.",
         "placed_on": "Розміщений на",
         "someone_else_saved_this_block": "Хтось інший зберіг цей блок. Перезавантажте сторінку, щоб побачити зміни."
+      }
+    },
+    "audit": {
+      "types": {
+        "entry": "Запис колекції"
       }
     }
   }

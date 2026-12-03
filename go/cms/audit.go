@@ -215,10 +215,36 @@ func auditBatch(ctx context.Context, fn func(ctx context.Context) error) error {
 
 // sameValue compares two column values as their JSON.
 func sameValue(a, b any) bool {
+	if blank(a) && blank(b) {
+		return true
+	}
 	ja, errA := json.Marshal(a)
 	jb, errB := json.Marshal(b)
 
 	return errA == nil && errB == nil && string(ja) == string(jb)
+}
+
+// blank is no value: nil, "", an empty list, or an object of blank values
+// (an editor saves an empty translation or SEO block where the row held NULL).
+func blank(v any) bool {
+	switch value := v.(type) {
+	case nil:
+		return true
+	case string:
+		return value == ""
+	case map[string]any:
+		for _, item := range value {
+			if !blank(item) {
+				return false
+			}
+		}
+
+		return true
+	case []any:
+		return len(value) == 0
+	}
+
+	return false
 }
 
 // blockSummary is a block list's count and distinct kinds.

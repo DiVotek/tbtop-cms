@@ -3,6 +3,7 @@ package tests
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	"go.laravel.com/db"
@@ -234,4 +235,33 @@ func TestAdminAccessChangesAreAudited(t *testing.T) {
 	if rows[0].changes()["attributes"]["is_owner"] != true || rows[0].props()["context"].(map[string]any)["source"] != "console" {
 		t.Errorf("the owner's grant = %v %v", rows[0].changes(), rows[0].props())
 	}
+}
+
+// The audit log lists the activity newest first with its author, subject and
+// changed fields, filters it, and opens one activity's before and after.
+func TestTheAuditLogListsAndOpensActivity(t *testing.T) {
+	client, panel := blogAdmin(t)
+	pageEditor(panel, 13).Form("pageEditor").Fill(admintest.Bag{"name": map[string]any{"en": "Draft renamed"}}).Submit().AssertHasNoErrors()
+	insertHit(t, client, "en", "gone", 2)
+	panel.Page("cms/not-found").Table("cms_not_found").CallRowAction("notFoundIgnore", 1).AssertHasNoErrors()
+	rows := pageRows(t, client)
+	if len(rows) != 1 {
+		t.Fatalf("page entries = %d", len(rows))
+	}
+	id := rows[0].ID
+
+	log := func() *admintest.Table { return panel.Page("cms/audit-log").AssertOK().Table("cms_audit") }
+	log().Fetch().AssertCell(id, "event", "Updated").AssertCell(id, "subject_type", "Page").
+		AssertCell(id, "subject", "Draft renamed").AssertCell(id, "changes", "name").AssertCell(id, "author", "admin@example.com")
+	log().Filter("subject_type", "page").Fetch().AssertCountRecords(1)
+	log().Filter("event", "ignored").Fetch().AssertCountRecords(1)
+	log().Filter("subject_id", "13").Fetch().AssertCountRecords(1)
+
+	body := panel.Page("cms/audit-log/{activity}", admintest.Params{"activity": id}).AssertOK().Response().Body
+	for _, want := range []string{`"Before"`, `"After"`, `"Draft renamed"`, `"Updated"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the activity page lacks %s", want)
+		}
+	}
+	panel.Page("cms/audit-log/{activity}", admintest.Params{"activity": 999}).AssertStatus(404)
 }

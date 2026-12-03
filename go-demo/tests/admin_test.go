@@ -91,6 +91,7 @@ func TestEveryCmsAdminPageRenders(t *testing.T) {
 		"cms/shared-blocks/{shared}/edit":           {"shared": 1},
 		"cms/submissions/{submission}":              {"submission": 1},
 		"cms/collections/{collection}/{entry}/edit": {"collection": "reviews", "entry": 1},
+		"cms/audit-log/{activity}":                  {"activity": 1}, // the seed's grant
 	})
 }
 
