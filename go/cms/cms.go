@@ -439,6 +439,16 @@ func (c *CMS) addPageType(t PageType) error {
 		return fmt.Errorf("Page type [%s] is already registered", t.Key())
 	}
 	entry := &pageTypeEntry{key: t.Key(), pageType: t}
+	resolver, err := findTypedMethod(t, "ResolveFields", "page type ["+t.Key()+"]", resolveFieldsSignature)
+	if err != nil {
+		return err
+	}
+	if resolver != nil {
+		if err := resolver.checkFields(fieldNamesOf(t.Fields(admin.NewS(nil)))); err != nil {
+			return fmt.Errorf("page type [%s]: %w", t.Key(), err)
+		}
+	}
+	entry.fields = resolver
 	if l, ok := t.(InLayout); ok {
 		entry.layout = l.Layout()
 		if _, known := c.layouts[entry.layout]; entry.layout != "" && !known {

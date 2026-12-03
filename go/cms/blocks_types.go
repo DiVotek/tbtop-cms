@@ -40,7 +40,8 @@ type GeneratedFile struct {
 func (c *CMS) BlockTypes(path string) (files []GeneratedFile, warnings []string, err error) {
 	g := &zodGen{c: c}
 	types := g.blocksFile()
-	files = append(files, GeneratedFile{Path: path, Contents: types})
+	files = append(files, GeneratedFile{Path: path, Contents: types},
+		GeneratedFile{Path: filepath.Join(filepath.Dir(path), "pages.generated.ts"), Contents: g.pagesFile()})
 	componentsDir := filepath.Join(filepath.Dir(path), "blocks")
 	if info, statErr := os.Stat(componentsDir); statErr == nil && info.IsDir() {
 		registry, err := c.registryFile(componentsDir)

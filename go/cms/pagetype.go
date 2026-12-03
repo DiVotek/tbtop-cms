@@ -27,10 +27,16 @@ type InLayout interface{ Layout() string }
 type SchemaTyped interface{ SchemaTypes() []string }
 
 // PageTypeResolver computes page.fields itself from the stored values,
-// already in the page's locale. Default: every field by its kind.
+// already in the page's locale. Default: every field by its kind. Like a
+// block's Resolve, ResolveFields is found when the cms starts and may be
+// typed: func(rc *cms.ResolveContext, in YourFields) (YourPageFields, error),
+// YourFields a struct or cms.Input; a struct result types page.fields in
+// pages.generated.ts, a map leaves them open.
 type PageTypeResolver interface {
 	ResolveFields(rc *ResolveContext, in Input) (map[string]any, error)
 }
+
+const resolveFieldsSignature = "func(rc *cms.ResolveContext, in YourFields) (YourPageFields, error), YourFields a struct or cms.Input"
 
 // PageTypeMarkdown is the type's part of a page's markdown twin, after the
 // blocks; ok false adds nothing.
@@ -42,6 +48,8 @@ type pageTypeEntry struct {
 	key      string
 	layout   string
 	pageType PageType
+	// fields is the type's ResolveFields; nil resolves its form.
+	fields *blockResolver
 }
 
 var defaultSchemaTypes = []string{"WebPage", "AboutPage", "ContactPage", "ItemPage"}

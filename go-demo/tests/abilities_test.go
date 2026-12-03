@@ -72,7 +72,7 @@ func TestRolesLimitAnEditorToTheSectionsTheyMayUse(t *testing.T) {
 func TestTheDesignAbilityOpensSharedBlocks(t *testing.T) {
 	panel := editorAdmin(t, cms.AbilityPages, cms.AbilityDesign)
 
-	pageEditor(panel, 1).AssertActionVisible("shareBlock_"+hero).
+	pageEditor(panel, 1).AssertActionVisible("shareBlock_" + hero).
 		CallAction("shareBlock_" + hero).AssertNotified("Shared: edit it on its own page from now on.")
 	panel.Page("cms/shared-blocks").AssertOK()
 	panel.Page("cms/submissions").AssertForbidden()

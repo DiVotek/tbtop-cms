@@ -101,6 +101,15 @@ export const productSpotlightProps = z.object({
 });
 export type ProductSpotlightProps = z.infer<typeof productSpotlightProps>;
 
+export const relatedProps = z.object({
+    articles: z.array(z.object({
+        id: z.string(),
+        name: z.string(),
+        url: z.string(),
+    })),
+});
+export type RelatedProps = z.infer<typeof relatedProps>;
+
 export const blockProps = {
     Hero: heroProps,
     ContactForm: contactFormProps,
@@ -111,4 +120,5 @@ export const blockProps = {
     productGrid: productGridProps,
     accessories: accessoriesProps,
     productSpotlight: productSpotlightProps,
+    related: relatedProps,
 } as const;

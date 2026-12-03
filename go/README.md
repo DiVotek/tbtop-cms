@@ -57,7 +57,12 @@ resolves it and a field type by its `Resolve`'s prop type. With a `blocks/`
 folder next to the file it also writes `registry.generated.ts` (the catalog
 and `blocks/<Kind>.tsx` components). `--check` exits 1 when a file is stale,
 for CI. Return `[]T{}`, not a nil slice: nil is `null` on the wire and fails
-the schema. Not ported: the page types file (`pages.generated.ts`).
+the schema. Next to it goes `pages.generated.ts`: a page variant per type
+and subtype (`cmsPage`, `pageProps`, `PageOf<K>`), its `fields` from the
+type's form, or from the struct a typed `ResolveFields(rc, in YourFields)
+(YourPageFields, error)` returns (found and checked at start like a block's
+`Resolve`; a map result leaves them open, `z.looseObject`). Its output is
+byte for byte PHP's for the same types (a test holds the two together).
 
 A block or field type that reads records goes through a source, so a page
 reads each table once however many blocks and repeater rows ask:
@@ -208,6 +213,12 @@ still saves and still reaches the site. Saving a page under a subtype that
 a referencing field does not accept asks first and names those pages. A type
 with `ListedInAll() bool` answering false (tags) leaves the pages list's All
 tab and its base's tab for a tab of its own.
+
+`cms.PagesMax(field, 3)` caps the pick, and `cms.PagesCreatable(field)` on a
+field of one `PagesOf` type adds "+ Create" to the select: the typed name
+becomes a published page of that type under the parent of the newest one
+(starter blocks and slugs as any new page), or picks the page of that type
+already named so. The first page of a type is made in Pages.
 
 A page type with `Template(page *cms.PageRow) []map[string]any`
 (`cms.PageTemplate`, PHP `template()`) has default blocks: a page made in the

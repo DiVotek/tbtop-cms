@@ -40,6 +40,7 @@ func (Pages) Editor(f admin.Field, ec *EditorContext) admin.Field {
 	if !slices.Contains(sel.RuleList(), rule) {
 		sel.Rules(rule)
 	}
+	c.creatable(sel, ec)
 
 	return sel
 }
