@@ -12,7 +12,7 @@ name = "app"
 [dependencies]
 laravel = { package = "laravel-rust", version = "0.1", features = ["database-sqlite"] }
 tbtop-cms = { path = "../rust/crates/tbtop-cms" }
-tbtop-admin = { git = "https://github.com/DiVotek/tbtop", branch = "claude/project-thread-l0h7l9", features = ["database-sqlite"] }
+tbtop-admin = { git = "https://github.com/DiVotek/tbtop", branch = "rust", features = ["database-sqlite"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 tracing = "0.1"
