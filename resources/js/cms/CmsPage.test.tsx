@@ -39,3 +39,22 @@ it("leaves the heading of a real page to its blocks", () => {
 
     expect(container.querySelector("h1")).toBeNull();
 });
+
+it("shows the heading of an error page that has no blocks", () => {
+    props.isPreview = false;
+    props.page = { id: 7, heading: "Page not found" };
+    props.path = null;
+    const { container } = render(<CmsPage />);
+
+    expect(container.querySelector("h1")?.textContent).toBe("Page not found");
+});
+
+it("leaves the heading of an error page with blocks to its blocks", () => {
+    props.isPreview = false;
+    props.page = { id: 7, heading: "Page not found" };
+    props.path = null;
+    props.render = { root: "$root", elements: { $root: { type: "Fragment", props: {}, children: ["b1"] }, b1: { type: "Unknown", props: {} } } };
+    const { container } = render(<CmsPage />);
+
+    expect(container.querySelector("h1")).toBeNull();
+});
