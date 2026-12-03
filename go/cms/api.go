@@ -33,7 +33,7 @@ admin; created_by and updated_by name that user. Config.API.Enabled mounts
 the routes, limited to Config.API.PerMinute calls a minute per user.
 cms:api-token issues a token.
 
-Not ported: media upload (POST media), revisions and the audit log. */
+Not ported: media upload (POST media) and the audit log. */
 
 // APIPrefix is the path every API route sits under.
 const APIPrefix = "/api/cms/v1"

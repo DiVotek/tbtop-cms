@@ -16,7 +16,7 @@ func (Reviews) Fields(s *admin.S) []admin.Node {
 	return []admin.Node{
 		s.Text("author").Label("Author").Required(),
 		s.Textarea("quote").Label("Quote").Translatable(),
-		cms.Field[cms.Pages](s, "services"),
+		cms.Field[cms.Pages](s, "services").Label("Services"),
 	}
 }
 
