@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/DiVotek/tbtop-cms/go/cms"
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
@@ -196,4 +197,10 @@ func TestAGroupSecretIsStoredEncrypted(t *testing.T) {
 		t.Errorf("decrypted = %q, %v", plain, err)
 	}
 	panel.Page("cms/settings/shop").AssertFieldValue("api_key", nil)
+	if plain, err := cms.Secret(client.Context(), "shop.api_key"); err != nil || plain != "sk_live_1" {
+		t.Errorf("cms.Secret = %q, %v", plain, err)
+	}
+	if plain, err := cms.Secret(client.Context(), "shop.missing"); err != nil || plain != "" {
+		t.Errorf("cms.Secret of an unset key = %q, %v", plain, err)
+	}
 }

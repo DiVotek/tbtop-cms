@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
+	"go.laravel.com/crypt"
 )
 
 // SettingsGroup is a host's own site settings, with an admin page under
@@ -31,7 +32,7 @@ type SettingsGroup interface {
 	Label() string
 	// Fields are top-level fields; names may not contain dots. A
 	// Secret() password is stored encrypted and left out of the site's
-	// values: read it with crypt.DecryptString on its Settings value.
+	// values: read it with [Secret].
 	Fields(s *admin.S) []admin.Node
 }
 
@@ -132,4 +133,27 @@ func (c *CMS) publicGroups(rc *ResolveContext) (map[string]any, error) {
 // JSON-decoded.
 func (c *CMS) Settings(ctx context.Context) (map[string]any, error) {
 	return c.store.settingsMap(ctx)
+}
+
+// Secret is a Secret() setting decrypted with the app key, as PHP
+// Settings::get() decrypts one: "" when it is unset or cleared.
+//
+//	key, err := cms.Secret(ctx, "shop.api_key")
+//
+// A value the app key cannot open (APP_KEY changed) is an error.
+func Secret(ctx context.Context, key string) (string, error) {
+	settings, err := store{}.settingsMap(ctx)
+	if err != nil {
+		return "", err
+	}
+	sealed, _ := settings[key].(string)
+	if sealed == "" {
+		return "", nil
+	}
+	plain, err := crypt.DecryptString(ctx, sealed)
+	if err != nil {
+		return "", fmt.Errorf("tbtop-cms: setting %q: %w", key, err)
+	}
+
+	return plain, nil
 }
