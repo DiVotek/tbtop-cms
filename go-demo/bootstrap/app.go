@@ -92,6 +92,7 @@ func OptionsWith(withCMS func(*cms.Config), withPanel func(*admin.Panel)) larave
 		},
 		Routes:     laravel.Routes{Web: hostRoutes},
 		Migrations: database.Migrations,
+		Seeders:    database.Seeders,
 		Views:      resources.Views,
 		Drivers:    []db.Driver{sqlite.Driver},
 	}
