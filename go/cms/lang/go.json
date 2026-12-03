@@ -201,6 +201,16 @@
       "types": {
         "entry": "Collection entry"
       }
+    },
+    "languages": {
+      "port": {
+        "no_language": "No language."
+      }
+    },
+    "users": {
+      "port": {
+        "no_user": "No user."
+      }
     }
   },
   "uk": {
@@ -404,6 +414,16 @@
     "audit": {
       "types": {
         "entry": "Запис колекції"
+      }
+    },
+    "languages": {
+      "port": {
+        "no_language": "Мову не знайдено."
+      }
+    },
+    "users": {
+      "port": {
+        "no_user": "Користувача не знайдено."
       }
     }
   }

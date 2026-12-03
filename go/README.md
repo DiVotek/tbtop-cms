@@ -122,12 +122,31 @@ The host owns its users and the sign-in (`auth.Session`, `Panel.User`,
 A profile row references its user and goes with it (cascade), and
 `created_by`, `updated_by` and `user_id` take the key shape of
 `Config.UserKey`: `cms.UserKeyInt` (default), `cms.UserKeyUUID` or
-`cms.UserKeyULID`, as PHP derives it from the user model.
+`cms.UserKeyULID`, as PHP derives it from the user model. Settings → Users
+does the same from the admin: it lists the host's users with their access,
+creates a user (who gets access at once), edits name, email and password,
+and grants or revokes. Any admin edits their own row and users without
+access; another admin's row and its revoke belong to the owner, and while
+`Config.Roles` is on to whoever holds `cms.AbilityAdmins` too (not in
+`cms.Abilities`, as PHP `CmsAbilities::ADMINS`).
+
+Settings → Languages adds a language from a catalog of 33 locales (the
+native name and og:locale come with it), edits, trashes, restores and
+deletes it, with PHP `LanguageObserver`'s rules: the default is active
+everywhere and is never deleted or unset, and a language off in the admin
+is off on the site. Settings → Site health is `cms:doctor` as a table.
+Content → SEO report audits every live page in every site language (missing
+title, description, OG image or translation, duplicate titles and
+descriptions, noindex) and keeps a daily snapshot in
+`tbtop_seo_audit_snapshots` for its history; `cms:seo:snapshot` writes one
+from cron.
 
 `Config.Roles` turns on the section abilities, as PHP `tbtop-cms.roles`:
 each cms page asks the panel's `Abilities` (or `Can`) for its section
 (`cms.AbilityPages`, `AbilityDesign`, `AbilitySubmissions`,
-`AbilityRedirects`, `AbilitySettings`; `cms.Abilities` lists them all), and a
+`AbilityRedirects` (with the SEO report), `AbilitySettings` (with Site
+health), `AbilityLanguages`, `AbilityUsers`, `AbilityAudit`; `cms.Abilities`
+lists them all), and a
 section the user may not use answers 403 and leaves the nav. The inbox in the
 header and the dashboard's submissions need `AbilitySubmissions`; making a
 block shared needs `AbilityDesign`. The media library page needs

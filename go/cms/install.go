@@ -154,6 +154,10 @@ func (s store) insertLanguage(ctx context.Context, l LanguageRow, sort int64) (b
 	if err != nil || n > 0 {
 		return false, err
 	}
+	// PHP's LanguageObserver::creating gives a seeded language its og:locale.
+	if l.OgLocale == nil || *l.OgLocale == "" {
+		l.OgLocale = defaultOgLocale(l.Locale)
+	}
 	at := now(ctx)
 	_, err = db.Table(tableLanguages).InsertGetID(ctx, db.Values{
 		"name": l.Name, "locale": l.Locale, "og_locale": l.OgLocale, "is_default": l.IsDefault,

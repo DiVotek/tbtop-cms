@@ -41,6 +41,7 @@ func (c *CMS) Migrations() []db.Migration {
 		{Name: "2026_12_03_000030_create_activity_log_table", Run: func(ctx context.Context) error {
 			return activitylog.CreateTable(ctx, activitylog.Table())
 		}},
+		{Name: "2026_12_03_000040_create_tbtop_seo_audit_snapshots_table", Run: createSeoSnapshots},
 	}
 }
 
