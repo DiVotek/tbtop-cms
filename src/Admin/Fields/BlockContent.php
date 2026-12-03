@@ -32,11 +32,11 @@ use Tbtop\Cms\SharedBlock\SharedBlocks;
  */
 final class BlockContent
 {
-    public static function make(S $s, string $name = 'content', ?string $placement = null): Node
+    public static function make(S $s, string $name = 'content'): Node
     {
         $fields = [
             $s->text('id')->meta('hidden', true),
-            $s->select('kind')->label(__('tbtop-cms::pages.blocks.type'))->required()->options(self::kindOptions($placement)),
+            $s->select('kind')->label(__('tbtop-cms::pages.blocks.type'))->required()->options(self::kindOptions()),
             $s->boolean('active')->label(__('tbtop-cms::pages.blocks.active')),
             ...self::blockFields($s),
         ];
@@ -150,10 +150,10 @@ final class BlockContent
     }
 
     /** @return list<array{value: string, label: string}> */
-    private static function kindOptions(?string $placement): array
+    private static function kindOptions(): array
     {
         $registry = app(BlockRegistry::class);
-        $kinds = $placement === null ? $registry->kinds() : array_keys($registry->forPlacement($placement));
+        $kinds = $registry->kinds();
 
         return array_map(
             static fn (string $kind): array => ['value' => $kind, 'label' => BlockPicker::label($registry, $kind)],

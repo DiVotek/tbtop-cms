@@ -1,17 +1,17 @@
-import { usePage } from "@inertiajs/react";
+import { Link, usePage } from "@inertiajs/react";
 import { JSONUIProvider } from "@json-render/react";
 import type { CSSProperties } from "react";
-import type { RenderSpec } from "./blockErrors";
-import { catalog } from "./catalog";
+import { hasElements, type RenderSpec } from "./blockErrors";
 import { CmsHead, type Seo } from "./CmsHead";
+import { type LayoutComponent, useCmsRender, withCmsLayouts } from "./CmsLayout";
 import { CmsRenderer } from "./CmsRenderer";
-import { registry } from "./registry";
 
 interface CmsPageProps {
     page?: { id: number | null; heading?: string | null };
     render: RenderSpec;
     seo: Seo;
     isPreview?: boolean;
+    path?: string | null;
     cms?: { debug?: boolean; strings?: { previewBanner?: string } };
     [key: string]: unknown;
 }
@@ -27,10 +27,24 @@ const bannerStyle: CSSProperties = {
     textAlign: "center",
 };
 
-export default function CmsPage() {
-    const { page, render, seo, isPreview, cms } = usePage<CmsPageProps>().props;
-    // A 404/500 with no error page in the database comes with no blocks, only a heading (FallbackProps).
-    const fallbackHeading = page?.id === null ? page.heading : null;
+/** The spec's root draws something: an empty Fragment, or no spec at all, does not. */
+function hasBlocks(spec: unknown): boolean {
+    if (!hasElements(spec)) {
+        return false;
+    }
+    const root = (spec.elements as Record<string, { children?: unknown[] } | undefined>)[spec.root];
+
+    return Array.isArray(root?.children) && root.children.length > 0;
+}
+
+/** The page itself, without layouts: wrap it with withCmsLayouts() for your own Shell and Layouts. */
+export function CmsPageContent() {
+    const { page, render, seo, isPreview, path, cms } = usePage<CmsPageProps>().props;
+    const { catalog, registry } = useCmsRender();
+    // A 404/500 with no error page in the database comes with no blocks, only a heading (FallbackProps);
+    // an error page (no path of its own) whose editor added no blocks shows its heading the same way.
+    const isErrorPage = page?.id === null || (path === null && !hasBlocks(render));
+    const fallbackHeading = isErrorPage ? page?.heading : null;
 
     return (
         <>
@@ -43,3 +57,46 @@ export default function CmsPage() {
         </>
     );
 }
+
+/** A resolved link field (`{href, type, label}`); null when left empty. */
+type ShellLink = { link?: { href: string; type: string; label?: string | null } | null };
+
+function ShellNav({ items, label }: { items: unknown; label: string }) {
+    const links = (Array.isArray(items) ? (items as ShellLink[]) : []).flatMap((item) => (item.link ? [item.link] : []));
+    if (links.length === 0) {
+        return null;
+    }
+
+    return (
+        <nav aria-label={label}>
+            {links.map((link) =>
+                // A page link is a visit, so the persistent Shell keeps its state; anything else leaves the site.
+                link.type === "page" ? (
+                    <Link key={link.href} href={link.href}>
+                        {link.label ?? link.href}
+                    </Link>
+                ) : (
+                    <a key={link.href} href={link.href}>
+                        {link.label ?? link.href}
+                    </a>
+                ),
+            )}
+        </nav>
+    );
+}
+
+/** The default Shell: its header links above the page, footer links and copyright below. */
+export const DefaultShell: LayoutComponent = ({ data, children }) => (
+    <>
+        <header>
+            <ShellNav items={data.header_links} label="Main" />
+        </header>
+        {children}
+        <footer>
+            <ShellNav items={data.footer_links} label="Footer" />
+            {typeof data.copyright === "string" && data.copyright !== "" ? <p>{data.copyright}</p> : null}
+        </footer>
+    </>
+);
+
+export default withCmsLayouts(CmsPageContent, { shell: DefaultShell });

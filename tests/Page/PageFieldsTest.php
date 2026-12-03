@@ -52,17 +52,6 @@ function siteProps(Page $page, string $locale = 'en'): array
     return test()->get($path, ['X-Inertia' => 'true'])->assertOk()->json('props');
 }
 
-/** @return list<string> action names on the "+ Add block" tab, for a signed-in admin */
-function addBlockOffer(Page $page): array
-{
-    $structure = test()->get("/admin/pages/{$page->id}/edit", ['X-Inertia' => 'true'])->assertOk()->json('props.structure');
-    $tabs = findNodeByKind(findNodeByKind($structure, 'form'), 'tabs')['options']['tabs'];
-    $actions = [];
-    collectNodesByKind(collect($tabs)->firstWhere('label', __('tbtop-cms::pages.tabs_edit.add_block'))['body'], 'action', $actions);
-
-    return array_column($actions, 'name');
-}
-
 it('shows the base type\'s fields, then each subtype\'s section shown only while that subtype is picked', function (): void {
     $general = PageEditHelpers::formTabs(eventPage()->id)[0]['body'];
 
@@ -211,14 +200,6 @@ it('keeps `fields` when the subtype changes, and stops resolving what the page n
     expect($page->refresh()->subtype)->toBeNull()
         ->and($page->fields)->toMatchArray(['artist' => 'Okean Elzy'])
         ->and(siteProps($page)['page']['fields'])->toBe(['venue' => 'Arena', 'capacity' => null]);
-});
-
-it('offers a block placed on a subtype key in "+ Add block" on that subtype only', function (): void {
-    test()->actingAs(PageEditHelpers::admin(), 'web');
-
-    expect(addBlockOffer(eventPage()))->toContain('pageBlockAdd_ConcertTicket')
-        ->and(addBlockOffer(eventPage(subtype: null)))->not->toContain('pageBlockAdd_ConcertTicket')
-        ->toContain('pageBlockAdd_Hero');
 });
 
 it('snapshots `fields` in a revision and restores it', function (): void {

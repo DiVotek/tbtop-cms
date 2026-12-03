@@ -34,7 +34,7 @@ it('lists through cms:doctor the stored pages whose type is a subtype or whose s
     $retired = rawPage('event', 'retired');
     Page::query()->findOrFail($retired)->delete();
 
-    $this->artisan('cms:doctor')->expectsOutputToContain(
+    expect(doctorOutput())->toContain(
         "type=concert: 2 (#{$asType[0]}, #{$asType[1]}); type=event subtype=retired: 1 (#{$retired}); type=page subtype=concert: 1 (#{$foreign})."
     );
 });
@@ -42,17 +42,17 @@ it('lists through cms:doctor the stored pages whose type is a subtype or whose s
 it('passes when every stored type and subtype pair is valid', function (): void {
     Page::create(['type' => 'event', 'subtype' => 'concert', 'status' => PageStatus::Draft, 'name' => ['en' => 'Gig']]);
 
-    $this->artisan('cms:doctor')
-        ->expectsOutputToContain(__('tbtop-cms::health.checks.page_type_pairs.ok'));
+    expect(doctorOutput())
+        ->toContain(__('tbtop-cms::health.checks.page_type_pairs.ok'));
 });
 
 it('names through cms:doctor each subtype whose base is unregistered or is itself a subtype', function (): void {
     PageTypeRegistry::extend(fn (): array => [OrphanSubtypePageType::class, TourConcertPageType::class]);
 
-    $this->artisan('cms:doctor')->expectsOutputToContain('orphan → ghost; tour_concert → concert.');
+    expect(doctorOutput())->toContain('orphan → ghost; tour_concert → concert.');
 });
 
 it('passes when every subtype names a registered top-level base', function (): void {
-    $this->artisan('cms:doctor')
-        ->expectsOutputToContain(__('tbtop-cms::health.checks.page_subtype_bases.ok'));
+    expect(doctorOutput())
+        ->toContain(__('tbtop-cms::health.checks.page_subtype_bases.ok'));
 });

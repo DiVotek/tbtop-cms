@@ -9,19 +9,12 @@ use Tbtop\Admin\Dsl\S;
 use Tbtop\Cms\Block\Block;
 use Tbtop\Cms\Block\ResolveContext;
 
-/** Placeable on the `concert` subtype only; reads the page's `artist` type field. */
+/** Reads the page's `artist` type field. */
 class ConcertTicketBlock extends Block
 {
     public function kind(): string
     {
         return 'ConcertTicket';
-    }
-
-    /** @return list<string> */
-    #[\Override]
-    public function placements(): array
-    {
-        return ['concert'];
     }
 
     /** @return list<Field> */

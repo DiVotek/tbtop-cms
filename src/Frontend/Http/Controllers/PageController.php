@@ -31,6 +31,8 @@ use Tbtop\Cms\Frontend\Seo\Schema\SchemaContextFactory;
 use Tbtop\Cms\Frontend\Seo\SeoResolver;
 use Tbtop\Cms\Frontend\Support\CurrentPage;
 use Tbtop\Cms\Language\Languages;
+use Tbtop\Cms\Layout\LayoutResolver;
+use Tbtop\Cms\Layout\Layouts;
 use Tbtop\Cms\NotFound\Events\PageNotFound;
 use Tbtop\Cms\Page\Contracts\PageTypeInterface;
 use Tbtop\Cms\Page\Models\Page;
@@ -64,6 +66,8 @@ class PageController
         private readonly ContentSignals $signals,
         private readonly LlmsTxtUrl $llmsTxtUrl,
         private readonly EmptyArchives $emptyArchives,
+        private readonly Layouts $layouts,
+        private readonly LayoutResolver $layoutResolver,
         private readonly MediaUrlResolver $mediaUrlResolver = new MediaUrlResolver,
     ) {}
 
@@ -273,6 +277,8 @@ class PageController
                 'image' => $this->resolveImage($page->image),
                 // An object even when empty or keyed 0..n: the client reads it as a map.
                 'fields' => (object) $fields,
+                // The page type's Layout as {key, data}; null renders the Shell alone.
+                'layout' => $this->layoutFor($page),
             ],
             'render' => $this->assembler->assemble($resolved),
             'seo' => $seo,
@@ -280,6 +286,14 @@ class PageController
             'path' => $path,
             'isPreview' => $isPreview,
         ];
+    }
+
+    /** @return array{key: string, data: array<string, mixed>}|null */
+    private function layoutFor(Page $page): ?array
+    {
+        $layout = $this->layouts->forPage($page);
+
+        return $layout === null ? null : $this->layoutResolver->forSite($layout, $page);
     }
 
     /**

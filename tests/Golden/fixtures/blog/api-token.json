@@ -1,0 +1,38 @@
+{
+    "format": 1,
+    "request": {
+        "method": "GET",
+        "uri": "/api/cms/v1/token",
+        "headers": {
+            "Authorization": "Bearer 1|golden-token",
+            "Accept": "application/json"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "cache-control": "no-cache, private"
+        },
+        "body": {
+            "pages": [],
+            "trees": [],
+            "parents": [
+                10
+            ],
+            "types": [
+                "article"
+            ],
+            "actions": [
+                "read",
+                "create",
+                "update",
+                "publish",
+                "delete",
+                "media"
+            ],
+            "fields": [],
+            "site": []
+        }
+    }
+}

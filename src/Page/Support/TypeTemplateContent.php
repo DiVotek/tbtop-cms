@@ -33,7 +33,16 @@ final class TypeTemplateContent
             return [];
         }
 
-        $template = BlockEnvelope::blocksOf($this->types->get($newPage->type)->template($newPage));
+        return self::normalize(BlockEnvelope::blocksOf($this->types->get($newPage->type)->template($newPage)));
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $blocks
+     * @return list<array<string, mixed>>
+     */
+    public static function normalize(array $blocks): array
+    {
+        $blocks = array_values($blocks);
 
         return array_map(
             static fn (array $block, int $index): array => [
@@ -43,8 +52,8 @@ final class TypeTemplateContent
                 ...$block,
                 'id' => (string) Str::ulid(),
             ],
-            $template,
-            array_keys($template),
+            $blocks,
+            array_keys($blocks),
         );
     }
 }

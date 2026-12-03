@@ -6,11 +6,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Tbtop\Cms\Language\Models\Language;
 use Tbtop\Cms\Layout\Models\Layout;
-use Tbtop\Cms\Layout\Slots;
 use Tbtop\Cms\Page\Enums\PageStatus;
 use Tbtop\Cms\Page\Models\Page;
 use Tbtop\Cms\SharedBlock\Models\SharedBlock;
 use Tbtop\Cms\Tests\Fixtures\AdminUser;
+use Tbtop\Cms\Tests\Fixtures\BlockAreasShell;
 use Tbtop\Cms\Tests\Fixtures\PageEditHelpers;
 use Tbtop\Cms\Tests\Fixtures\SimpleBlock;
 use Tbtop\Cms\Tests\TestCase;
@@ -164,11 +164,11 @@ it('refuses to delete a shared block that pages still place, and hides delete on
 
 it('counts a layout slot as a placement and refuses to delete a block a slot still references', function (): void {
     $shared = sharedSimple();
-    Layout::query()->create(['slot' => Slots::FOOTER, 'content' => [['id' => 'f1', 'kind' => 'Simple', 'active' => true, 'shared' => $shared->id, 'data' => []]]]);
+    Layout::query()->create(['slot' => BlockAreasShell::FOOTER, 'content' => [['id' => 'f1', 'kind' => 'Simple', 'active' => true, 'shared' => $shared->id, 'data' => []]]]);
 
     $rows = sharedActing()->getJson("/admin/shared-blocks/{$shared->id}/edit/tables/sharedBlockUsage")->assertOk()->json('data.data');
     expect($rows)->toHaveCount(1)
-        ->and($rows[0]['id'])->toBe('layout:' . Slots::FOOTER)
+        ->and($rows[0]['id'])->toBe('layout:' . BlockAreasShell::FOOTER)
         ->and($rows[0]['container'])->toBe('layout');
 
     $structure = json_encode($this->get('/admin/shared-blocks', ['X-Inertia' => 'true'])->assertOk()->json('props.structure'));
@@ -177,12 +177,12 @@ it('counts a layout slot as a placement and refuses to delete a block a slot sti
 
 it('keeps the pointer of a layout slot through a save of that slot', function (): void {
     $shared = sharedSimple();
-    Layout::query()->create(['slot' => Slots::FOOTER, 'content' => [['id' => 'f1', 'kind' => 'Simple', 'active' => true, 'sort' => 0, 'shared' => $shared->id, 'data' => []]]]);
+    Layout::query()->create(['slot' => BlockAreasShell::FOOTER, 'content' => [['id' => 'f1', 'kind' => 'Simple', 'active' => true, 'sort' => 0, 'shared' => $shared->id, 'data' => []]]]);
 
-    sharedActing()->postJson('/admin/layout/' . Slots::FOOTER . '/edit/forms/layoutEditor', ['block_f1_active' => true, 'block_f1_sort' => 0])
+    sharedActing()->postJson('/admin/layout/' . BlockAreasShell::FOOTER . '/edit/forms/layoutEditor', ['block_f1_active' => true, 'block_f1_sort' => 0])
         ->assertRedirect();
 
-    $content = Layout::query()->where('slot', Slots::FOOTER)->firstOrFail()->content;
+    $content = Layout::query()->where('slot', BlockAreasShell::FOOTER)->firstOrFail()->content;
     expect($content[0]['shared'])->toBe($shared->id)
         ->and($content[0]['data'])->toBe([]);
 });
@@ -190,7 +190,7 @@ it('keeps the pointer of a layout slot through a save of that slot', function ()
 it('shows in the add chooser how many pages and slots place each shared block', function (): void {
     $shared = sharedSimple();
     sharedPage([['id' => 'ref1', 'kind' => 'Simple', 'active' => true, 'sort' => 0, 'shared' => $shared->id, 'data' => []]]);
-    Layout::query()->create(['slot' => Slots::FOOTER, 'content' => [['id' => 'f1', 'kind' => 'Simple', 'active' => true, 'shared' => $shared->id, 'data' => []]]]);
+    Layout::query()->create(['slot' => BlockAreasShell::FOOTER, 'content' => [['id' => 'f1', 'kind' => 'Simple', 'active' => true, 'shared' => $shared->id, 'data' => []]]]);
     $unused = sharedSimple('Spare');
 
     $tabs = PageEditHelpers::formTabs(sharedPage()->id);

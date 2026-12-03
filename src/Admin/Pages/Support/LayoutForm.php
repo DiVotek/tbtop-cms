@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tbtop\Cms\Admin\Pages\Support;
 
-use Illuminate\Support\Str;
 use Tbtop\Cms\Admin\Fields\BlockContent;
 use Tbtop\Cms\Layout\Events\LayoutSaved;
+use Tbtop\Cms\Layout\Layouts;
 use Tbtop\Cms\Layout\Models\Layout;
 
 class LayoutForm
@@ -32,11 +32,8 @@ class LayoutForm
         return ['content' => BlockContent::toRows($layout?->content)];
     }
 
-    public static function label(string $slot): string
+    public static function label(string $slot, bool $withLayout = false): string
     {
-        $key = 'tbtop-cms::layout.slots.' . $slot;
-        $label = __($key);
-
-        return $label === $key ? Str::ucfirst($slot) : $label;
+        return app(Layouts::class)->areaLabel($slot, $withLayout);
     }
 }

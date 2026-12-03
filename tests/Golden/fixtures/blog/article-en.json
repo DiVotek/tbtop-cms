@@ -1,0 +1,199 @@
+{
+    "format": 1,
+    "request": {
+        "method": "GET",
+        "uri": "/blog/first-post",
+        "headers": {
+            "X-Inertia": "true"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "link": "<http://localhost/blog/first-post.md>; rel=\"alternate\"; type=\"text/markdown\", <http://localhost/llms.txt>; rel=\"describedby\"; type=\"text/plain\"",
+            "cache-control": "no-cache, private"
+        },
+        "body": {
+            "component": "Cms/Page",
+            "props": {
+                "cms": {
+                    "settings": {
+                        "site.name": "Acme",
+                        "seo.markdown.enabled": true,
+                        "seo.llms_txt.enabled": true,
+                        "site.contacts.phones": [],
+                        "site.contacts.emails": [],
+                        "site.contacts.socials": []
+                    },
+                    "locale": "en",
+                    "defaultLocale": "en",
+                    "languages": [
+                        {
+                            "locale": "en",
+                            "name": "English",
+                            "is_default": true
+                        },
+                        {
+                            "locale": "uk",
+                            "name": "Українська",
+                            "is_default": false
+                        }
+                    ],
+                    "shell": {
+                        "key": "shell",
+                        "data": {
+                            "header_links": [],
+                            "footer_links": [],
+                            "copyright": null
+                        }
+                    },
+                    "layout": [],
+                    "systemPages": {
+                        "home": "/"
+                    },
+                    "debug": false,
+                    "strings": {
+                        "previewBanner": "Draft preview — this page is not published."
+                    }
+                },
+                "errors": {},
+                "page": {
+                    "id": 11,
+                    "type": "article",
+                    "subtype": null,
+                    "status": "published",
+                    "name": "First post",
+                    "title": null,
+                    "heading": null,
+                    "summary": "How we started",
+                    "body": "<p>It began in a garage.</p>",
+                    "image": null,
+                    "fields": {},
+                    "layout": null
+                },
+                "render": {
+                    "root": "$root",
+                    "elements": {
+                        "$root": {
+                            "type": "Fragment",
+                            "props": {},
+                            "children": []
+                        }
+                    }
+                },
+                "seo": {
+                    "title": "Our first post",
+                    "description": "The story of how Acme started",
+                    "canonical": "http://localhost/blog/first-post",
+                    "ogImage": null,
+                    "ogImageAlt": null,
+                    "ogImageType": null,
+                    "ogImageWidth": null,
+                    "ogImageHeight": null,
+                    "ogTitle": "Our first post",
+                    "ogDescription": "The story of how Acme started",
+                    "noindex": false,
+                    "siteName": "Acme",
+                    "ogType": "article",
+                    "ogUrl": "http://localhost/blog/first-post",
+                    "ogLocale": "en_US",
+                    "ogLocaleAlternates": [
+                        "uk_UA"
+                    ],
+                    "articlePublishedTime": "2026-01-10T09:00:00+00:00",
+                    "articleModifiedTime": "2026-01-15T10:00:00+00:00",
+                    "articleAuthor": null,
+                    "twitterCard": "summary",
+                    "alternates": [
+                        {
+                            "locale": "en",
+                            "url": "http://localhost/blog/first-post"
+                        },
+                        {
+                            "locale": "uk",
+                            "url": "http://localhost/uk/blog/persii-dopis"
+                        }
+                    ],
+                    "xDefault": "http://localhost/blog/first-post",
+                    "ownTitle": "Our first post",
+                    "ownDescription": "The story of how Acme started",
+                    "favicon": null,
+                    "verificationGoogle": null,
+                    "verificationBing": null,
+                    "jsonLd": [
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "WebSite",
+                            "name": "Acme",
+                            "url": "http://localhost"
+                        },
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "BreadcrumbList",
+                            "itemListElement": [
+                                {
+                                    "@type": "ListItem",
+                                    "position": 1,
+                                    "name": "Home",
+                                    "item": "http://localhost"
+                                },
+                                {
+                                    "@type": "ListItem",
+                                    "position": 2,
+                                    "name": "Blog",
+                                    "item": "http://localhost/blog"
+                                },
+                                {
+                                    "@type": "ListItem",
+                                    "position": 3,
+                                    "name": "First post",
+                                    "item": "http://localhost/blog/first-post"
+                                }
+                            ]
+                        },
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "Article",
+                            "name": "First post",
+                            "url": "http://localhost/blog/first-post",
+                            "description": "The story of how Acme started",
+                            "datePublished": "2026-01-10T09:00:00+00:00",
+                            "dateModified": "2026-01-15T10:00:00+00:00",
+                            "headline": "First post",
+                            "mainEntityOfPage": {
+                                "@type": "WebPage",
+                                "@id": "http://localhost/blog/first-post"
+                            }
+                        }
+                    ]
+                },
+                "breadcrumbs": [
+                    {
+                        "label": "Home",
+                        "path": "",
+                        "url": "/"
+                    },
+                    {
+                        "label": "Blog",
+                        "path": "blog",
+                        "url": "/blog"
+                    },
+                    {
+                        "label": "First post",
+                        "path": "blog/first-post",
+                        "url": "/blog/first-post"
+                    }
+                ],
+                "path": "blog/first-post",
+                "isPreview": false
+            },
+            "url": "/blog/first-post",
+            "version": "",
+            "sharedProps": [
+                "cms",
+                "errors"
+            ]
+        }
+    }
+}

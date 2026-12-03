@@ -8,8 +8,6 @@ use Illuminate\Http\Request;
 use Illuminate\Testing\TestResponse;
 use Tbtop\Cms\Cms;
 use Tbtop\Cms\Language\Models\Language;
-use Tbtop\Cms\Page\Enums\PageStatus;
-use Tbtop\Cms\Page\Models\Page;
 
 uses(RefreshDatabase::class);
 
@@ -48,12 +46,6 @@ it('sees the front controller that nginx hands over as base URL, not path info',
     canonicalUrlRequest('/index.php/about', server: ['SCRIPT_NAME' => '/index.php', 'SCRIPT_FILENAME' => '/srv/public/index.php'])
         ->assertStatus(301)
         ->assertHeader('Location', '/about');
-});
-
-it('serves a canonical page URL without redirecting', function (): void {
-    Page::factory()->create(['status' => PageStatus::Published, 'name' => ['en' => 'About']]);
-
-    $this->get('/about', ['X-Inertia' => 'true'])->assertOk();
 });
 
 it('leaves the site root alone', function (): void {

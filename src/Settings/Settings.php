@@ -7,6 +7,7 @@ namespace Tbtop\Cms\Settings;
 use Illuminate\Support\Facades\Log;
 use Tbtop\Cms\Block\MediaUrlResolver;
 use Tbtop\Cms\Cache\CmsCache;
+use Tbtop\Cms\Settings\Groups\SettingsGroups;
 use Tbtop\Cms\Settings\Models\Setting;
 use Tbtop\Cms\Settings\Support\SettingCodec;
 use Throwable;
@@ -108,7 +109,7 @@ class Settings
         /** @var list<string> $secrets */
         $secrets = config('tbtop-cms.settings.secret', []);
 
-        return in_array($key, $secrets, true);
+        return in_array($key, $secrets, true) || app(SettingsGroups::class)->isSecretKey($key);
     }
 
     /**

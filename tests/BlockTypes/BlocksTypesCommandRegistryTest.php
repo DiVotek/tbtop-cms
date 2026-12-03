@@ -8,7 +8,6 @@ use Tbtop\Cms\Tests\Fixtures\BlockTypes\NoIdentifierKindBlock;
 use Tbtop\Cms\Tests\Fixtures\ConcertTicketBlock;
 use Tbtop\Cms\Tests\Fixtures\Discovery\AlphaBlock;
 use Tbtop\Cms\Tests\Fixtures\Discovery\BetaBlock;
-use Tbtop\Cms\Tests\Fixtures\FieldsOnlyBlock;
 
 beforeEach(function (): void {
     $this->dir = sys_get_temp_dir() . '/tbtop-cms-registry-test-' . uniqid();
@@ -146,8 +145,8 @@ it('reports a stale registry under --check even when the types file is current',
     expect(file_get_contents($this->registryPath))->toBe("// stale\n");
 });
 
-it('asks no component of a block placeable nowhere, and one of every other block, a subtype-only one included', function (): void {
-    BlockRegistry::extend(fn (): array => [AlphaBlock::class, FieldsOnlyBlock::class, ConcertTicketBlock::class]);
+it('asks a component of every registered block', function (): void {
+    BlockRegistry::extend(fn (): array => [AlphaBlock::class, ConcertTicketBlock::class]);
     touch($this->dir . '/blocks/Alpha.tsx');
 
     $this->artisan('cms:blocks:types', ['--path' => $this->typesPath])
@@ -158,8 +157,7 @@ it('asks no component of a block placeable nowhere, and one of every other block
     $this->artisan('cms:blocks:types', ['--path' => $this->typesPath])->assertExitCode(0);
 
     expect(file_get_contents($this->registryPath))->toContain('import { Alpha }')
-        ->toContain('import { ConcertTicket }')
-        ->not->toContain('FieldsOnly');
+        ->toContain('import { ConcertTicket }');
 });
 
 it('writes no registry when registry_path is false, even with a components folder', function (): void {

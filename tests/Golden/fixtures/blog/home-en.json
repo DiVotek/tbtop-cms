@@ -1,0 +1,195 @@
+{
+    "format": 1,
+    "request": {
+        "method": "GET",
+        "uri": "/",
+        "headers": {
+            "X-Inertia": "true"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "link": "<http://localhost/index.md>; rel=\"alternate\"; type=\"text/markdown\", <http://localhost/llms.txt>; rel=\"describedby\"; type=\"text/plain\"",
+            "cache-control": "no-cache, private"
+        },
+        "body": {
+            "component": "Cms/Page",
+            "props": {
+                "cms": {
+                    "settings": {
+                        "site.name": "Acme",
+                        "seo.markdown.enabled": true,
+                        "seo.llms_txt.enabled": true,
+                        "site.contacts.phones": [],
+                        "site.contacts.emails": [],
+                        "site.contacts.socials": []
+                    },
+                    "locale": "en",
+                    "defaultLocale": "en",
+                    "languages": [
+                        {
+                            "locale": "en",
+                            "name": "English",
+                            "is_default": true
+                        },
+                        {
+                            "locale": "uk",
+                            "name": "Українська",
+                            "is_default": false
+                        }
+                    ],
+                    "shell": {
+                        "key": "shell",
+                        "data": {
+                            "header_links": [],
+                            "footer_links": [],
+                            "copyright": null
+                        }
+                    },
+                    "layout": [],
+                    "systemPages": {
+                        "home": "/"
+                    },
+                    "debug": false,
+                    "strings": {
+                        "previewBanner": "Draft preview — this page is not published."
+                    }
+                },
+                "errors": {},
+                "page": {
+                    "id": 1,
+                    "type": "page",
+                    "subtype": null,
+                    "status": "published",
+                    "name": "Home",
+                    "title": null,
+                    "heading": "Welcome",
+                    "summary": null,
+                    "body": "",
+                    "image": null,
+                    "fields": {},
+                    "layout": null
+                },
+                "render": {
+                    "root": "$root",
+                    "elements": {
+                        "01JGOLDEN00000000000HERO02": {
+                            "type": "Hero",
+                            "props": {
+                                "title": "Acme blog",
+                                "subtitle": null,
+                                "image": null,
+                                "cta": null
+                            }
+                        },
+                        "01JGOLDEN00000000000FORM01": {
+                            "type": "ContactForm",
+                            "props": {
+                                "heading": "Write to us",
+                                "submitLabel": "Send",
+                                "successMessage": "Thanks, we will be in touch.",
+                                "fields": [
+                                    {
+                                        "name": "name",
+                                        "label": "Name",
+                                        "type": "text",
+                                        "required": true
+                                    },
+                                    {
+                                        "name": "email",
+                                        "label": "Email",
+                                        "type": "email",
+                                        "required": true
+                                    },
+                                    {
+                                        "name": "message",
+                                        "label": "Message",
+                                        "type": "textarea",
+                                        "required": true
+                                    }
+                                ],
+                                "action": "http://localhost/_cms/forms/en/1/01JGOLDEN00000000000FORM01",
+                                "honeypotField": "website"
+                            }
+                        },
+                        "$root": {
+                            "type": "Fragment",
+                            "props": {},
+                            "children": [
+                                "01JGOLDEN00000000000HERO02",
+                                "01JGOLDEN00000000000FORM01"
+                            ]
+                        }
+                    }
+                },
+                "seo": {
+                    "title": "Home",
+                    "description": "",
+                    "canonical": "http://localhost",
+                    "ogImage": null,
+                    "ogImageAlt": null,
+                    "ogImageType": null,
+                    "ogImageWidth": null,
+                    "ogImageHeight": null,
+                    "ogTitle": "Home",
+                    "ogDescription": "",
+                    "noindex": false,
+                    "siteName": "Acme",
+                    "ogType": "website",
+                    "ogUrl": "http://localhost",
+                    "ogLocale": "en_US",
+                    "ogLocaleAlternates": [
+                        "uk_UA"
+                    ],
+                    "articlePublishedTime": null,
+                    "articleModifiedTime": null,
+                    "articleAuthor": null,
+                    "twitterCard": "summary",
+                    "alternates": [
+                        {
+                            "locale": "en",
+                            "url": "http://localhost"
+                        },
+                        {
+                            "locale": "uk",
+                            "url": "http://localhost/uk"
+                        }
+                    ],
+                    "xDefault": "http://localhost",
+                    "ownTitle": "Home",
+                    "ownDescription": "",
+                    "favicon": null,
+                    "verificationGoogle": null,
+                    "verificationBing": null,
+                    "jsonLd": [
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "WebSite",
+                            "name": "Acme",
+                            "url": "http://localhost"
+                        },
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "WebPage",
+                            "name": "Welcome",
+                            "url": "http://localhost",
+                            "datePublished": "2026-01-10T09:00:00+00:00",
+                            "dateModified": "2026-01-15T10:00:00+00:00"
+                        }
+                    ]
+                },
+                "breadcrumbs": [],
+                "path": "",
+                "isPreview": false
+            },
+            "url": "/",
+            "version": "",
+            "sharedProps": [
+                "cms",
+                "errors"
+            ]
+        }
+    }
+}

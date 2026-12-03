@@ -24,7 +24,7 @@ They match by string identity: PHP `kind()` == the catalog's component key
 checked at generation time — a registered block without its component file
 fails `cms:blocks:types` (and `--check` in CI). The runtime enforcement is
 `CmsRenderer` (`@cms/CmsRenderer`, the wrapper every host renders pages
-and layout slots with — see "Client side"): it checks each element's `props`
+and layout blocks with — see "Client side"): it checks each element's `props`
 against the catalog schema for its `type` before the component sees them, so
 a `resolve()` shape that drifts from the zod schema renders nothing (with a
 console line in preview and debug), not a crash inside the component.
@@ -113,9 +113,7 @@ export const { registry } = defineRegistry(catalog, {
 });
 ```
 
-A block whose `placements()` is `[]` is placeable nowhere, so it is never
-drawn and the command asks no component of it. Every other registered block
-needs one: a missing component file is a command error — nothing is written — because the import would not resolve and leaving the
+Every registered block needs a component: a missing component file is a command error — nothing is written — because the import would not resolve and leaving the
 kind out would render nothing on the site. Without a component folder the
 command writes only the types file. `--check` covers both files; add the
 registry to `.prettierignore` too.
@@ -127,8 +125,8 @@ like any record, see below) with a
 `TODO` comment and a command warning — it does not fail the run.
 `HandlesFormSubmission` blocks get `action`/`honeypotField` appended
 automatically (FormActionBinder injects them after `resolve()` runs), typed
-or not. `action` is required — page rendering, error pages, and layout slots
-(header/footer) all run the binder against a page (the current one, or, for
+or not. `action` is required — page rendering, error pages, and layouts
+(their `blocks` fields) all run the binder against a page (the current one, or, for
 a layout slot, the home page — see [Layout blocks](#layout-blocks)); the
 only gap is a layout slot rendered with neither a current nor a home page,
 which is left unbound rather than pointing at a made-up page. `honeypotField`
@@ -174,17 +172,21 @@ least one required key is never empty and stays a plain `z.object()`.
 
 ## `Block` API
 
-`src/Block/Block.php`. Every block extends this class and implements two
-abstract methods:
+`src/Block/Block.php`. Every block extends this class and implements one
+abstract method:
 
-- **`kind(): string`** — the wire identifier stored in the envelope and
-  matched against the catalog/registry keys. Must be non-empty and unique
-  across the registry (a duplicate kind throws `InvalidArgumentException`, see
-  `tests/Block/BlockRegistryTest.php`).
 - **`form(S $s): array`** — the editor form, in tbtop/admin's field DSL. See
   [Form DSL for blocks](#form-dsl-for-blocks) below.
 
 Overridable, all with sane defaults:
+
+- **`kind(): string`** — the wire identifier stored in the envelope and
+  matched against the catalog/registry keys. Defaults to the class name
+  without a `Block` suffix (`NavLinksBlock` → `NavLinks`); an anonymous class
+  must override it. Renaming the class changes the derived kind and orphans
+  the stored rows, so return it explicitly once content exists and the class
+  may be renamed. Unique across the registry (a duplicate kind throws
+  `InvalidArgumentException`, see `tests/Block/BlockRegistryTest.php`).
 
 - **`label(): string`** — display name: the block's tab in the page and layout
   editors, its card in the add-block picker and the showcase. Defaults to
@@ -195,22 +197,6 @@ Overridable, all with sane defaults:
   add-block picker shows one headed group per category, uncategorized blocks
   last, and no heading when every offered block shares one group. `null`
   (default) leaves the block ungrouped.
-- **`placements(): array`** — where the block may be added: a list of
-  page-type keys (a subtype key included — see pages.md, "Subtypes and type
-  fields") and/or `Tbtop\Cms\Block\Placement::LAYOUT`. Default is
-  `[Placement::PAGES]`, a wildcard meaning every page type (including a
-  host-registered one). `BlockRegistry::forPlacement(string $placement): array`
-  filters `all()` down to blocks that match — a block matches when the
-  placement is in its list, or when the placement isn't `Placement::LAYOUT`
-  and `Placement::PAGES` is in its list.
-  `forPlacements(array $placements)` is the union over several keys. The
-  page editor calls `forPlacements([$page->type, $page->subtype])` (the
-  subtype only when set), the layout editor calls
-  `forPlacement(Placement::LAYOUT)`, both only for the "add block" picker —
-  this does not touch `resolve()`/rendering: existing content holding a kind
-  outside its current placements still resolves, renders, and keeps its own
-  edit tab (tabs are keyed by the block already saved on the page, looked up
-  via `has()`/`get()`, never filtered by placement).
 - **`resolve(array $input, ResolveContext $ctx): array`** — turns raw,
   already locale-flattened editor `data` into the props the React component
   receives. **Default: resolved by the form** (`Block\Support\FormResolver`),
@@ -590,12 +576,12 @@ every resolved block whose registered `Block` instance implements
 `HandlesFormSubmission`, since json-render components only ever see their
 own `props`, never their element id. `PageController` and `ErrorResponse`
 each run the binder against the page they're rendering; a form block in a
-layout slot (header/footer) is bound by `ShareCmsProps` against the current
+layout's `blocks` field is bound by `ShareCmsProps` against the current
 page (`Tbtop\Cms\Frontend\Support\CurrentPage`, set by whichever of the two
 rendered the request) or, absent one, the home page — see
 [Layout blocks](#layout-blocks). Submitting a layout-slot form still posts
 to the current page's `{page}` id: `FormBlockLocator` looks in the page's
-own content first, then the active blocks of both layout slots, so the same
+own content first, then the active blocks of every layout block area, so the same
 block id resolves under whichever page happened to render it.
 
 **Forms reachable from any page (`HasForm`)**: a `HandlesFormSubmission`
@@ -612,7 +598,7 @@ renders rather than an editor places (an order form on every service page):
 
 The action is the same `tbtop-cms.form.submit` route with the form name in
 the `{block}` segment, so it posts from any live page. `FormBlockLocator`
-tries a block row of that id on the page and in the layout slots first, then
+tries a block row of that id on the page and in the layout block areas first, then
 the name, so a placed block keeps its own id and editor data. A
 name-addressed submit runs `submitRules()` / `handleSubmit()` with empty
 `$blockData` (no placed row carries editor copy), so a `HasForm` block's
@@ -652,7 +638,7 @@ must still hear about.
 
 `FormBlockLocator::locate()` (`src/Form/Support/FormBlockLocator.php`)
 finds the submitted block id only in the page's stored `content`, then in
-the active blocks of the two layout slots. Anything else 404s on submit:
+the active blocks of every layout block area. Anything else 404s on submit:
 
 - a form a host page-type frame draws from `page.fields` (no block at all —
   see [recipes.md](./recipes.md#a-page-type-with-a-fixed-frame-and-a-blocks-slot));
@@ -661,8 +647,8 @@ the active blocks of the two layout slots. Anything else 404s on submit:
   but the locator never reads `template()`.
 
 Workaround, until the package can locate a form outside stored content:
-put an active `HandlesFormSubmission` block in the `header` or `footer`
-slot as the **receiver** — its component may render nothing. Build the
+put an active `HandlesFormSubmission` block in a Shell `blocks` field
+as the **receiver** — its component may render nothing. Build the
 action in the type's `resolveFields()` the way `FormActionBinder` does —
 `route('tbtop-cms.form.submit', ['locale' => $ctx->locale, 'page' =>
 $page->getKey(), 'block' => <receiver id>])` — and have the frame post the
@@ -736,27 +722,26 @@ supported alternative to the catalog/registry contract.
 
 ## Layout blocks
 
-Blocks placed in the header/footer slots are a different delivery path from
-a page's own content: they're resolved by `LayoutResolver` and shared as the
-Inertia prop `cms.layout.{slot}` (via `ShareCmsProps` middleware, cached
-under a `layout:{locale}` cache key — one entry per locale, since resolved
-props are locale-dependent), not assembled into the page's `render` spec.
-The catalog/registry contract is identical either way — a header block still
-needs a matching `kind()`/catalog entry/registry entry — but a host renders
-`cms.layout.header`/`cms.layout.footer` itself, typically from a `SiteChrome`
-component wrapping `<Renderer spec={render} .../>`. See
-[./wiring.md](./wiring.md) for how `SiteChrome` is wired into `CmsPage.tsx`.
+Blocks in a `blocks` field of the host's Shell or a Layout
+([layouts.md](./layouts.md)) are a different delivery
+path from a page's own content: `LayoutResolver` resolves them through the
+same `BlockContentResolver` and ships them in `cms.shell.data` /
+`page.layout.data` as render specs (and the Shell's as block lists in
+`cms.layout`), cached per layout and locale under `layout:{key}:{locale}`.
+The catalog/registry contract is identical — a layout block still needs a
+matching `kind()`/catalog entry/registry entry — and `<CmsBlocks spec>`
+(`@cms/CmsLayout`) draws one.
 
-A `HandlesFormSubmission` block in a layout slot works like any other: it
+A `HandlesFormSubmission` block in a layout works like any other: it
 still needs `action`, but layout content has no page of its own to build the
-submit route from. `ShareCmsProps` binds it, after the cache read, against
+submit route from. `LayoutResolver` binds it, after the cache read, against
 `Tbtop\Cms\Frontend\Support\CurrentPage` — the page `PageController` or
 `ErrorResponse` set for this request — or, when nothing set one (a host
 route that shares `cms` without going through either), the home page. With
 neither, the block is left as `resolve()` produced it, with no `action`.
 Submitting posts to `tbtop-cms.form.submit` with that page's id;
 `FormBlockLocator` finds the block by searching the page's own content
-first, then the layout slots, so the submission and any later retry
+first, then every layout block area, so the submission and any later retry
 (`SubmissionRetrier`) locate it regardless of which page rendered it.
 
 ## Shared blocks
@@ -789,12 +774,12 @@ the site (thrown in `blocks.strict`), its data left in the page, and listed
 in the editor's Problem blocks with the shared id. Deleting a shared block that pages still
 place has no delete button — its card shows the placement count instead —
 and the delete handler re-checks before deleting; `SharedBlockUsage` scans
-page content and layout slots for the pointers. The edit page lists those
+page content and layout block areas for the pointers. The edit page lists those
 placements as a table; each row opens the page or slot editor, or detaches
 the block there (`SharedBlockDetacher`: the content is copied into that
 container, the pointer dropped) without opening the page. Saving or deleting a shared block fires
 `SharedBlockSaved` / `SharedBlockDeleted`, which bump the content cache like
-a page save does. Layout slots accept the same `shared` pointer in their
+a page save does. Layout blocks fields accept the same `shared` pointer in their
 content rows (the resolver is the same) and count as placements, but the
 layout editor has no UI for placing one.
 

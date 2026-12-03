@@ -1,0 +1,190 @@
+{
+    "format": 1,
+    "request": {
+        "method": "GET",
+        "uri": "/blog",
+        "headers": {
+            "X-Inertia": "true"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "link": "<http://localhost/blog.md>; rel=\"alternate\"; type=\"text/markdown\", <http://localhost/llms.txt>; rel=\"describedby\"; type=\"text/plain\"",
+            "cache-control": "no-cache, private"
+        },
+        "body": {
+            "component": "Cms/Page",
+            "props": {
+                "cms": {
+                    "settings": {
+                        "site.name": "Acme",
+                        "seo.markdown.enabled": true,
+                        "seo.llms_txt.enabled": true,
+                        "site.contacts.phones": [],
+                        "site.contacts.emails": [],
+                        "site.contacts.socials": []
+                    },
+                    "locale": "en",
+                    "defaultLocale": "en",
+                    "languages": [
+                        {
+                            "locale": "en",
+                            "name": "English",
+                            "is_default": true
+                        },
+                        {
+                            "locale": "uk",
+                            "name": "Українська",
+                            "is_default": false
+                        }
+                    ],
+                    "shell": {
+                        "key": "shell",
+                        "data": {
+                            "header_links": [],
+                            "footer_links": [],
+                            "copyright": null
+                        }
+                    },
+                    "layout": [],
+                    "systemPages": {
+                        "home": "/"
+                    },
+                    "debug": false,
+                    "strings": {
+                        "previewBanner": "Draft preview — this page is not published."
+                    }
+                },
+                "errors": {},
+                "page": {
+                    "id": 10,
+                    "type": "category",
+                    "subtype": null,
+                    "status": "published",
+                    "name": "Blog",
+                    "title": null,
+                    "heading": null,
+                    "summary": "Notes from the team",
+                    "body": "",
+                    "image": null,
+                    "fields": {},
+                    "layout": null
+                },
+                "render": {
+                    "root": "$root",
+                    "elements": {
+                        "$root": {
+                            "type": "Fragment",
+                            "props": {},
+                            "children": []
+                        }
+                    }
+                },
+                "seo": {
+                    "title": "Blog",
+                    "description": "Notes from the team",
+                    "canonical": "http://localhost/blog",
+                    "ogImage": null,
+                    "ogImageAlt": null,
+                    "ogImageType": null,
+                    "ogImageWidth": null,
+                    "ogImageHeight": null,
+                    "ogTitle": "Blog",
+                    "ogDescription": "Notes from the team",
+                    "noindex": false,
+                    "siteName": "Acme",
+                    "ogType": "website",
+                    "ogUrl": "http://localhost/blog",
+                    "ogLocale": "en_US",
+                    "ogLocaleAlternates": [
+                        "uk_UA"
+                    ],
+                    "articlePublishedTime": null,
+                    "articleModifiedTime": null,
+                    "articleAuthor": null,
+                    "twitterCard": "summary",
+                    "alternates": [
+                        {
+                            "locale": "en",
+                            "url": "http://localhost/blog"
+                        },
+                        {
+                            "locale": "uk",
+                            "url": "http://localhost/uk/blog"
+                        }
+                    ],
+                    "xDefault": "http://localhost/blog",
+                    "ownTitle": "Blog",
+                    "ownDescription": "Notes from the team",
+                    "favicon": null,
+                    "verificationGoogle": null,
+                    "verificationBing": null,
+                    "jsonLd": [
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "WebSite",
+                            "name": "Acme",
+                            "url": "http://localhost"
+                        },
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "BreadcrumbList",
+                            "itemListElement": [
+                                {
+                                    "@type": "ListItem",
+                                    "position": 1,
+                                    "name": "Home",
+                                    "item": "http://localhost"
+                                },
+                                {
+                                    "@type": "ListItem",
+                                    "position": 2,
+                                    "name": "Blog",
+                                    "item": "http://localhost/blog"
+                                }
+                            ]
+                        },
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "CollectionPage",
+                            "name": "Blog",
+                            "url": "http://localhost/blog",
+                            "description": "Notes from the team",
+                            "datePublished": "2026-01-10T09:00:00+00:00",
+                            "dateModified": "2026-01-15T10:00:00+00:00",
+                            "hasPart": [
+                                {
+                                    "@type": "WebPage",
+                                    "name": "First post",
+                                    "url": "http://localhost/blog/first-post"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "breadcrumbs": [
+                    {
+                        "label": "Home",
+                        "path": "",
+                        "url": "/"
+                    },
+                    {
+                        "label": "Blog",
+                        "path": "blog",
+                        "url": "/blog"
+                    }
+                ],
+                "path": "blog",
+                "isPreview": false
+            },
+            "url": "/blog",
+            "version": "",
+            "sharedProps": [
+                "cms",
+                "errors"
+            ]
+        }
+    }
+}

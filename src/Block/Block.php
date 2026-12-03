@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tbtop\Cms\Block;
 
 use Illuminate\Support\Str;
+use LogicException;
+use ReflectionClass;
 use Tbtop\Admin\Dsl\Fields\Field;
 use Tbtop\Admin\Dsl\S;
 use Tbtop\Cms\Block\Support\FormResolver;
@@ -14,7 +16,23 @@ use Tbtop\Cms\Frontend\Seo\Schema\SchemaContext;
 
 abstract class Block
 {
-    abstract public function kind(): string;
+    /**
+     * Stored on every content row and the catalog's component key. Defaults
+     * to the class name without a `Block` suffix (NavLinksBlock -> NavLinks):
+     * renaming the class then orphans the stored rows, so a block that may
+     * be renamed returns its kind explicitly.
+     */
+    public function kind(): string
+    {
+        $class = new ReflectionClass($this);
+        if ($class->isAnonymous()) {
+            throw new LogicException('An anonymous block class has no name to derive its kind from: override kind().');
+        }
+
+        $name = $class->getShortName();
+
+        return $name === 'Block' ? $name : Str::replaceEnd('Block', '', $name);
+    }
 
     /** @return list<Field> */
     abstract public function form(S $s): array;
@@ -47,17 +65,6 @@ abstract class Block
     public function category(): ?string
     {
         return null;
-    }
-
-    /**
-     * Page-type keys and/or Placement::LAYOUT. Default (Placement::PAGES)
-     * means every page type; a layout-only block returns [Placement::LAYOUT].
-     *
-     * @return list<string>
-     */
-    public function placements(): array
-    {
-        return [Placement::PAGES];
     }
 
     /**

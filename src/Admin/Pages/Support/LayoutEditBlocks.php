@@ -13,7 +13,7 @@ use Tbtop\Cms\SharedBlock\SharedBlocks;
 /**
  * Folds the per-block-tab form fields (`block_{id}_{field}`,
  * `block_{id}_active`) back into {@see BlockContent::toEnvelope()}'s
- * expected row shape (`{id, kind, active, ...flatData}`) for LayoutEditPage,
+ * expected row shape (`{id, kind, active, ...flatData}`) for LayoutAreaEditPage,
  * so LayoutForm::save() folds them through the same tested envelope guard
  * (unregistered kind, id fallback) the page editor and Layout forms use.
  *

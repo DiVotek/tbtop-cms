@@ -1,0 +1,15 @@
+{
+    "format": 1,
+    "request": {
+        "method": "GET",
+        "uri": "/sitemap.xml"
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/xml",
+            "cache-control": "no-cache, private"
+        },
+        "body": "<?xml version=\"1.0\"?>\n<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><sitemap><loc>http://localhost/sitemap-1.xml</loc><lastmod>2026-01-15T10:00:00+00:00</lastmod></sitemap></sitemapindex>\n"
+    }
+}

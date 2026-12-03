@@ -131,7 +131,7 @@ class SharedBlockEditPage extends Page
         foreach ($containers as $container) {
             $row = $container instanceof CmsPage
                 ? ['page:' . $container->getKey(), $this->pageName($container), $container->trashed() ? 'trashed_page' : 'page']
-                : ['layout:' . $container->slot, LayoutForm::label($container->slot), 'layout'];
+                : ['layout:' . $container->slot, LayoutForm::label($container->slot, true), 'layout'];
             $select = DB::query()->selectRaw('? as id, ? as name, ? as container', $row);
             $union = $union instanceof QueryBuilder ? $union->unionAll($select) : $select;
         }
@@ -210,7 +210,7 @@ class SharedBlockEditPage extends Page
             $type === 'page' && Route::has('tbtop.cms.page-edit-page') => ctype_digit($key) && CmsPage::query()->whereKey((int) $key)->exists()
                 ? route('tbtop.cms.page-edit-page', ['page' => $key])
                 : null,
-            $type === 'layout' && Route::has('tbtop.cms.layout-edit-page') => route('tbtop.cms.layout-edit-page', ['slot' => $key]),
+            $type === 'layout' && Route::has('tbtop.cms.layout-area-edit-page') => route('tbtop.cms.layout-area-edit-page', ['slot' => $key]),
             default => null,
         };
     }

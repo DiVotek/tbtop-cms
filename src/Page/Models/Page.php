@@ -19,6 +19,7 @@ use Tbtop\Cms\Page\Enums\ErrorClass;
 use Tbtop\Cms\Page\Enums\PageDisplayState;
 use Tbtop\Cms\Page\Enums\PageStatus;
 use Tbtop\Cms\Page\Observers\PageObserver;
+use Tbtop\Cms\Page\System\SystemPages;
 use Tbtop\Cms\Support\Concerns\TracksAuthors;
 
 /**
@@ -41,6 +42,7 @@ use Tbtop\Cms\Support\Concerns\TracksAuthors;
  * @property array<string, mixed>|null $seo
  * @property bool $is_indexable
  * @property bool $is_system
+ * @property string|null $system_key
  * @property ErrorClass|null $error_class
  * @property int $sort_order
  * @property int $lock_version
@@ -91,6 +93,7 @@ class Page extends Model
         'seo',
         'is_indexable',
         'is_system',
+        'system_key',
         'error_class',
         'sort_order',
         'created_at',
@@ -208,6 +211,12 @@ class Page extends Model
         return $this->error_class !== null;
     }
 
+    /** The site root at `/`, whose slug is always empty. */
+    public function isHome(): bool
+    {
+        return $this->system_key === SystemPages::HOME;
+    }
+
     /** The computed state PageEditStatusBar/PagesPage/DashboardRecent display, folding the schedule into PageStatus's plain draft/published. */
     public function displayState(): PageDisplayState
     {
@@ -239,7 +248,7 @@ class Page extends Model
         return [
             'type', 'subtype', 'parent_id', 'status', 'published_at', 'unpublish_at',
             'name', 'title', 'heading', 'summary', 'body', 'image', 'content',
-            'fields', 'seo', 'is_indexable', 'is_system', 'error_class', 'sort_order',
+            'fields', 'seo', 'is_indexable', 'is_system', 'system_key', 'error_class', 'sort_order',
         ];
     }
 

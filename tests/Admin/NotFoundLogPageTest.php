@@ -68,10 +68,6 @@ function makeNotFoundHit(array $overrides = []): NotFoundHit
     ]);
 }
 
-it('redirects a guest away from the 404 log', function (): void {
-    test()->get('/admin/not-found')->assertRedirect(route('login'));
-});
-
 it('lists rows and filters active vs ignored through tabs', function (): void {
     actingAsNotFoundAdmin();
 

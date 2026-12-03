@@ -54,12 +54,6 @@ it('returns 404 for a page that does not exist', function (): void {
         ->assertNotFound();
 });
 
-it('redirects a guest away from the edit page', function (): void {
-    $page = Page::create(['type' => 'page', 'status' => PageStatus::Published, 'name' => ['en' => 'About']]);
-
-    test()->get("/admin/pages/{$page->id}/edit")->assertRedirect(route('login'));
-});
-
 it('wires General/SEO tabs, one tab per saved block, and a trailing add-block tab', function (): void {
     $page = pageWithBlocks([
         ['id' => 'blk1', 'kind' => 'Simple', 'active' => true, 'data' => ['heading' => 'Hi']],
@@ -827,7 +821,7 @@ it('places view-on-site and a top save action in the status bar', function (): v
 });
 
 it('hides delete from the form footer for system pages', function (): void {
-    $system = Page::create(['type' => 'page', 'status' => PageStatus::Published, 'name' => ['en' => 'Home'], 'is_system' => true]);
+    $system = Page::create(['type' => 'page', 'status' => PageStatus::Published, 'name' => ['en' => 'Home'], 'is_system' => true, 'system_key' => 'home']);
 
     $form = findNodeByKind(PageEditHelpers::structure($system->id)['props']['structure'], 'form');
     $footerActions = footerActionNames($form);
@@ -836,7 +830,7 @@ it('hides delete from the form footer for system pages', function (): void {
 });
 
 it('omits the slug field from the General tab for the root system page', function (): void {
-    $system = Page::create(['type' => 'page', 'status' => PageStatus::Published, 'name' => ['en' => 'Home'], 'is_system' => true]);
+    $system = Page::create(['type' => 'page', 'status' => PageStatus::Published, 'name' => ['en' => 'Home'], 'is_system' => true, 'system_key' => 'home']);
 
     $tabs = PageEditHelpers::formTabs($system->id);
     $generalFieldNames = array_column($tabs[0]['body']['options']['children'], 'name');
@@ -845,7 +839,7 @@ it('omits the slug field from the General tab for the root system page', functio
 });
 
 it('saves the system page with no slug key in the payload and keeps its slug/path empty', function (): void {
-    $system = Page::create(['type' => 'page', 'status' => PageStatus::Published, 'name' => ['en' => 'Home'], 'is_system' => true]);
+    $system = Page::create(['type' => 'page', 'status' => PageStatus::Published, 'name' => ['en' => 'Home'], 'is_system' => true, 'system_key' => 'home']);
 
     test()->actingAs(PageEditHelpers::admin(), 'web')->post(
         "/admin/pages/{$system->id}/edit/forms/pageEditor",
@@ -879,7 +873,7 @@ it('saves the system page with no slug key in the payload and keeps its slug/pat
 });
 
 it('ignores a slug override submitted for the system page and keeps its slug/path empty', function (): void {
-    $system = Page::create(['type' => 'page', 'status' => PageStatus::Published, 'name' => ['en' => 'Home'], 'is_system' => true]);
+    $system = Page::create(['type' => 'page', 'status' => PageStatus::Published, 'name' => ['en' => 'Home'], 'is_system' => true, 'system_key' => 'home']);
 
     test()->actingAs(PageEditHelpers::admin(), 'web')->post(
         "/admin/pages/{$system->id}/edit/forms/pageEditor",

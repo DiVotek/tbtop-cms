@@ -81,6 +81,10 @@ function saveLink(Page $page, mixed $link): TestResponse
 
 // --- happy path, one per type ---
 
+// TODO: These acceptance tests assert only a redirect. Validation failures
+// redirect too, so they can pass without the link being accepted; assert no
+// session errors (or the persisted value) before relying on them.
+
 it('accepts a page link', function (): void {
     $page = pageWithLinkBlock();
     $target = Page::factory()->create(['name' => ['en' => 'Target']]);

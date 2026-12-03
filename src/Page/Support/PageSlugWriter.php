@@ -62,7 +62,7 @@ class PageSlugWriter
      */
     public function overridesChange(Page $page, array $slugOverrides): bool
     {
-        if ($page->isErrorPage() || $page->is_system) {
+        if ($page->isErrorPage() || $page->isHome()) {
             return false;
         }
 
@@ -265,17 +265,12 @@ class PageSlugWriter
      * current slug untouched when a row exists, and otherwise falls back to
      * the name-derived base (slugBase()), same as before.
      *
-     * System pages are excluded from all of the above: their URLs are not
-     * author-editable, consistent with their type/status/parent locks (see
-     * PageObserver's guardSystemStatus()/PageHierarchy), so any override is
-     * ignored outright — same as passing an empty one. PageForm already
-     * omits the slug field for the root system page (see generalFields()),
-     * but this keeps the writer correct for any other caller that reaches
-     * sync() with a stray override for a system page.
+     * The home page ignores any override: it must stay at `/`. Other
+     * system pages (cart, checkout) keep an editable slug.
      */
     private function baseFor(Page $page, string $locale, ?PageSlug $existing, string $slugOverride): string
     {
-        if ($slugOverride !== '' && ! $page->is_system) {
+        if ($slugOverride !== '' && ! $page->isHome()) {
             $slug = Str::slug($slugOverride);
 
             if ($slug !== '') {
@@ -288,7 +283,7 @@ class PageSlugWriter
 
     private function slugBase(Page $page, string $locale): string
     {
-        if ($page->is_system && $page->parent_id === null) {
+        if ($page->isHome()) {
             return '';
         }
 

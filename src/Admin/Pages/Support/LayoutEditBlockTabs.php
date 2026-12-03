@@ -10,11 +10,10 @@ use Tbtop\Admin\Actions\Effects;
 use Tbtop\Admin\Dsl\ActionBuilder;
 use Tbtop\Admin\Dsl\S;
 use Tbtop\Cms\Block\BlockRegistry;
-use Tbtop\Cms\Block\Placement;
 use Tbtop\Cms\Layout\Models\Layout;
 
 /**
- * Builds one form tab per saved block on LayoutEditPage (fields prefixed
+ * Builds one form tab per saved block on LayoutAreaEditPage (fields prefixed
  * `block_{id}_*` via PrefixedField), plus a trailing "+ Add block" tab with
  * one server action per registered kind. Each tab also owns its own
  * "remove block" action.
@@ -130,7 +129,7 @@ final class LayoutEditBlockTabs
         self::removeRow($ctx->form, $slot, $id);
 
         return Effects::make()->notify(__('tbtop-cms::pages.blocks.removed'))
-            ->redirect(route('tbtop.cms.layout-edit-page', ['slot' => $slot]));
+            ->redirect(route('tbtop.cms.layout-area-edit-page', ['slot' => $slot]));
     }
 
     /**
@@ -155,7 +154,7 @@ final class LayoutEditBlockTabs
             'label' => __('tbtop-cms::pages.tabs_edit.add_block'),
             'body' => BlockPicker::build(
                 $s,
-                $registry->forPlacement(Placement::LAYOUT),
+                $registry->all(),
                 static fn (string $kind): ActionBuilder => self::addAction($s, $slot, $kind),
             ),
         ];
@@ -185,7 +184,7 @@ final class LayoutEditBlockTabs
         LayoutForm::save([...$ctx->form, 'content' => $rows], $slot);
 
         return Effects::make()->notify(__('tbtop-cms::pages.blocks.added'))
-            ->redirect(route('tbtop.cms.layout-edit-page', ['slot' => $slot]));
+            ->redirect(route('tbtop.cms.layout-area-edit-page', ['slot' => $slot]));
     }
 
     /**

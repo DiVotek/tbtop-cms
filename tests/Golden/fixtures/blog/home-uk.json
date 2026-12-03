@@ -1,0 +1,195 @@
+{
+    "format": 1,
+    "request": {
+        "method": "GET",
+        "uri": "/uk",
+        "headers": {
+            "X-Inertia": "true"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "link": "<http://localhost/uk/index.md>; rel=\"alternate\"; type=\"text/markdown\", <http://localhost/uk/llms.txt>; rel=\"describedby\"; type=\"text/plain\"",
+            "cache-control": "no-cache, private"
+        },
+        "body": {
+            "component": "Cms/Page",
+            "props": {
+                "cms": {
+                    "settings": {
+                        "site.name": "Acme",
+                        "seo.markdown.enabled": true,
+                        "seo.llms_txt.enabled": true,
+                        "site.contacts.phones": [],
+                        "site.contacts.emails": [],
+                        "site.contacts.socials": []
+                    },
+                    "locale": "uk",
+                    "defaultLocale": "en",
+                    "languages": [
+                        {
+                            "locale": "en",
+                            "name": "English",
+                            "is_default": true
+                        },
+                        {
+                            "locale": "uk",
+                            "name": "Українська",
+                            "is_default": false
+                        }
+                    ],
+                    "shell": {
+                        "key": "shell",
+                        "data": {
+                            "header_links": [],
+                            "footer_links": [],
+                            "copyright": null
+                        }
+                    },
+                    "layout": [],
+                    "systemPages": {
+                        "home": "/uk"
+                    },
+                    "debug": false,
+                    "strings": {
+                        "previewBanner": "Попередній перегляд чернетки — сторінку не опубліковано."
+                    }
+                },
+                "errors": {},
+                "page": {
+                    "id": 1,
+                    "type": "page",
+                    "subtype": null,
+                    "status": "published",
+                    "name": "Головна",
+                    "title": null,
+                    "heading": "Вітаємо",
+                    "summary": null,
+                    "body": "",
+                    "image": null,
+                    "fields": {},
+                    "layout": null
+                },
+                "render": {
+                    "root": "$root",
+                    "elements": {
+                        "01JGOLDEN00000000000HERO02": {
+                            "type": "Hero",
+                            "props": {
+                                "title": "Блог Акме",
+                                "subtitle": null,
+                                "image": null,
+                                "cta": null
+                            }
+                        },
+                        "01JGOLDEN00000000000FORM01": {
+                            "type": "ContactForm",
+                            "props": {
+                                "heading": "Напишіть нам",
+                                "submitLabel": "Надіслати",
+                                "successMessage": "Дякуємо, ми з вами зв’яжемося.",
+                                "fields": [
+                                    {
+                                        "name": "name",
+                                        "label": "Ім’я",
+                                        "type": "text",
+                                        "required": true
+                                    },
+                                    {
+                                        "name": "email",
+                                        "label": "Електронна пошта",
+                                        "type": "email",
+                                        "required": true
+                                    },
+                                    {
+                                        "name": "message",
+                                        "label": "Повідомлення",
+                                        "type": "textarea",
+                                        "required": true
+                                    }
+                                ],
+                                "action": "http://localhost/_cms/forms/uk/1/01JGOLDEN00000000000FORM01",
+                                "honeypotField": "website"
+                            }
+                        },
+                        "$root": {
+                            "type": "Fragment",
+                            "props": {},
+                            "children": [
+                                "01JGOLDEN00000000000HERO02",
+                                "01JGOLDEN00000000000FORM01"
+                            ]
+                        }
+                    }
+                },
+                "seo": {
+                    "title": "Головна",
+                    "description": "",
+                    "canonical": "http://localhost/uk",
+                    "ogImage": null,
+                    "ogImageAlt": null,
+                    "ogImageType": null,
+                    "ogImageWidth": null,
+                    "ogImageHeight": null,
+                    "ogTitle": "Головна",
+                    "ogDescription": "",
+                    "noindex": false,
+                    "siteName": "Acme",
+                    "ogType": "website",
+                    "ogUrl": "http://localhost/uk",
+                    "ogLocale": "uk_UA",
+                    "ogLocaleAlternates": [
+                        "en_US"
+                    ],
+                    "articlePublishedTime": null,
+                    "articleModifiedTime": null,
+                    "articleAuthor": null,
+                    "twitterCard": "summary",
+                    "alternates": [
+                        {
+                            "locale": "en",
+                            "url": "http://localhost"
+                        },
+                        {
+                            "locale": "uk",
+                            "url": "http://localhost/uk"
+                        }
+                    ],
+                    "xDefault": "http://localhost",
+                    "ownTitle": "Головна",
+                    "ownDescription": "",
+                    "favicon": null,
+                    "verificationGoogle": null,
+                    "verificationBing": null,
+                    "jsonLd": [
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "WebSite",
+                            "name": "Acme",
+                            "url": "http://localhost"
+                        },
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "WebPage",
+                            "name": "Вітаємо",
+                            "url": "http://localhost/uk",
+                            "datePublished": "2026-01-10T09:00:00+00:00",
+                            "dateModified": "2026-01-15T10:00:00+00:00"
+                        }
+                    ]
+                },
+                "breadcrumbs": [],
+                "path": "",
+                "isPreview": false
+            },
+            "url": "/uk",
+            "version": "",
+            "sharedProps": [
+                "cms",
+                "errors"
+            ]
+        }
+    }
+}

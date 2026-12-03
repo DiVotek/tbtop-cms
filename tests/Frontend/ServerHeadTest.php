@@ -43,7 +43,7 @@ function serverHeadHome(): Page
 {
     return Page::factory()->create([
         'status' => PageStatus::Published,
-        'is_system' => true,
+        'is_system' => true, 'system_key' => 'home',
         'type' => 'page',
         'name' => ['en' => 'Home'],
         'title' => ['en' => 'Home'],
@@ -177,7 +177,7 @@ it('labels every BreadcrumbList item by name, not by the SEO-length title', func
     app(Cms::class)->frontendRoutes();
     Page::factory()->create([
         'status' => PageStatus::Published,
-        'is_system' => true,
+        'is_system' => true, 'system_key' => 'home',
         'name' => ['en' => 'Home'],
         'title' => ['en' => 'Camera repair in Springfield — Acme Repair'],
     ]);

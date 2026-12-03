@@ -1,0 +1,238 @@
+{
+    "format": 1,
+    "request": {
+        "method": "GET",
+        "uri": "/uk/pro-nas",
+        "headers": {
+            "X-Inertia": "true"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "link": "<http://localhost/uk/pro-nas.md>; rel=\"alternate\"; type=\"text/markdown\"",
+            "cache-control": "no-cache, private"
+        },
+        "body": {
+            "component": "Cms/Page",
+            "props": {
+                "cms": {
+                    "settings": {
+                        "site.name": "Acme",
+                        "seo.markdown.enabled": true,
+                        "site.contacts.phones": [],
+                        "site.contacts.emails": [],
+                        "site.contacts.socials": []
+                    },
+                    "locale": "uk",
+                    "defaultLocale": "en",
+                    "languages": [
+                        {
+                            "locale": "en",
+                            "name": "English",
+                            "is_default": true
+                        },
+                        {
+                            "locale": "uk",
+                            "name": "Українська",
+                            "is_default": false
+                        }
+                    ],
+                    "shell": {
+                        "key": "shell",
+                        "data": {
+                            "header_links": [],
+                            "footer_links": [],
+                            "copyright": "© 2026 Акме"
+                        }
+                    },
+                    "layout": [],
+                    "systemPages": [],
+                    "debug": false,
+                    "strings": {
+                        "previewBanner": "Попередній перегляд чернетки — сторінку не опубліковано."
+                    }
+                },
+                "errors": {},
+                "page": {
+                    "id": 1,
+                    "type": "landing",
+                    "subtype": null,
+                    "status": "published",
+                    "name": "Про нас",
+                    "title": "Про нас",
+                    "heading": null,
+                    "summary": "Хто ми",
+                    "body": "",
+                    "image": null,
+                    "fields": {},
+                    "layout": {
+                        "key": "promo",
+                        "data": {
+                            "tagline": "Створено надовго",
+                            "banner": {
+                                "root": "$root",
+                                "elements": {
+                                    "01JGOLDEN0000000000BANNER1": {
+                                        "type": "Hero",
+                                        "props": {
+                                            "title": "Весняний розпродаж",
+                                            "subtitle": null,
+                                            "image": null,
+                                            "cta": {
+                                                "label": "До крамниці",
+                                                "href": "/shop"
+                                            }
+                                        }
+                                    },
+                                    "$root": {
+                                        "type": "Fragment",
+                                        "props": {},
+                                        "children": [
+                                            "01JGOLDEN0000000000BANNER1"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "render": {
+                    "root": "$root",
+                    "elements": {
+                        "01JGOLDEN00000000000HERO01": {
+                            "type": "Hero",
+                            "props": {
+                                "title": "Ми робимо сайти",
+                                "subtitle": "Швидко і просто",
+                                "image": null,
+                                "cta": {
+                                    "label": "Напишіть нам",
+                                    "href": "https://example.com/contact"
+                                }
+                            }
+                        },
+                        "01JGOLDEN000000000000FAQ01": {
+                            "type": "faq",
+                            "props": {
+                                "heading": "Питання",
+                                "items": [
+                                    {
+                                        "question": "Скільки часу?",
+                                        "answer": "Два тижні."
+                                    },
+                                    {
+                                        "question": "",
+                                        "answer": ""
+                                    },
+                                    {
+                                        "question": "Скільки коштує?",
+                                        "answer": "Залежить."
+                                    }
+                                ]
+                            }
+                        },
+                        "$root": {
+                            "type": "Fragment",
+                            "props": {},
+                            "children": [
+                                "01JGOLDEN00000000000HERO01",
+                                "01JGOLDEN000000000000FAQ01"
+                            ]
+                        }
+                    }
+                },
+                "seo": {
+                    "title": "Про нас",
+                    "description": "Хто ми",
+                    "canonical": "http://localhost/uk/pro-nas",
+                    "ogImage": null,
+                    "ogImageAlt": null,
+                    "ogImageType": null,
+                    "ogImageWidth": null,
+                    "ogImageHeight": null,
+                    "ogTitle": "Про нас",
+                    "ogDescription": "Хто ми",
+                    "noindex": false,
+                    "siteName": "Acme",
+                    "ogType": "website",
+                    "ogUrl": "http://localhost/uk/pro-nas",
+                    "ogLocale": "uk_UA",
+                    "ogLocaleAlternates": [
+                        "en_US"
+                    ],
+                    "articlePublishedTime": null,
+                    "articleModifiedTime": null,
+                    "articleAuthor": null,
+                    "twitterCard": "summary",
+                    "alternates": [
+                        {
+                            "locale": "en",
+                            "url": "http://localhost/about-us"
+                        },
+                        {
+                            "locale": "uk",
+                            "url": "http://localhost/uk/pro-nas"
+                        }
+                    ],
+                    "xDefault": "http://localhost/about-us",
+                    "ownTitle": "Про нас",
+                    "ownDescription": "Хто ми",
+                    "favicon": null,
+                    "verificationGoogle": null,
+                    "verificationBing": null,
+                    "jsonLd": [
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "WebSite",
+                            "name": "Acme",
+                            "url": "http://localhost"
+                        },
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "WebPage",
+                            "name": "Про нас",
+                            "url": "http://localhost/uk/pro-nas",
+                            "description": "Хто ми",
+                            "datePublished": "2026-01-15T10:00:00+00:00",
+                            "dateModified": "2026-01-15T10:00:00+00:00"
+                        },
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "FAQPage",
+                            "mainEntityOfPage": "http://localhost/uk/pro-nas",
+                            "mainEntity": [
+                                {
+                                    "@type": "Question",
+                                    "name": "Скільки часу?",
+                                    "acceptedAnswer": {
+                                        "@type": "Answer",
+                                        "text": "Два тижні."
+                                    }
+                                },
+                                {
+                                    "@type": "Question",
+                                    "name": "Скільки коштує?",
+                                    "acceptedAnswer": {
+                                        "@type": "Answer",
+                                        "text": "Залежить."
+                                    }
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "breadcrumbs": [],
+                "path": "pro-nas",
+                "isPreview": false
+            },
+            "url": "/uk/pro-nas",
+            "version": "",
+            "sharedProps": [
+                "cms",
+                "errors"
+            ]
+        }
+    }
+}

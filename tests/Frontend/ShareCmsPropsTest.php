@@ -7,9 +7,9 @@ use Tbtop\Cms\Admin\Pages\Support\LayoutForm;
 use Tbtop\Cms\Cms;
 use Tbtop\Cms\Language\Models\Language;
 use Tbtop\Cms\Layout\Models\Layout;
-use Tbtop\Cms\Layout\Slots;
 use Tbtop\Cms\Page\Enums\PageStatus;
 use Tbtop\Cms\Page\Models\Page;
+use Tbtop\Cms\Tests\Fixtures\BlockAreasShell;
 use Tbtop\Cms\Tests\Fixtures\HeroBlock;
 use Tbtop\Cms\Tests\Fixtures\LinkBlock;
 
@@ -49,14 +49,14 @@ it('shares resolved layout slots with locale-flattened blocks', function (): voi
     ]);
 
     Layout::query()->create([
-        'slot' => Slots::HEADER,
+        'slot' => BlockAreasShell::HEADER,
         'content' => [
             ['id' => 'h1', 'kind' => 'Hero', 'active' => true, 'data' => ['title' => ['en' => 'Header title']]],
         ],
     ]);
 
     Layout::query()->create([
-        'slot' => Slots::FOOTER,
+        'slot' => BlockAreasShell::FOOTER,
         'content' => [
             ['id' => 'f1', 'kind' => 'Hero', 'active' => true, 'data' => ['title' => ['en' => 'Footer title']]],
         ],
@@ -103,7 +103,7 @@ it('serves a fresh layout after a slot is saved via LayoutForm::save()', functio
 
     LayoutForm::save([
         'content' => [['kind' => 'Hero', 'title' => 'Hi']],
-    ], Slots::HEADER);
+    ], BlockAreasShell::HEADER);
 
     $this->get('/about', ['X-Inertia' => 'true'])
         ->assertJsonPath('props.cms.layout.header.0.props.title', 'Hi');
@@ -121,7 +121,7 @@ it('caches layout content per locale and never leaks an incomplete-class object 
     Page::factory()->create(['status' => PageStatus::Published, 'name' => ['en' => 'About']]);
 
     Layout::query()->create([
-        'slot' => Slots::HEADER,
+        'slot' => BlockAreasShell::HEADER,
         'content' => [
             ['id' => 'h1', 'kind' => 'Hero', 'active' => true, 'data' => ['title' => ['en' => 'Header EN', 'uk' => 'Header UA']]],
         ],
@@ -148,7 +148,7 @@ it('skips an inactive block in a layout slot', function (): void {
     ]);
 
     Layout::query()->create([
-        'slot' => Slots::HEADER,
+        'slot' => BlockAreasShell::HEADER,
         'content' => [
             ['id' => 'h1', 'kind' => 'Hero', 'active' => false, 'data' => ['title' => ['en' => 'Hidden']]],
         ],
@@ -173,7 +173,7 @@ it('serves a layout link to a scheduled page once its published_at passes', func
     ]);
 
     Layout::query()->create([
-        'slot' => Slots::HEADER,
+        'slot' => BlockAreasShell::HEADER,
         'content' => [
             ['id' => 'l1', 'kind' => 'LinkBlock', 'active' => true, 'data' => ['cta' => ['type' => 'page', 'page' => (string) $scheduled->id]]],
         ],

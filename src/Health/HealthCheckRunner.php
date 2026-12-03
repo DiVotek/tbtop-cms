@@ -15,6 +15,7 @@ use Tbtop\Cms\Health\Checks\JsWiringCheck;
 use Tbtop\Cms\Health\Checks\LlmsTxtCheck;
 use Tbtop\Cms\Health\Checks\MediaDiskWritableCheck;
 use Tbtop\Cms\Health\Checks\NotificationsConfiguredCheck;
+use Tbtop\Cms\Health\Checks\OrphanedShellBlocksCheck;
 use Tbtop\Cms\Health\Checks\PackageVersionsMatchCheck;
 use Tbtop\Cms\Health\Checks\PagesApiCheck;
 use Tbtop\Cms\Health\Checks\PageSubtypeBasesCheck;
@@ -23,6 +24,7 @@ use Tbtop\Cms\Health\Checks\RobotsTxtCheck;
 use Tbtop\Cms\Health\Checks\RoutesRegisteredCheck;
 use Tbtop\Cms\Health\Checks\SchedulerHeartbeatCheck;
 use Tbtop\Cms\Health\Checks\SessionDriverCheck;
+use Tbtop\Cms\Health\Checks\SystemPagesCheck;
 use Tbtop\Cms\Health\Checks\UnknownSchemaTypesCheck;
 use Tbtop\Cms\Health\Checks\UnregisteredBlockRowsCheck;
 use Tbtop\Cms\Health\Checks\UntypedBlocksCheck;
@@ -61,6 +63,8 @@ final class HealthCheckRunner
             UnregisteredBlockRowsCheck::class,
             PageTypePairsCheck::class,
             PageSubtypeBasesCheck::class,
+            SystemPagesCheck::class,
+            OrphanedShellBlocksCheck::class,
             UnknownSchemaTypesCheck::class,
             PagesApiCheck::class,
         ];

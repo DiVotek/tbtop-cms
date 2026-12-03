@@ -13,6 +13,7 @@ use Tbtop\Admin\Dsl\S;
 use Tbtop\Cms\Admin\Commands\CreateAdminCommand;
 use Tbtop\Cms\Admin\Commands\GrantAdminCommand;
 use Tbtop\Cms\Admin\Commands\RevokeAdminCommand;
+use Tbtop\Cms\Admin\Fields\Blocks;
 use Tbtop\Cms\Admin\Fields\CollectionField;
 use Tbtop\Cms\Admin\Fields\Link;
 use Tbtop\Cms\Admin\Fields\Pages;
@@ -40,6 +41,7 @@ use Tbtop\Cms\Frontend\Seo\Schema\SchemaTypeRegistry;
 use Tbtop\Cms\Frontend\Support\CurrentPage;
 use Tbtop\Cms\Language\Languages;
 use Tbtop\Cms\Layout\LayoutResolver;
+use Tbtop\Cms\Layout\Layouts;
 use Tbtop\Cms\Link\LinkResolver;
 use Tbtop\Cms\Link\LinkShapeValidator;
 use Tbtop\Cms\Link\SafeHref;
@@ -53,8 +55,11 @@ use Tbtop\Cms\Notifications\TemplateRenderer;
 use Tbtop\Cms\Page\PageTypeRegistry;
 use Tbtop\Cms\Page\Refs\PageRefRule;
 use Tbtop\Cms\Page\Refs\RebuildPageRefsCommand;
+use Tbtop\Cms\Page\System\Commands\SyncSystemPagesCommand;
+use Tbtop\Cms\Page\System\SystemPages;
 use Tbtop\Cms\Redirect\RedirectResolver;
 use Tbtop\Cms\Seo\Commands\SnapshotSeoAuditCommand;
+use Tbtop\Cms\Settings\Groups\SettingsGroups;
 use Tbtop\Cms\Settings\Settings;
 use Tbtop\Cms\SharedBlock\SharedBlocks;
 use Tbtop\Cms\Support\Wiring\AdminWiring;
@@ -116,6 +121,8 @@ class CmsServiceProvider extends PackageServiceProvider
             ->hasMigration('2026_10_28_000000_create_entries_table')
             ->hasMigration('2026_10_28_000001_move_contacts_to_collections')
             ->hasMigration('2026_11_17_000000_add_created_via_token_id_to_redirects_table')
+            ->hasMigration('2026_12_01_000000_add_system_key_to_pages_table')
+            ->hasMigration('2026_12_01_000001_add_data_to_layouts_table')
             ->hasCommands([
                 InstallCommand::class,
                 CreateAdminCommand::class,
@@ -127,6 +134,7 @@ class CmsServiceProvider extends PackageServiceProvider
                 BlocksTypesCommand::class,
                 RebuildPageRefsCommand::class,
                 ApiTokenCommand::class,
+                SyncSystemPagesCommand::class,
             ])
             ->runsMigrations();
     }
@@ -137,6 +145,7 @@ class CmsServiceProvider extends PackageServiceProvider
         $this->loadTranslations();
         $this->app->scoped(Languages::class);
         $this->app->singleton(PageTypeRegistry::class);
+        $this->app->singleton(SystemPages::class);
         $this->app->singleton(BlockRegistry::class);
         $this->app->singleton(CollectionRegistry::class);
         $this->app->scoped(CollectionEntries::class);
@@ -146,6 +155,7 @@ class CmsServiceProvider extends PackageServiceProvider
         $this->app->scoped(BlockContentResolver::class);
         $this->app->scoped(SharedBlocks::class);
         $this->app->scoped(LayoutResolver::class);
+        $this->app->singleton(Layouts::class);
         $this->app->scoped(PageResolver::class);
         $this->app->scoped(RedirectResolver::class);
         $this->app->scoped(ErrorPageResolver::class);
@@ -153,6 +163,7 @@ class CmsServiceProvider extends PackageServiceProvider
         $this->app->scoped(CurrentPage::class);
         $this->app->scoped(IndexNowSubmitter::class);
         $this->app->scoped(Settings::class);
+        $this->app->singleton(SettingsGroups::class);
         $this->app->scoped(CmsMailer::class);
         $this->app->scoped(Cms::class);
         $this->app->scoped(CmsCache::class);
@@ -171,6 +182,7 @@ class CmsServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
+        $this->publishSystemPages();
         $this->forceSsrOffByDefault();
         $this->gateSsrByRequest();
         AdminWiring::wire($this->app);
@@ -203,11 +215,23 @@ class CmsServiceProvider extends PackageServiceProvider
     }
 
     /** Kind registration only — the shape rule waits for boot, when the validator factory exists. */
+    /** `vendor:publish --tag=tbtop-cms-system-pages`: subclasses of the built-in system pages to edit (pages.md). */
+    private function publishSystemPages(): void
+    {
+        $stubs = [];
+        foreach (['Home', 'ClientError', 'ServerError'] as $name) {
+            $stubs[__DIR__ . "/../stubs/system-pages/{$name}.php.stub"] = $this->app->path("SystemPages/{$name}.php");
+        }
+
+        $this->publishes($stubs, 'tbtop-cms-system-pages');
+    }
+
     private function registerLinkField(): void
     {
         S::register('link', Link::class);
         S::register('pages', Pages::class);
         S::register('collection', CollectionField::class);
+        S::register('blocks', Blocks::class);
     }
 
     /**

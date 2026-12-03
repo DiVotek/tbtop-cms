@@ -45,9 +45,10 @@ goes where it first matches.
    drawn from `page.*` and `page.fields`. The page's blocks render in a slot
    inside it.
 6. **Optional sections an editor adds, removes or reorders per page →
-   blocks**, offered on the type with `placements()`.
-7. **Content identical on every page → a block in the `header`/`footer`
-   layout slot.** Identical on a set of pages the editor picks → a shared
+   blocks**. Every block is offered on every page: a block is reusable
+   anywhere, and what only one type has belongs to its layout or fields.
+7. **Content identical on every page → a Shell field** (fixed fields, or a
+   `blocks` field on the host Shell when the editor composes it). Identical on a set of pages the editor picks → a shared
    block placed on each. Fixed labels a template prints ("Specialists",
    "Related services") → host translations in the template, not content.
 8. **`template()` → only for a source-backed type**, or as the default
@@ -61,7 +62,7 @@ goes where it first matches.
    - It returns block envelopes, so the fixed parts become blocks again —
      the thing rule 5 avoids.
    - A form block in it cannot be submitted: `FormBlockLocator` searches the
-     page's stored `content` and the layout slots, never `template()`.
+     page's stored `content` and the layout block areas, never `template()`.
 
 ## Picking the field: a list of single texts is `tags`
 

@@ -8,6 +8,7 @@ use Tbtop\Admin\Dsl\Fields\Field;
 use Tbtop\Admin\Dsl\S;
 use Tbtop\Cms\Block\ResolveContext;
 use Tbtop\Cms\Frontend\Markdown\MarkdownContext;
+use Tbtop\Cms\Layout\Layout;
 use Tbtop\Cms\Page\Models\Page;
 
 interface PageTypeInterface
@@ -121,4 +122,13 @@ interface PageTypeInterface
      * The page subtype's implementation wins over the base type's.
      */
     public function toMarkdown(Page $page, MarkdownContext $ctx): ?string;
+
+    /**
+     * The Layout this type's pages render in, inside the Shell; null for the
+     * Shell alone. A subtype's answer wins over its base type's, a system
+     * page's over both.
+     *
+     * @return class-string<Layout>|null
+     */
+    public function layout(): ?string;
 }

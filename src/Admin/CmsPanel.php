@@ -14,6 +14,8 @@ use Tbtop\Cms\Admin\Http\Middleware\AuthorizeMediaApi;
 use Tbtop\Cms\Admin\Http\Middleware\EnsureCmsAdmin;
 use Tbtop\Cms\Admin\Http\Middleware\ShareAdminAuth;
 use Tbtop\Cms\Admin\Http\Middleware\SyncContentLocales;
+use Tbtop\Cms\Admin\Support\CmsAbilities;
+use Tbtop\Cms\Settings\Groups\SettingsGroups;
 
 class CmsPanel extends Panel
 {
@@ -49,6 +51,7 @@ class CmsPanel extends Panel
             ->navigation('topbar-sidebar')
             ->userMenuItems($this->userMenuItems($prefix))
             ->navigationGroups($this->navigationGroups())
+            ->navigationItems($this->settingsGroupItems($prefix))
             ->pages($this->pages());
     }
 
@@ -76,6 +79,32 @@ class CmsPanel extends Panel
             NavItem::make(static fn (): string => __('tbtop-cms::profile.title'))
                 ->url('/' . trim($prefix, '/') . '/profile')->icon('user'),
         ];
+    }
+
+    /**
+     * One Settings entry per SettingsGroup; their shared page class has a
+     * route parameter, so it cannot list itself through nav().
+     *
+     * @return list<NavItem>
+     */
+    private function settingsGroupItems(string $prefix): array
+    {
+        $pages = (array) config('tbtop-cms.admin.pages', []);
+        if (($pages['settings_group'] ?? null) === null) {
+            return [];
+        }
+
+        $items = [];
+        foreach (app(SettingsGroups::class)->all() as $key => $group) {
+            $items[] = NavItem::make(static fn (): string => $group->label())
+                // Not route(): the panel is configured before its routes exist.
+                ->url('/' . trim($prefix, '/') . '/settings/' . $key)
+                ->group('settings')
+                ->sort($group->order())
+                ->can(CmsAbilities::for('tbtop-cms.settings'));
+        }
+
+        return $items;
     }
 
     /** @return list<class-string<Page>> */

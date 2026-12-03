@@ -24,8 +24,8 @@ it('reports through cms:doctor a discover entry that registers no block and one 
         0 => __DIR__ . '/../Fixtures/Discovery',
     ]);
 
-    $this->artisan('cms:doctor')
-        ->expectsOutputToContain('These discover entries register no block: App\\Wrong => ' . __DIR__ . '/../Fixtures/Discovery; App\\Missing => ' . __DIR__ . '/../Fixtures/Nope. These are malformed: 0 => ' . __DIR__ . '/../Fixtures/Discovery.');
+    expect(doctorOutput())
+        ->toContain('These discover entries register no block: App\\Wrong => ' . __DIR__ . '/../Fixtures/Discovery; App\\Missing => ' . __DIR__ . '/../Fixtures/Nope. These are malformed: 0 => ' . __DIR__ . '/../Fixtures/Discovery.');
 
     expect(app(BlockRegistry::class)->kinds())->toBe(['Alpha', 'Beta']);
 });
@@ -33,8 +33,8 @@ it('reports through cms:doctor a discover entry that registers no block and one 
 it('passes when every discover entry registers a block', function (): void {
     config()->set('tbtop-cms.blocks.discover', ['Tbtop\\Cms\\Tests\\Fixtures\\Discovery' => __DIR__ . '/../Fixtures/Discovery']);
 
-    $this->artisan('cms:doctor')
-        ->expectsOutputToContain(__('tbtop-cms::health.checks.block_discovery.ok'));
+    expect(doctorOutput())
+        ->toContain(__('tbtop-cms::health.checks.block_discovery.ok'));
 });
 
 it('warns from cms:blocks:types about a discover entry that registers nothing, without failing', function (): void {

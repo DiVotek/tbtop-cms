@@ -10,6 +10,7 @@ use Tbtop\Cms\Admin\Pages\DashboardPage;
 use Tbtop\Cms\Admin\Pages\FormSubmissionPage;
 use Tbtop\Cms\Admin\Pages\FormSubmissionsPage;
 use Tbtop\Cms\Admin\Pages\LanguagesPage;
+use Tbtop\Cms\Admin\Pages\LayoutAreaEditPage;
 use Tbtop\Cms\Admin\Pages\LayoutEditPage;
 use Tbtop\Cms\Admin\Pages\LayoutPage;
 use Tbtop\Cms\Admin\Pages\LoginPage;
@@ -22,6 +23,7 @@ use Tbtop\Cms\Admin\Pages\ProfilePage;
 use Tbtop\Cms\Admin\Pages\RedirectsPage;
 use Tbtop\Cms\Admin\Pages\SeoReportPage;
 use Tbtop\Cms\Admin\Pages\SeoSettingsPage;
+use Tbtop\Cms\Admin\Pages\SettingsGroupPage;
 use Tbtop\Cms\Admin\Pages\SharedBlockEditPage;
 use Tbtop\Cms\Admin\Pages\SharedBlocksPage;
 use Tbtop\Cms\Admin\Pages\SiteHealthPage;
@@ -29,6 +31,7 @@ use Tbtop\Cms\Admin\Pages\SiteSettingsPage;
 use Tbtop\Cms\Admin\Pages\UsersPage;
 use Tbtop\Cms\Frontend\Http\Middleware\SecurityHeaders;
 use Tbtop\Cms\Frontend\Http\Middleware\SetLanguage;
+use Tbtop\Cms\Layout\BuiltIn\DefaultShell;
 use Tbtop\Cms\NotFound\Support\NotFoundNoise;
 
 return [
@@ -50,6 +53,10 @@ return [
         // `page` prop. Null means pages.generated.ts next to the blocks types
         // file; false turns it off.
         'types_path' => null,
+        // SystemPage classes (Tbtop\Cms\Page\System\SystemPage): pages the
+        // site needs by key — cart, checkout. Home and the error pages are
+        // built in. `cms:system-pages` creates missing ones. pages.md.
+        'system' => [],
         'home' => [
             'name' => 'Home',
             'title' => 'Home',
@@ -70,6 +77,13 @@ return [
     // Socials are always registered. Read with an inline default.
     // collections.md.
     'collections' => [],
+    'layout' => [
+        // What wraps every page (cms.shell). Must extend Tbtop\Cms\Layout\Shell;
+        // the default one has the header and footer block lists. layouts.md.
+        'shell' => DefaultShell::class,
+        // Layout classes a page type picks with layout() (page.layout).
+        'layouts' => [],
+    ],
     'blocks' => [
         // Block classes listed by hand. Keep for blocks outside the discovered
         // folders; everything else goes through 'discover'.
@@ -150,6 +164,9 @@ return [
         'store' => null,
     ],
     'settings' => [
+        // SettingsGroup classes (Tbtop\Cms\Settings\Groups\SettingsGroup):
+        // each gets its own page under Settings. settings.md.
+        'groups' => [],
         'secret' => [
             'mail.password',
             'notifications.telegram.bot_token',
@@ -268,8 +285,10 @@ return [
             'site_settings' => SiteSettingsPage::class,
             'seo_settings' => SeoSettingsPage::class,
             'notification_settings' => NotificationSettingsPage::class,
+            'settings_group' => SettingsGroupPage::class,
             'site_health' => SiteHealthPage::class,
             'layout' => LayoutPage::class,
+            'layout_area_edit' => LayoutAreaEditPage::class,
             'layout_edit' => LayoutEditPage::class,
             'shared_blocks' => SharedBlocksPage::class,
             'shared_block_edit' => SharedBlockEditPage::class,

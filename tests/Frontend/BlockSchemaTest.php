@@ -25,7 +25,7 @@ beforeEach(function (): void {
     // page's trail, which is what gives a top-level `page` a BreadcrumbList.
     Page::factory()->create([
         'status' => PageStatus::Published,
-        'is_system' => true,
+        'is_system' => true, 'system_key' => 'home',
         'type' => 'page',
         'name' => ['en' => 'Home'],
         'title' => ['en' => 'Home'],

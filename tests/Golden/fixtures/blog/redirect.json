@@ -1,0 +1,15 @@
+{
+    "format": 1,
+    "request": {
+        "method": "GET",
+        "uri": "/old-blog"
+    },
+    "response": {
+        "status": 301,
+        "headers": {
+            "content-type": "text/html; charset=utf-8",
+            "location": "http://localhost/blog"
+        },
+        "body": ""
+    }
+}

@@ -6,8 +6,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tbtop\Cms\Admin\Models\CmsUserProfile;
 use Tbtop\Cms\Language\Models\Language;
 use Tbtop\Cms\Layout\Models\Layout;
-use Tbtop\Cms\Layout\Slots;
 use Tbtop\Cms\Tests\Fixtures\AdminUser;
+use Tbtop\Cms\Tests\Fixtures\BlockAreasShell;
 use Tbtop\Cms\Tests\Fixtures\HeroBlock;
 use Tbtop\Cms\Tests\Fixtures\SimpleBlock;
 
@@ -63,7 +63,7 @@ it('carries title and subtitle from translations', function (): void {
 });
 
 it('labels each slot row edit action from translations', function (): void {
-    $structure = test()->get('/admin/layout', ['X-Inertia' => 'true'])
+    $structure = test()->get('/admin/layout/shell', ['X-Inertia' => 'true'])
         ->assertOk()
         ->json('props.structure');
 
@@ -80,7 +80,7 @@ it('labels each slot row edit action from translations', function (): void {
     };
     $walk($structure);
 
-    foreach (Slots::all() as $slot) {
+    foreach ([BlockAreasShell::HEADER, BlockAreasShell::FOOTER] as $slot) {
         expect($actionNames)->toHaveKey('edit-' . $slot)
             ->and($actionNames['edit-' . $slot])->toBe(__('tbtop-cms::layout.actions.edit'));
     }
@@ -90,14 +90,14 @@ it('renders blocks in stored content order, not alphabetical', function (): void
     config(['tbtop-cms.blocks.types' => [SimpleBlock::class, HeroBlock::class]]);
 
     Layout::create([
-        'slot' => Slots::HEADER,
+        'slot' => BlockAreasShell::HEADER,
         'content' => [
             ['id' => 'a', 'kind' => 'Simple', 'active' => true, 'data' => ['heading' => 'H', 'body' => 'B']],
             ['id' => 'b', 'kind' => 'Hero', 'active' => true, 'data' => ['title' => 'T']],
         ],
     ]);
 
-    $structure = test()->get('/admin/layout', ['X-Inertia' => 'true'])
+    $structure = test()->get('/admin/layout/shell', ['X-Inertia' => 'true'])
         ->assertOk()
         ->json('props.structure');
 
@@ -117,13 +117,13 @@ it('shows an inactive block with its label and the inactive badge', function ():
     config(['tbtop-cms.blocks.types' => [SimpleBlock::class]]);
 
     Layout::create([
-        'slot' => Slots::HEADER,
+        'slot' => BlockAreasShell::HEADER,
         'content' => [
             ['id' => 'a', 'kind' => 'Simple', 'active' => false, 'data' => ['heading' => 'H', 'body' => 'B']],
         ],
     ]);
 
-    $structure = test()->get('/admin/layout', ['X-Inertia' => 'true'])
+    $structure = test()->get('/admin/layout/shell', ['X-Inertia' => 'true'])
         ->assertOk()
         ->json('props.structure');
 
@@ -136,7 +136,7 @@ it('shows an inactive block with its label and the inactive badge', function ():
 });
 
 it('shows the empty state for slots with no saved layout row', function (): void {
-    $structure = test()->get('/admin/layout', ['X-Inertia' => 'true'])
+    $structure = test()->get('/admin/layout/shell', ['X-Inertia' => 'true'])
         ->assertOk()
         ->json('props.structure');
 
@@ -146,7 +146,7 @@ it('shows the empty state for slots with no saved layout row', function (): void
 
     $emptyCount = count(array_filter($texts, fn (string $text): bool => $text === __('tbtop-cms::layout.empty')));
 
-    expect($emptyCount)->toBe(count(Slots::all()))
+    expect($emptyCount)->toBe(count([BlockAreasShell::HEADER, BlockAreasShell::FOOTER]))
         ->and($texts)->not->toContain('1. Simple')
         ->and($texts)->not->toContain('1. Hero');
 });

@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Tbtop\Cms\Frontend;
 
-use Tbtop\Cms\Frontend\Support\HomePage;
 use Tbtop\Cms\Language\Languages;
 use Tbtop\Cms\Page\Models\Page;
 use Tbtop\Cms\Page\Models\PageSlug;
 use Tbtop\Cms\Page\PageUrl;
 use Tbtop\Cms\Page\Support\AncestorChain;
 use Tbtop\Cms\Page\Support\PageTranslation;
+use Tbtop\Cms\Page\System\SystemPages;
 
 class Breadcrumbs
 {
@@ -115,7 +115,7 @@ class Breadcrumbs
     {
         if (! $this->homeLoaded) {
             $this->homeLoaded = true;
-            $this->homeId = HomePage::find()?->getKey();
+            $this->homeId = app(SystemPages::class)->home()?->getKey();
         }
 
         return $this->homeId === null ? null : Page::query()->live()->find($this->homeId);

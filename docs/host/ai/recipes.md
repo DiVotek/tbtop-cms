@@ -15,17 +15,13 @@ file paths are relative to such a host app.
 ### Site chrome (navbar/topbar/footer)
 
 What you want: a persistent header/footer that isn't re-authored per page.
-Compose it from layout blocks placed in the `header`/`footer` slots
-(`Tbtop\Cms\Layout\Slots::HEADER`/`::FOOTER`, admin: Layout page) plus a host
-React component that reads `cms.layout.header`/`cms.layout.footer` off the
-shared Inertia prop and renders each slot's resolved blocks through the same
-`json-render` renderer as page content. `Tbtop\Cms\Frontend\Http\Middleware\
-ShareCmsProps::resolveLayout()` supplies that prop, cached per locale via
-`CmsCache::rememberLive('layout:{locale}', ...)` — see "Custom cached frontend
-read" below for what that caching implies. Both real hosts hand-roll a chrome component rather than
-using anything the package ships (there is no package `SiteChrome`): one
-keeps a `SiteChrome.tsx`, the other wraps the chrome inline in its
-`CmsPage.tsx`. The first host's chrome also has
+It is the Shell ([layouts.md](./layouts.md)): `DefaultShell`'s link lists
+and copyright, or a host Shell with more fields or a `blocks` field, drawn by a
+`LayoutComponent` passed to `withCmsLayouts` (`@cms/CmsLayout`) from
+`cms.shell.data`. Hosts that predate layouts hand-roll a chrome component
+over `cms.layout.header`/`cms.layout.footer` (one keeps a `SiteChrome.tsx`,
+the other wraps the chrome inline in its `CmsPage.tsx`); that prop still
+ships. The first host's chrome also has
 one non-obvious extra: a `HEADER_ABSORBING_KINDS` map that inserts a spacer
 `<div>` when the page's first block is a kind meant to sit under a fixed
 header — see "Not yet expressible" below, this is a *workaround* for a real
@@ -158,9 +154,8 @@ package hook — it is the existing props composed in host code.
    blocks in two spots of the frame, split `render.elements[render.root].children`
    into two specs and render each with its own `CmsRenderer`.
 
-4. **Optional sections.** Blocks that make sense only on this type return
-   `['service']` from `placements()` (a subtype key works); the editor
-   gets them in "+ Add block" there and nowhere else.
+4. **Optional sections.** Blocks, offered in "+ Add block" on every page.
+   What only this type has is its layout's or its fields' job, not a block's.
 
 5. **Content.** Seed or import the description into `body`, the picture into
    `image`, the lead into `summary`; type fields only for the rest. Then
@@ -461,18 +456,6 @@ host code — `PreviewLink` is a plain constructible service; a host wanting a
 
 ## Not yet expressible — verified absent
 
-### Extra layout slots beyond header/footer
-
-`Tbtop\Cms\Layout\Slots` is two hardcoded class constants (`HEADER`,
-`FOOTER`) and `Slots::all(): array` returns exactly those two — no config
-key, no registry, nothing extensible (`config/tbtop-cms.php` has no
-`layout`/`slots` section at all). A host wanting a third slot (a sidebar, a
-promo bar) cannot add one through configuration. Least-bad workaround: model
-the extra region as an ordinary block placed in page `content` at a fixed
-position (e.g. always the first content block on relevant pages, or a
-`BasePageType::template()` override that pre-seeds it), rather than a real
-layout slot — it won't be admin-editable from the Layout page the way
-header/footer are, only from each page's own content editor.
 
 ### Appending nodes to the package's JSON-LD graph
 

@@ -49,16 +49,6 @@ function contactPageForListing(): Page
     ]);
 }
 
-it('shows the form submissions admin to an admin user', function (): void {
-    actingAsCmsAdmin();
-
-    $this->get('/admin/form-submissions', ['X-Inertia' => 'true'])->assertOk();
-});
-
-it('redirects a guest away from the form submissions admin', function (): void {
-    $this->get('/admin/form-submissions')->assertRedirect(route('login'));
-});
-
 it('lists submissions newest first via the table endpoint', function (): void {
     actingAsCmsAdmin();
     $page = contactPageForListing();

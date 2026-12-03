@@ -1,5 +1,59 @@
 # Changelog
 
+## 0.14.0 — 2026-12-03
+
+### Breaking changes
+
+- **blocks:** Drop block placements
+
+  Block::placements(), Placement, BlockRegistry::forPlacement()
+  and forPlacements(), BlockContent::make()'s $placement and Blocks::placement()
+  are removed. Delete placements() overrides (see docs/UPGRADING.md).
+- **layout:** Give the default Shell fixed header and footer fields
+
+  Header/footer blocks no longer render on DefaultShell. To
+  keep them, declare Blocks::make('header') and Blocks::make('footer') on your
+  Shell. Tbtop\Cms\Layout\Slots is removed; write 'shell.header'.
+- **layout:** Name a layout by class, from a page type or a system page
+
+  $layout / layout() return a Layout class, not its key:
+  write `protected ?string $layout = DocsLayout::class;`.
+- **layout:** Name the layout page LayoutEditPage at layout/{layout}
+
+  Admin.pages.layout_edit now holds the layout page; an
+  override of the area editor moves to admin.pages.layout_area_edit, and its
+  route is tbtop.cms.layout-area-edit-page.
+
+### Features
+
+- Allow tbtop/admin 0.9 (#367)
+- **seo:** Redirect duplicate URLs to the canonical one and send security headers
+- **pages:** Declare system pages by key and create the missing ones
+- **settings:** Declare settings groups with their own admin page
+- **layout:** Declare the shell and page-type layouts with their own fields
+- **layout:** Name a page type's layout with a $layout property
+- **layout:** Let a layout opt out of the cache for visitor data
+- **blocks:** Derive a block's kind from its class name
+- **layout:** List layouts in a table that opens each layout's page
+- **pages:** Publish the built-in system pages to edit as subclasses
+- **doctor:** Warn when the Shell no longer renders stored header or footer blocks
+
+### Fixes
+
+- **seo:** Name pages by their heading, not the meta title, in schema and AI lists
+- **layout:** Draw layout blocks with the host's catalog and registry
+- **layout:** Render the page body with the catalog given to withCmsLayouts
+- **verify:** Run the triage review with the current `triage local` CLI
+- An error page with no blocks shows its heading
+
+### Documentation
+
+- **layout:** Note a per-field block limit in the backlog
+- **layout:** Explain what goes in a block, a layout or the Shell
+- **pages:** Note system page autodiscovery in the backlog
+- **layout:** Note unifying how a host customises built-ins in the backlog
+- **layout:** List layout_area_edit instead of the removed layout_fields admin page
+
 ## 0.13.0 — 2026-11-26
 
 ### Features

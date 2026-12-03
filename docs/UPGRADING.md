@@ -1,5 +1,36 @@
 # Upgrading
 
+## Layout admin pages renamed
+
+The block-area editor `LayoutEditPage` is now `LayoutAreaEditPage`
+(config `tbtop-cms.admin.pages.layout_area_edit`, route
+`tbtop.cms.layout-area-edit-page`, path unchanged `layout/{slot}/edit`).
+`LayoutEditPage` (config `layout_edit`, path `layout/{layout}`) is now the
+page of one layout: its block areas and its fields. A host that overrode
+`admin.pages.layout_edit` with a subclass of the area editor moves it to
+`layout_area_edit`.
+
+## The default Shell has fixed fields
+
+`DefaultShell` now has `header_links`, `footer_links` and `copyright`
+instead of the `header`/`footer` blocks fields, and the stock
+`@cms/CmsPage` draws them. The `shell.header`/`shell.footer` rows are kept
+but no longer rendered: to keep them, declare `Blocks::make('header')` and
+`Blocks::make('footer')` on your own Shell (layouts.md, "Upgrading from
+slots"). `cms:doctor` warns (`orphaned_shell_blocks`) while such a row holds
+blocks your Shell does not render. `Tbtop\Cms\Layout\Slots` is removed; write `'shell.header'`.
+
+## Blocks have no placements
+
+`Block::placements()`, `Tbtop\Cms\Block\Placement`,
+`BlockRegistry::forPlacement()`/`forPlacements()`, the `$placement` argument
+of `BlockContent::make()` and `Blocks::placement()` are gone. Every
+registered block is offered on every page and in every `blocks` field, and
+`cms:blocks:types` asks a component of every one. Delete your
+`placements()` overrides (with `#[\Override]` they no longer compile). What
+was a type-only block belongs to that type's layout or fields; a site-wide
+one (navigation, logo) to the Shell's fields.
+
 ## 0.10.0: Laravel 12 or 13 and tbtop/admin 0.8.1
 
 `tbtop/cms` now requires `tbtop/admin` `^0.8.1`, which dropped Laravel 11, so

@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace Tbtop\Cms\Admin\Pages;
 
+use Illuminate\Support\Carbon;
+use Tbtop\Admin\Dsl\Column;
 use Tbtop\Admin\Dsl\Node;
 use Tbtop\Admin\Dsl\S;
 use Tbtop\Admin\Pages\Page as AdminPage;
-use Tbtop\Cms\Admin\Pages\Support\LayoutSlotCard;
+use Tbtop\Cms\Admin\Pages\Support\LayoutsTableQuery;
 use Tbtop\Cms\Admin\Support\CmsAbilities;
-use Tbtop\Cms\Layout\Slots;
 
 class LayoutPage extends AdminPage
 {
@@ -59,10 +60,20 @@ class LayoutPage extends AdminPage
 
     public function view(S $s): Node
     {
-        $cards = array_map(fn (string $slot): Node => LayoutSlotCard::build($s, $slot), Slots::all());
+        $table = $s->table('layouts')
+            ->query(static fn () => LayoutsTableQuery::build())
+            ->columns([
+                Column::make('label')->label(__('tbtop-cms::layout.columns.layout'))->emphasized()->searchable(),
+                Column::make('description')->label(__('tbtop-cms::layout.columns.description'))->muted()->wrap(),
+                Column::make('used_by')->label(__('tbtop-cms::layout.columns.used_by'))->wrap(),
+                Column::make('areas')->label(__('tbtop-cms::layout.columns.areas')),
+                Column::make('updated_at')->label(__('tbtop-cms::layout.columns.updated'))->muted()
+                    ->formatUsing(static fn (mixed $value): string => is_string($value) && $value !== '' ? Carbon::parse($value)->diffForHumans() : '—'),
+            ])
+            ->defaultSort('sort', 'asc')
+            ->toolbar(false)
+            ->recordUrl(static fn (object $row): string => route('tbtop.cms.layout-edit-page', ['layout' => (string) ($row->layout_key ?? '')]));
 
-        return $s->stack([
-            $s->grid(['cols' => ['md' => 2], 'gap' => 4], $cards),
-        ]);
+        return $s->stack([$table]);
     }
 }

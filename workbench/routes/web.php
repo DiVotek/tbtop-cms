@@ -6,8 +6,9 @@ use Illuminate\Support\Facades\Route;
 use Tbtop\Cms\Cms;
 use Tbtop\Cms\CmsServiceProvider;
 
-// Smoke route proving the package provider boots inside the workbench host.
-Route::get('/', static fn () => response()->json([
+// Smoke route proving the package provider boots inside the workbench host;
+// off `/` so the CMS home page answers there.
+Route::get('/_boot', static fn () => response()->json([
     'package' => 'tbtop-cms',
     'booted' => array_key_exists(
         CmsServiceProvider::class,

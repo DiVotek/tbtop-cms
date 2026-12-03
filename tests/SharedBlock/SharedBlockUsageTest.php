@@ -5,11 +5,11 @@ declare(strict_types=1);
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tbtop\Cms\Language\Models\Language;
 use Tbtop\Cms\Layout\Models\Layout;
-use Tbtop\Cms\Layout\Slots;
 use Tbtop\Cms\Page\Enums\PageStatus;
 use Tbtop\Cms\Page\Models\Page;
 use Tbtop\Cms\SharedBlock\Models\SharedBlock;
 use Tbtop\Cms\Tests\Fixtures\AdminUser;
+use Tbtop\Cms\Tests\Fixtures\BlockAreasShell;
 use Tbtop\Cms\Tests\Fixtures\PageEditHelpers;
 use Tbtop\Cms\Tests\Fixtures\SimpleBlock;
 
@@ -39,7 +39,7 @@ it('counts and lists a shared block by every pointer form, once per container', 
     ]);
     $trashed = $page('Trashed', [$row('h', ['shared' => 7])]);
     $trashed->delete();
-    Layout::query()->create(['slot' => Slots::FOOTER, 'content' => [$row('i', ['shared' => 7])]]);
+    Layout::query()->create(['slot' => BlockAreasShell::FOOTER, 'content' => [$row('i', ['shared' => 7])]]);
 
     $structure = json_encode($this->actingAs(PageEditHelpers::admin(), 'web')
         ->get('/admin/shared-blocks', ['X-Inertia' => 'true'])->assertOk()->json('props.structure'));
@@ -48,7 +48,7 @@ it('counts and lists a shared block by every pointer form, once per container', 
     expect($cardCounts[0])->toBe(['Placed in 4 places', 'Placed in 1 place']);
 
     $rows = $this->getJson('/admin/shared-blocks/7/edit/tables/sharedBlockUsage')->assertOk()->json('data.data');
-    expect(array_column($rows, 'id'))->toBe(["page:{$twice->id}", "page:{$string->id}", "page:{$trashed->id}", 'layout:' . Slots::FOOTER])
+    expect(array_column($rows, 'id'))->toBe(["page:{$twice->id}", "page:{$string->id}", "page:{$trashed->id}", 'layout:' . BlockAreasShell::FOOTER])
         ->and(array_column($rows, 'container'))->toBe(['page', 'page', 'trashed_page', 'layout']);
 });
 

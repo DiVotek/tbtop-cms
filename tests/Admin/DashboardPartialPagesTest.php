@@ -23,7 +23,7 @@ class DashboardPartialPagesTest extends TestCase
         /** @var array{admin: array{pages: array<string, class-string|null>}} $config */
         $config = require dirname(__DIR__, 2) . '/config/tbtop-cms.php';
         $admin = $config['admin'];
-        unset($admin['pages']['layout'], $admin['pages']['layout_edit']);
+        unset($admin['pages']['layout'], $admin['pages']['layout_area_edit']);
 
         $app['config']->set('tbtop-cms.admin', $admin);
     }

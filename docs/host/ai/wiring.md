@@ -23,6 +23,9 @@ php artisan cms:doctor
 What each step actually does:
 
 - `vendor:publish --tag="tbtop-cms-config"` — publishes `config/tbtop-cms.php`.
+- Optional: `vendor:publish --tag="tbtop-cms-system-pages"` — subclasses of
+  the built-in home and error pages to edit, listed in `pages.system`
+  (pages.md, "System pages").
 - `admin:install` (from `tbtop/admin`, not this package) publishes three files
   this package's panel depends on and does not own: `resources/views/admin.blade.php`
   (root view), `resources/js/admin.tsx` (dedicated Inertia entry),
@@ -231,7 +234,7 @@ instead keep a local copy at
 export { default } from '@/cms/CmsPage';
 ```
 
-The local copy adds a `SiteChrome` component rendering `cms.layout.header` /
+The local copy (written before `withCmsLayouts`, layouts.md) adds a `SiteChrome` component rendering `cms.layout.header` /
 `cms.layout.footer` (the `ShareCmsProps`-shared block lists — see "What the
 frontend receives" below) around the page body, plus concerns the vendor file
 has no reason to carry: a `ContactModalContext` provider, a `schema`/JSON-LD
@@ -355,7 +358,9 @@ response:
 | `cms.languages` | `list<{locale, name, is_default}>` | Active frontend languages (`Languages::frontendActive()`) |
 | `cms.debug` | `bool` | `config('app.debug')` — with `isPreview`, what `CmsRenderer`'s `showErrors` is wired to: a developer `console.error` line for a block the client could not draw, nothing on the page |
 | `cms.strings` | `{previewBanner: string}` | Fixed UI text the stock `CmsPage` renders, translated for the request locale (`tbtop-cms::pages.preview.*`): `previewBanner` is the banner over a draft opened by its preview link |
-| `cms.layout` | `array<string, list<ResolvedBlock>>` | Resolved `header`/`footer` block lists — cached across requests per locale under the content version (`CmsCache::rememberLive('layout:{locale}', ...)`, TTL capped at the next page schedule transition) at this call site, not inside `LayoutResolver`, so the admin layout editor reads live data. A `HandlesFormSubmission` block gets `action` bound after the cache read, against the current page or the home page — see blocks.md#layout-blocks |
+| `cms.systemPages` | `array<string, string>` | Root-relative URL per system page key (`{home: '/', cart: '/cart'}`): live pages served at a URL, current locale, cached per locale under the content version — pages.md#system-pages |
+| `cms.shell` | `{key: 'shell', data}` | The Shell's fields, blocks fields as render specs for `<CmsBlocks>`; cached per locale under the content version (`layout:shell:{locale}`, `rememberLive`). A `HandlesFormSubmission` block gets `action` bound after the cache read, against the current page or the home page — layouts.md |
+| `cms.layout` | `array<string, list<ResolvedBlock>>` | The Shell's blocks fields as block lists (none on `DefaultShell`) — the pre-layouts prop, same cache and binding as `cms.shell` |
 
 **Page props** (`Tbtop\Cms\Frontend\Http\Controllers\PageController::props`)
 — the per-request Inertia props, in addition to `cms` (full per-field detail: inventory.md §4):
@@ -366,6 +371,7 @@ response:
 | `page.body` | `string` | The Body rendered to HTML, same locale fallback; `''` when empty |
 | `page.image` | `string \| null` | Resolved media URL (page stores a media id, not a URL) |
 | `page.fields` | `object` | The page type's resolved type fields, keyed by field name; `{}` when none |
+| `page.layout` | `{key, data} \| null` | The page type's Layout (`layout()`), null for the Shell alone — layouts.md |
 | `render` | `Spec` (json-render, `{root, elements}`) | The assembled page spec — resolved block content passed through `PageSpecAssembler`; a row that cannot render is not in it (see blocks.md#problem-blocks); see blocks.md for the block/envelope/resolved-block vocabulary |
 | `seo` | `object` | Full SEO tag set (title, description, canonical, OG/Twitter, hreflang alternates, JSON-LD, `noindex`) — see seo.md for field-by-field detail; `CmsHead.tsx`'s `<Head>` and `head.blade.php` both render this same payload |
 | `breadcrumbs` | `list<{label, path, url}>` | From `Breadcrumbs::forPage()` — home › ancestors › the page itself, a non-live ancestor or home left out; `[]` on the home page, on error pages and when fewer than two crumbs remain. Render every crumb but the last as a link |

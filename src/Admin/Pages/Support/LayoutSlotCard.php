@@ -8,12 +8,13 @@ use Tbtop\Admin\Dsl\Color;
 use Tbtop\Admin\Dsl\Node;
 use Tbtop\Admin\Dsl\S;
 use Tbtop\Cms\Block\BlockRegistry;
+use Tbtop\Cms\Layout\Layouts;
 use Tbtop\Cms\Layout\Models\Layout;
 
 /**
  * Builds one Layouts-page card for a slot: header, its blocks in render
  * order, and a footer meta + edit-action row. Everything here is read-only
- * introspection of a Layout row — saving happens through LayoutForm/LayoutEditPage.
+ * introspection of a Layout row — saving happens through LayoutForm/LayoutAreaEditPage.
  */
 class LayoutSlotCard
 {
@@ -23,10 +24,19 @@ class LayoutSlotCard
 
         return $s->stack([
             $s->displayText(LayoutForm::label($slot))->variant('subheading'),
-            $s->displayText(__('tbtop-cms::layout.slots_description.' . $slot))->variant('muted'),
+            ...self::description($s, $slot),
             self::body($s, $layout),
             self::footer($s, $slot, $layout),
         ], ['class' => 'rounded-lg border bg-card p-4 gap-3']);
+    }
+
+    /** @return list<Node> */
+    private static function description(S $s, string $slot): array
+    {
+        $area = app(Layouts::class)->areas()[$slot] ?? null;
+        $text = $area === null ? null : $area[0]->blockFields()[$area[1]]->helperTextValue();
+
+        return $text === null ? [] : [$s->displayText($text)->variant('muted')];
     }
 
     private static function body(S $s, ?Layout $layout): Node
@@ -73,7 +83,7 @@ class LayoutSlotCard
     private static function footer(S $s, string $slot, ?Layout $layout): Node
     {
         $editAction = $s->action('edit-' . $slot)->label(__('tbtop-cms::layout.actions.edit'))->url(
-            route('tbtop.cms.layout-edit-page', ['slot' => $slot]),
+            route('tbtop.cms.layout-area-edit-page', ['slot' => $slot]),
         );
 
         $content = self::content($layout);

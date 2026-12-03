@@ -227,6 +227,24 @@ return [
                 'warning' => 'Such a page still renders, but any write that changes its type or subtype is refused until the pair is valid. Store the base in `type` and the subtype key in `subtype`, or register the missing subtype again.',
             ],
         ],
+        'system_pages' => [
+            'label' => 'System pages',
+            'ok' => 'Every declared system page exists.',
+            'missing' => 'These system pages have no page yet: :pages.',
+            'invalid' => 'These system pages name a page type that is not registered or needs a parent (key → type): :pages.',
+            'hints' => [
+                'missing' => 'Run `php artisan cms:system-pages` to create them.',
+                'invalid' => 'Make type() return a registered page type that can sit at the top level.',
+            ],
+        ],
+        'orphaned_shell_blocks' => [
+            'label' => 'Shell blocks',
+            'ok' => 'The Shell renders every stored shell block list.',
+            'warning' => 'These shell block lists hold blocks the Shell no longer renders: :fields.',
+            'hints' => [
+                'warning' => 'Declare these blocks fields on your Shell to show them again; see "Upgrading from slots" in docs/host/ai/layouts.md.',
+            ],
+        ],
         'page_subtype_bases' => [
             'label' => 'Subtype bases',
             'ok' => 'Every page subtype\'s base() names a registered top-level type.',

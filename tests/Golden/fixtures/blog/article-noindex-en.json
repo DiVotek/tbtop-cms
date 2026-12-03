@@ -1,0 +1,199 @@
+{
+    "format": 1,
+    "request": {
+        "method": "GET",
+        "uri": "/blog/second-post",
+        "headers": {
+            "X-Inertia": "true"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "link": "<http://localhost/blog/second-post.md>; rel=\"alternate\"; type=\"text/markdown\", <http://localhost/llms.txt>; rel=\"describedby\"; type=\"text/plain\"",
+            "x-robots-tag": "noindex",
+            "cache-control": "no-cache, private"
+        },
+        "body": {
+            "component": "Cms/Page",
+            "props": {
+                "cms": {
+                    "settings": {
+                        "site.name": "Acme",
+                        "seo.markdown.enabled": true,
+                        "seo.llms_txt.enabled": true,
+                        "site.contacts.phones": [],
+                        "site.contacts.emails": [],
+                        "site.contacts.socials": []
+                    },
+                    "locale": "en",
+                    "defaultLocale": "en",
+                    "languages": [
+                        {
+                            "locale": "en",
+                            "name": "English",
+                            "is_default": true
+                        },
+                        {
+                            "locale": "uk",
+                            "name": "Українська",
+                            "is_default": false
+                        }
+                    ],
+                    "shell": {
+                        "key": "shell",
+                        "data": {
+                            "header_links": [],
+                            "footer_links": [],
+                            "copyright": null
+                        }
+                    },
+                    "layout": [],
+                    "systemPages": {
+                        "home": "/"
+                    },
+                    "debug": false,
+                    "strings": {
+                        "previewBanner": "Draft preview — this page is not published."
+                    }
+                },
+                "errors": {},
+                "page": {
+                    "id": 12,
+                    "type": "article",
+                    "subtype": null,
+                    "status": "published",
+                    "name": "Second post",
+                    "title": null,
+                    "heading": null,
+                    "summary": null,
+                    "body": "",
+                    "image": null,
+                    "fields": {},
+                    "layout": null
+                },
+                "render": {
+                    "root": "$root",
+                    "elements": {
+                        "$root": {
+                            "type": "Fragment",
+                            "props": {},
+                            "children": []
+                        }
+                    }
+                },
+                "seo": {
+                    "title": "Second post",
+                    "description": "",
+                    "canonical": "http://localhost/blog/second-post",
+                    "ogImage": null,
+                    "ogImageAlt": null,
+                    "ogImageType": null,
+                    "ogImageWidth": null,
+                    "ogImageHeight": null,
+                    "ogTitle": "Second post",
+                    "ogDescription": "",
+                    "noindex": true,
+                    "siteName": "Acme",
+                    "ogType": "article",
+                    "ogUrl": "http://localhost/blog/second-post",
+                    "ogLocale": "en_US",
+                    "ogLocaleAlternates": [
+                        "uk_UA"
+                    ],
+                    "articlePublishedTime": "2026-01-12T09:00:00+00:00",
+                    "articleModifiedTime": "2026-01-15T10:00:00+00:00",
+                    "articleAuthor": null,
+                    "twitterCard": "summary",
+                    "alternates": [
+                        {
+                            "locale": "en",
+                            "url": "http://localhost/blog/second-post"
+                        },
+                        {
+                            "locale": "uk",
+                            "url": "http://localhost/uk/blog/drugii-dopis"
+                        }
+                    ],
+                    "xDefault": "http://localhost/blog/second-post",
+                    "ownTitle": "Second post",
+                    "ownDescription": "",
+                    "favicon": null,
+                    "verificationGoogle": null,
+                    "verificationBing": null,
+                    "jsonLd": [
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "WebSite",
+                            "name": "Acme",
+                            "url": "http://localhost"
+                        },
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "BreadcrumbList",
+                            "itemListElement": [
+                                {
+                                    "@type": "ListItem",
+                                    "position": 1,
+                                    "name": "Home",
+                                    "item": "http://localhost"
+                                },
+                                {
+                                    "@type": "ListItem",
+                                    "position": 2,
+                                    "name": "Blog",
+                                    "item": "http://localhost/blog"
+                                },
+                                {
+                                    "@type": "ListItem",
+                                    "position": 3,
+                                    "name": "Second post",
+                                    "item": "http://localhost/blog/second-post"
+                                }
+                            ]
+                        },
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "Article",
+                            "name": "Second post",
+                            "url": "http://localhost/blog/second-post",
+                            "datePublished": "2026-01-12T09:00:00+00:00",
+                            "dateModified": "2026-01-15T10:00:00+00:00",
+                            "headline": "Second post",
+                            "mainEntityOfPage": {
+                                "@type": "WebPage",
+                                "@id": "http://localhost/blog/second-post"
+                            }
+                        }
+                    ]
+                },
+                "breadcrumbs": [
+                    {
+                        "label": "Home",
+                        "path": "",
+                        "url": "/"
+                    },
+                    {
+                        "label": "Blog",
+                        "path": "blog",
+                        "url": "/blog"
+                    },
+                    {
+                        "label": "Second post",
+                        "path": "blog/second-post",
+                        "url": "/blog/second-post"
+                    }
+                ],
+                "path": "blog/second-post",
+                "isPreview": false
+            },
+            "url": "/blog/second-post",
+            "version": "",
+            "sharedProps": [
+                "cms",
+                "errors"
+            ]
+        }
+    }
+}

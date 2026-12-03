@@ -67,8 +67,10 @@ re-implements a frontend read path — `PageResolver` already applies it.
 `label()`, `allowedChildren()`, `requiresParent()`, `maxDepth()`, `base()`,
 `fields()`, `resolveFields()`, `childSubtype()` (see
 Subtypes and type fields and Page references), `toMarkdown()` (the type's
-part of the page's `.md`, seo.md → Markdown for agents), plus the
-source-backed trio below. `BasePageType` (`src/Page/Types/BasePageType.php`)
+part of the page's `.md`, seo.md → Markdown for agents), `layout()` (the
+Layout class its pages render in, null for the Shell alone; `BasePageType`
+reads it from `protected ?string $layout` — layouts.md), plus
+the source-backed trio below. `BasePageType` (`src/Page/Types/BasePageType.php`)
 gives every method a content-only, leaf-type default (`allowedChildren()`
 `[]`, `requiresParent()` `false`, `maxDepth()` `1`, not source-backed) — a
 host type extends it and overrides only what differs.
@@ -193,24 +195,60 @@ languages before creating pages — this bites most often in tests.
   attempts against a `UniqueConstraintViolationException` race.
 - Changing a parent's slug cascades: every descendant is re-synced so its
   `path` stays joined correctly.
-- **System pages are exempt.** `is_system` pages ignore any slug override
-  outright — their URL is not author-editable, matching their
-  status/type/parent locks (see `PageObserver::guardSystemStatus()`).
+- **Home is exempt.** The home page (`Page::isHome()`) ignores any slug
+  override and stays at `/`. Other system pages keep an editable slug.
 - **An error page gets no `PageSlug` row at all**, not even an empty one —
   see "Error pages" below. `PageSlugWriter::sync()`/`writeLevels()` skip a page
   where `Page::isErrorPage()` is true before deriving any base.
 
-### The home page
+### System pages
 
-The root `is_system` page (`is_system = true`, `parent_id = null`,
-`error_class = null`) maps to the **empty path** —
-`PageSlugWriter::slugBase()` returns `''` for it, so its `PageSlug.path` is
-`''`, and `PageResolver::resolve('', $locale)` finds it for `/`. There is no
-separate "home page" flag or config key read at request time; `is_system` +
-no parent + no `error_class` *is* the home-page identity. `PageSeeder`
-locates the existing home page by `(is_system, type, error_class: null)`,
-never by slug — `is_system` + `type = 'page'` alone is no longer unique,
-since both error pages share that pair too (see "Error pages" below).
+A system page is a page the site needs by key: home, the error pages, and
+whatever the host declares (cart, checkout). It is an ordinary page of an
+ordinary type, plus `system_key` (unique, immutable) and `is_system = true`,
+which locks delete, status and type. Editors change its name, slug (all but
+home) and content.
+
+```php
+final class CartPage extends \Tbtop\Cms\Page\System\SystemPage
+{
+    public function key(): string { return 'cart'; }   // stored: never rename
+    public function name(): string { return 'Cart'; }  // default locale, at creation
+    public function slug(): ?string { return 'cart'; } // null: from name()
+    // type(): 'page' · content(): null = the type's template() · isIndexable(): true · hasUrl(): true
+}
+// config/tbtop-cms.php: 'pages' => ['system' => [CartPage::class]]
+```
+
+- `php artisan cms:system-pages` (and `cms:install`, through `PageSeeder`)
+  creates every declared page without a row, published. Idempotent; a
+  trashed row counts as present.
+- `cms:doctor` (`system_pages`) is an error while a declared page has no
+  row or names a type that is unregistered or needs a parent.
+- The site reads them by key: `cms.systemPages` (`{home: '/', cart: '/cart'}`,
+  live pages with a URL, current locale), `Cms::systemPage('cart'): ?Page`,
+  `Cms::systemPageUrl('cart', ?locale): ?string`.
+- Built-ins `Home` (`home`), `ClientError` (`error_4xx`), `ServerError`
+  (`error_5xx`) in `Tbtop\Cms\Page\System\BuiltIn` are always registered.
+  To change one, publish its subclass and list it:
+  `php artisan vendor:publish --tag=tbtop-cms-system-pages` writes
+  `app/SystemPages/{Home,ClientError,ServerError}.php`, each extending the
+  built-in with nothing overridden; a class in `pages.system` that extends a
+  built-in takes its place (no key to repeat). Override only what you change
+  (`$layout`, `content()`, …): the rest still comes from the package, and an
+  upgrade note names what changed in the base class. Two classes replacing
+  one built-in throw; so does a second class with an existing key. Binding a
+  subclass in the container still works.
+- Removing a class from the config leaves its page in place, still locked.
+- A system page with logic of its own (a cart loading and recalculating
+  the visitor's items) names the Layout that holds it:
+  `protected ?string $layout = CartLayout::class;`. It wins over the
+  type's and is not stored, so it may change later; `type()` may not — it
+  is locked once `cms:system-pages` creates the row.
+
+The home page (`system_key = 'home'`) maps to the **empty path**:
+`PageSlugWriter::slugBase()` returns `''` for it, and
+`PageResolver::resolve('', $locale)` finds it for `/`.
 
 ### Error pages
 
@@ -218,11 +256,7 @@ Two more system pages, one per HTTP status class: `error_class` (nullable,
 unique string column on `tbtop_pages`, cast to
 `Tbtop\Cms\Page\Enums\ErrorClass`) is `'4xx'` or `'5xx'`, never a specific
 status code — 522 and 500 share the same page. `Page::isErrorPage()` is
-`error_class !== null`. Like the home page they are `is_system = true`,
-`parent_id = null`, `type = 'page'`, which is exactly why the seeder cannot
-tell the three apart by `(is_system, type)` alone — it locates each error
-page by `error_class` specifically, and the home page by `error_class:
-null` in addition to `(is_system, type)`.
+`error_class !== null`. They are the system pages `error_4xx`/`error_5xx`.
 
 Differences from the home page:
 
@@ -534,9 +568,6 @@ final class ConcertType extends BasePageType
   default runs `FormResolver` over `fields()`, and the input is the flattened
   `fields` column. A throw is logged (`page.fields_resolve_failed`) and that
   type's fields drop out; in a strict render it propagates.
-- **Blocks.** `placements()` may name a subtype key: the block is then
-  offered in "+ Add block" on pages of that subtype only (a page is offered
-  the blocks placed on its `type` and on its `subtype`).
 - `BlockContentResolver::resolveWithFields()` is the render entry:
   `{blocks, fields}`; `resolve()` returns the blocks only.
 
@@ -701,24 +732,14 @@ or a bare status toggle does not create a revision. Deliberately excluded:
 old status or move the page in the tree. Every save keeps only the newest
 `keep` rows per page.
 
-## Layout slots
+## Layouts
 
-`src/Layout/*`. Exactly two slots, `Slots::HEADER` / `Slots::FOOTER`
-(`src/Layout/Slots.php`) — no third slot, no way to register one. One
-`Layout` row per slot (table `tbtop_layouts`, unique on `slot`), holding a
-block-content envelope in `content` — same shape as `Page::$content` (see
-blocks.md), edited on the admin Layouts page.
-
-`LayoutResolver::resolve()` (`src/Layout/LayoutResolver.php`) returns
-`array<string, list<ResolvedBlock>>` keyed by slot, resolved through the
-same `BlockContentResolver` pages use, and exposes it as `cms.layout` via
-`ShareCmsProps` middleware, not per-page. A missing `tbtop_layouts` table
-(mid-migration) or a null-content row resolves to an empty list for that
-slot rather than erroring.
-
-Seed a layout with a plain `updateOrCreate` keyed by `slot`:
-`Layout::query()->updateOrCreate(['slot' => Slots::HEADER], ['content' =>
-HeaderBlocks::content()])`.
+A page renders inside the Shell and, when its type names one (`protected ?string $layout = DocsLayout::class;`),
+a Layout — each with fields filled once in the admin. See
+[layouts.md](./layouts.md). Seed a blocks field with a plain
+`updateOrCreate` keyed by its area:
+`Layout::query()->updateOrCreate(['slot' => 'docs.sidebar'], ['content' =>
+SidebarBlocks::content()])` (`Tbtop\Cms\Layout\Models\Layout`).
 
 ## Seeding content
 
@@ -727,8 +748,8 @@ clicking through the admin — every real host does this. The pattern
 (a `SeedsPages` trait used by `HomePageSeeder`, `LayoutSeeder`, …):
 
 - **Key by slug, not id.** Find an existing page by
-  `whereHas('slugs', fn ($q) => $q->where('slug', $slug))`, or the home page
-  by `is_system` + no parent — never by a hard-coded primary key, so a
+  `whereHas('slugs', fn ($q) => $q->where('slug', $slug))`, or a system page
+  by `Cms::systemPage('home')` — never by a hard-coded primary key, so a
   seeder is safe to re-run against a database that already has the row.
 - **`updateOrCreate`-style `fill()` + `save()`.** `PageObserver::saved()`
   runs `PageSlugWriter::sync()` automatically on every save, so a seeder
@@ -746,23 +767,12 @@ clicking through the admin — every real host does this. The pattern
   fills per type ([placement.md](./placement.md#after-modelling-or-importing-count-the-fills)):
   a type whose `body` is empty on most pages is a modelling error.
 
-The package's own `PageSeeder` (`database/seeders/PageSeeder.php`, run by
-`cms:install`, verified against `tests/Page/PageSeederTest.php`) follows
-exactly this shape for the home page — `Page::firstOrCreate(['is_system' =>
-true, 'type' => 'page', 'error_class' => null], [...])` — reading
-`name`/`title` from `config('tbtop-cms.pages.home')`. It seeds the two error
-pages the same way, keyed by `error_class` alone — `Page::firstOrCreate(
-['error_class' => ErrorClass::ClientError], [...])` and the `ServerError`
-counterpart — reading `name`/`title` from
-`config('tbtop-cms.pages.errors.4xx')`/`.5xx`. All three reads use the
-default locale from `Languages::defaultLocale()`. `cms:install` also runs
-`LanguageSeeder`, which upserts every row in
-`config('tbtop-cms.languages.seed')` by `locale` (`firstOrCreate`, so a
-second run is a no-op). A host seeds further content the same way, from its
-own `DatabaseSeeder` or a dedicated `cms:seed`-style command — nothing
-restricts seeding to `cms:install`'s two seeders. A host already running
-`PageSeeder` in production gets the two new error-page rows the next time it
-runs the seeder — nothing else needs re-running.
+The package's own `PageSeeder` (run by `cms:install`) calls
+`SystemPages::sync()`: home and the error pages take their names from
+`config('tbtop-cms.pages.home')` / `pages.errors.4xx|5xx`, in the default
+locale. `cms:install` also runs `LanguageSeeder`, which upserts every row in
+`config('tbtop-cms.languages.seed')` by `locale`. A host seeds further content
+the same way, from its own `DatabaseSeeder` or a `cms:seed`-style command.
 
 ## Cache: what a host must do
 

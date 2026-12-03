@@ -1,0 +1,199 @@
+{
+    "format": 1,
+    "request": {
+        "method": "GET",
+        "uri": "/uk/blog/persii-dopis",
+        "headers": {
+            "X-Inertia": "true"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "link": "<http://localhost/uk/blog/persii-dopis.md>; rel=\"alternate\"; type=\"text/markdown\", <http://localhost/uk/llms.txt>; rel=\"describedby\"; type=\"text/plain\"",
+            "cache-control": "no-cache, private"
+        },
+        "body": {
+            "component": "Cms/Page",
+            "props": {
+                "cms": {
+                    "settings": {
+                        "site.name": "Acme",
+                        "seo.markdown.enabled": true,
+                        "seo.llms_txt.enabled": true,
+                        "site.contacts.phones": [],
+                        "site.contacts.emails": [],
+                        "site.contacts.socials": []
+                    },
+                    "locale": "uk",
+                    "defaultLocale": "en",
+                    "languages": [
+                        {
+                            "locale": "en",
+                            "name": "English",
+                            "is_default": true
+                        },
+                        {
+                            "locale": "uk",
+                            "name": "Українська",
+                            "is_default": false
+                        }
+                    ],
+                    "shell": {
+                        "key": "shell",
+                        "data": {
+                            "header_links": [],
+                            "footer_links": [],
+                            "copyright": null
+                        }
+                    },
+                    "layout": [],
+                    "systemPages": {
+                        "home": "/uk"
+                    },
+                    "debug": false,
+                    "strings": {
+                        "previewBanner": "Попередній перегляд чернетки — сторінку не опубліковано."
+                    }
+                },
+                "errors": {},
+                "page": {
+                    "id": 11,
+                    "type": "article",
+                    "subtype": null,
+                    "status": "published",
+                    "name": "Перший допис",
+                    "title": null,
+                    "heading": null,
+                    "summary": "Як ми почали",
+                    "body": "<p>Усе почалося в гаражі.</p>",
+                    "image": null,
+                    "fields": {},
+                    "layout": null
+                },
+                "render": {
+                    "root": "$root",
+                    "elements": {
+                        "$root": {
+                            "type": "Fragment",
+                            "props": {},
+                            "children": []
+                        }
+                    }
+                },
+                "seo": {
+                    "title": "Перший допис",
+                    "description": "Як ми почали",
+                    "canonical": "http://localhost/uk/blog/persii-dopis",
+                    "ogImage": null,
+                    "ogImageAlt": null,
+                    "ogImageType": null,
+                    "ogImageWidth": null,
+                    "ogImageHeight": null,
+                    "ogTitle": "Перший допис",
+                    "ogDescription": "Як ми почали",
+                    "noindex": false,
+                    "siteName": "Acme",
+                    "ogType": "article",
+                    "ogUrl": "http://localhost/uk/blog/persii-dopis",
+                    "ogLocale": "uk_UA",
+                    "ogLocaleAlternates": [
+                        "en_US"
+                    ],
+                    "articlePublishedTime": "2026-01-10T09:00:00+00:00",
+                    "articleModifiedTime": "2026-01-15T10:00:00+00:00",
+                    "articleAuthor": null,
+                    "twitterCard": "summary",
+                    "alternates": [
+                        {
+                            "locale": "en",
+                            "url": "http://localhost/blog/first-post"
+                        },
+                        {
+                            "locale": "uk",
+                            "url": "http://localhost/uk/blog/persii-dopis"
+                        }
+                    ],
+                    "xDefault": "http://localhost/blog/first-post",
+                    "ownTitle": "Перший допис",
+                    "ownDescription": "Як ми почали",
+                    "favicon": null,
+                    "verificationGoogle": null,
+                    "verificationBing": null,
+                    "jsonLd": [
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "WebSite",
+                            "name": "Acme",
+                            "url": "http://localhost"
+                        },
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "BreadcrumbList",
+                            "itemListElement": [
+                                {
+                                    "@type": "ListItem",
+                                    "position": 1,
+                                    "name": "Головна",
+                                    "item": "http://localhost/uk"
+                                },
+                                {
+                                    "@type": "ListItem",
+                                    "position": 2,
+                                    "name": "Блог",
+                                    "item": "http://localhost/uk/blog"
+                                },
+                                {
+                                    "@type": "ListItem",
+                                    "position": 3,
+                                    "name": "Перший допис",
+                                    "item": "http://localhost/uk/blog/persii-dopis"
+                                }
+                            ]
+                        },
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "Article",
+                            "name": "Перший допис",
+                            "url": "http://localhost/uk/blog/persii-dopis",
+                            "description": "Як ми почали",
+                            "datePublished": "2026-01-10T09:00:00+00:00",
+                            "dateModified": "2026-01-15T10:00:00+00:00",
+                            "headline": "Перший допис",
+                            "mainEntityOfPage": {
+                                "@type": "WebPage",
+                                "@id": "http://localhost/uk/blog/persii-dopis"
+                            }
+                        }
+                    ]
+                },
+                "breadcrumbs": [
+                    {
+                        "label": "Головна",
+                        "path": "",
+                        "url": "/uk"
+                    },
+                    {
+                        "label": "Блог",
+                        "path": "blog",
+                        "url": "/uk/blog"
+                    },
+                    {
+                        "label": "Перший допис",
+                        "path": "blog/persii-dopis",
+                        "url": "/uk/blog/persii-dopis"
+                    }
+                ],
+                "path": "blog/persii-dopis",
+                "isPreview": false
+            },
+            "url": "/uk/blog/persii-dopis",
+            "version": "",
+            "sharedProps": [
+                "cms",
+                "errors"
+            ]
+        }
+    }
+}

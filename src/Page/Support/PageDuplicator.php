@@ -49,6 +49,7 @@ final class PageDuplicator
         // baseFor()) must not carry over to it.
         $copy->is_system = false;
         $copy->error_class = null;
+        $copy->system_key = null;
         $copy->sort_order = $this->nextSortOrder($source->parent_id);
         // A new row starts at the column default, like any created page;
         // the source's version says nothing about the copy's edit forms.

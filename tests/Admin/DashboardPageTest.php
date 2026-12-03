@@ -88,12 +88,6 @@ function dashboardStructureNodesOfKind(string $kind): array
     return $nodes;
 }
 
-it('shows the dashboard to an admin user', function (): void {
-    actingAsDashboardAdmin();
-
-    $this->get('/admin/dashboard', ['X-Inertia' => 'true'])->assertOk();
-});
-
 it('omits submission widgets and data endpoints without the submissions ability', function (): void {
     config(['tbtop-cms.roles' => true]);
     Gate::define('tbtop-cms.submissions', static fn (): bool => false);
@@ -129,10 +123,6 @@ it('shows submission widgets with the submissions ability', function (): void {
 
     expect($values)->toHaveKey(__('tbtop-cms::dashboard.stats.submissions_new'));
     $this->getJson('/admin/dashboard/data/leads-by-status')->assertOk();
-});
-
-it('redirects a guest away from the dashboard', function (): void {
-    $this->get('/admin/dashboard')->assertRedirect(route('login'));
 });
 
 it('renders an empty dashboard without error', function (): void {

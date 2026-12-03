@@ -31,6 +31,7 @@ use Tbtop\Cms\Page\PageUrl;
 use Tbtop\Cms\Page\Refs\PagedPages;
 use Tbtop\Cms\Page\Refs\PageRefIndex;
 use Tbtop\Cms\Page\Refs\PageRefList;
+use Tbtop\Cms\Page\System\SystemPages;
 
 class Cms
 {
@@ -44,6 +45,7 @@ class Cms
         private readonly PageRefList $refList,
         private readonly CollectionEntries $collections,
         private readonly PagedPages $paged,
+        private readonly SystemPages $systemPages,
     ) {}
 
     /**
@@ -110,6 +112,18 @@ class Cms
         $locale ??= (string) app()->getLocale();
 
         return $this->pageUrl->build((string) $page->pathFor($locale), $locale);
+    }
+
+    /** The page behind a system page key (`home`, `cart`), published or not; null before `cms:system-pages` made it. */
+    public function systemPage(string $key): ?Page
+    {
+        return $this->systemPages->find($key);
+    }
+
+    /** Root-relative URL of a live system page, as in `cms.systemPages`; null when it has none. */
+    public function systemPageUrl(string $key, ?string $locale = null): ?string
+    {
+        return $this->systemPages->url($key, $locale);
     }
 
     /** @return list<array{label: string, path: string, url: string}> */
