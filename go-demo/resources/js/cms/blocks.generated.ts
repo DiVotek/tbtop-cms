@@ -53,6 +53,13 @@ export const surveyProps = z.object({
 });
 export type SurveyProps = z.infer<typeof surveyProps>;
 
+// action/honeypotField are added to a form block's props after its resolve
+export const serviceOrderProps = z.object({
+    action: z.string(),
+    honeypotField: z.string().optional(),
+});
+export type ServiceOrderProps = z.infer<typeof serviceOrderProps>;
+
 export const testimonialsProps = z.object({
     heading: z.string().nullable(),
     reviews: z.array(z.object({
@@ -116,6 +123,7 @@ export const blockProps = {
     faq: faqProps,
     callback: callbackProps,
     survey: surveyProps,
+    "service-order": serviceOrderProps,
     testimonials: testimonialsProps,
     productGrid: productGridProps,
     accessories: accessoriesProps,

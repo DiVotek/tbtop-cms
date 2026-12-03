@@ -98,3 +98,30 @@ func (Survey) Check(_ *cms.SubmitContext, _ cms.Input, p *cms.Payload) (validati
 
 	return failed, nil
 }
+
+// ServiceOrder is the order form every service page ends with: the service
+// template draws it from page.fields.order (Service.ResolveFields), editors
+// never place it. A cms.NamedForm: it posts by its name from any live page.
+type ServiceOrder struct {
+	cms.Accepts[ServiceOrderRequest]
+}
+
+// ServiceOrderRequest is what ServiceOrder submits.
+type ServiceOrderRequest struct {
+	Phone string `json:"phone"`
+}
+
+func (f *ServiceOrderRequest) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Phone, rule.Required, rule.Max(40)))
+}
+
+func (ServiceOrder) Kind() string               { return "service-order" }
+func (ServiceOrder) Label() string              { return "Service order" }
+func (ServiceOrder) Form(*admin.S) []admin.Node { return nil }
+func (ServiceOrder) FormName() string           { return "service-order" }
+
+// FieldLabels name the phone for the inbox; a named form has no editor
+// values, so they do not read in.
+func (ServiceOrder) FieldLabels(_ cms.Input, _ string) []cms.FieldLabel {
+	return []cms.FieldLabel{{Name: "phone", Label: "Phone number"}}
+}

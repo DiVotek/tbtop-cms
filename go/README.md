@@ -174,6 +174,23 @@ starts: a `Handle` that takes `R` instead of `*R`, or a `Handle` on a block
 without `Accepts`, is a start error naming the block and the signature it
 needs.
 
+A form that a page type's or a layout's template draws, with no block an
+editor places (a service order form at the end of every service page), is a
+`cms.NamedForm`: the form block adds `FormName() string`, and the template's
+`ResolveFields` / `ResolveData` hands it `rc.FormProps[ServiceOrder]()`, a
+`cms.FormProps{Action, HoneypotField}` posting from the page being rendered
+(the wrapped page in a layout). It posts to the same route with the name in
+place of the block id, runs the same rules, `Check` and `Handle`, lands in the
+inbox with `block_id` = the name, and an admin's retry finds it by that name.
+A form block without `FormName` is never reachable by its kind. The start
+refuses a duplicate name, a name with anything but letters, digits, `-` and
+`_`, `FormName` without `Accepts`, `FormName` on a `cms.Payload` form, and a
+named form with editor fields: a form posted by name has no editor values, so
+its `Handle`, `Check` and `FieldLabels` always get an empty `cms.Input`, and
+the form behaves the same wherever it posts from. Copy an editor writes (a
+heading, a consent text) goes on a block that renders the form with
+`rc.FormProps[T]()` in its own `Resolve`.
+
 A saved submission rings the bell of every cms admin, and mails or sends to
 Telegram as set on Settings → Notifications (the bot token is stored encrypted
 with the app key); a failed delivery is retried from the submission's page.

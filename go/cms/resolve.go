@@ -27,6 +27,8 @@ type ResolveContext struct {
 	batch *batcher
 	// task is the goroutine this context resolves on.
 	task *task
+	// formPage is the page a layout wraps, which its named forms post from.
+	formPage *PageRow
 	// collections resolved in this request, by key.
 	collections *onceMap[[]map[string]any]
 }
@@ -109,6 +111,9 @@ func (c *CMS) newResolveContext(ctx context.Context, locales Locales, at time.Ti
 // none (a layout).
 func (rc *ResolveContext) forPage(page *PageRow) *ResolveContext {
 	out := *rc
+	if rc.Page != nil {
+		out.formPage = rc.Page
+	}
 	out.Page = page
 	out.Fields = map[string]any{}
 

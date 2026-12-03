@@ -64,6 +64,10 @@ export const serviceFields = z.object({
         name: z.string(),
         url: z.string(),
     })),
+    order: z.object({
+        action: z.string(),
+        honeypotField: z.string().optional(),
+    }),
 });
 export type ServiceFields = z.infer<typeof serviceFields>;
 
