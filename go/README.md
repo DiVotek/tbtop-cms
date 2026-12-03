@@ -92,7 +92,11 @@ explicit. `Label()` is optional: without it the admin shows the kind as words
 `*cms.CMS` is a `laravel.Package`: list it in `laravel.Options.Packages`.
 It is also an `admin.Package`: listed in the host panel's `Packages`, it adds
 the cms pages (pages and their editor, redirects, layouts, shared blocks,
-site, SEO and settings-group pages) and the cms gate to that panel:
+the media library, site, SEO and settings-group pages) and the cms gate to
+that panel. The media library is tbtop/admin's (`admin.MediaLibraryPage`
+under Content, its API under `{prefix}/api/media`, its tables created by the
+cms migrations): the cms sets `Panel.Media` to the defaults unless the host
+set it:
 
 ```go
 site := cms.New(cms.Config{...})
@@ -117,7 +121,11 @@ each cms page asks the panel's `Abilities` (or `Can`) for its section
 `AbilityRedirects`, `AbilitySettings`; `cms.Abilities` lists them all), and a
 section the user may not use answers 403 and leaves the nav. The inbox in the
 header and the dashboard's submissions need `AbilitySubmissions`; making a
-block shared needs `AbilityDesign`. An ability the panel does not define is
+block shared needs `AbilityDesign`. The media library page needs
+`AbilityMedia`; its API reads and adds files and folders for any of
+`AbilityMedia`, `AbilityPages`, `AbilitySettings` or `AbilityDesign` (the
+editors' media fields) and changes or deletes them only with `AbilityMedia`,
+as PHP `AuthorizeMediaApi`. An ability the panel does not define is
 denied. Off (the default), every cms admin sees every section.
 
 Dates in the admin use the app timezone: `APP_TIMEZONE` (an IANA name, as
@@ -220,6 +228,6 @@ issues a token for a CMS admin; tokens are Sanctum rows in
 `personal_access_tokens`, so the PHP and Go cms share them. Each token is
 limited to its pages (`--pages`, `--trees`, `--parents` with `--types`), its
 actions (`--actions`), the field groups it may write (`--fields`) and its site
-abilities (`--site`). Not ported: media upload, revisions, the audit log, and
-the signed draft `preview_url` (null).
+abilities (`--site`). Not ported: media upload (`POST media`) and the audit
+log.
 

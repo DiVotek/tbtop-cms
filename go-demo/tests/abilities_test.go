@@ -18,6 +18,13 @@ import (
 // grants a cms admin only the abilities listed.
 func editorAdmin(t *testing.T, granted ...string) *admintest.Panel {
 	t.Helper()
+
+	return admintest.New(t, editorClient(t, granted...).Client, "/admin")
+}
+
+// editorClient is editorAdmin's signed-in client, for calls outside a page.
+func editorClient(t *testing.T, granted ...string) *laraveltest.Client {
+	t.Helper()
 	abilities := admin.Abilities{}
 	for _, a := range granted {
 		abilities[a] = func(any, ...any) bool { return true }
@@ -35,9 +42,7 @@ func editorAdmin(t *testing.T, granted ...string) *admintest.Panel {
 	now, _ := time.Parse(time.RFC3339, input.Now)
 	client.TravelTo(now)
 	seed(t, client, input)
-	client = client.ActingAs(adminUser(t, client, "editor@example.com"))
-
-	return admintest.New(t, client.Client, "/admin")
+	return client.ActingAs(adminUser(t, client, "editor@example.com"))
 }
 
 // With Config.Roles on, an editor who holds only the pages ability edits

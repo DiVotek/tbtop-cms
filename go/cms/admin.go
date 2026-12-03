@@ -13,7 +13,8 @@ import (
 
 // ExtendPanel makes the cms an admin.Package: list it on the host's panel and
 // admin.New adds the cms admin to it: pages and their editor, redirects,
-// layouts, shared blocks, site and SEO settings and a page per settings group,
+// layouts, shared blocks, the media library (Panel.Media on unless the host set
+// it), site and SEO settings and a page per settings group,
 // the cms field kinds (Panel.Fields), the safe_href rule and the cms gate
 // (Panel.Gates: a signed-in user without cms access gets 403):
 //
@@ -52,6 +53,7 @@ func (c *CMS) ExtendPanel(p *admin.Panel) error {
 	for i, g := range c.groups {
 		p.Pages = append(p.Pages, c.section(c.settingsGroupPage(g, i), AbilitySettings))
 	}
+	c.addMediaLibrary(p)
 	c.addNavGroups(p)
 	if p.Notifications == nil {
 		p.Notifications = &admin.Notifications{}
