@@ -29,9 +29,9 @@ func (Pages) Editor(f admin.Field, ec *EditorContext) admin.Field {
 	if !ok || ec.site == nil {
 		return f
 	}
-	c, locale, except := ec.site, ec.Locale, ec.pageID
+	c, locale, except, filter := ec.site, ec.Locale, ec.pageID, typeFilterOf(sel)
 	sel.Search(func(ctx *admin.Ctx, lookup admin.Lookup) ([]admin.Choice, error) {
-		return c.pageChoices(ctx, lookup, locale, except)
+		return c.pageChoices(ctx, lookup, locale, except, filter)
 	}).SearchLimit(pagesSearchLimit)
 	rule := pageRefRule
 	if except > 0 {
@@ -63,9 +63,9 @@ func (r pageNameRow) label(locale string) string {
 }
 
 // pageChoices answers the pages field: the stored keys' labels, or the
-// first limit pages by the editor's order whose name in locale holds the term
-// (any case, % and _ literal).
-func (c *CMS) pageChoices(ctx context.Context, lookup admin.Lookup, locale string, except int64) ([]admin.Choice, error) {
+// first limit pages of the accepted types by the editor's order whose name in
+// locale holds the term (any case, % and _ literal).
+func (c *CMS) pageChoices(ctx context.Context, lookup admin.Lookup, locale string, except int64, filter pageTypeFilter) ([]admin.Choice, error) {
 	q := db.Table(tablePages).Select("id", "name").WhereNull("deleted_at").OrderBy("sort_order").OrderBy("id")
 	if lookup.Keys != nil {
 		ids := pageIDs(toAnyList(lookup.Keys))
@@ -77,6 +77,7 @@ func (c *CMS) pageChoices(ctx context.Context, lookup admin.Lookup, locale strin
 		if except > 0 {
 			q = q.WhereNe("id", except)
 		}
+		q = filter.apply(q)
 		q = q.Limit(cmpOrInt(lookup.Limit, pagesSearchLimit))
 		if term := strings.TrimSpace(lookup.Search); term != "" {
 			q = admin.WhereContains(q, "name->"+locale, term)

@@ -17,7 +17,7 @@ func (Service) SchemaTypes() []string { return []string{"Service"} }
 func (Service) Fields(s *admin.S) []admin.Node {
 	return []admin.Node{
 		s.Text("price").Label("Price").Required(),
-		cms.Field[cms.Pages](s, "topics").Label("Topics"),
+		cms.PagesOf(cms.Field[cms.Pages](s, "topics"), "category/topic").Label("Topics"),
 	}
 }
 

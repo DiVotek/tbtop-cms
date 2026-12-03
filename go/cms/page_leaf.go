@@ -79,6 +79,8 @@ func isCategoryPage(ctx context.Context, id int64) (bool, error) {
 
 // saveConfirm is a condition under which the editor's save asks first.
 type saveConfirm struct {
+	// suffix names the confirming save twin (saveLeafFlip, saveSubtype0).
+	suffix             string
 	when               admin.Cond
 	title, description string
 }
@@ -102,7 +104,8 @@ func (c *CMS) leafFlip(ctx context.Context, t translate, page *PageRow) (*saveCo
 		}
 
 		return &saveConfirm{
-			when:  admin.CondAny(admin.CondEq("type", leafArticle), toArticle),
+			suffix: "LeafFlip",
+			when:   admin.CondAny(admin.CondEq("type", leafArticle), toArticle),
 			title: t("pages.leaf_flip.to_article_title"), description: t("pages.leaf_flip.to_article"),
 		}, nil
 	case leafArticle:
@@ -111,7 +114,7 @@ func (c *CMS) leafFlip(ctx context.Context, t translate, page *PageRow) (*saveCo
 			when = admin.CondAny(when, admin.CondAll(admin.CondEq("type", leafArticle), admin.CondEmpty("parent_id")))
 		}
 
-		return &saveConfirm{when: when, title: t("pages.leaf_flip.to_page_title"), description: t("pages.leaf_flip.to_page")}, nil
+		return &saveConfirm{suffix: "LeafFlip", when: when, title: t("pages.leaf_flip.to_page_title"), description: t("pages.leaf_flip.to_page")}, nil
 	}
 
 	return nil, nil

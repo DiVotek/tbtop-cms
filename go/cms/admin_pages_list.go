@@ -190,17 +190,41 @@ func (c *CMS) typeLabel(ctx *admin.Ctx, key string) string {
 }
 
 // pageTabs: All and a tab per type a live page has (registered ones in
-// order, then the rest by key), then Deleted.
+// order, then the rest by key), a tab per unlisted subtype a live page has,
+// then Deleted. All and a base type's tab leave out the pages of types not
+// ListedInAll (PHP PagesPage::allTab/typeTabs/unlistedSubtypeTabs).
 func (c *CMS) pageTabs(ctx context.Context, t translate) ([]*admin.Tab, error) {
 	present, err := db.Table(tablePages).WhereNull("deleted_at").Distinct().Pluck[string](ctx, "type")
 	if err != nil {
 		return nil, err
 	}
-	live := func(_ *admin.Ctx, q any) (any, error) { return q.(*db.Query).WhereNull("deleted_at"), nil }
+	unlisted := c.unlistedInAll()
+	listed := slices.DeleteFunc(slices.Clone(c.typeOrder), func(k string) bool { return slices.Contains(unlisted, k) })
+	// keepListedSubtypes drops the pages whose subtype is unlisted.
+	keepListedSubtypes := func(q *db.Query) *db.Query {
+		if len(unlisted) == 0 {
+			return q
+		}
+
+		return q.WhereGroup(func(g *db.Query) *db.Query {
+			return g.WhereNull("subtype").OrWhereGroup(func(g *db.Query) *db.Query { return g.WhereNotIn("subtype", unlisted) })
+		})
+	}
+	all := func(_ *admin.Ctx, q any) (any, error) {
+		live := keepListedSubtypes(q.(*db.Query).WhereNull("deleted_at"))
+		if len(unlisted) == 0 {
+			return live, nil
+		}
+
+		// An unlisted base's page stays when its own subtype is listed.
+		return live.WhereGroup(func(g *db.Query) *db.Query {
+			return g.WhereNotIn("type", unlisted).OrWhereGroup(func(g *db.Query) *db.Query { return g.WhereIn("subtype", listed) })
+		}), nil
+	}
 	tab := func(name, label string) *admin.Tab {
 		return admin.NewTab(name).Label(label).Count().Description(t("pages.tab_description", "tab", label))
 	}
-	tabs := []*admin.Tab{tab("all", t("pages.tabs.all")).Query(live)}
+	tabs := []*admin.Tab{tab("all", t("pages.tabs.all")).Query(all)}
 	var rest []string
 	for _, typ := range present {
 		if _, ok := c.pageTypes[typ]; !ok {
@@ -211,8 +235,28 @@ func (c *CMS) pageTabs(ctx context.Context, t translate) ([]*admin.Tab, error) {
 	adminCtx := admin.NewCtx(ctx)
 	for _, typ := range append(slices.DeleteFunc(slices.Clone(c.typeOrder), func(k string) bool { return !slices.Contains(present, k) }), rest...) {
 		tabs = append(tabs, tab("type_"+typ, c.typeLabel(adminCtx, typ)).Query(func(_ *admin.Ctx, q any) (any, error) {
-			return q.(*db.Query).WhereNull("deleted_at").WhereEq("type", typ), nil
+			return keepListedSubtypes(q.(*db.Query).WhereNull("deleted_at").WhereEq("type", typ)), nil
 		}))
+	}
+	var subtypes []string
+	for _, key := range unlisted {
+		if c.pageTypes[key].isSubtype() {
+			subtypes = append(subtypes, key)
+		}
+	}
+	if len(subtypes) > 0 {
+		presentSubs, err := db.Table(tablePages).WhereNull("deleted_at").WhereIn("subtype", subtypes).Distinct().Pluck[string](ctx, "subtype")
+		if err != nil {
+			return nil, err
+		}
+		for _, sub := range subtypes {
+			if !slices.Contains(presentSubs, sub) {
+				continue
+			}
+			tabs = append(tabs, tab("type_"+sub, c.typeLabel(adminCtx, sub)).Query(func(_ *admin.Ctx, q any) (any, error) {
+				return q.(*db.Query).WhereNull("deleted_at").WhereEq("subtype", sub), nil
+			}))
+		}
 	}
 	tabs = append(tabs, admin.NewTab("deleted").Label(t("pages.tabs.deleted")).Count().
 		Description(t("pages.tabs_deleted_description")).

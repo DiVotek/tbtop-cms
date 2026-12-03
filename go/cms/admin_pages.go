@@ -476,17 +476,32 @@ func pageFormChanges(form map[string]any, page *PageRow, content []any, fields m
 
 // saveConfirms are the conditions under which the editor's save asks first,
 // mutually exclusive: a leaf flip (PageLeafType), else a subtype pick that
-// strands referencing pages (none in the port: a pages field has no type filter).
+// strands referencing pages (PageSubtypeChange).
 func (c *CMS) saveConfirms(ctx *admin.Ctx, page *PageRow) ([]saveConfirm, error) {
 	if page.IsSystem {
 		return nil, nil
 	}
 	flip, err := c.leafFlip(ctx, func(key string, pairs ...string) string { return tr(ctx, key, pairs...) }, page)
-	if err != nil || flip == nil {
+	if err != nil {
 		return nil, err
 	}
+	var out []saveConfirm
+	if flip != nil {
+		out = append(out, *flip)
+	}
+	subtypes, err := c.subtypeChangeConfirms(ctx, page)
+	if err != nil {
+		return nil, err
+	}
+	for i, cf := range subtypes {
+		cf.suffix = "Subtype" + strconv.Itoa(i)
+		if flip != nil {
+			cf.when = admin.CondAll(cf.when, admin.CondNot(flip.when))
+		}
+		out = append(out, cf)
+	}
 
-	return []saveConfirm{*flip}, nil
+	return out, nil
 }
 
 // saveActions are the save button: the plain one while nothing needs
@@ -510,12 +525,8 @@ func (c *CMS) saveActions(s *admin.S, ctx *admin.Ctx, name string, confirms []sa
 		whens = append(whens, cf.when)
 	}
 	out := []admin.Node{action(name).HiddenIf(admin.CondAny(whens...))}
-	for i, cf := range confirms {
-		suffix := "LeafFlip"
-		if i > 0 {
-			suffix = "Subtype" + strconv.Itoa(i-1)
-		}
-		out = append(out, action(name+suffix).Confirm(cf.title, cf.description).HiddenIf(admin.CondNot(cf.when)))
+	for _, cf := range confirms {
+		out = append(out, action(name+cf.suffix).Confirm(cf.title, cf.description).HiddenIf(admin.CondNot(cf.when)))
 	}
 
 	return out

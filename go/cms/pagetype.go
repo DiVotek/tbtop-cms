@@ -114,6 +114,25 @@ type Subtype interface{ Base() string }
 // the article type applies. Optional on a [PageType].
 type ChildSubtyped interface{ ChildSubtype() string }
 
+// ListedInAll keeps a type's pages out of the pages list's All tab when it
+// answers false (tags under a "Tags" category would crowd it). Such a
+// subtype gets a tab of its own; its base's tab leaves it out too. A page's
+// own type decides: its subtype when registered, else its base. Optional on
+// a [PageType]: without it the pages are listed.
+type ListedInAll interface{ ListedInAll() bool }
+
+// unlistedInAll are the registered type keys whose ListedInAll is false.
+func (c *CMS) unlistedInAll() []string {
+	var out []string
+	for _, key := range c.typeOrder {
+		if l, ok := c.pageTypes[key].pageType.(ListedInAll); ok && !l.ListedInAll() {
+			out = append(out, key)
+		}
+	}
+
+	return out
+}
+
 // base is the type this one is a subtype of, its own key for a base type.
 func (e *pageTypeEntry) base() string {
 	if s, ok := e.pageType.(Subtype); ok && s.Base() != "" {

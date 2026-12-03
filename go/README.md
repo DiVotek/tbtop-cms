@@ -197,6 +197,14 @@ While no live page picks one, it is noindex and left out of the sitemap, so
 empty tag pages do not dilute the site. The picks live in `tbtop_page_refs`,
 written on every page save; `cms:page-refs:rebuild` recomputes it.
 
+`cms.PagesOf(cms.Field[cms.Pages](s, "topics"), "category/topic")` limits a
+pages field's search to pages of those types (`"type"` takes any subtype).
+The filter narrows the search only: a page picked before it was retyped
+still saves and still reaches the site. Saving a page under a subtype that
+a referencing field does not accept asks first and names those pages. A type
+with `ListedInAll() bool` answering false (tags) leaves the pages list's All
+tab and its base's tab for a tab of its own.
+
 A page type with `Template(page *cms.PageRow) []map[string]any`
 (`cms.PageTemplate`, PHP `template()`) has default blocks: a page made in the
 admin or through the API starts with a copy (each block with a fresh id),
