@@ -56,8 +56,10 @@ type ProductPick struct{}
 func (ProductPick) Kind() string  { return "products" }
 func (ProductPick) Label() string { return "Products" }
 
+// Field offers the products on sale: an archived one is no longer offered,
+// but a page that stored it still saves.
 func (ProductPick) Field(s *admin.S, name string) *admin.SelectField {
-	return s.Select(name).Multiple().From(model.Query[models.Product](), "name")
+	return s.Select(name).Multiple().From(model.Query[models.Product]().WhereEq("archived", false), "name")
 }
 
 func (ProductPick) Resolve(rc *cms.ResolveContext, v cms.Value, _ admin.Field) ([]ProductCard, error) {
