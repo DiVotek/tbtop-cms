@@ -1,7 +1,7 @@
 import "@tbtop/inertia-admin/styles.css";
 
 import { createInertiaApp, type ResolvedComponent } from "@inertiajs/react";
-import { AdminPage } from "@tbtop/inertia-admin";
+import { AdminErrorPage, AdminPage } from "@tbtop/inertia-admin";
 import "@cms/admin/blocks";
 import { createRoot } from "react-dom/client";
 
@@ -11,6 +11,10 @@ createInertiaApp({
     resolve: (name) => {
         if (name === "admin/page") {
             return AdminPage as ResolvedComponent;
+        }
+
+        if (name === "admin/error") {
+            return AdminErrorPage as ResolvedComponent;
         }
 
         const pages = import.meta.glob<{ default: ResolvedComponent }>(
