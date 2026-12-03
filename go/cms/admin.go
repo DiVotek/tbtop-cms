@@ -2,6 +2,7 @@ package cms
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -32,8 +33,12 @@ func (c *CMS) Admin(p *admin.Panel) *admin.Panel {
 			home = "dashboard"
 		}
 	}
+	c.uiLocales = p.Locales
+	if len(c.uiLocales) == 0 {
+		c.uiLocales = []string{"en"}
+	}
 	p.Pages = append(p.Pages,
-		c.dashboardPage(home),
+		c.dashboardPage(home), c.profilePage(),
 		c.pagesIndexPage(), c.pageEditPage(),
 		c.redirectsPage(), c.notFoundPage(),
 		c.collectionsPage(), c.collectionEntryPage(),
@@ -49,7 +54,10 @@ func (c *CMS) Admin(p *admin.Panel) *admin.Panel {
 	if p.Notifications == nil {
 		p.Notifications = &admin.Notifications{Store: BellStore{}}
 	}
-	p.Middleware = append(p.Middleware, adminGate{c: c, logout: c.cfg.AdminPath + "/logout"})
+	p.Middleware = append(p.Middleware, adminGate{c: c, logout: c.cfg.AdminPath + "/logout", locales: c.uiLocales})
+	if !slices.ContainsFunc(p.UserMenuItems, func(l admin.NavLink) bool { return strings.TrimRight(l.URL, "/") == c.cfg.AdminPath+"/profile" }) {
+		p.UserMenuItems = append([]admin.NavLink{c.profileMenuItem()}, p.UserMenuItems...)
+	}
 	if p.Fields == nil {
 		p.Fields = map[string]func(string) admin.Field{}
 	}
@@ -65,6 +73,7 @@ func (c *CMS) Admin(p *admin.Panel) *admin.Panel {
 		p.HostRules = map[string]admin.HostRule{}
 	}
 	p.HostRules[collectionValueRule] = admin.HostRule{Message: "This selection is not valid.", Check: c.collectionValueCheck}
+	p.HostRules[currentPasswordRule] = admin.HostRule{Message: "The password is incorrect.", Check: c.checkCurrentPassword}
 	p.HostRules[SafeHrefRule] = admin.HostRule{
 		Message: "The :attribute must be a relative link or an http, https, mailto or tel URL.",
 		Check: func(_ *admin.Ctx, value any, _ []string, _ string) (bool, string, error) {

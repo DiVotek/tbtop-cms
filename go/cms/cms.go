@@ -28,6 +28,7 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
+	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 )
 
@@ -91,6 +92,15 @@ type Config struct {
 	SecurityHeaders map[string]string
 	// API configures the token pages API under /api/cms/v1.
 	API APIConfig
+	// Profile configures the admin's profile page.
+	Profile ProfileConfig
+}
+
+// ProfileConfig configures the admin's profile page.
+type ProfileConfig struct {
+	// DisablePasswordChange hides the password tab, for a host that signs
+	// admins in elsewhere (SSO, passwordless).
+	DisablePasswordChange bool
 }
 
 // UserKey is the shape of a host user's primary key.
@@ -215,7 +225,9 @@ type CMS struct {
 	// infra is what the dashboard's System section names: the database
 	// driver and file, the cache store and the queue connection.
 	infra infraInfo
-	store store
+	// uiLocales are the admin panel's UI locales (Panel.Locales, "en" when unset).
+	uiLocales []string
+	store     store
 }
 
 // New returns the package for laravel.Options.Packages. It panics on a
@@ -387,6 +399,17 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 	if c.cfg.API.Enabled {
 		app.Bare(func(route *routing.Router, _ *config.Config) { c.apiRoutes(route) })
 	}
+	// The admin client reads and writes its theme cookie in JS.
+	app.Middleware(func(m *laravel.Middleware) {
+		for _, mw := range m.Web {
+			if enc, ok := mw.(middleware.EncryptCookies); ok && !slices.Contains(enc.Except, themeCookie) {
+				enc.Except = append(slices.Clone(enc.Except), themeCookie)
+				m.Replace(enc)
+
+				break
+			}
+		}
+	})
 	app.Web(func(route *routing.Router, cfg *config.Config) {
 		c.appURL = strings.TrimRight(cfg.App.URL, "/")
 		c.appDebug = cfg.App.Debug

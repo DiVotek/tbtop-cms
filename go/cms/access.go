@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -15,17 +16,17 @@ import (
 first one the owner (never revoked). A port of PHP AdminAccess +
 EnsureCmsAdmin: the host owns its users and the sign-in, the cms gates its
 panel (CMS.Admin adds the gate to Panel.Middleware) and grants access with
-cms:admin:create / grant / revoke. No CmsAdmin override, profile page or
-access log yet. */
+cms:admin:create / grant / revoke. No CmsAdmin override or access log yet. */
 
 // profileRow is a tbtop_user_profiles row.
 type profileRow struct {
-	UserID  string `db:"user_id"`
-	IsOwner bool   `db:"is_owner"`
+	UserID  string  `db:"user_id"`
+	IsOwner bool    `db:"is_owner"`
+	Locale  *string `db:"locale"`
 }
 
 func (store) adminProfile(ctx context.Context, userID string) (*profileRow, error) {
-	rows, err := db.Table(tableProfiles).Select("user_id", "is_owner").WhereEq("user_id", userKeyValue(userID)).Limit(1).Get[profileRow](ctx)
+	rows, err := db.Table(tableProfiles).Select("user_id", "is_owner", "locale").WhereEq("user_id", userKeyValue(userID)).Limit(1).Get[profileRow](ctx)
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
@@ -100,10 +101,13 @@ func (c *CMS) RevokeAdmin(ctx context.Context, userID string) (Revoked, error) {
 
 // adminGate answers 403 to a signed-in user without cms admin access. Guests
 // pass: the panel sends them to its LoginPath. Logout stays open so a
-// refused user can sign out.
+// refused user can sign out. For an admin it seeds the session's locale from
+// the profile when the session has none (a fresh sign-in), and hands the
+// profile page the theme cookie.
 type adminGate struct {
-	c      *CMS
-	logout string
+	c       *CMS
+	logout  string
+	locales []string
 }
 
 func (g adminGate) Handle(r *web.Request, next web.Next) *web.Response {
@@ -111,12 +115,18 @@ func (g adminGate) Handle(r *web.Request, next web.Next) *web.Response {
 	if userID == "" || strings.TrimRight(r.URL.Path, "/") == g.logout {
 		return next(r)
 	}
-	ok, err := g.c.IsAdmin(r.Context(), userID)
+	p, err := g.c.store.adminProfile(r.Context(), userID)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if !ok {
+	if p == nil {
 		return web.Abort(http.StatusForbidden)
+	}
+	if r.HasSession() && !r.Session().Has(sessionLocale) && p.Locale != nil && slices.Contains(g.locales, *p.Locale) {
+		r.Session().Put(sessionLocale, *p.Locale)
+	}
+	if theme := r.CookieValue(themeCookie); theme != "" {
+		r = r.WithContext(context.WithValue(r.Context(), themeKey{}, theme))
 	}
 
 	return next(r)

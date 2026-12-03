@@ -93,6 +93,7 @@ func (c *CMS) routes(route *routing.Router) {
 	route.Middleware(middleware.Throttle{Limit: rate.PerMinute(10), Bucket: "tbtop-cms.forms"}).
 		Post("/_cms/forms/{locale}/{page}/{block}", c.Submit).Name("tbtop-cms.forms.submit")
 	route.Post(c.cfg.AdminPath+"/entry-search", c.entrySearch).Name("tbtop-cms.entry-search")
+	route.Get(c.cfg.AdminPath+"/profile/preferences", c.applyPreferences).Name("tbtop-cms.profile.preferences")
 	route.Fallback(c.Show).Name("tbtop-cms.page")
 }
 
