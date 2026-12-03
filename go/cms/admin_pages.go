@@ -198,14 +198,6 @@ func (c *CMS) generalTab(s *admin.S, ctx *admin.Ctx, page *PageRow, ec *EditorCo
 	return s.Tab(tr(ctx, "pages.tabs_edit.general")).Name("general").Children(fields...)
 }
 
-func schemaTypeLabel(ctx *admin.Ctx, key string) string {
-	if label := tr(ctx, "pages.schema_type."+key); label != "pages.schema_type."+key {
-		return label
-	}
-
-	return key
-}
-
 func zone(tz *time.Location) *time.Location {
 	if tz == nil {
 		return time.UTC

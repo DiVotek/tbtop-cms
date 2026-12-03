@@ -3,16 +3,16 @@ package cms
 import (
 	"net/url"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
-	"unicode/utf8"
 )
 
 // seoInput is what the seo prop reads besides the page.
 type seoInput struct {
 	languages []LanguageRow
 	blocks    []resolvedBlock
+	// fields are the page's resolved page.fields; nil in the editor.
+	fields map[string]any
 	// trail is the page's breadcrumbs ([{label, path, url}]), the page last.
 	trail []any
 }
@@ -23,8 +23,10 @@ func atom(t *time.Time) any {
 		return nil
 	}
 
-	return t.UTC().Format("2006-01-02T15:04:05+00:00")
+	return atomString(*t)
 }
+
+func atomString(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05+00:00") }
 
 // resolveSeo is the page's seo prop: title and description (own values,
 // templates), canonical and hreflang alternates, Open Graph, verification
@@ -68,26 +70,32 @@ func (c *CMS) resolveSeo(rc *ResolveContext, page *PageRow, in seoInput) (map[st
 
 	identity := newSiteIdentity(c, rc, settings)
 	image, hasImage := c.ogImage(rc, page, settings)
-	sc := schemaContext{
-		name:        orString(firstText(page, []string{"heading", "name"}, locales), ogTitle),
-		description: ogDescription,
-		url:         canonical,
-		modified:    atom(page.UpdatedAt),
-		author:      identity.author(),
-		publisher:   identity.publisher(),
+	sc := SchemaContext{
+		URL:    canonical,
+		Locale: locales.Locale,
+		Page:   page,
+		Name:   orString(firstText(page, []string{"heading", "name"}, locales), ogTitle),
+		// og:description: the page's own, else its meta description.
+		Description: ogDescription,
+		Author:      identity.author(),
+		Publisher:   identity.publisher(),
+		Fields:      in.fields,
+		rc:          rc,
+	}
+	if t := page.UpdatedAt; t != nil {
+		sc.Modified = atomString(*t)
 	}
 	if hasImage {
-		sc.image = image.URL
+		sc.Image = image.URL
 	}
-	if page.IsLive(rc.now) {
-		sc.published = atom(page.PublishedAt)
+	if page.IsLive(rc.now) && page.PublishedAt != nil {
+		sc.Published = atomString(*page.PublishedAt)
 	}
-	kind := c.schemaType(page)
-	og := openGraphOf(kind, sc)
-	var parts []any
-	if kind == "CollectionPage" {
-		parts = c.collectionParts(rc, page)
+	for _, b := range in.blocks {
+		sc.Blocks = append(sc.Blocks, PageBlock{Kind: b.Kind, Props: b.Props})
 	}
+	schema := c.pageSchema(page)
+	og := openGraphOf(schema, sc)
 
 	jsonLd := []any{}
 	if siteName != "" {
@@ -96,15 +104,18 @@ func (c *CMS) resolveSeo(rc *ResolveContext, page *PageRow, in seoInput) (map[st
 	if list := c.breadcrumbList(in.trail, ogTitle, canonical); list != nil {
 		jsonLd = append(jsonLd, list)
 	}
-	jsonLd = append(jsonLd, buildSchema(kind, sc, parts))
-	blockCtx := SchemaContext{URL: canonical, Locale: locales.Locale}
+	for _, node := range schema.Build(sc) {
+		if o, isObj := node.(*Object); node != nil && (!isObj || o != nil) {
+			jsonLd = append(jsonLd, node)
+		}
+	}
 	for _, b := range in.blocks {
 		entry := c.blocks[b.Kind]
 		if entry == nil {
 			continue
 		}
 		if s, ok := entry.block.(SchemaBlock); ok {
-			if node := s.Schema(b.Props, blockCtx); node != nil {
+			if node := s.Schema(b.Props, sc); node != nil {
 				jsonLd = append(jsonLd, node)
 			}
 		}
@@ -160,13 +171,13 @@ func (c *CMS) resolveSeo(rc *ResolveContext, page *PageRow, in seoInput) (map[st
 		"ogDescription":        ogDescription,
 		"noindex":              !page.IsIndexable || !newDiscovery(settings).indexing,
 		"siteName":             siteName,
-		"ogType":               og.kind,
+		"ogType":               og.Type,
 		"ogUrl":                canonical,
 		"ogLocale":             ogLocale(locales.Locale),
 		"ogLocaleAlternates":   ogAlternates,
-		"articlePublishedTime": og.published,
-		"articleModifiedTime":  og.modified,
-		"articleAuthor":        og.author,
+		"articlePublishedTime": nilIfEmpty(og.PublishedTime),
+		"articleModifiedTime":  nilIfEmpty(og.ModifiedTime),
+		"articleAuthor":        nilIfEmpty(og.Author),
 		"twitterCard":          twitterCard,
 		"alternates":           list,
 		"xDefault":             xDefault,
@@ -449,104 +460,6 @@ func (c *CMS) ogImage(rc *ResolveContext, page *PageRow, settings map[string]any
 	}
 
 	return info, true
-}
-
-// schemaContext is what a schema node is built from.
-type schemaContext struct {
-	name, description, url string
-	// image is the og:image, absolute; "" for none.
-	image string
-	// published is set only while the page is live.
-	published, modified any
-	author, publisher   *Object
-}
-
-type openGraph struct {
-	kind                string
-	published, modified any
-	author              any
-}
-
-// schemaType is seo.schema.type when the page's type allows it, else the
-// type's first; WebPage for an unregistered type.
-func (c *CMS) schemaType(page *PageRow) string {
-	t, ok := c.mostSpecific(page)
-	if !ok {
-		return "WebPage"
-	}
-	allowed := t.schemaTypes()
-	stored, _ := asMap(page.Seo()["schema"])["type"].(string)
-	if slices.Contains(allowed, stored) {
-		return stored
-	}
-	if len(allowed) > 0 {
-		return allowed[0]
-	}
-
-	return "WebPage"
-}
-
-func isArticle(kind string) bool {
-	return kind == "Article" || kind == "NewsArticle" || kind == "BlogPosting"
-}
-
-func openGraphOf(kind string, sc schemaContext) openGraph {
-	if !isArticle(kind) {
-		return openGraph{kind: "website"}
-	}
-	og := openGraph{kind: "article", published: sc.published, modified: sc.modified}
-	if sc.author != nil {
-		og.author, _ = sc.author.Get("name")
-	}
-
-	return og
-}
-
-// buildSchema is the type's node; parts are a CollectionPage's hasPart entries.
-func buildSchema(kind string, sc schemaContext, parts []any) *Object {
-	node := Obj("@context", "https://schema.org", "@type", kind, "name", sc.name, "url", sc.url)
-	if sc.description != "" {
-		node.Set("description", sc.description)
-	}
-	if sc.image != "" {
-		node.Set("image", sc.image)
-	}
-	if sc.published != nil {
-		node.Set("datePublished", sc.published)
-	}
-	if sc.modified != nil {
-		node.Set("dateModified", sc.modified)
-	}
-	if isArticle(kind) {
-		node.Set("headline", headline(sc.name))
-		node.Set("mainEntityOfPage", Obj("@type", "WebPage", "@id", sc.url))
-		if sc.author != nil {
-			node.Set("author", sc.author)
-		}
-		if sc.publisher != nil {
-			node.Set("publisher", sc.publisher)
-		}
-	}
-	if kind == "CollectionPage" && len(parts) > 0 {
-		node.Set("hasPart", parts)
-	}
-
-	return node
-}
-
-// headline is at most 110 characters, cut at a word.
-func headline(name string) string {
-	const limit = 110
-	if utf8.RuneCountInString(name) <= limit {
-		return name
-	}
-	runes := []rune(name)
-	cut := string(runes[:limit+1])
-	if space := strings.LastIndex(cut, " "); space >= 0 {
-		return strings.TrimRight(cut[:space], " \t\n\r")
-	}
-
-	return strings.TrimRight(string(runes[:limit]), " \t\n\r")
 }
 
 var (

@@ -70,11 +70,39 @@ type MarkdownBlock interface {
 	Markdown(props Props, mc *MarkdownContext) (md string, ok bool)
 }
 
-// SchemaContext is what a block's schema node may need of the page.
+// SchemaContext is what a schema node is built from, a page's [SchemaType]
+// and a block's [SchemaBlock] alike: the same values as the page's seo head
+// (PHP SchemaContext).
 type SchemaContext struct {
 	// URL is the page's canonical URL (mainEntityOfPage).
 	URL    string
 	Locale string
+	// Page is the page being rendered.
+	Page *PageRow
+	// Name is the page's heading, else its name, else og:title.
+	Name string
+	// Description is og:description: the page's own, else its meta description.
+	Description string
+	// Image is the og:image, absolute; "" for none.
+	Image string
+	// Published is published_at (ISO 8601) while the page is live, else "";
+	// Modified is updated_at.
+	Published, Modified string
+	// Author and Publisher are the site identity, @id-linked to its node; nil
+	// without one.
+	Author, Publisher *Object
+	// Fields are the page's resolved page.fields.
+	Fields map[string]any
+	// Blocks are the page's resolved blocks, in order.
+	Blocks []PageBlock
+
+	rc *ResolveContext
+}
+
+// PageBlock is a resolved block of the page.
+type PageBlock struct {
+	Kind  string
+	Props Props
 }
 
 // Props are a block's resolved props.

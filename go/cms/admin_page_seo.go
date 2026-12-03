@@ -112,7 +112,11 @@ func (c *CMS) seoTab(s *admin.S, ctx *admin.Ctx, page *PageRow) (*admin.TabSpec,
 		if keys := e.schemaTypes(); len(keys) >= 2 {
 			options := make([]admin.Choice, 0, len(keys))
 			for _, key := range keys {
-				options = append(options, admin.Opt(key, schemaTypeLabel(ctx, key)))
+				options = append(options, admin.Opt(key, c.schemaLabel(func(k string) (string, bool) {
+					label := tr(ctx, k)
+
+					return label, label != k
+				}, key)))
 			}
 			fields = append(fields, s.Section(
 				s.Select("schema_type").Label(tr(ctx, "pages.fields.schema_type")).Options(options...),
