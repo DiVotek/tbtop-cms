@@ -2,16 +2,19 @@ package cms
 
 import (
 	"bufio"
+	"context"
 	"fmt"
+	"log/slog"
 	"math"
 	"os"
 	"runtime"
 	"runtime/debug"
 	"strconv"
 	"strings"
-	"sync"
+	"time"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
+	"go.laravel.com/cache"
 	"go.laravel.com/config"
 )
 
@@ -49,36 +52,37 @@ func newInfraInfo(cfg *config.Config) infraInfo {
 	return info
 }
 
-// metricSeries keeps each tile's recent samples for its sparkline, per process.
-var metricSeries = struct {
-	sync.Mutex
-	values map[string][]float64
-}{values: map[string][]float64{}}
+// metricKey is a tile's sample history in the application's cache, so
+// every process of the app draws the same sparkline (PHP
+// SystemMetricsHistory).
+func metricKey(metric string) string { return "tbtop-cms:dashboard:system-metric:" + metric }
 
-// sample records value under metric; it answers the history and whether
-// the value went down since the last sample.
-func sample(metric string, value float64) ([]float64, string) {
-	metricSeries.Lock()
-	defer metricSeries.Unlock()
-	series := append(metricSeries.values[metric], value)
+// metricKeep is how long a history outlives its last sample.
+const metricKeep = time.Hour
+
+// sample appends value to metric's history and answers the history. A cache
+// that fails leaves the sparkline at this one sample.
+func sample(ctx context.Context, metric string, value float64) []float64 {
+	series, _, err := cache.Get[[]float64](ctx, metricKey(metric))
+	if err != nil {
+		slog.WarnContext(ctx, "tbtop-cms: the system metric history is unreadable", "metric", metric, "error", err)
+	}
+	series = append(series, value)
 	if len(series) > metricsHistory {
 		series = series[len(series)-metricsHistory:]
 	}
-	metricSeries.values[metric] = series
-	trend := "up"
-	if n := len(series); n > 1 && series[n-1] < series[n-2] {
-		trend = "down"
+	if err := cache.Put(ctx, metricKey(metric), series, metricKeep); err != nil {
+		slog.WarnContext(ctx, "tbtop-cms: the system metric history was not saved", "metric", metric, "error", err)
 	}
 
-	return append([]float64(nil), series...), trend
+	return series
 }
 
 // recentTrend is a metric's trend from the samples so far: "down" when the
 // last went down, else "up".
-func recentTrend(metric string) string {
-	metricSeries.Lock()
-	defer metricSeries.Unlock()
-	if series := metricSeries.values[metric]; len(series) > 1 && series[len(series)-1] < series[len(series)-2] {
+func recentTrend(ctx context.Context, metric string) string {
+	series, _, _ := cache.Get[[]float64](ctx, metricKey(metric))
+	if n := len(series); n > 1 && series[n-1] < series[n-2] {
 		return "down"
 	}
 
@@ -89,9 +93,9 @@ func recentTrend(metric string) string {
 // answers the history with it, so the sparkline moves (PHP re-renders the
 // tile from its cached history).
 func liveMetric(metric string, read func() (float64, string)) admin.StatValue {
-	return func(*admin.Ctx, map[string]any) (any, error) {
+	return func(ctx *admin.Ctx, _ map[string]any) (any, error) {
 		v, text := read()
-		series, _ := sample(metric, v)
+		series := sample(ctx, metric, v)
 
 		return admin.StatResult{Value: text, Sparkline: series}, nil
 	}
@@ -109,21 +113,21 @@ func (c *CMS) systemMetrics(s *admin.S, ctx *admin.Ctx) []admin.Node {
 	}
 
 	return []admin.Node{
-		s.Stat(tr(ctx, "dashboard.system.cpu_title")).Icon("cpu").Trend(recentTrend("cpu-load")).Sparkline(nil, "bottom").SparklineColor(admin.ColorSuccess).
+		s.Stat(tr(ctx, "dashboard.system.cpu_title")).Icon("cpu").Trend(recentTrend(ctx, "cpu-load")).Sparkline(nil, "bottom").SparklineColor(admin.ColorSuccess).
 			Description(tr(ctx, "dashboard.system.cpu_description")).Poll(metricsPoll).
 			Value(liveMetric("cpu-load", func() (float64, string) {
 				v := cpuLoadPercent()
 
 				return v, fmt.Sprintf("%.0f %%", v)
 			})),
-		s.Stat(tr(ctx, "dashboard.system.memory_title")).Icon("memory-stick").Trend(recentTrend("memory-used")).Sparkline(nil, "bottom").SparklineColor(admin.ColorSuccess).
+		s.Stat(tr(ctx, "dashboard.system.memory_title")).Icon("memory-stick").Trend(recentTrend(ctx, "memory-used")).Sparkline(nil, "bottom").SparklineColor(admin.ColorSuccess).
 			Description(tr(ctx, memoryKey, "percent", strconv.FormatFloat(percent, 'f', 0, 64))).Poll(metricsPoll).
 			Value(liveMetric("memory-used", func() (float64, string) {
 				used, total, _ := memoryMB()
 
 				return used, fmt.Sprintf("%.0f MB / %.0f MB", used, total)
 			})),
-		s.Stat(tr(ctx, "dashboard.system.disk_title")).Icon("hard-drive").Trend(recentTrend("disk-used")).Sparkline(nil, "bottom").SparklineColor(admin.ColorSuccess).
+		s.Stat(tr(ctx, "dashboard.system.disk_title")).Icon("hard-drive").Trend(recentTrend(ctx, "disk-used")).Sparkline(nil, "bottom").SparklineColor(admin.ColorSuccess).
 			Description(tr(ctx, "dashboard.system.disk_description")).Poll(metricsPoll).
 			Value(liveMetric("disk-used", func() (float64, string) {
 				used, total := diskGB()
