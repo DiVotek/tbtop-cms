@@ -110,10 +110,27 @@ A profile row references its user and goes with it (cascade), and
 `created_by`, `updated_by` and `user_id` take the key shape of
 `Config.UserKey`: `cms.UserKeyInt` (default), `cms.UserKeyUUID` or
 `cms.UserKeyULID`, as PHP derives it from the user model.
-`go-demo` shows the host's sign-in as PHP's `LoginPage` does it: 5 failures a
-minute per email and IP (a success clears them), a user without access gets
-the wrong-password error and stays a guest, sessions in the database so
-sign-out ends a copied cookie too.
+The host's sign-in handler calls `cms.SignIn`, which does what PHP's
+`LoginPage` does: 5 failures a minute per email and IP (a success clears
+them), and a user without access gets the wrong-password error and stays a
+guest. A refusal is a validation error on `email`:
+
+```go
+func StoreLogin(r *web.Request) *web.Response {
+	form, err := r.Validate[Login]() // Email, Password, Remember
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := cms.SignIn(r, form.Email, form.Password, form.Remember); err != nil {
+		return web.Fail(err)
+	}
+
+	return auth.RedirectIntended("/admin")
+}
+```
+
+Keep sessions in the database (`SESSION_DRIVER=database`; `go-demo` makes it
+the default) so sign-out ends a copied cookie too.
 
 A form block embeds `cms.Accepts[R]`, R being a laravel-go form (json tags,
 `Rules`, optional `Authorize`). `POST /_cms/forms/{locale}/{page}/{block}`
