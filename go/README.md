@@ -105,6 +105,38 @@ block, a field type or a type's `ResolveFields` reads:
   Read once per request. Phones, emails and socials are the contacts
   collection: `rc.Collection(cms.PhonesKey)`.
 
+A `cms.Pages` type field picks pages; the picked page reads, in turn, who
+picks it from the `tbtop_page_refs` index (PHP `Cms::referencedBy*`), say a
+topic listing the services tagged with it:
+
+```go
+func (Topic) ResolveFields(rc *cms.ResolveContext, in cms.Input) (TopicFields, error) {
+	list, err := rc.ReferencedByLinksPaged(rc.Page, "topics", cms.Paging{From: "service", PerPage: 20})
+
+	return TopicFields{Services: list.Items, Pagination: list.Pagination}, err
+}
+```
+
+- `rc.ReferencedBy(page, field, from)` is the live pages whose type field
+  `field` holds `page` (`from` "" for any type, else a type or subtype key),
+  by sort order, then name in the locale (natural order), then id;
+  `rc.ReferencedByLinks` the same as the `{id, name, url}` list a pages
+  field resolves to (a page without a name or slug in the locale left out).
+  The lookups of a wave share one query, so a list of tags each asking for
+  its articles reads the index once. A nil page gives an empty list.
+- `rc.ReferencedByPaged(page, field, cms.Paging{...})` and
+  `rc.ReferencedByLinksPaged` return one page of them, newest first
+  (`published_at`, none last, then id), with `Pagination{Page, Pages,
+  Total, PerPage}`; `rc.ChildrenPaged(page, paging)` and
+  `rc.ChildrenLinksPaged` do the same for a page's live children.
+  `PerPage` 0 is 20. `Page` 0 reads `?page=` (a positive integer, else 1)
+  when the archive is the rendered page's own; on it, page 2 and on get
+  `?page=N` on `seo.canonical` and `seo.ogUrl`, and a number past the last
+  page answers 404. Another page's archive (a sidebar) and a given `Page`
+  start where told and leave the canonical alone.
+- Only type fields are indexed, not a pages field inside a block;
+  `cms:page-refs:rebuild` rebuilds the index.
+
 **The page head.** The cms puts the page's SEO into the response head on the server
 (`go.laravel.com/head`), so crawlers read the title, canonical, hreflang,
 Open Graph and JSON-LD on the first visit, with or without SSR. Laravel for

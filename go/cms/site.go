@@ -3,6 +3,7 @@ package cms
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"slices"
 	"strings"
@@ -212,13 +213,22 @@ func (c *CMS) answer(ctx context.Context, req siteRequest, at time.Time) (*answe
 		return a, nil
 	}
 	if wantsMarkdown {
-		return c.markdownAnswer(rc, page, languages, disc, settings)
+		a, err := c.markdownAnswer(rc, page, languages, disc, settings)
+		if errors.Is(err, errPastLastPage) {
+			return c.notFound(c.newResolveContext(ctx, locales, at), req, languages)
+		}
+
+		return a, err
 	}
 	shared, err := c.shared(rc, languages, page)
 	if err != nil {
 		return nil, err
 	}
 	props, err := c.pageProps(rc, page, path, languages)
+	if errors.Is(err, errPastLastPage) {
+		// A paged archive past its last page (PHP PageController::pagedSeo).
+		return c.notFound(c.newResolveContext(ctx, locales, at), req, languages)
+	}
 	if err != nil {
 		return nil, err
 	}

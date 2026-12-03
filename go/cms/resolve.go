@@ -36,6 +36,8 @@ type ResolveContext struct {
 	identity *onceMap[Identity]
 	// request is the site request being rendered; nil outside one.
 	request *web.Request
+	// paging is the rendered page and its own paged archive.
+	paging *paging
 }
 
 // The cms's own lookups, batched like a host's sources.
@@ -111,6 +113,7 @@ func (c *CMS) newResolveContext(ctx context.Context, locales Locales, at time.Ti
 		collections: &onceMap[[]map[string]any]{},
 		identity:    &onceMap[Identity]{},
 		request:     requestOf(ctx),
+		paging:      &paging{},
 	}
 }
 

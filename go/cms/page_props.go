@@ -23,6 +23,7 @@ type resolvedPage struct {
 }
 
 func (c *CMS) resolvePage(rc *ResolveContext, page *PageRow, languages []LanguageRow) (*resolvedPage, error) {
+	rc.paging.setRendered(page.ID)
 	ctx := rc.forPage(page)
 	if types := c.typesOf(page); len(types) > 0 {
 		ctx.Fields = c.pageFields(ctx, types, page)
@@ -44,6 +45,9 @@ func (c *CMS) resolvePage(rc *ResolveContext, page *PageRow, languages []Languag
 	}
 	if empty {
 		seo["noindex"] = true
+	}
+	if err := rc.paging.pagedSeo(seo); err != nil {
+		return nil, err
 	}
 
 	return &resolvedPage{ctx: ctx, blocks: blocks, trail: trail, seo: seo}, nil
