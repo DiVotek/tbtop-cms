@@ -2,6 +2,7 @@ package cms
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 
@@ -51,11 +52,25 @@ func schemeAndHost(url string) (scheme, host string) {
 	return scheme, strings.ToLower(host)
 }
 
+// ErrNotFound is the error a cms call answers for a record that is not
+// there (SaveRedirect over an id no redirect has); test it with errors.Is.
+var ErrNotFound = errors.New("cms: record not found")
+
 // SaveRedirect validates in and stores it as a new redirect (id 0) or over
-// id. The checks run in PHP's order: paths present, from local, to a local
-// path or an allow-listed http(s) URL, status 301/302, from unused in its
-// locale and not a page's path, no loop through the other redirects.
+// id; an id no redirect has is ErrNotFound, checked first, as PHP's
+// findOrFail. The checks run in PHP's order: paths present, from local, to a
+// local path or an allow-listed http(s) URL, status 301/302, from unused in
+// its locale and not a page's path, no loop through the other redirects.
 func (c *CMS) SaveRedirect(ctx context.Context, in RedirectInput, id int64) (int64, error) {
+	if id != 0 {
+		existing, err := c.store.redirectByID(ctx, id)
+		if err != nil {
+			return 0, err
+		}
+		if existing == nil {
+			return 0, ErrNotFound
+		}
+	}
 	row, err := c.checkRedirect(ctx, in, id)
 	if err != nil {
 		return 0, err

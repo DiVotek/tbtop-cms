@@ -136,6 +136,10 @@ func (c *CMS) saveRedirectForm(ctx *admin.ActionCtx, id int64, done string) (adm
 	if errors.As(err, &invalid) {
 		return admin.NewEffects().HaltModal(invalid.Message(ctx.Locale)), nil
 	}
+	// PHP's findOrFail: a redirect deleted meanwhile is not "saved".
+	if errors.Is(err, ErrNotFound) {
+		return nil, notFoundError(tr(ctx.Ctx, "redirects.port.no_redirect"))
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -165,14 +169,6 @@ func (c *CMS) redirectEditAction(s *admin.S, ctx *admin.Ctx, locales []admin.Cho
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			id, ok := clickedID(actx)
 			if !ok {
-				return nil, notFoundError(tr(actx.Ctx, "redirects.port.no_redirect"))
-			}
-			// PHP's findOrFail: a redirect deleted meanwhile is not "saved".
-			if row, err := c.store.redirectByID(actx, id); err != nil || row == nil {
-				if err != nil {
-					return nil, err
-				}
-
 				return nil, notFoundError(tr(actx.Ctx, "redirects.port.no_redirect"))
 			}
 

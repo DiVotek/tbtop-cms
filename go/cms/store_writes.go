@@ -231,7 +231,11 @@ func (store) saveRedirect(ctx context.Context, row RedirectRow) (int64, error) {
 
 		return db.Table(tableRedirects).InsertGetID(ctx, values)
 	}
-	_, err := db.Table(tableRedirects).WhereEq("id", row.ID).Update(ctx, values)
+	n, err := db.Table(tableRedirects).WhereEq("id", row.ID).Update(ctx, values)
+	if err == nil && n == 0 {
+		// Deleted between the check and the write.
+		return 0, ErrNotFound
+	}
 
 	return row.ID, err
 }

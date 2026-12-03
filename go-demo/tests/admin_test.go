@@ -2,10 +2,12 @@ package tests
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/DiVotek/tbtop-cms/go/cms"
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
 	"go.laravel.com/db"
@@ -375,6 +377,20 @@ func TestEditingARedirectDeletedMeanwhileIsNotFound(t *testing.T) {
 	modal.CallAction("redirectEditSave").AssertStatus(404)
 	if n, _ := db.Table("tbtop_redirects").Count(client.Context()); n != 0 {
 		t.Errorf("%d redirects", n)
+	}
+}
+
+// The public API says so too: saving over an id no redirect has is
+// cms.ErrNotFound, before any check of the input.
+func TestSaveRedirectOverAMissingIDIsErrNotFound(t *testing.T) {
+	client, _ := landingAdmin(t)
+	site := cms.From(client.Context())
+	_, err := site.SaveRedirect(client.Context(), cms.RedirectInput{From: "old", To: "new", Status: 301}, 42)
+	if !errors.Is(err, cms.ErrNotFound) {
+		t.Fatalf("err = %v, want cms.ErrNotFound", err)
+	}
+	if _, err := site.SaveRedirect(client.Context(), cms.RedirectInput{}, 42); !errors.Is(err, cms.ErrNotFound) {
+		t.Errorf("an empty input over a missing id = %v, want cms.ErrNotFound", err)
 	}
 }
 
