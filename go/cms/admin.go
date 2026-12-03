@@ -11,18 +11,19 @@ import (
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
 )
 
-// Admin adds the cms admin to a tbtop/admin panel and returns it: pages and
-// their editor, redirects, layouts, shared blocks, site and SEO settings and
-// a page per settings group, the cms field kinds (Panel.Fields) and the
-// safe_href rule. Install the panel after the cms:
+// ExtendPanel makes the cms an admin.Package: list it on the host's panel and
+// admin.New adds the cms admin to it: pages and their editor, redirects,
+// layouts, shared blocks, site and SEO settings and a page per settings group,
+// the cms field kinds (Panel.Fields), the safe_href rule and the cms gate
+// (Panel.Gates: a signed-in user without cms access gets 403):
 //
 //	site := cms.New(cms.Config{...})
-//	panel := site.Admin(&admin.Panel{Prefix: "/admin", User: ...})
+//	panel := &admin.Panel{Prefix: "/admin", User: ..., Packages: []admin.Package{site}}
 //	Packages: []laravel.Package{site, admin.New(panel)}
 //
 // The pages' route names start with "cms." (admin.cms.pages.edit), their
 // paths with "cms/". The panel's prefix becomes Config.AdminPath.
-func (c *CMS) Admin(p *admin.Panel) *admin.Panel {
+func (c *CMS) ExtendPanel(p *admin.Panel) error {
 	if p.Prefix != "" {
 		c.cfg.AdminPath = "/" + strings.Trim(p.Prefix, "/")
 	}
@@ -55,7 +56,8 @@ func (c *CMS) Admin(p *admin.Panel) *admin.Panel {
 		p.Notifications = &admin.Notifications{Store: BellStore{}}
 	}
 	p.Chrome = c.chrome(p.Chrome)
-	p.Middleware = append(p.Middleware, adminGate{c: c, logout: c.cfg.AdminPath + "/logout", locales: c.uiLocales})
+	p.Middleware = append(p.Middleware, adminSession{c: c, locales: c.uiLocales})
+	p.Gates = append(p.Gates, c.gate)
 	if !slices.ContainsFunc(p.UserMenuItems, func(l admin.NavLink) bool { return strings.TrimRight(l.URL, "/") == c.cfg.AdminPath+"/profile" }) {
 		p.UserMenuItems = append([]admin.NavLink{c.profileMenuItem()}, p.UserMenuItems...)
 	}
@@ -86,7 +88,7 @@ func (c *CMS) Admin(p *admin.Panel) *admin.Panel {
 		},
 	}
 
-	return p
+	return nil
 }
 
 // navGroups are the sidebar groups the cms pages sit in.

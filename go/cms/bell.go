@@ -13,7 +13,7 @@ import (
 
 // BellStore is the admin header's bell over tbtop_bell_notifications: what
 // BellChannel writes, the panel reads. A user sees their own entries and the
-// panel-wide ones. site.Admin(panel) sets it when the panel has no bell.
+// panel-wide ones. ExtendPanel sets it when the panel has no bell.
 type BellStore struct{}
 
 var _ admin.NotificationStore = BellStore{}

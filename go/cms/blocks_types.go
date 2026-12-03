@@ -158,7 +158,9 @@ func (g *zodGen) formField(kind, prefix string, info fieldInfo, depth int) strin
 	}
 	if t, ok := g.c.fieldTypes[info.resolver]; ok {
 		value := t.Value
-		if typed, ok := t.t.(interface{ PropType(admin.Field) reflect.Type }); ok {
+		if typed, ok := t.t.(interface {
+			PropType(admin.Field) reflect.Type
+		}); ok {
 			value = typed.PropType(info.field)
 		}
 		if value.Kind() == reflect.Interface {

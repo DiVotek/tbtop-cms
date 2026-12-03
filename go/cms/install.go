@@ -194,8 +194,9 @@ func (cmd *installCommand) Run(ctx context.Context, out *console.Console) error 
 	out.Line("")
 	out.Warn("Then wire the host up:")
 	for _, line := range []string{
-		"  1. Add the package: laravel.Options{Packages: []laravel.Package{site, admin.New(site.Admin(panel))}}",
-		"     with site := cms.New(cms.Config{...})",
+		"  1. Add the packages: site := cms.New(cms.Config{...}),",
+		"     panel := &admin.Panel{..., Packages: []admin.Package{site}},",
+		"     laravel.Options{Packages: []laravel.Package{site, admin.New(panel)}}",
 		"  2. Register the blocks, page types, layouts and collections in cms.Config",
 		"  3. Delete public/robots.txt if the skeleton shipped one: it shadows the dynamic /robots.txt.",
 		"",

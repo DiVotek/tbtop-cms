@@ -23,7 +23,7 @@ the audit log.
 
 An action can't write the session or a cookie, so saving preferences
 redirects through {admin}/profile/preferences, which does both and lands
-back on the page (PHP sets them from the action). adminGate seeds the
+back on the page (PHP sets them from the action). adminSession seeds the
 session's locale from the profile, as PHP's SeedsLocaleFromProfile does on
 login, and hands the page the theme cookie. */
 
@@ -39,7 +39,7 @@ const sessionLocale = "tbtop.locale"
 // currentPasswordRule checks a field against the signed-in user's password.
 const currentPasswordRule = "cms_current_password"
 
-// themeKey carries the request's theme cookie from adminGate to the page.
+// themeKey carries the request's theme cookie from adminSession to the page.
 type themeKey struct{}
 
 func (c *CMS) profilePage() *admin.Page {
@@ -147,7 +147,7 @@ func (c *CMS) profileView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	return s.Stack(s.Tabs(tabs...)).Class("mx-auto w-full max-w-2xl"), nil
 }
 
-// requestTheme is the theme cookie adminGate read, "system" when unset.
+// requestTheme is the theme cookie adminSession read, "system" when unset.
 func requestTheme(ctx context.Context) string {
 	if theme, _ := ctx.Value(themeKey{}).(string); slices.Contains(themes, theme) {
 		return theme

@@ -47,13 +47,14 @@ func CMS() *cms.CMS {
 
 // Panel is the admin with the cms pages, behind the host's sign-in.
 func Panel(site *cms.CMS) *admin.Panel {
-	return site.Admin(&admin.Panel{
+	return &admin.Panel{
 		ID: "admin", Prefix: "/admin", Brand: "tbtop cms", LoginPath: "/admin/login",
 		User:    func(r *web.Request) any { return userOrNil(r) },
 		Logout:  auth.Logout,
 		Locales: []string{"en", "uk"}, Locale: "en", ContentLocales: []string{"en", "uk"},
-		Driver: admin.SQLDriver{},
-	})
+		Driver:   admin.SQLDriver{},
+		Packages: []admin.Package{site},
+	}
 }
 
 func Options() laravel.Options {

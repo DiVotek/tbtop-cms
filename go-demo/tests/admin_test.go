@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DiVotek/tbtop/packages/go/admin"
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
-	"demo/bootstrap"
 	"demo/models"
 )
 
@@ -82,7 +82,7 @@ func TestEveryCmsAdminPageRenders(t *testing.T) {
 	}
 	insertSubmission(t, client, 1, `{"name":"Ada"}`, `["name"]`)
 	insertEntry(t, client, "reviews", "published", 1, map[string]any{"author": "Ada"})
-	panel.CheckPages(bootstrap.Panel(bootstrap.CMS()), map[string]admintest.Params{
+	panel.CheckPages(admin.From(client.Context()).Panel("admin"), map[string]admintest.Params{
 		"cms/pages/{page}/edit":                     {"page": 1},
 		"cms/layouts/{layout}":                      {"layout": "promo"},
 		"cms/layouts/{layout}/areas/{area}":         {"layout": "promo", "area": "banner"},

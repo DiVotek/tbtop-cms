@@ -2,10 +2,10 @@ package cms
 
 import (
 	"context"
+	"github.com/DiVotek/tbtop/packages/go/admin"
 	"log/slog"
 	"net/http"
 	"slices"
-	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -15,7 +15,7 @@ import (
 /* Who may use the cms admin: a host user with a tbtop_user_profiles row, the
 first one the owner (never revoked). A port of PHP AdminAccess +
 EnsureCmsAdmin: the host owns its users and the sign-in, the cms gates its
-panel (CMS.Admin adds the gate to Panel.Middleware) and grants access with
+panel (CMS.ExtendPanel adds gate to Panel.Gates) and grants access with
 cms:admin:create / grant / revoke. No CmsAdmin override or access log yet. */
 
 // profileRow is a tbtop_user_profiles row.
@@ -99,35 +99,59 @@ func (c *CMS) RevokeAdmin(ctx context.Context, userID string) (Revoked, error) {
 	return RevokedAccess, nil
 }
 
-// adminGate answers 403 to a signed-in user without cms admin access. Guests
-// pass: the panel sends them to its LoginPath. Logout stays open so a
-// refused user can sign out. For an admin it seeds the session's locale from
-// the profile when the session has none (a fresh sign-in), and hands the
-// profile page the theme cookie.
-type adminGate struct {
+// adminSession prepares a cms admin's request before the panel serves it:
+// it seeds the session's locale from the profile when the session has none
+// (a fresh sign-in), hands the profile page the theme cookie and keeps the
+// profile for gate, so the request reads it once.
+type adminSession struct {
 	c       *CMS
-	logout  string
 	locales []string
 }
 
-func (g adminGate) Handle(r *web.Request, next web.Next) *web.Response {
-	userID := auth.ID(r.Context())
-	if userID == "" || strings.TrimRight(r.URL.Path, "/") == g.logout {
-		return next(r)
-	}
-	p, err := g.c.store.adminProfile(r.Context(), userID)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if p == nil {
-		return web.Abort(http.StatusForbidden)
-	}
-	if r.HasSession() && !r.Session().Has(sessionLocale) && p.Locale != nil && slices.Contains(g.locales, *p.Locale) {
-		r.Session().Put(sessionLocale, *p.Locale)
-	}
+// profileKey carries the request's profile lookup from adminSession to gate.
+type profileKey struct{}
+
+type profileLookup struct{ profile *profileRow }
+
+func (m adminSession) Handle(r *web.Request, next web.Next) *web.Response {
 	if theme := r.CookieValue(themeCookie); theme != "" {
 		r = r.WithContext(context.WithValue(r.Context(), themeKey{}, theme))
 	}
+	userID := auth.ID(r.Context())
+	if userID == "" {
+		return next(r)
+	}
+	p, err := m.c.store.adminProfile(r.Context(), userID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	r = r.WithContext(context.WithValue(r.Context(), profileKey{}, profileLookup{p}))
+	if p != nil && r.HasSession() && !r.Session().Has(sessionLocale) && p.Locale != nil && slices.Contains(m.locales, *p.Locale) {
+		r.Session().Put(sessionLocale, *p.Locale)
+	}
 
 	return next(r)
+}
+
+// gate is the cms panel gate (PHP EnsureCmsAdmin): a signed-in user without
+// a tbtop_user_profiles row gets 403. The admin sends guests to its
+// LoginPath and keeps logout open, so a refused user can sign out.
+func (c *CMS) gate(r *web.Request, _ any) error {
+	userID := auth.ID(r.Context())
+	if userID == "" {
+		return nil
+	}
+	lookup, cached := r.Context().Value(profileKey{}).(profileLookup)
+	if !cached {
+		p, err := c.store.adminProfile(r.Context(), userID)
+		if err != nil {
+			return err
+		}
+		lookup.profile = p
+	}
+	if lookup.profile == nil {
+		return &admin.HTTPError{Status: http.StatusForbidden, Message: "This action is unauthorized."}
+	}
+
+	return nil
 }

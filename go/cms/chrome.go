@@ -11,7 +11,7 @@ import (
 /* The admin header, as PHP CmsChrome: the notifications bell, the inbox with
 its unread count, a link to the live site named after it, and the profile
 menu without its language section (the language is a profile preference).
-site.Admin(panel) sets it when the panel has no header of its own. */
+ExtendPanel sets it when the panel has no header of its own. */
 
 // chrome is the cms header over the panel's own chrome, if any.
 func (c *CMS) chrome(own *admin.Chrome) *admin.Chrome {

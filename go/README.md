@@ -90,19 +90,20 @@ explicit. `Label()` is optional: without it the admin shows the kind as words
 (`productSpotlight` is "Product Spotlight", as PHP `Str::headline`).
 
 `*cms.CMS` is a `laravel.Package`: list it in `laravel.Options.Packages`.
-`Admin` adds the cms pages (pages and their editor, redirects, layouts,
-shared blocks, site, SEO and settings-group pages) to a tbtop admin panel:
+It is also an `admin.Package`: listed in the host panel's `Packages`, it adds
+the cms pages (pages and their editor, redirects, layouts, shared blocks,
+site, SEO and settings-group pages) and the cms gate to that panel:
 
 ```go
 site := cms.New(cms.Config{...})
-panel := site.Admin(&admin.Panel{Prefix: "/admin", Driver: admin.SQLDriver{}, ...})
+panel := &admin.Panel{Prefix: "/admin", Driver: admin.SQLDriver{}, Packages: []admin.Package{site}, ...}
 
 laravel.Options{Packages: []laravel.Package{site, admin.New(panel)}}
 ```
 
 The host owns its users and the sign-in (`auth.Session`, `Panel.User`,
-`Panel.LoginPath`); the cms lets in only users with a `tbtop_user_profiles`
-row and answers 403 to anyone else. `cms:admin:create EMAIL [--name] [--password]`,
+`Panel.LoginPath`); the cms gate (`Panel.Gates`) lets in only users with a
+`tbtop_user_profiles` row and answers 403 to anyone else. `cms:admin:create EMAIL [--name] [--password]`,
 `cms:admin:grant EMAIL` and `cms:admin:revoke EMAIL` manage them on
 `Config.UsersTable`; the first admin is the owner and is never revoked.
 A profile row references its user and goes with it (cascade), and
