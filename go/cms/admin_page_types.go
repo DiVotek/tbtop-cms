@@ -150,10 +150,17 @@ func redeclaredBy(sections []typeSection) map[string][]string {
 func gateRequired(nodes []admin.Node, rule string) []admin.Node {
 	return admin.ReplaceFields(nodes, func(f admin.Field) admin.Field {
 		return admin.ReplaceRules(f, func(rules []string) []string {
+			gated := false
 			for i, r := range rules {
 				if r == "required" {
-					rules[i] = rule
+					rules[i], gated = rule, true
 				}
+			}
+			// A hidden field sends null: nullable lets its other rules (a
+			// select's option list, string, email) skip it while the
+			// condition is off; required_if still refuses null when it is on.
+			if gated && !slices.Contains(rules, "nullable") {
+				rules = append([]string{"nullable"}, rules...)
 			}
 
 			return rules

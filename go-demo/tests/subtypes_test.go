@@ -84,12 +84,21 @@ func (webinar) Fields(s *admin.S) []admin.Node {
 	return []admin.Node{s.Text("venue").Label("Link")}
 }
 
+// conference is an event subtype with a required select of its own.
+type conference struct{}
+
+func (conference) Key() string  { return "conference" }
+func (conference) Base() string { return "event" }
+func (conference) Fields(s *admin.S) []admin.Node {
+	return []admin.Node{s.Select("track").Label("Track").Options(admin.Opt("tech", "Tech"), admin.Opt("design", "Design")).Required()}
+}
+
 // A base field a subtype declares again yields to it while that subtype is
 // picked: the base's required no longer applies and the subtype's input is
 // what the page stores (PHP PageEditTypeFields::baseField).
 func TestABaseFieldYieldsToTheSubtypeThatDeclaresItAgain(t *testing.T) {
 	client := laraveltest.New(t,
-		bootstrap.OptionsWith(func(c *cms.Config) { c.PageTypes = append(c.PageTypes, event{}, webinar{}) }, nil),
+		bootstrap.OptionsWith(func(c *cms.Config) { c.PageTypes = append(c.PageTypes, event{}, webinar{}, conference{}) }, nil),
 		laraveltest.Env(map[string]string{
 			"APP_ENV": "testing", "DATABASE_URL": "sqlite:storage/testing.sqlite", "APP_URL": "http://localhost",
 			"APP_DEBUG": "false", "CACHE_STORE": "memory", "SESSION_DRIVER": "memory",
@@ -117,4 +126,17 @@ func TestABaseFieldYieldsToTheSubtypeThatDeclaresItAgain(t *testing.T) {
 	if f["venue"] != "https://meet.example/launch" || f["host"] != "Ann" {
 		t.Errorf("fields = %v", f)
 	}
+
+	// Another subtype's hidden select sends null: neither its required nor
+	// its option list holds the save back.
+	pageEditor(panel, id).Form("pageEditor").Fill(admintest.Bag{
+		"subtype": "webinar", "field_webinar__venue": "https://meet.example/launch", "field_conference__track": nil,
+	}).Submit().AssertHasNoErrors()
+	conf := pageEditor(panel, id).Form("pageEditor")
+	conf.Fill(admintest.Bag{"subtype": "conference", "field_venue": "Hall A", "field_conference__track": nil}).Submit().
+		AssertHasErrors("field_conference__track")
+	conf.Fill(admintest.Bag{"subtype": "conference", "field_venue": "Hall A", "field_conference__track": "keynote"}).Submit().
+		AssertHasErrors("field_conference__track")
+	conf.Fill(admintest.Bag{"subtype": "conference", "field_venue": "Hall A", "field_conference__track": "tech"}).Submit().
+		AssertHasNoErrors()
 }
