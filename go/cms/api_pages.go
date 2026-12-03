@@ -308,6 +308,9 @@ func (a *apiCall) create() (apiAnswer, error) {
 	if w.content, err = a.c.starterContent(a, articleType, &parentID); err != nil {
 		return apiAnswer{}, err
 	}
+	if len(w.content) == 0 {
+		w.content = a.c.templateContent(w.page)
+	}
 	id, err := a.c.store.insertPage(a, w, a.token.userID)
 	if err == nil {
 		err = a.c.writePageRefs(a, id)

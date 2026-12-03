@@ -41,6 +41,9 @@ func (c *CMS) createPage(ctx context.Context, t translate, in newPage, userID st
 	if w.content, err = c.starterContent(ctx, in.Type, in.ParentID); err != nil {
 		return 0, "", err
 	}
+	if len(w.content) == 0 {
+		w.content = c.templateContent(&PageRow{Type: in.Type, Subtype: in.Subtype, ParentID: in.ParentID, Status: "draft"})
+	}
 	for locale, name := range in.Name {
 		if s, ok := name.(string); ok && s != "" {
 			w.set("name", locale, s)

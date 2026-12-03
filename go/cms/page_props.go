@@ -25,7 +25,7 @@ func (c *CMS) resolvePage(rc *ResolveContext, page *PageRow, languages []Languag
 	if types := c.typesOf(page); len(types) > 0 {
 		ctx.Fields = c.pageFields(ctx, types, page)
 	}
-	blocks := ctx.resolveBlockList(page.Content())
+	blocks := ctx.resolveBlockList(c.renderedContent(page))
 	c.bindActions(blocks, rc.Locales.Locale, page.ID)
 	trail, err := c.breadcrumbs(rc, page)
 	if err != nil {

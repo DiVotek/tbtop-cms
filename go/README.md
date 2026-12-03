@@ -197,6 +197,12 @@ While no live page picks one, it is noindex and left out of the sitemap, so
 empty tag pages do not dilute the site. The picks live in `tbtop_page_refs`,
 written on every page save; `cms:page-refs:rebuild` recomputes it.
 
+A page type with `Template(page *cms.PageRow) []map[string]any`
+(`cms.PageTemplate`, PHP `template()`) has default blocks: a page made in the
+admin or through the API starts with a copy (each block with a fresh id),
+unless it inherits a category's starter blocks, and a page whose content is
+null renders them.
+
 Setup and upkeep commands: `cms:install` (runs `migrate --force` unless
 `--skip-migrations`, seeds `Config.Languages`, creates the home and error
 pages), `cms:system-pages` (the missing system pages), `cms:doctor` (health
