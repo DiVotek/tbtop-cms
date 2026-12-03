@@ -75,6 +75,13 @@
             "missing": "Run `cms:system-pages` to create them.",
             "invalid": "Register the page type the system page names (page) in cms.Config.PageTypes."
           }
+        },
+        "session_driver": {
+          "memory": "The session driver is \"memory\", which keeps sessions in this process only.",
+          "hints": {
+            "memory": "A memory session is lost on every restart and is not shared between instances, so admins are signed out at random. It is meant for tests: set SESSION_DRIVER to database, file or redis.",
+            "cookie": "A cookie session is capped at roughly 4KB, so large page-editor forms lose their errors, and signing out does not end a copied cookie. Set SESSION_DRIVER to database, file or redis."
+          }
         }
       },
       "console": {
@@ -250,6 +257,13 @@
           "hints": {
             "missing": "Запустіть `cms:system-pages`, щоб їх створити.",
             "invalid": "Зареєструйте тип сторінки, який називає системна сторінка (page), у cms.Config.PageTypes."
+          }
+        },
+        "session_driver": {
+          "memory": "Драйвер сесій — \"memory\", який тримає сесії лише в цьому процесі.",
+          "hints": {
+            "memory": "Сесія memory зникає при кожному перезапуску й не спільна між інстансами, тож адмінів випадково розлогінює. Цей драйвер для тестів — встановіть SESSION_DRIVER у database, file або redis.",
+            "cookie": "Сесія в cookie обмежена приблизно 4КБ, тож великі форми редактора втрачають помилки, а вихід не завершує скопійовану cookie. Встановіть SESSION_DRIVER у database, file або redis."
           }
         }
       },

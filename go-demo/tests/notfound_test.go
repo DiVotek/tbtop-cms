@@ -113,8 +113,9 @@ func TestInstallThenDoctor(t *testing.T) {
 	}
 
 	adminUser(t, client, "owner@example.com")
-	res := client.Command("cms:doctor").AssertSuccessful().AssertErrorOutputContains("8 ok, 0 warning(s), 0 error(s).")
-	for _, want := range []string{"[OK] Owner and default language", "[OK] System pages"} {
+	res := client.Command("cms:doctor").AssertSuccessful().AssertErrorOutputContains("8 ok, 1 warning(s), 0 error(s).")
+	// The tests run on laravel-go's memory sessions, which a real install must not.
+	for _, want := range []string{"[OK] Owner and default language", "[OK] System pages", `[WARN] Session driver: The session driver is "memory"`} {
 		if !strings.Contains(res.Stdout, want) {
 			t.Errorf("doctor lacks %q:\n%s", want, res.Stdout)
 		}

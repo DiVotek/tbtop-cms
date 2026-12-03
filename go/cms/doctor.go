@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"go.laravel.com/config"
 	"go.laravel.com/console"
 	"go.laravel.com/db"
 
@@ -20,7 +21,7 @@ the database and the registries: owner and default language, system pages,
 block rows the site skips, page types, the pages API, and static robots.txt /
 llms.txt under public/. Not ported: the PHP-only wiring checks (Inertia root
 view, JS entry, versions, Sanctum, activity log, scheduler, media disk,
-APP_URL, session driver, agent docs). */
+APP_URL, agent docs). */
 
 // HealthStatus is a check's outcome.
 type HealthStatus string
@@ -74,7 +75,24 @@ func (c *CMS) healthChecks() []healthCheck {
 		{"pages_api", c.checkPagesAPI},
 		{"robots_txt", staticFileCheck("robots_txt", "robots.txt", HealthError)},
 		{"llms_txt", staticFileCheck("llms_txt", "llms.txt", HealthWarning)},
+		{"session_driver", checkSessionDriver},
 	}
+}
+
+// checkSessionDriver warns on a session store the admin cannot rely on, as
+// PHP's SessionDriverCheck: cookie (4KB, outlives sign-out when copied) and
+// memory (laravel-go's array: per process, gone on restart).
+func checkSessionDriver(ctx context.Context, locale string) (HealthResult, error) {
+	const id = "session_driver"
+	driver := config.From(ctx).Session.Driver
+	if driver == "cookie" || driver == "memory" {
+		return result(locale, id, HealthWarning, driver, "hints."+driver), nil
+	}
+	if driver == "" {
+		driver = "(empty)"
+	}
+
+	return result(locale, id, HealthOK, "ok", "", "driver", driver), nil
 }
 
 // result builds a result from keys under health.checks.{id}.
