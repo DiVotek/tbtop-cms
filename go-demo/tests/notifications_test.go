@@ -31,27 +31,62 @@ func saveNotificationSettings(panel *admintest.Panel, bag admintest.Bag) {
 		Submit().AssertHasNoErrors().AssertNotified("Settings saved.")
 }
 
-// By default a submission rings the bell of every admin.
-func TestASubmissionRingsTheBell(t *testing.T) {
+// By default a submission rings the bell of every admin, each a row of
+// Laravel's notifications table in the admin's own language (PHP sends one
+// per admin through the database channel).
+func TestASubmissionRingsTheBellOfEveryAdmin(t *testing.T) {
 	client, _ := blogAdmin(t)
+	editor := adminUser(t, client, "editor@example.com")
+	if _, err := db.Table("tbtop_user_profiles").WhereEq("user_id", editor.ID).Update(client.Context(), db.Values{"locale": "uk"}); err != nil {
+		t.Fatal(err)
+	}
 	client.Post(contactForm, ada)
 
 	if got := column(t, client, "tbtop_form_submissions", "status", "id", 1); got != "handled" {
-		t.Errorf("status = %v, want handled", got)
+		t.Errorf("status = %v, want handled (error %v)", got, column(t, client, "tbtop_form_submissions", "error", "id", 1))
 	}
-	if got := column(t, client, "tbtop_bell_notifications", "title"); got != "New form submission" {
-		t.Errorf("bell title = %v", got)
+	admins, _ := db.Table("tbtop_user_profiles").Count(client.Context())
+	if n, _ := db.Table("notifications").Count(client.Context()); admins < 2 || n != admins {
+		t.Fatalf("%d notifications, want one per admin (%d)", n, admins)
 	}
-	body := column(t, client, "tbtop_bell_notifications", "body").(string)
-	if body != "Ada\nada@example.test\nPage: Home" {
-		t.Errorf("bell body = %q", body)
+	owner := user(t, client, "admin@example.com")
+	data := column(t, client, "notifications", "data", "notifiable_id", owner.ID).(map[string]any)
+	if data["title"] != "New form submission" || data["body"] != "Ada\nada@example.test\nPage: Home" {
+		t.Errorf("owner's entry = %v", data)
 	}
-	if got := column(t, client, "tbtop_notification_log", "status", "channel", "bell"); got != "sent" {
-		t.Errorf("log status = %v", got)
+	if got := column(t, client, "notifications", "notifiable_type", "notifiable_id", owner.ID); got != `App\Models\User` {
+		t.Errorf("notifiable_type = %v", got)
 	}
+	uk := column(t, client, "notifications", "data", "notifiable_id", editor.ID).(map[string]any)
+	if uk["title"] != "Нова заявка з форми" || !strings.Contains(uk["body"].(string), "Сторінка: ") {
+		t.Errorf("the uk admin's entry = %v", uk)
+	}
+	if n, _ := db.Table("tbtop_notification_log").WhereEq("channel", "bell").WhereEq("status", "sent").Count(client.Context()); n != admins {
+		t.Errorf("%d bell deliveries logged as sent, want %d", n, admins)
+	}
+
 	list := client.GetJSON("/admin/api/notifications").AssertOK().Body
-	if !strings.Contains(list, "New form submission") || !strings.Contains(list, "/admin/cms/submissions/1") {
-		t.Errorf("the bell lacks the submission: %s", truncate(list))
+	if !strings.Contains(list, "New form submission") || !strings.Contains(list, "/admin/cms/submissions/1") || strings.Contains(list, "Нова заявка") {
+		t.Errorf("the owner's bell = %s", truncate(list))
+	}
+	editorList := client.ActingAs(editor).GetJSON("/admin/api/notifications").AssertOK().Body
+	if !strings.Contains(editorList, "Нова заявка з форми") || !strings.Contains(editorList, "Переглянути заявку") {
+		t.Errorf("the editor's bell = %s", truncate(editorList))
+	}
+}
+
+// A mail address belongs to no admin: it reads the panel's default language.
+func TestAMailReadsThePanelLanguage(t *testing.T) {
+	client, panel := blogAdmin(t)
+	mails := mailtest.New(client)
+	saveNotificationSettings(panel, admintest.Bag{
+		"channels_form_submission": []any{"mail"},
+		"mail_recipients":          []any{"ops@example.test"},
+	})
+	client.Post(contactForm, ada)
+	emails := mails.Emails()
+	if len(emails) != 1 || emails[0].Subject != "New form submission" || !strings.Contains(emails[0].HTML, "<strong>Submitted:</strong>") {
+		t.Errorf("mails = %+v", emails)
 	}
 }
 
@@ -109,8 +144,9 @@ func TestAFailedDeliveryIsRetriedFromTheInbox(t *testing.T) {
 		t.Errorf("status = %v, want handled", got)
 	}
 	panel.Page("cms/submissions/{submission}", admintest.Params{"submission": 1}).AssertActionHidden("retrySubmission")
-	if n, _ := db.Table("tbtop_bell_notifications").Count(client.Context()); n != 2 {
-		t.Errorf("%d bell entries, want 2 (the submit and the retry)", n)
+	admins, _ := db.Table("tbtop_user_profiles").Count(client.Context())
+	if n, _ := db.Table("notifications").Count(client.Context()); n != 2*admins {
+		t.Errorf("%d bell entries, want %d (the submit and the retry, each admin)", n, 2*admins)
 	}
 }
 
@@ -120,7 +156,7 @@ func TestARetryRunsAFailedHandlerAgain(t *testing.T) {
 	post(client, "cb1", url.Values{"phone": {"000"}})
 	panel.Page("cms/submissions/{submission}", admintest.Params{"submission": 1}).
 		CallAction("retrySubmission").AssertNotified("Retry failed: the CRM is down", "error")
-	if n, _ := db.Table("tbtop_bell_notifications").Count(client.Context()); n != 0 {
+	if n, _ := db.Table("notifications").Count(client.Context()); n != 0 {
 		t.Errorf("the team was told about a submission the block did not take")
 	}
 }

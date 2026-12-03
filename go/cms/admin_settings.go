@@ -159,7 +159,7 @@ func (c *CMS) notificationSettingsView(s *admin.S, ctx *admin.PageCtx) (admin.No
 		t := c.notificationTypes[key]
 		field := channelsField(key)
 		form.fields = append(form.fields, [2]string{field, "notifications." + key + ".channels"})
-		form.defaults[field] = typeDefaultChannels(t)
+		form.defaults[field] = typeDefaultChannels(t.NotificationType)
 		typeFields = append(typeFields, s.CheckboxList(field).Label(t.Label(ui(ctx.Ctx))).Options(options...))
 	}
 	types := s.Section(typeFields...).Title(tr(ctx.Ctx, "settings.notifications.fields.channels")).Variant("card")

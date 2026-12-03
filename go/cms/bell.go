@@ -3,104 +3,98 @@ package cms
 import (
 	"context"
 	"encoding/json"
-	"fmt"
-	"time"
+	"slices"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
-	"go.laravel.com/auth"
 	"go.laravel.com/db"
 )
 
-// BellStore is the admin header's bell over tbtop_bell_notifications: what
-// BellChannel writes, the panel reads. A user sees their own entries and the
-// panel-wide ones. ExtendPanel sets it when the panel has no bell.
-type BellStore struct{}
+/* The admin bell lives on Laravel's notifications table, as PHP's bell
+(the database channel): the panel's own NotificationStore reads it, and
+BellChannel writes through that same store, one row per admin. ExtendPanel
+turns the bell on with admin.SQLNotifications when the host has no store; a
+host store of its own gets the cms's entries too. */
 
-var _ admin.NotificationStore = BellStore{}
+// BellUser is the admin a bell entry is for, as a NotificationStore's Send
+// gets it from the cms: admin.SQLNotifications reads its id like a panel user's.
+type BellUser struct{ ID string }
 
-type bellRow struct {
-	ID        string     `db:"id"`
-	Title     string     `db:"title"`
-	Body      *string    `db:"body"`
-	Actions   *string    `db:"actions"`
-	ReadAt    *time.Time `db:"read_at"`
-	CreatedAt time.Time  `db:"created_at"`
+// AdminProps is the user as the admin reads it: its id.
+func (u BellUser) AdminProps() map[string]any { return map[string]any{"id": u.ID} }
+
+// defaultBell is the bell's store when the host has none: Laravel's
+// notifications table, notifiable_type the host's user model.
+func (c *CMS) defaultBell() admin.NotificationStore {
+	return admin.SQLNotifications{NotifiableType: c.cfg.API.TokenableType, KeyOf: bellKey}
 }
 
-// bellKey is the signed-in user; the panel's user value is the host's own type.
-func bellKey(ctx context.Context, user any) string {
-	if id := auth.ID(ctx); id != "" {
+// bellKey is notifiable_id: the user's id, a number when it is one.
+func bellKey(user any) any {
+	var props map[string]any
+	if p, ok := user.(interface{ AdminProps() map[string]any }); ok {
+		props = p.AdminProps()
+	} else if raw, err := json.Marshal(user); err == nil {
+		_ = json.Unmarshal(raw, &props)
+	}
+	switch id := props["id"].(type) {
+	case string:
+		return userKeyValue(id)
+	case float64:
+		return int64(id)
+	case int64, int:
 		return id
 	}
-	if s, ok := user.(string); ok {
-		return s
+
+	return nil
+}
+
+// bell is the store bell entries go to: the panel's, else the default.
+func (c *CMS) bell() admin.NotificationStore {
+	if c.bellStore != nil {
+		return c.bellStore
 	}
 
-	return ""
+	return c.defaultBell()
 }
 
-// seen are the entries user sees: theirs and the panel-wide ones.
-func seen(ctx context.Context, user any) *db.Query {
-	key := bellKey(ctx, user)
-
-	return db.Table(tableBell).WhereGroup(func(q *db.Query) *db.Query {
-		return q.WhereNull("user_id").OrWhereEq("user_id", key)
-	})
+// adminRecipient is one cms admin: their id and the locale they read.
+type adminRecipient struct {
+	ID, Locale string
 }
 
-func (BellStore) List(ctx context.Context, user any, limit int) ([]admin.StoredNotification, error) {
-	rows, err := seen(ctx, user).OrderByDesc("created_at").OrderByDesc("id").Limit(limit).Get[bellRow](ctx)
+// admins are every user with cms admin access, each in their own UI locale:
+// the profile's when the panel still offers it, else the panel default (PHP
+// AdminUsers + AdminLocales::forAdmins).
+func (c *CMS) admins(ctx context.Context) ([]adminRecipient, error) {
+	rows, err := db.Table(tableProfiles).Select("user_id", "is_owner", "locale").OrderBy("id").Get[profileRow](ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]admin.StoredNotification, len(rows))
+	out := make([]adminRecipient, len(rows))
 	for i, r := range rows {
-		data := map[string]any{"title": r.Title}
-		if r.Body != nil && *r.Body != "" {
-			data["body"] = *r.Body
-		}
-		var actions []any
-		if r.Actions != nil {
-			_ = json.Unmarshal([]byte(*r.Actions), &actions)
-		}
-		if len(actions) > 0 {
-			data["actions"] = actions
-		}
-		out[i] = admin.StoredNotification{ID: r.ID, Data: data, ReadAt: r.ReadAt, CreatedAt: r.CreatedAt}
+		out[i] = adminRecipient{ID: r.UserID, Locale: c.adminLocale(r.Locale)}
 	}
 
 	return out, nil
 }
 
-func (BellStore) UnreadCount(ctx context.Context, user any) (int, error) {
-	return seen(ctx, user).WhereNull("read_at").Count(ctx)
-}
-
-func (BellStore) MarkRead(ctx context.Context, user any, id string) (bool, error) {
-	n, err := seen(ctx, user).WhereEq("id", id).Update(ctx, db.Values{"read_at": now(ctx), "updated_at": now(ctx)})
-
-	return n > 0, err
-}
-
-func (BellStore) Delete(ctx context.Context, user any, id string) (bool, error) {
-	n, err := seen(ctx, user).WhereEq("id", id).Delete(ctx)
-
-	return n > 0, err
-}
-
-func (BellStore) DeleteAll(ctx context.Context, user any) error {
-	_, err := seen(ctx, user).Delete(ctx)
-
-	return err
-}
-
-// Send puts one entry in each user's bell; users are user ids.
-func (s BellStore) Send(ctx context.Context, users []any, data admin.NotificationData) error {
-	for _, user := range users {
-		if err := (store{}).pushBell(ctx, fmt.Sprint(user), data.Title, data.Body, data.Actions); err != nil {
-			return err
-		}
+// adminLocale is stored when the panel offers it, else the panel default.
+func (c *CMS) adminLocale(stored *string) string {
+	if stored != nil && slices.Contains(c.uiLocales, *stored) {
+		return *stored
 	}
 
-	return nil
+	return c.uiDefault()
+}
+
+// uiDefault is the panel's default UI locale (Panel.Locale), else its first.
+func (c *CMS) uiDefault() string {
+	if c.uiLocale != "" && slices.Contains(c.uiLocales, c.uiLocale) {
+		return c.uiLocale
+	}
+	if len(c.uiLocales) > 0 {
+		return c.uiLocales[0]
+	}
+
+	return "en"
 }

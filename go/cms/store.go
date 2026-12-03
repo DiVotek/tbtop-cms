@@ -17,21 +17,21 @@ import (
 
 // The cms tables.
 const (
-	tableLanguages    = "tbtop_languages"
-	tablePages        = "tbtop_pages"
-	tableSlugs        = "tbtop_page_slugs"
-	tableLayouts      = "tbtop_layouts"
-	tableSettings     = "tbtop_settings"
-	tableRedirects    = "tbtop_redirects"
-	tableSubmissions  = "tbtop_form_submissions"
-	tableNotifyLog    = "tbtop_notification_log"
-	tableBell         = "tbtop_bell_notifications"
-	tableTokens       = "personal_access_tokens"
-	tableEntries      = "tbtop_entries"
-	tableNotFound     = "tbtop_not_found_hits"
-	tableSharedBlocks = "tbtop_shared_blocks"
-	tableProfiles     = "tbtop_user_profiles"
-	tableMedia        = "tbtop_media"
+	tableLanguages     = "tbtop_languages"
+	tablePages         = "tbtop_pages"
+	tableSlugs         = "tbtop_page_slugs"
+	tableLayouts       = "tbtop_layouts"
+	tableSettings      = "tbtop_settings"
+	tableRedirects     = "tbtop_redirects"
+	tableSubmissions   = "tbtop_form_submissions"
+	tableNotifyLog     = "tbtop_notification_log"
+	tableNotifications = "notifications"
+	tableTokens        = "personal_access_tokens"
+	tableEntries       = "tbtop_entries"
+	tableNotFound      = "tbtop_not_found_hits"
+	tableSharedBlocks  = "tbtop_shared_blocks"
+	tableProfiles      = "tbtop_user_profiles"
+	tableMedia         = "tbtop_media"
 )
 
 // PageRow is a tbtop_pages row.

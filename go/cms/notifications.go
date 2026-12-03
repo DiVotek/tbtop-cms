@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"slices"
 	"strings"
 )
@@ -20,7 +21,7 @@ and the Telegram invite flow. */
 
 // addNotifications registers the built-in and the host's types and channels.
 func (c *CMS) addNotifications(cfg Config) error {
-	c.notificationTypes, c.channels = map[string]NotificationType{}, map[string]Channel{}
+	c.notificationTypes, c.channels = map[string]*notificationEntry{}, map[string]Channel{}
 	for _, t := range append([]NotificationType{FormSubmissionType{}}, cfg.NotificationTypes...) {
 		key := t.Key()
 		if key == "" {
@@ -29,7 +30,11 @@ func (c *CMS) addNotifications(cfg Config) error {
 		if _, dup := c.notificationTypes[key]; dup {
 			return fmt.Errorf("notification type [%s] is registered twice", key)
 		}
-		c.notificationTypes[key] = t
+		render, err := findRender(t, key)
+		if err != nil {
+			return err
+		}
+		c.notificationTypes[key] = &notificationEntry{NotificationType: t, render: render}
 		c.typeKeys = append(c.typeKeys, key)
 	}
 	for _, ch := range append([]Channel{MailChannel{}, TelegramChannel{}, BellChannel{}}, cfg.Channels...) {
@@ -66,9 +71,6 @@ const (
 	AudienceStaff    Audience = "staff"
 )
 
-// BellPanel as Recipient.Bell puts an entry in every panel user's bell.
-const BellPanel = "*"
-
 // Recipient is who gets a notification, with only the addresses it has: a
 // channel's Supports picks the recipients it can reach.
 type Recipient struct {
@@ -77,7 +79,7 @@ type Recipient struct {
 	Email    string
 	// ChatID is a Telegram chat id.
 	ChatID string
-	// Bell is the admin user whose bell gets the entry, or BellPanel.
+	// Bell is the id of the admin user whose bell gets the entry.
 	Bell string
 }
 
@@ -89,23 +91,15 @@ func (r Recipient) address(channel string) string {
 	case "telegram":
 		return r.ChatID
 	case "bell":
-		return r.bellAddress()
+		return r.Bell
 	}
-	for _, a := range []string{r.Email, r.ChatID, r.bellAddress()} {
+	for _, a := range []string{r.Email, r.ChatID, r.Bell} {
 		if a != "" {
 			return a
 		}
 	}
 
 	return ""
-}
-
-func (r Recipient) bellAddress() string {
-	if r.Bell == BellPanel {
-		return "panel"
-	}
-
-	return r.Bell
 }
 
 // Rendered is a rendered notification.
@@ -121,16 +115,19 @@ type NotificationAction struct {
 	Label, URL string
 }
 
-// NotificationType is a kind of notification: its key, its name, and how it
-// renders. Optional: [NotificationGroup], [NotificationAudiences],
-// [DefaultChannels].
+// NotificationType is a kind of notification: its key and its name. It also
+// has a Render method on its own payload type P, found when the cms starts
+// (as a block's Resolve):
+//
+//	func (OrderShipped) Render(p OrderPayload, format cms.Format, locale string) (*cms.Rendered, error)
+//
+// Render is p in format for the recipient's locale; nil, nil when the type
+// has no template for it (that channel is skipped). An error is that
+// delivery's failure. Notify refuses a payload that is not a P. Optional:
+// [NotificationGroup], [NotificationAudiences], [DefaultChannels].
 type NotificationType interface {
 	Key() string
 	Label(locale string) string
-	// Render is payload in format for locale; nil, nil when the type has no
-	// template for it (that channel is skipped). An error is that delivery's
-	// failure.
-	Render(payload any, format Format, locale string) (*Rendered, error)
 }
 
 // NotificationGroup is the settings tab a type is grouped under: forms, orders… ("other").
@@ -177,6 +174,69 @@ type Delivery struct {
 	Rendering bool
 }
 
+// notificationEntry is a registered type with its Render.
+type notificationEntry struct {
+	NotificationType
+	render *typeRender
+}
+
+// typeRender is a type's Render method, checked at registration.
+type typeRender struct {
+	method reflect.Value
+	// payload is P.
+	payload reflect.Type
+}
+
+var (
+	formatType    = reflect.TypeFor[Format]()
+	stringType    = reflect.TypeFor[string]()
+	renderedType  = reflect.TypeFor[*Rendered]()
+	renderExample = "func(p YourPayload, format cms.Format, locale string) (*cms.Rendered, error)"
+)
+
+// findRender is t's Render method: one payload, the format, the locale.
+func findRender(t NotificationType, key string) (*typeRender, error) {
+	value := reflect.ValueOf(t)
+	method, ok := value.Type().MethodByName("Render")
+	if !ok {
+		if value.Kind() != reflect.Pointer {
+			if _, onPtr := reflect.PointerTo(value.Type()).MethodByName("Render"); onPtr {
+				return nil, fmt.Errorf("notification type [%s]: Render has a pointer receiver; register &%s{} or use a value receiver", key, value.Type().Name())
+			}
+		}
+
+		return nil, fmt.Errorf("notification type [%s] has no Render method, want %s", key, renderExample)
+	}
+	m := method.Type
+	if m.NumIn() != 4 || m.In(2) != formatType || m.In(3) != stringType || m.NumOut() != 2 || m.Out(0) != renderedType || m.Out(1) != errorType {
+		return nil, fmt.Errorf("notification type [%s]: Render is %s, want %s", key, signature(m), renderExample)
+	}
+
+	return &typeRender{method: value.Method(method.Index), payload: m.In(1)}, nil
+}
+
+// accepts reports an error when payload is not the type's P.
+func (r *typeRender) accepts(typeKey string, payload any) error {
+	if payload != nil && reflect.TypeOf(payload).AssignableTo(r.payload) {
+		return nil
+	}
+	got := "nil"
+	if payload != nil {
+		got = reflect.TypeOf(payload).String()
+	}
+
+	return fmt.Errorf("tbtop-cms: notification [%s] expects a payload of type [%s], got [%s]", typeKey, r.payload, got)
+}
+
+// call renders payload, already checked by accepts.
+func (r *typeRender) call(payload any, format Format, locale string) (*Rendered, error) {
+	out := r.method.Call([]reflect.Value{reflect.ValueOf(payload), reflect.ValueOf(format), reflect.ValueOf(locale)})
+	err, _ := out[1].Interface().(error)
+	rendered, _ := out[0].Interface().(*Rendered)
+
+	return rendered, err
+}
+
 func typeAudiences(t NotificationType) []Audience {
 	if a, ok := t.(NotificationAudiences); ok {
 		return a.Audiences()
@@ -210,6 +270,9 @@ func (c *CMS) Notify(ctx context.Context, typeKey string, payload any, recipient
 	if !ok {
 		return nil, fmt.Errorf("tbtop-cms: unknown notification type [%s]", typeKey)
 	}
+	if err := kind.render.accepts(typeKey, payload); err != nil {
+		return nil, err
+	}
 	settings, err := c.store.settingsMap(ctx)
 	if err != nil {
 		return nil, err
@@ -217,15 +280,15 @@ func (c *CMS) Notify(ctx context.Context, typeKey string, payload any, recipient
 	cc := &ChannelContext{Context: ctx, c: c, settings: settings}
 	var deliveries []Delivery
 	for _, to := range recipients {
-		if !slices.Contains(typeAudiences(kind), to.Audience) {
+		if !slices.Contains(typeAudiences(kind.NotificationType), to.Audience) {
 			continue
 		}
-		for _, key := range enabledChannels(typeKey, typeDefaultChannels(kind), settings) {
+		for _, key := range enabledChannels(typeKey, typeDefaultChannels(kind.NotificationType), settings) {
 			channel, ok := c.channels[key]
 			if !ok || !channel.Supports(to) {
 				continue
 			}
-			rendered, renderErr := kind.Render(payload, channel.Format(), to.Locale)
+			rendered, renderErr := kind.render.call(payload, channel.Format(), to.Locale)
 			if renderErr == nil && rendered == nil {
 				continue
 			}
@@ -268,7 +331,7 @@ func (c *CMS) EnabledChannels(ctx context.Context, typeKey string) ([]string, er
 	}
 	var defaults []string
 	if t, ok := c.notificationTypes[typeKey]; ok {
-		defaults = typeDefaultChannels(t)
+		defaults = typeDefaultChannels(t.NotificationType)
 	}
 
 	return enabledChannels(typeKey, defaults, settings), nil

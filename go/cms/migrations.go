@@ -31,6 +31,9 @@ func (c *CMS) Migrations() []db.Migration {
 			return createPageRevisions(ctx, key)
 		}},
 		{Name: "2026_12_03_000002_create_tbtop_page_refs_table", Run: createPageRefs},
+		{Name: "2026_12_03_000020_create_notifications_table", Run: func(ctx context.Context) error {
+			return createNotifications(ctx, key)
+		}},
 	}
 }
 
@@ -167,7 +170,7 @@ func createSubmissions(ctx context.Context) error {
 }
 
 func createNotificationTables(ctx context.Context) error {
-	err := createIfMissing(ctx, tableNotifyLog, func(t *schema.Blueprint) {
+	return createIfMissing(ctx, tableNotifyLog, func(t *schema.Blueprint) {
 		t.ID()
 		t.String("type").Index()
 		t.String("channel")
@@ -177,19 +180,6 @@ func createNotificationTables(ctx context.Context) error {
 		t.String("status").Index()
 		t.Text("error").Nullable()
 		t.Timestamp("sent_at").Nullable()
-		t.Timestamps()
-	})
-	if err != nil {
-		return err
-	}
-
-	return createIfMissing(ctx, tableBell, func(t *schema.Blueprint) {
-		t.String("id").Primary()
-		t.String("user_id").Nullable().Index()
-		t.String("title")
-		t.Text("body").Nullable()
-		t.JSON("actions").Nullable()
-		t.Timestamp("read_at").Nullable()
 		t.Timestamps()
 	})
 }
@@ -280,6 +270,22 @@ func createProfiles(ctx context.Context, key UserKey, users string) error {
 		t.String("locale").Nullable()
 		t.String("avatar_media_id").Nullable()
 		t.String("display_name").Nullable()
+		t.Timestamps()
+	})
+}
+
+// createNotifications is Laravel's notifications table, the admin bell's
+// (PHP's create_notifications_table): notifiable_id takes the host's user
+// key shape. A host's own table is left as it is.
+func createNotifications(ctx context.Context, key UserKey) error {
+	return createIfMissing(ctx, tableNotifications, func(t *schema.Blueprint) {
+		t.UUID("id").Primary()
+		t.String("type")
+		t.String("notifiable_type")
+		userKeyColumn(t, key, "notifiable_id")
+		t.Index("notifiable_type", "notifiable_id")
+		t.Text("data")
+		t.Timestamp("read_at").Nullable()
 		t.Timestamps()
 	})
 }

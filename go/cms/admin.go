@@ -34,7 +34,7 @@ func (c *CMS) ExtendPanel(p *admin.Panel) error {
 			home = "dashboard"
 		}
 	}
-	c.uiLocales = p.Locales
+	c.uiLocales, c.uiLocale = p.Locales, p.Locale
 	if len(c.uiLocales) == 0 {
 		c.uiLocales = []string{"en"}
 	}
@@ -53,8 +53,12 @@ func (c *CMS) ExtendPanel(p *admin.Panel) error {
 	}
 	c.addNavGroups(p)
 	if p.Notifications == nil {
-		p.Notifications = &admin.Notifications{Store: BellStore{}}
+		p.Notifications = &admin.Notifications{}
 	}
+	if p.Notifications.Store == nil {
+		p.Notifications.Store = c.defaultBell()
+	}
+	c.bellStore = p.Notifications.Store
 	p.Chrome = c.chrome(p.Chrome)
 	p.Middleware = append(p.Middleware, adminSession{c: c, locales: c.uiLocales})
 	p.Gates = append(p.Gates, c.gate)

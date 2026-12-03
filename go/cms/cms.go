@@ -26,6 +26,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/DiVotek/tbtop/packages/go/admin"
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/middleware"
@@ -155,7 +156,8 @@ type APIConfig struct {
 	// TokenableType is personal_access_tokens.tokenable_type of the host's
 	// users: cms:api-token writes it and only tokens of that type
 	// authenticate. The PHP host's user model when the two share a database
-	// (App\Models\User).
+	// (App\Models\User). The cms's default bell store writes it as
+	// notifications.notifiable_type too.
 	TokenableType string
 }
 
@@ -236,7 +238,7 @@ type CMS struct {
 	collections    map[string]Collection
 	collectionKeys []string
 	// notificationTypes and channels are by key, with their keys in order.
-	notificationTypes map[string]NotificationType
+	notificationTypes map[string]*notificationEntry
 	typeKeys          []string
 	channels          map[string]Channel
 	channelKeys       []string
@@ -245,8 +247,12 @@ type CMS struct {
 	// infra is what the dashboard's System section names: the database
 	// driver and file, the cache store and the queue connection.
 	infra infraInfo
-	// uiLocales are the admin panel's UI locales (Panel.Locales, "en" when unset).
+	// uiLocales are the admin panel's UI locales (Panel.Locales, "en" when
+	// unset), uiLocale its default (Panel.Locale).
 	uiLocales []string
+	uiLocale  string
+	// bellStore is the panel's bell, where BellChannel writes.
+	bellStore admin.NotificationStore
 	store     store
 }
 

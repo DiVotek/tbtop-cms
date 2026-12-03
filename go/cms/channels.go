@@ -10,11 +10,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/DiVotek/tbtop-cms/go/cms/lang"
+	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/httpclient"
 	"go.laravel.com/mail"
-	"go.laravel.com/str"
 )
 
 // MailChannel is mail through the app's mailer (MAIL_MAILER), as HTML.
@@ -62,7 +63,8 @@ func (TelegramChannel) Send(cc *ChannelContext, m Rendered, to Recipient) error 
 	return fmt.Errorf("chat %s: Telegram API error (sendMessage): %s", to.ChatID, answer.Description)
 }
 
-// BellChannel is an entry in the admin header's bell ([BellStore]).
+// BellChannel is an entry in the admin header's bell: a row of Laravel's
+// notifications table for the recipient admin, through the panel's store.
 type BellChannel struct{}
 
 func (BellChannel) Key() string                { return "bell" }
@@ -83,20 +85,19 @@ func (BellChannel) Send(cc *ChannelContext, m Rendered, to Recipient) error {
 			lines = append(lines, line)
 		}
 	}
-	title, body := subject, strings.Join(lines, "\n")
-	if title == "" {
-		title, body = body, ""
+	data := admin.NotificationData{Title: subject, Body: strings.Join(lines, "\n")}
+	if data.Title == "" {
+		data.Title, data.Body = data.Body, ""
 	}
-	actions := []map[string]string{}
-	if m.Action != nil && m.Action.URL != "" {
-		actions = append(actions, map[string]string{"label": m.Action.Label, "url": m.Action.URL})
-	}
-	var user any
-	if to.Bell != BellPanel {
-		user = to.Bell
+	if url != "" {
+		label := m.Action.Label
+		if label == "" {
+			label = lang.T(to.Locale, "notifications.bell.open")
+		}
+		data.Actions = []admin.NotificationLink{{Label: label, URL: url}}
 	}
 
-	return cc.c.store.pushBell(cc, user, title, body, actions)
+	return cc.c.bell().Send(cc, []any{BellUser{ID: to.Bell}}, data)
 }
 
 // htmlToText is html with its tags stripped and the escaped entities decoded.
@@ -153,21 +154,4 @@ func (store) closeNotificationLog(ctx context.Context, id int64, message string)
 	_, err := db.Table(tableNotifyLog).WhereEq("id", id).Update(ctx, values)
 
 	return err
-}
-
-func (store) pushBell(ctx context.Context, user any, title, body string, actions any) error {
-	encoded, err := marshal(actions)
-	if err != nil {
-		return err
-	}
-	at := now(ctx)
-	var text any
-	if body != "" {
-		text = body
-	}
-
-	return db.Table(tableBell).Insert(ctx, db.Values{
-		"id": str.UUID(), "user_id": user, "title": title, "body": text, "actions": string(encoded),
-		"created_at": at, "updated_at": at,
-	})
 }

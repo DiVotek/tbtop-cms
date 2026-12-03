@@ -147,11 +147,19 @@ starts: a `Handle` that takes `R` instead of `*R`, or a `Handle` on a block
 without `Accepts`, is a start error naming the block and the signature it
 needs.
 
-A saved submission rings the admin bell, and mails or sends to Telegram as set
-on Settings → Notifications (the bot token is stored encrypted with the app
-key); a failed delivery is retried from the submission's page. A host adds its
-own `cms.NotificationType`s and `cms.Channel`s in `Config` and calls
-`site.Notify(ctx, key, payload, recipients)`.
+A saved submission rings the bell of every cms admin, and mails or sends to
+Telegram as set on Settings → Notifications (the bot token is stored encrypted
+with the app key); a failed delivery is retried from the submission's page.
+The bell is Laravel's `notifications` table, as in PHP: the cms turns it on
+with `admin.SQLNotifications` (`notifiable_type` is `API.TokenableType`) when
+the panel has no store, and writes through the host's own store when it has
+one (its `Send` gets a `cms.BellUser`). Each admin reads the notification in
+their profile's language; a mail address or a chat reads the panel's default.
+A host adds its own `cms.NotificationType`s (`Key`, `Label` and a
+`Render(p P, format cms.Format, locale string) (*cms.Rendered, error)` on its
+own payload type, checked when the cms starts) and `cms.Channel`s in `Config`
+and calls `site.Notify(ctx, key, payload, recipients)`; a payload that is not
+the type's `P` is an error. Delivery runs after the response, not on a queue.
 
 Collections are kinds of entries that are not pages (reviews, team members):
 a `cms.Collection` (`Key`, `Label`, `Fields`; optional `SingularLabel`,
