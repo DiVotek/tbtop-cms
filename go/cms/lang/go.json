@@ -42,11 +42,23 @@
         },
         "page_types": {
           "hints": {
-            "warning": "Such a page answers 404. Register the page type again (#[page_type]), or move the pages to a registered type."
+            "warning": "Such a page answers 404. Register the page type again in cms.Config.PageTypes, or move the pages to a registered type."
           },
           "label": "Page types",
           "ok": "Every page's type is registered.",
           "warning": "Pages whose type is not registered: :pairs."
+        },
+        "owner_and_default_language": {
+          "hints": {
+            "owner_missing": "No user has is_owner set on their tbtop_user_profiles row. Run cms:admin:create to create one, or promote an existing admin in the database.",
+            "both_missing": "No owner account and no active default frontend language exist. Run cms:install and cms:admin:create to set up both."
+          }
+        },
+        "system_pages": {
+          "hints": {
+            "missing": "Run `cms:system-pages` to create them.",
+            "invalid": "Register the page type the system page names (page) in cms.Config.PageTypes."
+          }
         }
       },
       "console": {
@@ -192,11 +204,23 @@
         },
         "page_types": {
           "hints": {
-            "warning": "Така сторінка відповідає 404. Зареєструйте тип сторінки знову (#[page_type]) або перенесіть сторінки на зареєстрований тип."
+            "warning": "Така сторінка відповідає 404. Зареєструйте тип сторінки знову в cms.Config.PageTypes або перенесіть сторінки на зареєстрований тип."
           },
           "label": "Типи сторінок",
           "ok": "Тип кожної сторінки зареєстрований.",
           "warning": "Сторінки з незареєстрованим типом: :pairs."
+        },
+        "owner_and_default_language": {
+          "hints": {
+            "owner_missing": "Жоден користувач не має is_owner у своєму записі tbtop_user_profiles. Виконайте cms:admin:create, щоб створити такого, або призначте власника наявному адміну в базі даних.",
+            "both_missing": "Немає ні власника, ні активної мови фронтенду за замовчуванням. Виконайте cms:install та cms:admin:create, щоб налаштувати обидва."
+          }
+        },
+        "system_pages": {
+          "hints": {
+            "missing": "Запустіть `cms:system-pages`, щоб їх створити.",
+            "invalid": "Зареєструйте тип сторінки, який називає системна сторінка (page), у cms.Config.PageTypes."
+          }
         }
       },
       "console": {

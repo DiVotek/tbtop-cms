@@ -1,0 +1,256 @@
+package cms
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+
+	"go.laravel.com/console"
+	"go.laravel.com/db"
+
+	"github.com/DiVotek/tbtop-cms/go/cms/lang"
+)
+
+/* cms:install and cms:system-pages: seed the languages from Config.Languages
+and create the system pages that do not exist yet. A port of PHP
+InstallCommand, LanguageSeeder, SystemPages::sync and SyncSystemPagesCommand
+for the built-in home and error pages; host-declared system pages are not
+ported. Go has no vendor:publish: the config is the host's cms.Config, so
+install runs the migrations, seeds and prints the host wiring. */
+
+// systemPage is a page the cms keeps by key.
+type systemPage struct {
+	key, pageType, name string
+	// errorClass is 4xx or 5xx for an error page, which has no URL, is not
+	// indexed and carries a heading.
+	errorClass string
+}
+
+// systemPages are the declared system pages (PHP SystemPages::all()).
+var systemPages = []systemPage{
+	{key: "home", pageType: "page", name: "Home"},
+	{key: "error_4xx", pageType: "page", name: "Page not found", errorClass: "4xx"},
+	{key: "error_5xx", pageType: "page", name: "Something went wrong", errorClass: "5xx"},
+}
+
+// Installed is what [CMS.Install] created; empty on a re-run.
+type Installed struct {
+	// Languages are the locales added.
+	Languages []string
+	// SystemPages are the system page keys created.
+	SystemPages []string
+}
+
+// Install adds each configured language whose locale is missing, then the
+// missing system pages. Safe to re-run: what exists is left as it is.
+func (c *CMS) Install(ctx context.Context) (Installed, error) {
+	var out Installed
+	for i, l := range c.cfg.Languages {
+		added, err := c.store.insertLanguage(ctx, l, int64(i))
+		if err != nil {
+			return out, err
+		}
+		if added {
+			out.Languages = append(out.Languages, l.Locale)
+		}
+	}
+	pages, err := c.SyncSystemPages(ctx)
+	out.SystemPages = pages
+
+	return out, err
+}
+
+// InvalidSystemPages are the declared system pages whose type is not
+// registered, as "home → page".
+func (c *CMS) InvalidSystemPages() []string {
+	var out []string
+	for _, p := range systemPages {
+		if _, ok := c.pageTypes[p.pageType]; !ok {
+			out = append(out, p.key+" → "+p.pageType)
+		}
+	}
+
+	return out
+}
+
+// SyncSystemPages creates each system page that has no row yet (a trashed
+// row counts: restore it, don't duplicate it), published, in the default
+// locale; it returns their keys. A page whose type is not registered is
+// skipped ([CMS.InvalidSystemPages] names it).
+func (c *CMS) SyncSystemPages(ctx context.Context) ([]string, error) {
+	languages, err := c.store.languages(ctx)
+	if err != nil {
+		return nil, err
+	}
+	locale, frontend := "en", []string{}
+	for _, l := range languages {
+		if l.IsDefault {
+			locale = l.Locale
+		}
+		if l.IsFrontendActive {
+			frontend = append(frontend, l.Locale)
+		}
+	}
+	var created []string
+	for _, p := range systemPages {
+		if _, ok := c.pageTypes[p.pageType]; !ok {
+			continue
+		}
+		n, err := db.Table(tablePages).WhereEq("system_key", p.key).Count(ctx)
+		if err != nil {
+			return created, err
+		}
+		if n > 0 {
+			continue
+		}
+		if err := c.createSystemPage(ctx, p, locale, frontend); err != nil {
+			return created, err
+		}
+		created = append(created, p.key)
+	}
+
+	return created, nil
+}
+
+func (c *CMS) createSystemPage(ctx context.Context, p systemPage, locale string, frontend []string) error {
+	at := now(ctx)
+	name := jsonColumn(map[string]any{locale: p.name})
+	values := db.Values{
+		"type": p.pageType, "status": "published", "published_at": at, "is_system": true, "system_key": p.key,
+		"name": name, "title": name, "is_indexable": p.errorClass == "", "content": "[]",
+		"sort_order": 0, "lock_version": 0, "created_at": at, "updated_at": at,
+	}
+	if p.errorClass != "" {
+		values["error_class"] = p.errorClass
+		values["heading"] = jsonColumn(map[string]any{locale: tr0(locale, "errors."+p.errorClass+".heading")})
+	}
+	id, err := db.Table(tablePages).InsertGetID(ctx, values)
+	if err != nil {
+		return err
+	}
+	page, err := c.store.page(ctx, id)
+	if err != nil || page == nil {
+		return err
+	}
+
+	return slugWriter{c: c, frontend: frontend, def: locale}.sync(ctx, page, nil)
+}
+
+// tr0 is a cms string in locale (the bundled one nearest it).
+func tr0(locale, key string) string { return lang.T(lang.Bundled(locale), key) }
+
+// insertLanguage adds l unless its locale exists (a trashed row counts).
+func (store) insertLanguage(ctx context.Context, l LanguageRow, sort int64) (bool, error) {
+	n, err := db.Table(tableLanguages).WhereEq("locale", l.Locale).Count(ctx)
+	if err != nil || n > 0 {
+		return false, err
+	}
+	at := now(ctx)
+	_, err = db.Table(tableLanguages).InsertGetID(ctx, db.Values{
+		"name": l.Name, "locale": l.Locale, "og_locale": l.OgLocale, "is_default": l.IsDefault,
+		"is_admin_active": l.IsAdminActive, "is_frontend_active": l.IsFrontendActive, "sort_order": sort,
+		"created_at": at, "updated_at": at,
+	})
+
+	return err == nil, err
+}
+
+type installCommand struct{ skipMigrations bool }
+
+func (*installCommand) Name() string { return "cms:install" }
+func (*installCommand) Description() string {
+	return "Install the CMS: run the migrations, seed the languages and create the system pages"
+}
+
+func (cmd *installCommand) Flags(flags *flag.FlagSet) {
+	flags.BoolVar(&cmd.skipMigrations, "skip-migrations", false, "Do not run the database migrations")
+}
+
+func (cmd *installCommand) Run(ctx context.Context, out *console.Console) error {
+	if !cmd.skipMigrations && !migrate(out) {
+		out.Error("Migration failed. Resolve the issue above and re-run `cms:install`.")
+
+		return console.Exit(1)
+	}
+	c := From(ctx)
+	installed, err := c.Install(ctx)
+	if err != nil {
+		return err
+	}
+	for _, invalid := range c.InvalidSystemPages() {
+		out.Warn("System page " + invalid + " is not created: its type is not registered.")
+	}
+	if len(installed.Languages) == 0 && len(installed.SystemPages) == 0 {
+		out.Info("Languages and system pages already exist.")
+	} else {
+		out.Info(fmt.Sprintf("Seeded languages: %s; created system pages: %s.", listOrNone(installed.Languages), listOrNone(installed.SystemPages)))
+	}
+	out.Line("")
+	out.Warn("Then wire the host up:")
+	for _, line := range []string{
+		"  1. Add the package: laravel.Options{Packages: []laravel.Package{site, admin.New(site.Admin(panel))}}",
+		"     with site := cms.New(cms.Config{...})",
+		"  2. Register the blocks, page types, layouts and collections in cms.Config",
+		"  3. Delete public/robots.txt if the skeleton shipped one: it shadows the dynamic /robots.txt.",
+		"",
+		"  Then create an admin: cms:admin:create EMAIL",
+	} {
+		out.Line(line)
+	}
+
+	return nil
+}
+
+func listOrNone(items []string) string {
+	if len(items) == 0 {
+		return "none"
+	}
+
+	return strings.Join(items, ", ")
+}
+
+// migrate runs `migrate --force` in a child process of this binary: a
+// package command has no way to call another command.
+func migrate(out *console.Console) bool {
+	binary, err := os.Executable()
+	if err != nil {
+		out.Error(err.Error())
+
+		return false
+	}
+	out.Line("Running the migrations...")
+	run := exec.Command(binary, "migrate", "--force")
+	run.Stdout, run.Stderr = os.Stdout, os.Stderr
+
+	return run.Run() == nil
+}
+
+type systemPagesCommand struct{}
+
+func (systemPagesCommand) Name() string { return "cms:system-pages" }
+func (systemPagesCommand) Description() string {
+	return "Create every declared system page that does not exist yet"
+}
+
+func (systemPagesCommand) Run(ctx context.Context, out *console.Console) error {
+	c := From(ctx)
+	if invalid := c.InvalidSystemPages(); len(invalid) > 0 {
+		out.Error("Fix these system pages first (type unregistered): " + strings.Join(invalid, "; "))
+
+		return console.Exit(1)
+	}
+	created, err := c.SyncSystemPages(ctx)
+	if err != nil {
+		return err
+	}
+	if len(created) == 0 {
+		out.Info("All system pages exist.")
+	} else {
+		out.Info("Created: " + strings.Join(created, ", "))
+	}
+
+	return nil
+}

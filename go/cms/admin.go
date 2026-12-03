@@ -27,7 +27,7 @@ func (c *CMS) Admin(p *admin.Panel) *admin.Panel {
 	}
 	p.Pages = append(p.Pages,
 		c.pagesIndexPage(), c.pageEditPage(),
-		c.redirectsPage(),
+		c.redirectsPage(), c.notFoundPage(),
 		c.collectionsPage(), c.collectionEntryPage(),
 		c.layoutsPage(), c.layoutEditPage(), c.layoutAreaPage(),
 		c.sharedBlocksPage(), c.sharedBlockEditPage(),

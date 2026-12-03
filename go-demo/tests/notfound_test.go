@@ -1,0 +1,114 @@
+package tests
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
+	"go.laravel.com/db"
+)
+
+// A miss is counted per locale and path, after the redirects; scanner noise
+// is not, nor anything while the log is off.
+func TestTheSiteRecordsItsMisses(t *testing.T) {
+	client := blogClient(t)
+	client.Get("/no-such-page").AssertStatus(404)
+	client.WithHeader("Referer", "https://example.com/from").Get("/no-such-page").AssertStatus(404)
+	client.Get("/uk/no-such-page").AssertStatus(404)
+	client.Get("/wp-login.php").AssertStatus(404)
+
+	if got := column(t, client, "tbtop_not_found_hits", "hits", "locale", "en", "path", "no-such-page"); asJSON(got) != "2" {
+		t.Errorf("hits = %v", got)
+	}
+	if got := column(t, client, "tbtop_not_found_hits", "last_referer", "path", "no-such-page", "locale", "en"); got != "https://example.com/from" {
+		t.Errorf("referer = %v", got)
+	}
+	if n, _ := db.Table("tbtop_not_found_hits").Count(client.Context()); n != 2 {
+		t.Errorf("%d rows, want en and uk (no scanner noise)", n)
+	}
+
+	if err := db.Table("tbtop_settings").Insert(client.Context(), db.Values{"key": "seo.not_found.enabled", "value": "false"}); err != nil {
+		t.Fatal(err)
+	}
+	client.Get("/another-miss").AssertStatus(404)
+	if n, _ := db.Table("tbtop_not_found_hits").Count(client.Context()); n != 2 {
+		t.Errorf("recorded while the log is off: %d rows", n)
+	}
+}
+
+// cms:not-found:prune keeps the rows seen within the retention.
+func TestPruneDropsOldMisses(t *testing.T) {
+	client := blogClient(t)
+	insertHit(t, client, "en", "old", 1)
+	insertHit(t, client, "en", "recent", 1)
+	if _, err := db.Table("tbtop_not_found_hits").WhereEq("path", "old").Update(client.Context(), db.Values{"last_seen_at": "2026-01-01 00:00:00"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Table("tbtop_settings").Insert(client.Context(), db.Values{"key": "seo.not_found.retention_days", "value": "3"}); err != nil {
+		t.Fatal(err)
+	}
+	client.Command("cms:not-found:prune").AssertSuccessful().AssertErrorOutputContains("Deleted 1 404 log row older than 3 days.")
+	if got := column(t, client, "tbtop_not_found_hits", "path", "id", 2); got != "recent" {
+		t.Errorf("the recent row is gone: %v", got)
+	}
+}
+
+// The 404 log: ignore and unignore, a redirect from a row (which ignores it),
+// delete and bulk delete.
+func TestThe404LogHandlesItsRows(t *testing.T) {
+	client, panel := landingAdmin(t)
+	insertHit(t, client, "en", "old-about", 4)
+	insertHit(t, client, "en", "gone", 2)
+	insertHit(t, client, "en", "spam", 1)
+	table := func() *admintest.Table { return panel.Page("cms/not-found").AssertOK().Table("cms_not_found") }
+
+	table().CallRowAction("notFoundIgnore", 2).AssertNotified("Marked as ignored")
+	if got := column(t, client, "tbtop_not_found_hits", "is_ignored", "id", 2); asJSON(got) != "1" && got != true {
+		t.Errorf("is_ignored = %v", got)
+	}
+	table().Tab("ignored").CallRowAction("notFoundUnignore", 2).AssertNotified("Marked as active")
+
+	table().OpenRowAction("notFoundCreateRedirect", 1).AssertFormData(admintest.Bag{"from_path": "old-about", "locale": "en", "to_path": "", "status_code": "301"}).
+		Fill(admintest.Bag{"to_path": "/about-us"}).CallAction("notFoundCreateRedirectSave").
+		AssertNotified("Redirect created and hit marked as handled")
+	if got := column(t, client, "tbtop_redirects", "to_path", "from_path", "old-about"); got != "about-us" {
+		t.Errorf("redirect to = %v", got)
+	}
+	if got := column(t, client, "tbtop_not_found_hits", "is_ignored", "id", 1); asJSON(got) != "1" && got != true {
+		t.Errorf("the redirected hit is not ignored: %v", got)
+	}
+
+	table().CallBulkAction("notFoundBulkDelete", []any{2, 3}).AssertNotified("Deleted 2 rows")
+	if n, _ := db.Table("tbtop_not_found_hits").Count(client.Context()); n != 1 {
+		t.Errorf("%d rows left", n)
+	}
+}
+
+// cms:install seeds the languages and the system pages once; cms:doctor
+// reports what is missing and exits 1 on an error.
+func TestInstallThenDoctor(t *testing.T) {
+	client := newClient(t)
+	client.Command("cms:doctor").AssertFailed().AssertOutputContains("Owner and default language")
+	client.Command("cms:install --skip-migrations").AssertSuccessful().
+		AssertErrorOutputContains("Seeded languages: en; created system pages: home, error_4xx, error_5xx.")
+	client.Command("cms:install --skip-migrations").AssertSuccessful().AssertErrorOutputContains("Languages and system pages already exist.")
+	client.Command("cms:system-pages").AssertSuccessful().AssertErrorOutputContains("All system pages exist.")
+	if got := column(t, client, "tbtop_page_slugs", "path", "locale", "en", "page_id", 1); got != "" {
+		t.Errorf("home path = %v", got)
+	}
+	if n, _ := db.Table("tbtop_page_slugs").Count(client.Context()); n != 1 {
+		t.Errorf("%d slugs: the error pages take none", n)
+	}
+	if got := column(t, client, "tbtop_pages", "heading", "system_key", "error_4xx").(map[string]any); got["en"] != "Page not found" {
+		t.Errorf("error heading = %v", got)
+	}
+	client.Get("/").AssertOK()
+
+	adminUser(t, client, "owner@example.com")
+	res := client.Command("cms:doctor").AssertSuccessful().AssertErrorOutputContains("8 ok, 0 warning(s), 0 error(s).")
+	for _, want := range []string{"[OK] Owner and default language", "[OK] System pages"} {
+		if !strings.Contains(res.Stdout, want) {
+			t.Errorf("doctor lacks %q:\n%s", want, res.Stdout)
+		}
+	}
+}

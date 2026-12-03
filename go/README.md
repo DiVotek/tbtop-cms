@@ -65,6 +65,14 @@ lists entries with `cms.CollectionPick(s, "reviews", "reviews")` (`.Single()`,
 to the page or by hand, and the site gets `[{id, ...fields}]` of the published
 ones. Code reads them with `rc.Collection("reviews")`.
 
+Setup and upkeep commands: `cms:install` (runs `migrate --force` unless
+`--skip-migrations`, seeds `Config.Languages`, creates the home and error
+pages), `cms:system-pages` (the missing system pages), `cms:doctor` (health
+checks, exit 1 on an error) and `cms:not-found:prune` (schedule it daily: it
+keeps `seo.not_found.retention_days`, 90 by default). The site counts every
+404 past the redirects in the 404 log (Content → 404 log), except scanner
+noise (`Config.NotFoundIgnore`) and while `seo.not_found.enabled` is off.
+
 | Package | What |
 |---|---|
 | `cms` | registries, migrations, the site route (pages, markdown twins, robots.txt, sitemap, llms.txt), SEO |

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/middleware"
@@ -536,4 +537,38 @@ func (c *CMS) systemPageURLs(rc *ResolveContext) (any, error) {
 	return urls, nil
 }
 
-func (c *CMS) recordMiss(r *web.Request, miss notFoundHit) {}
+// recordMiss counts a 404 in the log after the response, unless the path is
+// scanner noise or seo.not_found.enabled is off (a stored null reads as on).
+// A port of PHP RecordsNotFoundHit.
+func (c *CMS) recordMiss(r *web.Request, miss notFoundHit) {
+	if isNotFoundNoise(miss.path, c.cfg.NotFoundIgnore) {
+		return
+	}
+	r.Background(func(ctx context.Context) error {
+		settings, err := c.frontendSettings(ctx)
+		if err != nil {
+			return err
+		}
+		if settings["seo.not_found.enabled"] == false {
+			return nil
+		}
+
+		return c.store.recordNotFound(ctx, miss, now(ctx))
+	})
+}
+
+// isNotFoundNoise: an empty path, one longer than any route, or one holding
+// an ignored fragment in any case.
+func isNotFoundNoise(path string, ignore []string) bool {
+	if path == "" || utf8.RuneCountInString(path) > 2048 {
+		return true
+	}
+	path = strings.ToLower(path)
+	for _, fragment := range ignore {
+		if fragment != "" && strings.Contains(path, strings.ToLower(fragment)) {
+			return true
+		}
+	}
+
+	return false
+}

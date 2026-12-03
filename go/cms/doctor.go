@@ -1,0 +1,276 @@
+package cms
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"go.laravel.com/console"
+	"go.laravel.com/db"
+
+	"github.com/DiVotek/tbtop-cms/go/cms/lang"
+)
+
+/* cms:doctor: the health checks that apply to a Go host, one line each and a
+summary; exit 1 on an error. A port of PHP DoctorCommand with the checks of
+the database and the registries: owner and default language, system pages,
+block rows the site skips, page types, the pages API, and static robots.txt /
+llms.txt under public/. Not ported: the PHP-only wiring checks (Inertia root
+view, JS entry, versions, Sanctum, activity log, scheduler, media disk,
+APP_URL, session driver, agent docs). */
+
+// HealthStatus is a check's outcome.
+type HealthStatus string
+
+const (
+	HealthOK      HealthStatus = "ok"
+	HealthWarning HealthStatus = "warning"
+	HealthError   HealthStatus = "error"
+)
+
+// HealthResult is one check's outcome, its strings in the report's locale.
+type HealthResult struct {
+	ID      string
+	Status  HealthStatus
+	Label   string
+	Message string
+	Hint    string
+}
+
+// healthCheck is one check: its id and its run in locale.
+type healthCheck struct {
+	id  string
+	run func(ctx context.Context, locale string) (HealthResult, error)
+}
+
+// Health runs every check, in locale.
+func (c *CMS) Health(ctx context.Context, locale string) ([]HealthResult, error) {
+	var out []HealthResult
+	for _, check := range c.healthChecks() {
+		r, err := check.run(ctx, locale)
+		if err != nil {
+			return out, fmt.Errorf("%s: %w", check.id, err)
+		}
+		r.ID = check.id
+		if r.Label == "" {
+			r.Label = lang.T(locale, "health.checks."+check.id+".label")
+		}
+		out = append(out, r)
+	}
+
+	return out, nil
+}
+
+func (c *CMS) healthChecks() []healthCheck {
+	return []healthCheck{
+		{"owner_and_default_language", c.checkOwnerAndLanguage},
+		{"system_pages", c.checkSystemPages},
+		{"unregistered_block_rows", c.checkBlockRows(false)},
+		{"broken_shared_references", c.checkBlockRows(true)},
+		{"page_types", c.checkPageTypes},
+		{"pages_api", c.checkPagesAPI},
+		{"robots_txt", staticFileCheck("robots_txt", "robots.txt")},
+		{"llms_txt", staticFileCheck("llms_txt", "llms.txt")},
+	}
+}
+
+// result builds a result from keys under health.checks.{id}.
+func result(locale, id string, status HealthStatus, message, hint string, pairs ...string) HealthResult {
+	r := HealthResult{Status: status, Message: lang.With(locale, "health.checks."+id+"."+message, pairs...)}
+	if hint != "" {
+		r.Hint = lang.With(locale, "health.checks."+id+"."+hint, pairs...)
+	}
+
+	return r
+}
+
+func (c *CMS) checkOwnerAndLanguage(ctx context.Context, locale string) (HealthResult, error) {
+	const id = "owner_and_default_language"
+	owners, err := db.Table(tableProfiles).WhereEq("is_owner", true).Count(ctx)
+	if err != nil {
+		return HealthResult{}, err
+	}
+	languages, err := c.store.languages(ctx)
+	if err != nil {
+		return HealthResult{}, err
+	}
+	hasDefault := slices.ContainsFunc(languages, func(l LanguageRow) bool { return l.IsDefault && l.IsFrontendActive })
+	switch {
+	case owners == 0 && !hasDefault:
+		return result(locale, id, HealthError, "missing", "hints.both_missing"), nil
+	case owners == 0:
+		return result(locale, id, HealthError, "missing", "hints.owner_missing"), nil
+	case !hasDefault:
+		return result(locale, id, HealthError, "missing", "hints.language_missing"), nil
+	}
+
+	return result(locale, id, HealthOK, "ok", ""), nil
+}
+
+func (c *CMS) checkSystemPages(ctx context.Context, locale string) (HealthResult, error) {
+	const id = "system_pages"
+	if invalid := c.InvalidSystemPages(); len(invalid) > 0 {
+		return result(locale, id, HealthError, "invalid", "hints.invalid", "pages", strings.Join(invalid, ", ")), nil
+	}
+	var missing []string
+	for _, p := range systemPages {
+		n, err := db.Table(tablePages).WhereEq("system_key", p.key).Count(ctx)
+		if err != nil {
+			return HealthResult{}, err
+		}
+		if n == 0 {
+			missing = append(missing, p.key)
+		}
+	}
+	if len(missing) > 0 {
+		return result(locale, id, HealthError, "missing", "hints.missing", "pages", strings.Join(missing, ", ")), nil
+	}
+
+	return result(locale, id, HealthOK, "ok", ""), nil
+}
+
+// checkBlockRows counts, per page (trashed too: a restore brings the row
+// back) and layout slot, the rows the site skips: of an unregistered kind,
+// or (shared) placed by reference to a missing shared block or one of
+// another kind.
+func (c *CMS) checkBlockRows(shared bool) func(ctx context.Context, locale string) (HealthResult, error) {
+	id := "unregistered_block_rows"
+	if shared {
+		id = "broken_shared_references"
+	}
+
+	return func(ctx context.Context, locale string) (HealthResult, error) {
+		blocks, err := c.store.sharedBlocks(ctx)
+		if err != nil {
+			return HealthResult{}, err
+		}
+		kinds := map[int64]string{}
+		for _, b := range blocks {
+			kinds[b.ID] = b.Kind
+		}
+		count := func(raw *string) int {
+			n := 0
+			for _, value := range asList(decodeJSON(raw)) {
+				row := asMap(value)
+				if row == nil {
+					continue
+				}
+				kind := rowKind(row)
+				_, registered := c.blocks[kind]
+				if !shared {
+					if !registered {
+						n++
+					}
+
+					continue
+				}
+				if ref, ok := sharedRef(row); registered && ok && kinds[ref] != kind {
+					n++
+				}
+			}
+
+			return n
+		}
+		var containers []string
+		pages, err := db.Table(tablePages).Select("id", "name", "content").OrderBy("id").Get[contentScan](ctx)
+		if err != nil {
+			return HealthResult{}, err
+		}
+		for _, p := range pages {
+			if n := count(p.Content); n > 0 {
+				containers = append(containers, fmt.Sprintf("page #%d: %d", p.ID, n))
+			}
+		}
+		layouts, err := c.store.layouts(ctx)
+		if err != nil {
+			return HealthResult{}, err
+		}
+		slices.SortFunc(layouts, func(a, b LayoutRow) int { return strings.Compare(a.Slot, b.Slot) })
+		for _, l := range layouts {
+			if n := count(l.RawContent); n > 0 {
+				containers = append(containers, fmt.Sprintf("layout %s: %d", l.Slot, n))
+			}
+		}
+		if len(containers) > 0 {
+			return result(locale, id, HealthWarning, "warning", "hints.warning", "containers", strings.Join(containers, "; ")), nil
+		}
+
+		return result(locale, id, HealthOK, "ok", ""), nil
+	}
+}
+
+func (c *CMS) checkPageTypes(ctx context.Context, locale string) (HealthResult, error) {
+	const id = "page_types"
+	types, err := db.Table(tablePages).WhereNull("deleted_at").Distinct().OrderBy("type").Pluck[string](ctx, "type")
+	if err != nil {
+		return HealthResult{}, err
+	}
+	var unknown []string
+	for _, t := range types {
+		if _, ok := c.pageTypes[t]; !ok {
+			unknown = append(unknown, t)
+		}
+	}
+	if len(unknown) > 0 {
+		return result(locale, id, HealthWarning, "warning", "hints.warning", "pairs", strings.Join(unknown, ", ")), nil
+	}
+
+	return result(locale, id, HealthOK, "ok", ""), nil
+}
+
+func (c *CMS) checkPagesAPI(_ context.Context, locale string) (HealthResult, error) {
+	if !c.cfg.API.Enabled {
+		return result(locale, "pages_api", HealthOK, "off", ""), nil
+	}
+
+	return result(locale, "pages_api", HealthOK, "ok", ""), nil
+}
+
+// staticFileCheck warns about public/{name}: the host's static file server
+// answers it before the cms route does.
+func staticFileCheck(id, name string) func(context.Context, string) (HealthResult, error) {
+	return func(_ context.Context, locale string) (HealthResult, error) {
+		if _, err := os.Stat(filepath.Join("public", name)); err == nil {
+			return result(locale, id, HealthWarning, "present", "hints.present"), nil
+		}
+
+		return result(locale, id, HealthOK, "ok", ""), nil
+	}
+}
+
+type doctorCommand struct{}
+
+func (doctorCommand) Name() string { return "cms:doctor" }
+func (doctorCommand) Description() string {
+	return "Run the CMS health checks and report anything that needs attention"
+}
+
+func (doctorCommand) Run(ctx context.Context, out *console.Console) error {
+	locale := lang.Bundled("en")
+	results, err := From(ctx).Health(ctx, locale)
+	if err != nil {
+		return err
+	}
+	counts := map[HealthStatus]int{}
+	for _, r := range results {
+		counts[r.Status]++
+		out.Line("[" + lang.T(locale, "health.console."+string(r.Status)) + "] " + r.Label + ": " + r.Message)
+		if r.Hint != "" {
+			out.Line("  " + r.Hint)
+		}
+	}
+	out.NewLine()
+	summary := lang.With(locale, "health.console.summary",
+		"ok", fmt.Sprint(counts[HealthOK]), "warnings", fmt.Sprint(counts[HealthWarning]), "errors", fmt.Sprint(counts[HealthError]))
+	if counts[HealthError] > 0 {
+		out.Error(summary)
+
+		return console.Exit(1)
+	}
+	out.Info(summary)
+
+	return nil
+}
