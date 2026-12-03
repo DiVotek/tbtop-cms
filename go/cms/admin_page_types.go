@@ -3,18 +3,21 @@ package cms
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 )
 
 /* Subtypes in the admin, PHP PageForm::subtypeField, PageEditTypeFields and
 PageFormAttributes::subtypeAttribute. The General tab has a section of the
-base type's fields, then one of the stored subtype's: base fields are renamed
-field_{name}, a subtype's field_{subtype}__{name}, and a name the subtype
-declares again is the subtype's. PHP also renders every other subtype's
-section, hidden until picked; the Go admin cannot swap a field's required
-rule for required_if, so another subtype's fields appear once its pick is
-saved. */
+base type's fields, then one per subtype of it, each shown only while its
+subtype is picked, so picking another subtype shows its fields before a save.
+Base fields are renamed field_{name}, a subtype's field_{subtype}__{name}. A
+subtype section's required is required_if:subtype,{key}, since a hidden
+section must not block a save. A base field a subtype declares again yields
+to it while that subtype is picked: hidden and required_unless that subtype
+(PHP excludes it with exclude_if, which laravel-go lacks; the save reads the
+subtype's input for that name either way). */
 
 // createSubtypePrefix names the create modal's per-base subtype selects.
 const createSubtypePrefix = "subtype_"
@@ -57,15 +60,21 @@ type typeSection struct {
 	subtype string
 }
 
-// typeSections are the page's base type, then its stored subtype.
+// typeSections are the page's base type, then each subtype of it, plus the
+// stored subtype when it is registered under another base.
 func (c *CMS) typeSections(page *PageRow) []typeSection {
 	var out []typeSection
-	for _, e := range c.typesOf(page) {
-		sub := ""
-		if e.isSubtype() {
-			sub = e.key
+	base, ok := c.pageTypes[page.Type]
+	if ok {
+		out = append(out, typeSection{entry: base})
+		for _, e := range c.subtypesOf(page.Type) {
+			out = append(out, typeSection{entry: e, subtype: e.key})
 		}
-		out = append(out, typeSection{entry: e, subtype: sub})
+	}
+	if sub := page.subtype(); sub != "" {
+		if e, ok := c.pageTypes[sub]; ok && !slices.ContainsFunc(out, func(t typeSection) bool { return t.subtype == sub }) {
+			out = append(out, typeSection{entry: e, subtype: sub})
+		}
 	}
 
 	return out
@@ -88,28 +97,26 @@ func fieldNamesOf(nodes []admin.Node) []string {
 	return out
 }
 
-// typeFieldNodes are the General tab's type sections: base fields a subtype
-// declares again are left to the subtype's section.
+// typeFieldNodes are the General tab's type sections.
 func (c *CMS) typeFieldNodes(s *admin.S, ctx *admin.Ctx, page *PageRow, ec *EditorContext) []admin.Node {
 	sections := c.typeSections(page)
-	var redeclared []string
-	if len(sections) > 1 {
-		redeclared = fieldNamesOf(sections[1].entry.pageType.Fields(admin.NewS(nil)))
-	}
+	redeclaredBy := redeclaredBy(sections)
 	// A page's own pages fields leave the page out (PHP PageEditTypeFields).
 	own := *ec
 	own.pageID = page.ID
 	var out []admin.Node
 	for _, sec := range sections {
 		nodes := sec.entry.pageType.Fields(s)
-		if sec.subtype == "" && len(redeclared) > 0 {
-			nodes = withoutFields(nodes, redeclared)
-		}
 		if len(formFields(nodes)) == 0 {
 			continue
 		}
 		sub := sec.subtype
 		nodes = c.renamedForm(nodes, func(name string) string { return typeInputName(sub, name) }, &own)
+		if sub != "" {
+			nodes = gateRequired(nodes, "required_if:subtype,"+sub)
+		} else {
+			nodes = yieldToSubtypes(s, nodes, redeclaredBy)
+		}
 		section := s.Section(nodes...).Title(c.typeLabel(ctx, sec.entry.key))
 		if sub != "" {
 			section = section.HiddenIf(admin.CondNeq("subtype", sub))
@@ -120,13 +127,63 @@ func (c *CMS) typeFieldNodes(s *admin.S, ctx *admin.Ctx, page *PageRow, ec *Edit
 	return out
 }
 
-// withoutFields drops the top-level fields named in names.
-func withoutFields(nodes []admin.Node, names []string) []admin.Node {
-	return slices.DeleteFunc(slices.Clone(nodes), func(n admin.Node) bool {
-		f, ok := n.(admin.Field)
+// redeclaredBy maps a base field's name to the subtypes that declare it again.
+func redeclaredBy(sections []typeSection) map[string][]string {
+	out := map[string][]string{}
+	if len(sections) == 0 || sections[0].subtype != "" {
+		return out
+	}
+	base := fieldNamesOf(sections[0].entry.pageType.Fields(admin.NewS(nil)))
+	for _, sec := range sections[1:] {
+		for _, name := range fieldNamesOf(sec.entry.pageType.Fields(admin.NewS(nil))) {
+			if slices.Contains(base, name) {
+				out[name] = append(out[name], sec.subtype)
+			}
+		}
+	}
 
-		return ok && slices.Contains(names, f.FieldName())
+	return out
+}
+
+// gateRequired swaps every required rule of nodes' fields, repeater rows
+// included, for rule.
+func gateRequired(nodes []admin.Node, rule string) []admin.Node {
+	return admin.ReplaceFields(nodes, func(f admin.Field) admin.Field {
+		return admin.ReplaceRules(f, func(rules []string) []string {
+			for i, r := range rules {
+				if r == "required" {
+					rules[i] = rule
+				}
+			}
+
+			return rules
+		})
 	})
+}
+
+// yieldToSubtypes hides each renamed base field that subtypes declare again
+// while one of them is picked, and requires it only otherwise.
+func yieldToSubtypes(s *admin.S, nodes []admin.Node, redeclaredBy map[string][]string) []admin.Node {
+	out := make([]admin.Node, len(nodes))
+	for i, n := range nodes {
+		out[i] = n
+		f, ok := n.(admin.Field)
+		if !ok {
+			continue
+		}
+		subs := redeclaredBy[strings.TrimPrefix(f.FieldName(), typeFieldPrefix)]
+		if len(subs) == 0 {
+			continue
+		}
+		values := make([]any, len(subs))
+		for j, sub := range subs {
+			values[j] = sub
+		}
+		gated := gateRequired([]admin.Node{n}, "required_unless:subtype,"+strings.Join(subs, ","))
+		out[i] = s.Stack(gated...).HiddenIf(admin.CondIn("subtype", values...))
+	}
+
+	return out
 }
 
 // typeFieldRecord are the stored type values under their input names.

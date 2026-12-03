@@ -55,9 +55,8 @@ func TestAnEmptyArchiveIsNoindexAndOutOfTheSitemap(t *testing.T) {
 		t.Fatalf("empty topic: in sitemap %v, noindex %v; want out and noindex", inSitemap, noindex)
 	}
 
-	pageEditor(panel, 11).Form("pageEditor").Fill(admintest.Bag{"subtype": "service"}).Submit().AssertHasNoErrors()
 	pageEditor(panel, 11).Form("pageEditor").
-		Fill(admintest.Bag{"field_service__price": "100 EUR", "field_service__topics": []any{60}}).Submit().AssertHasNoErrors()
+		Fill(admintest.Bag{"subtype": "service", "field_service__price": "100 EUR", "field_service__topics": []any{60}}).Submit().AssertHasNoErrors()
 	if n := refCount(t, client); n != 1 {
 		t.Fatalf("index rows for the topic = %d, want 1", n)
 	}

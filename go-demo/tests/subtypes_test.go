@@ -2,22 +2,37 @@ package tests
 
 import (
 	"testing"
+	"time"
 
+	"github.com/DiVotek/tbtop/packages/go/admin"
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
+	"go.laravel.com/laraveltest"
+
+	"demo/bootstrap"
+
+	"github.com/DiVotek/tbtop-cms/go/cms"
 )
 
-// An article picks the service subtype in the editor; once saved, the
-// service's own fields show and reach the site as page.fields.
+// An article picks the service subtype in the editor: the service's fields
+// are on the page before the pick (hidden until then, PHP
+// PageEditTypeFields), required only once it is picked, so picking the
+// subtype and filling its fields is one save; they reach the site as
+// page.fields.
 func TestAnArticleTakesASubtypeAndItsFields(t *testing.T) {
 	client, panel := blogAdmin(t)
-	pageEditor(panel, 11).AssertFieldVisible("subtype").Form("pageEditor").
-		Fill(admintest.Bag{"subtype": "service"}).Submit().AssertHasNoErrors()
+	editor := pageEditor(panel, 11).AssertFieldVisible("subtype").AssertFieldVisible("field_service__price")
+	// A hidden section's required field does not block a save without it.
+	editor.Form("pageEditor").Fill(admintest.Bag{"subtype": ""}).Submit().AssertHasNoErrors()
+	editor.Form("pageEditor").Fill(admintest.Bag{"subtype": "service"}).Submit().AssertHasErrors("field_service__price")
+	if got := column(t, client, "tbtop_pages", "subtype", "id", 11); got != nil {
+		t.Fatalf("a refused save stored subtype %v", got)
+	}
+
+	pageEditor(panel, 11).Form("pageEditor").
+		Fill(admintest.Bag{"subtype": "service", "field_service__price": "From 100 EUR"}).Submit().AssertHasNoErrors()
 	if got := column(t, client, "tbtop_pages", "subtype", "id", 11); got != "service" {
 		t.Fatalf("subtype = %v", got)
 	}
-
-	pageEditor(panel, 11).AssertFieldVisible("field_service__price").Form("pageEditor").
-		Fill(admintest.Bag{"field_service__price": "From 100 EUR"}).Submit().AssertHasNoErrors()
 	if f := column(t, client, "tbtop_pages", "fields", "id", 11).(map[string]any); f["price"] != "From 100 EUR" {
 		t.Errorf("fields = %v", f)
 	}
@@ -49,5 +64,57 @@ func TestANewArticleTakesItsCategorysChildSubtype(t *testing.T) {
 	})
 	if got := column(t, client, "tbtop_pages", "subtype", "id", 16); got != "service" {
 		t.Errorf("article subtype = %v, want service", got)
+	}
+}
+
+// event is a host base type whose venue is required.
+type event struct{}
+
+func (event) Key() string { return "event" }
+func (event) Fields(s *admin.S) []admin.Node {
+	return []admin.Node{s.Text("venue").Label("Venue").Required(), s.Text("host").Label("Host")}
+}
+
+// webinar is an event subtype that declares venue again, optional (a link).
+type webinar struct{}
+
+func (webinar) Key() string  { return "webinar" }
+func (webinar) Base() string { return "event" }
+func (webinar) Fields(s *admin.S) []admin.Node {
+	return []admin.Node{s.Text("venue").Label("Link")}
+}
+
+// A base field a subtype declares again yields to it while that subtype is
+// picked: the base's required no longer applies and the subtype's input is
+// what the page stores (PHP PageEditTypeFields::baseField).
+func TestABaseFieldYieldsToTheSubtypeThatDeclaresItAgain(t *testing.T) {
+	client := laraveltest.New(t,
+		bootstrap.OptionsWith(func(c *cms.Config) { c.PageTypes = append(c.PageTypes, event{}, webinar{}) }, nil),
+		laraveltest.Env(map[string]string{
+			"APP_ENV": "testing", "DATABASE_URL": "sqlite:storage/testing.sqlite", "APP_URL": "http://localhost",
+			"APP_DEBUG": "false", "CACHE_STORE": "memory", "SESSION_DRIVER": "memory",
+		}),
+		laraveltest.RefreshDatabase,
+	)
+	var input goldenInput
+	readJSON(t, fixtures+"/blog/input.json", &input)
+	now, _ := time.Parse(time.RFC3339, input.Now)
+	client.TravelTo(now)
+	seed(t, client, input)
+	client = client.ActingAs(adminUser(t, client, "admin@example.com"))
+	panel := admintest.New(t, client.Client, "/admin")
+	panel.Page("cms/pages").OpenAction("pageCreate").Fill(admintest.Bag{
+		"name": map[string]any{"en": "Launch"}, "slug": map[string]any{"en": "launch"}, "type": "event",
+	}).CallAction("pageCreateSave").AssertNotified("Page created")
+	const id = 15
+
+	editor := pageEditor(panel, id).AssertFieldVisible("field_venue").AssertFieldVisible("field_webinar__venue")
+	editor.Form("pageEditor").Fill(admintest.Bag{"field_venue": ""}).Submit().AssertHasErrors("field_venue")
+	editor.Form("pageEditor").Fill(admintest.Bag{
+		"subtype": "webinar", "field_venue": "", "field_webinar__venue": "https://meet.example/launch", "field_host": "Ann",
+	}).Submit().AssertHasNoErrors()
+	f, _ := column(t, client, "tbtop_pages", "fields", "id", id).(map[string]any)
+	if f["venue"] != "https://meet.example/launch" || f["host"] != "Ann" {
+		t.Errorf("fields = %v", f)
 	}
 }
