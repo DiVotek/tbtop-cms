@@ -42,7 +42,37 @@ func (c *CMS) Migrations() []db.Migration {
 			return activitylog.CreateTable(ctx, activitylog.Table())
 		}},
 		{Name: "2026_12_03_000040_create_tbtop_seo_audit_snapshots_table", Run: createSeoSnapshots},
+		{Name: "2026_12_03_000050_allow_negative_sort_order_and_exact_paths", Run: allowNegativeSortOrderAndExactPaths},
 	}
+}
+
+// allowNegativeSortOrderAndExactPaths is PHP's migration of the same name,
+// for MySQL and MariaDB only (SQLite and Postgres already behave this way).
+// sort_order was unsigned, so a strict server refused the -1 that lifts a
+// page or a language above the rest; the default collations ignore case and
+// accents, so /ABOUT served /about and unique(locale, from_path) refused
+// "Old" beside "old". A table the PHP cms created gets the same change, and
+// both only loosen what the columns accept, so existing rows pass.
+func allowNegativeSortOrderAndExactPaths(ctx context.Context) error {
+	if d := db.From(ctx).Dialect(); d != db.MySQL && d != db.MariaDB {
+		return nil
+	}
+	for _, table := range []string{tablePages, tableLanguages} {
+		if err := schema.Alter(ctx, table, func(t *schema.Blueprint) {
+			t.Integer("sort_order").Default(0).Change()
+		}); err != nil {
+			return err
+		}
+	}
+	for _, c := range []struct{ table, column string }{{tableSlugs, "path"}, {tableRedirects, "from_path"}} {
+		if err := schema.Alter(ctx, c.table, func(t *schema.Blueprint) {
+			t.String(c.column).Length(600).Charset("utf8mb4").Collation("utf8mb4_bin").Change()
+		}); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // createIfMissing creates table unless it is there already.
