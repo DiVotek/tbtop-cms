@@ -59,8 +59,10 @@ func attemptAdmin(r *web.Request, email, password string, remember bool, locale 
 	if err := auth.Attempt(r, email, password, remember); err != nil {
 		return err
 	}
-	admin, err := From(r.Context()).IsAdmin(r.Context(), auth.ID(r.Context()))
-	if err == nil && admin {
+	profile, err := From(r.Context()).store.adminProfile(r.Context(), auth.ID(r.Context()))
+	if err == nil && profile != nil {
+		seedLocale(r, profile)
+
 		return nil
 	}
 	if out := auth.Logout(r); out != nil {
@@ -71,6 +73,21 @@ func attemptAdmin(r *web.Request, email, password string, remember bool, locale 
 	}
 
 	return &web.InputError{Fields: validation.Errors{{Field: "email", Messages: []string{lang.T(locale, "login.errors.failed")}}}}
+}
+
+// seedLocale gives the fresh session the profile's admin locale, or none
+// so the panel's default applies, over whatever the guest picked on the
+// sign-in page (PHP SeedsLocaleFromProfile on Login).
+func seedLocale(r *web.Request, profile *profileRow) {
+	if !r.HasSession() {
+		return
+	}
+	if profile.Locale != nil && *profile.Locale != "" {
+		r.Session().Put(sessionLocale, *profile.Locale)
+
+		return
+	}
+	r.Session().Forget(sessionLocale)
 }
 
 // signInLocale is the admin locale the session holds, else the fallback.

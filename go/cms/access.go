@@ -102,7 +102,7 @@ func (c *CMS) RevokeAdmin(ctx context.Context, userID string) (Revoked, error) {
 
 // adminSession prepares a cms admin's request before the panel serves it:
 // it seeds the session's locale from the profile when the session has none
-// (a fresh sign-in), hands the profile page the theme cookie and keeps the
+// (a sign-in SignIn did not make, such as a remember-me cookie's), hands the profile page the theme cookie and keeps the
 // profile for gate, so the request reads it once.
 type adminSession struct {
 	c       *CMS

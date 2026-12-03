@@ -153,3 +153,22 @@ func sessionCookie(t *testing.T, res *webtest.Response, name string) string {
 
 	return ""
 }
+
+func TestSignInTakesTheProfileLocaleOverTheGuestsPick(t *testing.T) {
+	client := newClient(t)
+	adminUser(t, client, "owner@example.com")
+	if _, err := db.Table("tbtop_user_profiles").WhereEq("user_id", user(t, client, "owner@example.com").ID).Update(client.Context(), db.Values{"locale": "uk"}); err != nil {
+		t.Fatal(err)
+	}
+	browser := client.WithoutRedirects().WithSession(map[string]any{"tbtop.locale": "en"})
+	browser.Post("/admin/login", url.Values{"email": {"owner@example.com"}, "password": {"secret-password"}}).
+		AssertAuthenticated().AssertSessionHas("tbtop.locale", "uk")
+}
+
+func TestSignInWithoutAProfileLocaleDropsTheGuestsPick(t *testing.T) {
+	client := newClient(t)
+	adminUser(t, client, "owner@example.com")
+	browser := client.WithoutRedirects().WithSession(map[string]any{"tbtop.locale": "uk"})
+	browser.Post("/admin/login", url.Values{"email": {"owner@example.com"}, "password": {"secret-password"}}).
+		AssertAuthenticated().AssertSessionMissing("tbtop.locale")
+}
