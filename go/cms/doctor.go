@@ -134,13 +134,13 @@ func (c *CMS) checkSystemPages(ctx context.Context, locale string) (HealthResult
 		return result(locale, id, HealthError, "invalid", "hints.invalid", "pages", strings.Join(invalid, "; ")), nil
 	}
 	var missing []string
-	for _, p := range systemPages {
-		n, err := db.Table(tablePages).WhereEq("system_key", p.key).Count(ctx)
+	for _, p := range c.systemPages {
+		n, err := db.Table(tablePages).WhereEq("system_key", p.Key).Count(ctx)
 		if err != nil {
 			return HealthResult{}, err
 		}
 		if n == 0 {
-			missing = append(missing, p.key)
+			missing = append(missing, p.Key)
 		}
 	}
 	if len(missing) > 0 {

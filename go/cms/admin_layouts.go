@@ -54,12 +54,17 @@ func (c *CMS) wrappedTypes(key string) []string {
 			out = append(out, entry.label())
 		}
 	}
+	for _, p := range c.systemPages {
+		if p.Layout == key {
+			out = append(out, p.Name)
+		}
+	}
 
 	return out
 }
 
 // usedBy says which pages a layout wraps: the shell every page, any other the
-// page types naming it.
+// page types and system pages naming it.
 func (c *CMS) usedBy(ctx *admin.Ctx, key string, list bool) string {
 	if key == ShellKey {
 		return tr(ctx, "layout.used_by_all")
