@@ -1,6 +1,7 @@
 package cms
 
 import (
+	"context"
 	"strconv"
 	"strings"
 
@@ -29,6 +30,14 @@ func (c *CMS) submissionsView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error
 		tabs = append(tabs, admin.NewTab(string(status)).Label(leadStatusLabel(ctx.Ctx, status)).Count().
 			Query(func(_ *admin.Ctx, q any) (any, error) { return q.(*db.Query).WhereEq("lead_status", status), nil }))
 	}
+	locales, err := c.adminLocaleChoices(ctx)
+	if err != nil {
+		return nil, err
+	}
+	delivery := make([]admin.Choice, 0, 4)
+	for _, status := range []SubmissionStatus{SubmissionPending, SubmissionProcessing, SubmissionHandled, SubmissionFailed} {
+		delivery = append(delivery, admin.Opt(string(status), tr(ctx.Ctx, "form-submissions.delivery."+string(status))))
+	}
 	table := s.Table(submissionsTable).
 		Source(admin.TableSource{Table: tableSubmissions}).
 		Driver(submissionsDriver{c: c}).
@@ -46,8 +55,14 @@ func (c *CMS) submissionsView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error
 			admin.Col("page").Label(tr(ctx.Ctx, "form-submissions.columns.page")),
 			admin.Col("lead_status").Label(tr(ctx.Ctx, "form-submissions.columns.status")).Badge(leadBadges(ctx.Ctx)),
 			admin.Col("created_at").Label(tr(ctx.Ctx, "form-submissions.columns.submitted")).Datetime("Y-m-d H:i").Muted(),
+			admin.Col("status").Label(tr(ctx.Ctx, "form-submissions.columns.delivery")).Toggleable(true, true),
 		).
 		Tabs(tabs...).
+		// Delivery and locale, as PHP: plain equality filters.
+		Filters(
+			s.Select("status").Label(tr(ctx.Ctx, "form-submissions.columns.delivery")).Options(delivery...),
+			s.Select("locale").Label(tr(ctx.Ctx, "form-submissions.columns.locale")).Options(locales...),
+		).
 		DefaultSort("created_at", admin.Desc).
 		EmptyState(tr(ctx.Ctx, "form-submissions.empty.title"), tr(ctx.Ctx, "form-submissions.empty.description"), "inbox").
 		RecordURL(func(row admin.Row) string { return ctx.URL("cms.submissions.show", row["id"]) }).
@@ -59,6 +74,21 @@ func (c *CMS) submissionsView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error
 		)
 
 	return s.Stack(muted(s, tr(ctx.Ctx, "form-submissions.port.everything_visitors_sent_through_the")), table), nil
+}
+
+// adminLocaleChoices are the admin-active languages (and the default), by
+// name: a submission keeps the locale it was sent in even once the site
+// stops showing it.
+func (c *CMS) adminLocaleChoices(ctx context.Context) ([]admin.Choice, error) {
+	languages, err := c.store.languages(ctx)
+	var out []admin.Choice
+	for _, l := range languages {
+		if l.IsAdminActive || l.IsDefault {
+			out = append(out, admin.Opt(l.Locale, l.Name))
+		}
+	}
+
+	return out, err
 }
 
 // submissionOf is an inbox row as a SubmissionRow (payload and its order).

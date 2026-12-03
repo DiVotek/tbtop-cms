@@ -389,3 +389,14 @@ func TestALeadSetBackToNewStaysNew(t *testing.T) {
 		t.Errorf("lead_status = %v, want new", got)
 	}
 }
+
+func TestTheInboxFiltersByDeliveryAndLocale(t *testing.T) {
+	client, panel := landingAdmin(t)
+	insertSubmission(t, client, 1, `{"name":"Ada"}`, `["name"]`)
+	insertSubmission(t, client, 1, `{"name":"Bo"}`, `["name"]`)
+	if _, err := db.Table("tbtop_form_submissions").WhereEq("id", 2).Update(client.Context(), db.Values{"status": "failed", "locale": "uk"}); err != nil {
+		t.Fatal(err)
+	}
+	panel.Page("cms/submissions").Table("cms_submissions").Filter("status", "failed").Fetch().AssertCanSeeRecords(2).AssertCountRecords(1)
+	panel.Page("cms/submissions").Table("cms_submissions").Filter("locale", "en").Fetch().AssertCanSeeRecords(1).AssertCountRecords(1)
+}
