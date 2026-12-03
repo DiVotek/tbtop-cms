@@ -14,14 +14,16 @@ import (
 // translatable: it stores one target for every locale, and the page path is
 // localized when the page renders. A port of PHP Link + LinkResolver.
 //
-//	cms.Field[cms.Link](s, "cta").(*admin.CustomField).Label("Button")
+//	cms.Field[cms.Link](s, "cta").Label("Button")
 type Link struct{}
 
 func (Link) Kind() string { return "link" }
 
-func (Link) Field(_ *admin.S, name string) admin.Field { return admin.NewCustomField("link", name) }
+func (Link) Field(_ *admin.S, name string) *admin.CustomField {
+	return admin.NewCustomField("link", name)
+}
 
-func (Link) Resolve(rc *ResolveContext, v Value, _ admin.Field) (any, error) {
+func (Link) Resolve(rc *ResolveContext, v Value, _ admin.Field) (*LinkProp, error) {
 	link, ok := ParseLink(v.Raw())
 	if !ok {
 		return nil, nil
@@ -31,7 +33,7 @@ func (Link) Resolve(rc *ResolveContext, v Value, _ admin.Field) (any, error) {
 		return nil, nil
 	}
 
-	return prop, nil
+	return &prop, nil
 }
 
 // LinkValue is a stored link: {type, page, anchor, value, label} as the

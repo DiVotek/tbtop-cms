@@ -226,7 +226,7 @@ type CMS struct {
 
 	blocks     map[string]*blockEntry
 	blockOrder []string
-	fieldTypes map[string]FieldType
+	fieldTypes map[string]*fieldTypeEntry
 	pageTypes  map[string]*pageTypeEntry
 	typeOrder  []string
 	layouts    map[string]Layout
@@ -299,7 +299,7 @@ func build(cfg Config) (*CMS, error) {
 	c := &CMS{
 		cfg:         cfg,
 		blocks:      map[string]*blockEntry{},
-		fieldTypes:  map[string]FieldType{},
+		fieldTypes:  map[string]*fieldTypeEntry{},
 		pageTypes:   map[string]*pageTypeEntry{},
 		layouts:     map[string]Layout{},
 		collections: map[string]Collection{},
@@ -383,7 +383,11 @@ func (c *CMS) addFieldType(t FieldType) error {
 	if _, taken := c.fieldTypes[t.Kind()]; taken {
 		return fmt.Errorf("Field type [%s] is already registered", t.Kind())
 	}
-	c.fieldTypes[t.Kind()] = t
+	entry, err := newFieldTypeEntry(t)
+	if err != nil {
+		return err
+	}
+	c.fieldTypes[t.Kind()] = entry
 
 	return nil
 }

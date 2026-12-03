@@ -166,3 +166,37 @@ func TestABlockWithoutALabelShowsItsKindAsWords(t *testing.T) {
 		t.Errorf("label = %q", got)
 	}
 }
+
+type stars struct{}
+
+func (stars) Kind() string                                     { return "stars" }
+func (stars) Field(s *admin.S, name string) *admin.SliderField { return s.Slider(name) }
+func (stars) Resolve(_ *ResolveContext, v Value, _ admin.Field) (int, error) {
+	var n int
+	err := v.Bind(&n)
+
+	return min(n, 5), err
+}
+
+type untypedStars struct{ stars }
+
+func (untypedStars) Kind() string                                  { return "bad" }
+func (untypedStars) Resolve(_ *ResolveContext, v any) (int, error) { return 0, nil }
+
+func TestAFieldTypeBuildsTypedFieldsAndChecksItsMethodsAtStart(t *testing.T) {
+	site, err := build(Config{FieldTypes: []FieldType{stars{}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := site.fieldTypes["stars"].Value.String(); got != "int" {
+		t.Errorf("value type = %s", got)
+	}
+	f := Field[stars](admin.NewS(nil), "rating").Label("Rating").Required()
+	if f.Option(FieldMarker) != "stars" || f.LabelText() != "Rating" {
+		t.Errorf("field = %v %q", f.Option(FieldMarker), f.LabelText())
+	}
+	_, err = build(Config{FieldTypes: []FieldType{untypedStars{}}})
+	if err == nil || !strings.Contains(err.Error(), "field type [bad]: Resolve is func(*cms.ResolveContext, interface {}) (int, error)") {
+		t.Errorf("err = %v", err)
+	}
+}

@@ -64,7 +64,7 @@ func (c *CMS) Admin(p *admin.Panel) *admin.Panel {
 	}
 	for kind, t := range c.fieldTypes {
 		if _, taken := p.Fields[kind]; !taken {
-			p.Fields[kind] = func(name string) admin.Field { return t.Field(admin.NewS(nil), name) }
+			p.Fields[kind] = func(name string) admin.Field { return t.field(admin.NewS(nil), name) }
 		}
 	}
 	if _, taken := p.Fields[BlocksKind]; !taken {
@@ -170,7 +170,7 @@ func (c *CMS) editorField(field admin.Field, ec *EditorContext) admin.Field {
 		c.editorField(child, ec)
 	}
 	if t, ok := c.fieldTypes[info.resolver]; ok {
-		if editor, ok := t.(FieldEditor); ok {
+		if editor, ok := t.editor(); ok {
 			return editor.Editor(field, ec)
 		}
 	}

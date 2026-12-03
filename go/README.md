@@ -41,6 +41,13 @@ markdown and its schema, without a warning; an error leaves it out with one.
 `Resolve` runs concurrently with the page's other blocks, so guard any state
 they share.
 
+A field type (`Config.FieldTypes`) is a stored value with its own resolve:
+`Kind()`, `Field(s, name) F` (F the admin field it builds) and
+`Resolve(rc, v cms.Value, f admin.Field) (P, error)`, both checked when the
+cms starts. `cms.Field[Products](s, "products")` builds it typed as F, so
+`.Label("Products").Required()` chain on. P is what `cms:blocks:types`
+prints for the frontend.
+
 A block or field type that reads records goes through a source, so a page
 reads each table once however many blocks and repeater rows ask:
 
