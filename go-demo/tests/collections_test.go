@@ -166,3 +166,14 @@ func TestContactsComeFromTheBuiltInCollections(t *testing.T) {
 		t.Errorf("llms.txt:\n%s", body)
 	}
 }
+
+// An empty create modal is refused: the entry's rules run before anything is stored.
+func TestAnEmptyEntryCreateIsRefused(t *testing.T) {
+	client, panel := landingAdmin(t)
+	panel.Page("cms/collections").AssertOK().
+		OpenAction("entryCreate_reviews").Fill(admintest.Bag{"author": nil}).
+		CallAction("entryCreateSave_reviews").AssertHasErrors("author")
+	if n, err := db.Table("tbtop_entries").Count(client.Context()); err != nil || n != 0 {
+		t.Errorf("entries = %d (%v), want 0", n, err)
+	}
+}
