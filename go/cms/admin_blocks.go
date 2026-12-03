@@ -402,22 +402,13 @@ func (e *blockEditor) tab(s *admin.S, ctx *admin.PageCtx, ec *EditorContext, row
 }
 
 // renamedForm is a form's nodes with every submitted field renamed and shown
-// as its field type wants it in the editor.
+// as its field type wants it in the editor, at any depth.
 func (c *CMS) renamedForm(nodes []admin.Node, rename func(string) string, ec *EditorContext) []admin.Node {
-	shown := map[admin.Field]admin.Field{}
 	for _, f := range formFields(nodes) {
 		admin.Rename(f, rename(f.FieldName()))
-		shown[f] = c.editorField(f, ec)
-	}
-	out := make([]admin.Node, len(nodes))
-	for i, n := range nodes {
-		out[i] = n
-		if f, ok := n.(admin.Field); ok && shown[f] != nil {
-			out[i] = shown[f]
-		}
 	}
 
-	return out
+	return admin.ReplaceFields(nodes, func(f admin.Field) admin.Field { return c.editorField(f, ec) })
 }
 
 func (e *blockEditor) detachAction(s *admin.S, ctx *admin.Ctx, id string) *admin.ActionBuilder {

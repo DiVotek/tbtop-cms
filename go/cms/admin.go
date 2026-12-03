@@ -166,12 +166,7 @@ func heading(s *admin.S, text string) admin.Node { return s.DisplayText(text).Va
 
 // editorField is field as its field type shows it in an admin form.
 func (c *CMS) editorField(field admin.Field, ec *EditorContext) admin.Field {
-	info := infoOf(field, false)
-	// A repeater's row fields are adjusted in place: they live in its options.
-	for _, child := range info.children {
-		c.editorField(child, ec)
-	}
-	if t, ok := c.fieldTypes[info.resolver]; ok {
+	if t, ok := c.fieldTypes[infoOf(field, false).resolver]; ok {
 		if editor, ok := t.editor(); ok {
 			return editor.Editor(field, ec)
 		}

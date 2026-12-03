@@ -200,3 +200,30 @@ func TestAFieldTypeBuildsTypedFieldsAndChecksItsMethodsAtStart(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// starsPicker's editor shows its field as a new select, not the slider changed.
+type starsPicker struct{ stars }
+
+func (starsPicker) Kind() string { return "starsPicker" }
+func (starsPicker) Editor(f admin.Field, _ *EditorContext) admin.Field {
+	return admin.NewS(nil).Select(f.FieldName())
+}
+
+func TestAnEditorsNewFieldTakesItsPlaceAtAnyDepth(t *testing.T) {
+	site, err := build(Config{FieldTypes: []FieldType{starsPicker{}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := admin.NewS(nil)
+	nodes := site.renamedForm([]admin.Node{
+		Field[starsPicker](s, "top"),
+		s.Section(Field[starsPicker](s, "inSection")),
+		s.Repeater("rows").Fields(Field[starsPicker](s, "inRow")),
+	}, func(name string) string { return "block_1_" + name }, &EditorContext{})
+	fields := admin.FieldsByKey(nodeList(nodes), "")
+	for _, key := range []string{"block_1_top", "block_1_inSection", "block_1_rows.*.inRow"} {
+		if _, ok := fields[key].(*admin.SelectField); !ok {
+			t.Errorf("%s = %T, want the editor's select", key, fields[key])
+		}
+	}
+}
