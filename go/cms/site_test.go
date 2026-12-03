@@ -1,7 +1,11 @@
 package cms
 
 import (
+	"context"
+	"fmt"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 )
@@ -62,11 +66,103 @@ func (resolvingBlock) Kind() string                                { return "x" 
 func (resolvingBlock) Form(*admin.S) []admin.Node                  { return nil }
 func (resolvingBlock) Resolve(*ResolveContext, Input) (any, error) { return nil, nil }
 
-func TestABlockWithResolveMustBeWrapped(t *testing.T) {
-	if _, err := build(Config{Blocks: []Block{resolvingBlock{}}}); err == nil {
-		t.Fatal("an unwrapped block with Resolve was registered")
-	}
-	if _, err := build(Config{Blocks: []Block{WithResolve(resolvingBlock{})}}); err != nil {
+type typedFields struct {
+	Title string `json:"title"`
+	Items []struct {
+		Name string `json:"name"`
+	} `json:"items"`
+}
+
+type typedBlock struct{}
+
+func (typedBlock) Kind() string { return "typed" }
+func (typedBlock) Form(s *admin.S) []admin.Node {
+	return []admin.Node{s.Text("title"), s.Repeater("items").Fields(s.Text("name"))}
+}
+func (typedBlock) Resolve(*ResolveContext, typedFields) (map[string]string, error) { return nil, nil }
+
+type typoBlock struct{ typedBlock }
+
+func (typoBlock) Kind() string                                         { return "typo" }
+func (typoBlock) Form(s *admin.S) []admin.Node                         { return []admin.Node{s.Text("heading")} }
+func (typoBlock) Resolve(*ResolveContext, typedFields) (string, error) { return "", nil }
+
+type badSignature struct{}
+
+func (badSignature) Kind() string               { return "bad" }
+func (badSignature) Form(*admin.S) []admin.Node { return nil }
+func (badSignature) Resolve(Input) (any, error) { return nil, nil }
+
+type ptrResolve struct{}
+
+func (ptrResolve) Kind() string                                 { return "ptr" }
+func (ptrResolve) Form(*admin.S) []admin.Node                   { return nil }
+func (*ptrResolve) Resolve(*ResolveContext, Input) (any, error) { return nil, nil }
+
+func TestABlockResolveIsFoundAtStart(t *testing.T) {
+	site, err := build(Config{Blocks: []Block{resolvingBlock{}, typedBlock{}}})
+	if err != nil {
 		t.Fatal(err)
+	}
+	if r := site.blocks["typed"].resolver; r == nil || r.In.Name() != "typedFields" || r.Out.String() != "map[string]string" {
+		t.Fatalf("typed resolver = %+v", r)
+	}
+	for block, want := range map[Block]string{
+		badSignature{}: "block [bad]: Resolve is func(cms.Input) (interface {}, error), want func(rc *cms.ResolveContext, in YourFields)",
+		ptrResolve{}:   "block [ptr]: Resolve has a pointer receiver; register &ptrResolve{}",
+		typoBlock{}:    `block [typo]: typedFields.Title (json "title") is not a field of its form (heading)`,
+	} {
+		_, err := build(Config{Blocks: []Block{block}})
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%T: error %v, want %q", block, err, want)
+		}
+	}
+	if _, err := build(Config{Blocks: []Block{&ptrResolve{}}}); err != nil {
+		t.Errorf("a pointer block with a pointer Resolve: %v", err)
+	}
+}
+
+type listBlock struct{}
+
+func (listBlock) Kind() string { return "list" }
+func (listBlock) Form(s *admin.S) []admin.Node {
+	return []admin.Node{s.Text("title"), s.Repeater("items").Fields(s.Text("name"))}
+}
+func (listBlock) Resolve(_ *ResolveContext, in typedFields) ([]string, error) {
+	out := []string{in.Title}
+	for _, item := range in.Items {
+		out = append(out, item.Name)
+	}
+	if in.Title == "" {
+		return nil, nil
+	}
+
+	return out, nil
+}
+
+func TestATypedResolveDecodesItsInputAndSkipsAnEmptyResult(t *testing.T) {
+	site, err := build(Config{Blocks: []Block{listBlock{}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rc := site.newResolveContext(context.Background(), Locales{Locale: "en"}, time.Now())
+	entry := site.blocks["list"]
+	props, skip, err := rc.resolveBlock(entry, nil, Input{"title": "T", "items": []any{map[string]any{"name": "a"}}})
+	if err != nil || skip || fmt.Sprint(props["value"]) != "[T a]" {
+		t.Fatalf("props %v skip %v err %v", props, skip, err)
+	}
+	// items do not decode: the title still does.
+	props, _, _ = rc.resolveBlock(entry, nil, Input{"title": "T", "items": "junk"})
+	if fmt.Sprint(props["value"]) != "[T]" {
+		t.Fatalf("lenient decode: %v", props)
+	}
+	if _, skip, err := rc.resolveBlock(entry, nil, Input{}); !skip || err != nil {
+		t.Fatalf("an empty result is not skipped: %v %v", skip, err)
+	}
+}
+
+func TestABlockWithoutALabelShowsItsKindAsWords(t *testing.T) {
+	if got := (&blockEntry{kind: "productSpotlight", block: typedBlock{}}).label(); got != "Product Spotlight" {
+		t.Errorf("label = %q", got)
 	}
 }

@@ -9,15 +9,41 @@ Needs Go 1.27 (`GOTOOLCHAIN=auto` fetches it).
 
 ```go
 cms.New(cms.Config{
-	Blocks: []cms.Block{
-		cms.WithResolve(blocks.Hero{}),
-		cms.WithResolve(blocks.ContactForm{}),
-		Faq{}, // a block without Resolve: its props are its fields by kind
-	},
+	Blocks:    []cms.Block{blocks.Hero{}, blocks.ContactForm{}, Spotlight{}, Faq{}},
 	PageTypes: []cms.PageType{Landing{}},
 	Layouts:   []cms.Layout{Promo{}},
 })
 ```
+
+A block is `Kind()` and `Form(s)`. Its props are the form's fields resolved
+by kind, unless it has a `Resolve` method, which the cms finds when it starts:
+
+```go
+type SpotlightFields struct {
+	Heading string  `json:"heading"`
+	Product int64   `json:"product"`
+}
+
+type SpotlightProps struct {
+	Heading string   `json:"heading"`
+	Product *Product `json:"product"`
+}
+
+func (Spotlight) Resolve(rc *cms.ResolveContext, in SpotlightFields) (SpotlightProps, error)
+```
+
+`in` is the stored values (in the page's locale) decoded by json tag; each
+tag must name a field of the form, or `cms.New` fails. A form built at runtime
+takes `cms.Input` instead. A wrong signature fails the start with the block's
+name; a misspelled method name (`Reslove`) does not, and the block resolves
+its fields. `nil` or an empty list leaves the block out of the page, its
+markdown and its schema, without a warning; an error leaves it out with one.
+`Resolve` runs concurrently with the page's other blocks, so guard any state
+they share.
+
+`Kind()` is stored in every page and names the React component, so it stays
+explicit. `Label()` is optional: without it the admin shows the kind as words
+(`productSpotlight` is "Product Spotlight", as PHP `Str::headline`).
 
 `*cms.CMS` is a `laravel.Package`: list it in `laravel.Options.Packages`.
 `Admin` adds the cms pages (pages and their editor, redirects, layouts,

@@ -7,7 +7,7 @@
 //	Packages: []laravel.Package{
 //		admin.New(panel),
 //		cms.New(cms.Config{
-//			Blocks:    []cms.Block{blocks.Hero{}, cms.WithResolve(Gallery{})},
+//			Blocks:    []cms.Block{blocks.Hero{}, Gallery{}},
 //			PageTypes: []cms.PageType{Landing{}},
 //			Layouts:   []cms.Layout{Promo{}},
 //		}),

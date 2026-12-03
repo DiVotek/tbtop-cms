@@ -3,54 +3,50 @@ package cms
 import (
 	"encoding/json"
 	"fmt"
-	"reflect"
 	"strings"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
+	"go.laravel.com/str"
 )
 
-// Block is a block kind: a form for the editor. Without a resolver its props
-// are the form's fields, each resolved by its kind.
+// Block is a block kind: a form for the editor. Without a Resolve method its
+// props are the form's fields, each resolved by its kind.
 //
 //	type Faq struct{}
 //
 //	func (Faq) Kind() string { return "faq" }
 //
 //	func (Faq) Form(s *admin.S) []admin.Node {
-//		return []any{s.Text("heading").Translatable()}
+//		return []admin.Node{s.Text("heading").Translatable()}
 //	}
 //
-// A block that computes its own props implements [BlockResolver] and is
-// registered wrapped: cms.WithResolve(Gallery{}). Other optional interfaces:
-// [Labeled], [Described], [Categorized], [SchemaBlock], [MarkdownBlock], and
-// a form block through an embedded [Accepts].
+// A block that computes its own props has a Resolve method, found when the
+// cms starts:
+//
+//	func (Spotlight) Resolve(rc *cms.ResolveContext, in SpotlightFields) (SpotlightProps, error)
+//
+// in is the block's stored values (already in the page's locale) decoded into
+// your struct by its json tags, each tag naming a field of the form; take
+// [Input] instead for a form built at runtime. The props are what the React
+// component gets; nil or an empty list leaves the block out of the page (and
+// its markdown and schema), an error leaves it out with a warning. Resolve
+// runs concurrently with the page's other blocks: guard any state they share.
+// A misspelled method (Reslove) is not an error: the block resolves its
+// fields by kind.
+//
+// Other optional interfaces: [Labeled], [Described], [Categorized],
+// [SchemaBlock], [MarkdownBlock], and a form block through an embedded [Accepts].
 type Block interface {
-	// Kind is the block's key in stored content and the React component's name.
+	// Kind is the block's key in stored content and the React component's
+	// name. It is stored in every page, so renaming it orphans their blocks.
 	Kind() string
-	// Form is the editor form. Without a resolver it also decides the props.
+	// Form is the editor form. Without Resolve it also decides the props.
 	Form(s *admin.S) []admin.Node
 }
 
-// BlockResolver is a block with its own props: the stored values (already in
-// the page's locale) become what its React component gets. Register it with
-// [WithResolve].
-type BlockResolver interface {
-	Block
-	Resolve(rc *ResolveContext, in Input) (any, error)
-}
-
-// WithResolve registers a block that resolves its own props. The wrapper
-// checks at compile time that Resolve has the right signature, which a plain
-// optional interface would not.
-func WithResolve[B BlockResolver](block B) Block {
-	return resolving{BlockResolver: block}
-}
-
-type resolving struct{ BlockResolver }
-
-func (r resolving) unwrap() Block { return r.BlockResolver }
-
-// Labeled names a block (a page type, a field type) in the admin; the kind otherwise.
+// Labeled names a block (a page type, a field type) in the admin. Without it
+// a block shows its kind as words, as PHP Str::headline: productSpotlight is
+// "Product Spotlight"; a page type shows its key.
 type Labeled interface{ Label() string }
 
 // Described adds a line under a block's name in the picker.
@@ -128,22 +124,24 @@ func (in Input) Bind(dst any) error {
 type blockEntry struct {
 	kind  string
 	block Block
-	// resolver is set for a block registered with WithResolve.
-	resolver BlockResolver
+	// resolver is the block's Resolve, bound at registration; nil resolves
+	// the form's fields.
+	resolver *blockResolver
 	form     *formSpec
 }
 
 func newBlockEntry(b Block) (*blockEntry, error) {
-	entry := &blockEntry{block: b}
-	if r, ok := b.(resolving); ok {
-		entry.resolver = r.BlockResolver
-		entry.block = r.unwrap()
-	} else if _, ok := b.(BlockResolver); ok {
-		return nil, fmt.Errorf("block [%s] has a Resolve method: register it as cms.WithResolve(%T{})", b.Kind(), b)
-	} else if hasMethod(b, "Resolve") {
-		return nil, fmt.Errorf("block [%s] has a Resolve method that is not func(*cms.ResolveContext, cms.Input) (any, error)", b.Kind())
+	entry := &blockEntry{block: b, kind: b.Kind()}
+	resolver, err := findResolver(b, entry.kind)
+	if err != nil {
+		return nil, err
 	}
-	entry.kind = entry.block.Kind()
+	if resolver != nil {
+		if err := resolver.checkFields(entry.fieldNames()); err != nil {
+			return nil, fmt.Errorf("block [%s]: %w", entry.kind, err)
+		}
+	}
+	entry.resolver = resolver
 	if f, ok := entry.block.(formBlock); ok {
 		entry.form = f.formSpec()
 	}
@@ -151,18 +149,12 @@ func newBlockEntry(b Block) (*blockEntry, error) {
 	return entry, nil
 }
 
-func hasMethod(v any, name string) bool {
-	_, ok := reflect.TypeOf(v).MethodByName(name)
-
-	return ok
-}
-
 func (e *blockEntry) label() string {
 	if l, ok := e.block.(Labeled); ok && l.Label() != "" {
 		return l.Label()
 	}
 
-	return e.kind
+	return str.Headline(e.kind)
 }
 
 func (e *blockEntry) fields(s *admin.S) []admin.Node { return e.block.Form(s) }

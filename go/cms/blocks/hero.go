@@ -11,7 +11,7 @@ import (
 )
 
 // Hero is a full-width intro section: a headline, an optional subtitle and
-// image, and a call-to-action button. Register it as cms.WithResolve(blocks.Hero{}).
+// image, and a call-to-action button.
 type Hero struct{}
 
 // HeroProps are Hero's props.
@@ -45,7 +45,7 @@ func (Hero) Form(s *admin.S) []admin.Node {
 	}
 }
 
-func (Hero) Resolve(_ *cms.ResolveContext, in cms.Input) (any, error) {
+func (Hero) Resolve(_ *cms.ResolveContext, in cms.Input) (HeroProps, error) {
 	props := HeroProps{
 		Title:    in.Text("title"),
 		Subtitle: clean(in["subtitle"]),

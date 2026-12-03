@@ -13,8 +13,7 @@ import (
 
 // ContactForm is an anonymous contact form: the editor writes the copy; the
 // name, email and message fields are built in. A submission is saved and
-// mails the global notification recipients. Register it as
-// cms.WithResolve(blocks.ContactForm{}).
+// mails the global notification recipients.
 type ContactForm struct {
 	cms.Accepts[ContactRequest]
 }
@@ -71,7 +70,7 @@ func (ContactForm) Form(s *admin.S) []admin.Node {
 	}
 }
 
-func (ContactForm) Resolve(rc *cms.ResolveContext, in cms.Input) (any, error) {
+func (ContactForm) Resolve(rc *cms.ResolveContext, in cms.Input) (ContactFormProps, error) {
 	locale := rc.Locale()
 	copyOr := func(key, fallback string) string {
 		if s, ok := cms.PHPString(in[key]); ok && strings.TrimSpace(s) != "" {

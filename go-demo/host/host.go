@@ -61,19 +61,14 @@ func (Faq) Form(s *admin.S) []admin.Node {
 	}
 }
 
-func (Faq) Resolve(_ *cms.ResolveContext, in cms.Input) (any, error) {
-	props := FaqProps{Heading: in.Text("heading"), Items: []FaqItem{}}
-	items, _ := in["items"].([]any)
-	for _, raw := range items {
-		row, ok := raw.(map[string]any)
-		if !ok {
-			continue
-		}
-		item := cms.Input(row)
-		props.Items = append(props.Items, FaqItem{Question: item.Text("question"), Answer: item.Text("answer")})
-	}
+// FaqFields are Faq's stored values.
+type FaqFields struct {
+	Heading string    `json:"heading"`
+	Items   []FaqItem `json:"items"`
+}
 
-	return props, nil
+func (Faq) Resolve(_ *cms.ResolveContext, in FaqFields) (FaqProps, error) {
+	return FaqProps{Heading: in.Heading, Items: append([]FaqItem{}, in.Items...)}, nil
 }
 
 func (Faq) Schema(props cms.Props, sc cms.SchemaContext) any {

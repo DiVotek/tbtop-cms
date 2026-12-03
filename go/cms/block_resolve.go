@@ -1,0 +1,163 @@
+package cms
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"reflect"
+	"slices"
+	"strings"
+)
+
+/* A block's Resolve is found by reflection when the cms starts: its input and
+props types are checked and kept (the props type generator reads them), and
+the bound method is what a request calls. */
+
+var (
+	resolveContextType = reflect.TypeFor[*ResolveContext]()
+	inputType          = reflect.TypeFor[Input]()
+	errorType          = reflect.TypeFor[error]()
+)
+
+// blockResolver is a block's Resolve, checked at registration.
+type blockResolver struct {
+	method reflect.Value
+	// In is the input type: a struct, or Input.
+	In reflect.Type
+	// Out is the props type as declared.
+	Out reflect.Type
+}
+
+const resolveSignature = "func(rc *cms.ResolveContext, in YourFields) (YourProps, error), YourFields a struct or cms.Input"
+
+// findResolver is the block's Resolve method; nil without one.
+func findResolver(b Block, kind string) (*blockResolver, error) {
+	value := reflect.ValueOf(b)
+	method, ok := value.Type().MethodByName("Resolve")
+	if !ok {
+		if value.Kind() != reflect.Pointer {
+			if _, onPtr := reflect.PointerTo(value.Type()).MethodByName("Resolve"); onPtr {
+				return nil, fmt.Errorf("block [%s]: Resolve has a pointer receiver; register &%s{} or use a value receiver", kind, value.Type().Name())
+			}
+		}
+
+		return nil, nil
+	}
+	t := method.Type
+	if t.NumIn() != 3 || t.In(1) != resolveContextType || t.NumOut() != 2 || t.Out(1) != errorType || !validInput(t.In(2)) {
+		return nil, fmt.Errorf("block [%s]: Resolve is %s, want %s", kind, signature(t), resolveSignature)
+	}
+
+	return &blockResolver{method: value.Method(method.Index), In: t.In(2), Out: t.Out(0)}, nil
+}
+
+func validInput(t reflect.Type) bool {
+	return t == inputType || t.Kind() == reflect.Struct
+}
+
+// signature prints a method type without its receiver.
+func signature(t reflect.Type) string {
+	var in, out []string
+	for i := 1; i < t.NumIn(); i++ {
+		in = append(in, t.In(i).String())
+	}
+	for i := range t.NumOut() {
+		out = append(out, t.Out(i).String())
+	}
+
+	return "func(" + strings.Join(in, ", ") + ") (" + strings.Join(out, ", ") + ")"
+}
+
+// checkFields reports an input field whose json name is not a form field.
+func (r *blockResolver) checkFields(form []string) error {
+	if r.In == inputType {
+		return nil
+	}
+	var errs []error
+	for _, f := range jsonFields(r.In) {
+		if !slices.Contains(form, f.name) {
+			errs = append(errs, fmt.Errorf("%s.%s (json %q) is not a field of its form (%s)", r.In.Name(), f.goName, f.name, strings.Join(form, ", ")))
+		}
+	}
+
+	return errors.Join(errs...)
+}
+
+// jsonField is a struct field as encoding/json names it.
+type jsonField struct {
+	name, goName string
+	typ          reflect.Type
+	omitEmpty    bool
+}
+
+// jsonFields are the fields encoding/json reads and writes, embedded
+// structs flattened.
+func jsonFields(t reflect.Type) []jsonField {
+	var out []jsonField
+	for i := range t.NumField() {
+		f := t.Field(i)
+		tag := f.Tag.Get("json")
+		if tag == "-" {
+			continue
+		}
+		name, opts, _ := strings.Cut(tag, ",")
+		if f.Anonymous && name == "" {
+			inner := f.Type
+			if inner.Kind() == reflect.Pointer {
+				inner = inner.Elem()
+			}
+			if inner.Kind() == reflect.Struct {
+				out = append(out, jsonFields(inner)...)
+
+				continue
+			}
+		}
+		if !f.IsExported() {
+			continue
+		}
+		if name == "" {
+			name = f.Name
+		}
+		out = append(out, jsonField{name: name, goName: f.Name, typ: f.Type, omitEmpty: strings.Contains(","+opts+",", ",omitempty,") || strings.Contains(","+opts+",", ",omitzero,")})
+	}
+
+	return out
+}
+
+// call decodes in into the input type and runs Resolve.
+func (r *blockResolver) call(rc *ResolveContext, in Input) (any, error) {
+	arg := reflect.ValueOf(in)
+	if r.In != inputType {
+		arg = decodeInput(rc, in, r.In)
+	}
+	out := r.method.Call([]reflect.Value{reflect.ValueOf(rc), arg})
+	if err, _ := out[1].Interface().(error); err != nil {
+		return nil, err
+	}
+
+	return out[0].Interface(), nil
+}
+
+// decodeInput decodes the stored values into a new T. A value that does not
+// decode into its field (a number where the struct wants text) leaves that
+// field zero and logs a warning; the others still decode.
+func decodeInput(rc *ResolveContext, in Input, t reflect.Type) reflect.Value {
+	ptr := reflect.New(t)
+	raw, err := json.Marshal(map[string]any(in))
+	if err == nil && json.Unmarshal(raw, ptr.Interface()) == nil {
+		return ptr.Elem()
+	}
+	ptr = reflect.New(t)
+	for key, value := range in {
+		one, err := json.Marshal(map[string]any{key: value})
+		if err == nil {
+			err = json.Unmarshal(one, ptr.Interface())
+		}
+		if err != nil {
+			slog.WarnContext(rc, "block.input_field_invalid", "type", t.String(), "field", key, "error", err)
+		}
+	}
+
+	return ptr.Elem()
+}

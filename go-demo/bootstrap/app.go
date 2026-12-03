@@ -27,9 +27,9 @@ func CMS() *cms.CMS {
 	return cms.New(cms.Config{
 		API: cms.APIConfig{Enabled: true},
 		Blocks: []cms.Block{
-			cms.WithResolve(blocks.Hero{}),
-			cms.WithResolve(blocks.ContactForm{}),
-			cms.WithResolve(host.Faq{}),
+			blocks.Hero{},
+			blocks.ContactForm{},
+			host.Faq{},
 			host.Callback{},
 			host.Survey{},
 			host.Testimonials{},

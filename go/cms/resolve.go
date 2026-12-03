@@ -270,7 +270,10 @@ func (rc *ResolveContext) resolveOne(raw map[string]any) (resolvedBlock, bool) {
 	}
 	nodes := entry.fields(rc.S())
 	input := Input(rc.Locales.Flatten(data, translatablePaths(nodes)))
-	props, err := rc.resolveBlock(entry, nodes, input)
+	props, skip, err := rc.resolveBlock(entry, nodes, input)
+	if skip {
+		return resolvedBlock{}, false
+	}
 	if err != nil {
 		slog.WarnContext(rc, "block.resolve_failed", "kind", kind, "id", id, "error", err)
 
@@ -280,26 +283,32 @@ func (rc *ResolveContext) resolveOne(raw map[string]any) (resolvedBlock, bool) {
 	return resolvedBlock{ID: id, Kind: kind, Props: props}, true
 }
 
-func (rc *ResolveContext) resolveBlock(entry *blockEntry, nodes []admin.Node, input Input) (Props, error) {
+// resolveBlock is the block's props; skip true when its Resolve returned no
+// data (nil or an empty list), which leaves the block out without a warning.
+func (rc *ResolveContext) resolveBlock(entry *blockEntry, nodes []admin.Node, input Input) (props Props, skip bool, err error) {
 	if entry.resolver == nil {
-		return resolveForm(rc, nodes, input), nil
+		return resolveForm(rc, nodes, input), false, nil
 	}
-	out, err := entry.resolver.Resolve(rc, input)
+	out, err := entry.resolver.call(rc, input)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	value, err := toJSONValue(out)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	switch v := value.(type) {
 	case map[string]any:
-		return maps.Clone(v), nil
-	case nil, []any:
-		return Props{}, nil
+		return maps.Clone(v), false, nil
+	case nil:
+		return nil, true, nil
+	case []any:
+		if len(v) == 0 {
+			return nil, true, nil
+		}
 	}
 
-	return Props{"value": value}, nil
+	return Props{"value": value}, false, nil
 }
 
 // assembleSpec turns resolved blocks into the json-render spec
