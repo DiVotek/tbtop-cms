@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	laravel "go.laravel.com"
@@ -78,6 +79,11 @@ type Config struct {
 	Languages []LanguageRow
 	// UsersTable is the host's users table cms:admin:* reads and writes ("users").
 	UsersTable string
+	// UserKey is the shape of the host users' primary key, which the
+	// migrations give created_by, updated_by and user_id: UserKeyInt (the
+	// default), UserKeyUUID or UserKeyULID, as PHP's UserKeyColumn derives it
+	// from the user model.
+	UserKey UserKey
 	// SEO configures robots.txt, the sitemap and llms.txt.
 	SEO SEOConfig
 	// SecurityHeaders are set on every site response; nil takes
@@ -85,6 +91,28 @@ type Config struct {
 	SecurityHeaders map[string]string
 	// API configures the token pages API under /api/cms/v1.
 	API APIConfig
+}
+
+// UserKey is the shape of a host user's primary key.
+type UserKey string
+
+const (
+	// UserKeyInt is an auto-increment integer, as Laravel's users table.
+	UserKeyInt UserKey = "int"
+	// UserKeyUUID is a UUID.
+	UserKeyUUID UserKey = "uuid"
+	// UserKeyULID is a ULID.
+	UserKeyULID UserKey = "ulid"
+)
+
+// userKeyValue is a user id as the user columns take it: an integer when it
+// reads as one.
+func userKeyValue(id string) any {
+	if n, err := strconv.ParseInt(id, 10, 64); err == nil {
+		return n
+	}
+
+	return id
 }
 
 // APIConfig configures the pages API (see [APIPrefix]).
@@ -351,7 +379,7 @@ func (c *CMS) addPageType(t PageType) error {
 // Register installs the package in an application.
 func (c *CMS) Register(app *laravel.Registrar) error {
 	app.Services(c)
-	app.Migrations(Migrations()...)
+	app.Migrations(c.Migrations()...)
 	app.Commands(&adminCreateCommand{}, adminGrantCommand{}, adminRevokeCommand{}, &apiTokenCommand{}, notFoundPruneCommand{}, &installCommand{}, systemPagesCommand{}, doctorCommand{})
 	if c.cfg.API.Enabled {
 		app.Bare(func(route *routing.Router, _ *config.Config) { c.apiRoutes(route) })

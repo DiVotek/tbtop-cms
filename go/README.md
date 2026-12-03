@@ -35,6 +35,10 @@ The host owns its users and the sign-in (`auth.Session`, `Panel.User`,
 row and answers 403 to anyone else. `cms:admin:create EMAIL [--name] [--password]`,
 `cms:admin:grant EMAIL` and `cms:admin:revoke EMAIL` manage them on
 `Config.UsersTable`; the first admin is the owner and is never revoked.
+A profile row references its user and goes with it (cascade), and
+`created_by`, `updated_by` and `user_id` take the key shape of
+`Config.UserKey`: `cms.UserKeyInt` (default), `cms.UserKeyUUID` or
+`cms.UserKeyULID`, as PHP derives it from the user model.
 `go-demo` shows the host's sign-in as PHP's `LoginPage` does it: 5 failures a
 minute per email and IP (a success clears them), a user without access gets
 the wrong-password error and stays a guest, sessions in the database so

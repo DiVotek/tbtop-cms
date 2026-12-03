@@ -25,7 +25,7 @@ type profileRow struct {
 }
 
 func (store) adminProfile(ctx context.Context, userID string) (*profileRow, error) {
-	rows, err := db.Table(tableProfiles).Select("user_id", "is_owner").WhereEq("user_id", userID).Limit(1).Get[profileRow](ctx)
+	rows, err := db.Table(tableProfiles).Select("user_id", "is_owner").WhereEq("user_id", userKeyValue(userID)).Limit(1).Get[profileRow](ctx)
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
@@ -57,7 +57,7 @@ func (c *CMS) GrantAdmin(ctx context.Context, userID string) (granted, owner boo
 		granted, owner = true, count == 0
 
 		return db.Table(tableProfiles).Insert(ctx, db.Values{
-			"user_id": userID, "is_owner": owner, "created_at": at, "updated_at": at,
+			"user_id": userKeyValue(userID), "is_owner": owner, "created_at": at, "updated_at": at,
 		})
 	})
 	if granted {
@@ -90,7 +90,7 @@ func (c *CMS) RevokeAdmin(ctx context.Context, userID string) (Revoked, error) {
 	case p.IsOwner:
 		return RevokedOwner, nil
 	}
-	if _, err := db.Table(tableProfiles).WhereEq("user_id", userID).Delete(ctx); err != nil {
+	if _, err := db.Table(tableProfiles).WhereEq("user_id", userKeyValue(userID)).Delete(ctx); err != nil {
 		return 0, err
 	}
 	slog.InfoContext(ctx, "tbtop-cms: admin access revoked", "user_id", userID)
