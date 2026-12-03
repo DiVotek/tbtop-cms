@@ -474,6 +474,7 @@ got, err := pages.Ensure(ctx, cms.EnsureSourcePage{
 	Names: func() map[string]string { return map[string]string{"en": title} }, // on create only
 	Slug: handle, ParentID: &sectionID, // on create only
 })
+err = pages.Move(ctx, child, nil)                          // to the top level, paths rewritten
 _, err = pages.Trash(ctx, got.Page)                        // slugs go; Ensure restores it
 urls, err := pages.URLs(ctx, "listing", ids, rc.Locale()) // live pages only
 ```
@@ -483,6 +484,9 @@ slug in each of those locales, null content), takes it out of the trash and
 moves its status; slug, texts, SEO, parent and layout belong to the editors
 once it exists. `Find` sees a trashed page, `SourceIDs` lists the types'
 pages out of the trash for a sync that retires the ones whose object is gone.
+`Move` puts a page under another parent (nil: the top level) with its
+slugs kept and its subtree's paths rewritten; `Trash` refuses a page with
+live children, so a sync retiring a parent object moves them out first.
 A page the tree rules refuse, or a type that is not source-backed, is a
 `*cms.SourcePageError`. Every write moves the content cache.
 

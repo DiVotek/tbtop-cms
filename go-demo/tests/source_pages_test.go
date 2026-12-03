@@ -10,6 +10,7 @@ import (
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
+	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -86,6 +87,13 @@ func itemsClient(t *testing.T) (*laraveltest.Client, *cms.CMS) {
 		c.PageTypes = append(c.PageTypes, item{})
 		c.Blocks = append(c.Blocks, itemCard{})
 	}, nil)
+
+	return itemsClientWith(t, opts)
+}
+
+// itemsClientWith is itemsClient on opts.
+func itemsClientWith(t *testing.T, opts laravel.Options) (*laraveltest.Client, *cms.CMS) {
+	t.Helper()
 	site := opts.Packages[0].(*cms.CMS)
 	client := laraveltest.New(t, opts,
 		laraveltest.Env(map[string]string{
@@ -334,5 +342,57 @@ func TestFindPrefersTheLivePageOfAnObject(t *testing.T) {
 	got := ensure(t, client, site, phoneA("published"))
 	if got.Restored || got.Page.ID != found.ID {
 		t.Errorf("Ensure restored the trashed page instead of publishing the live one: %+v", got)
+	}
+}
+
+// shelf is a source-backed type that nests under itself, as a catalog
+// category under its parent.
+type shelf struct{ item }
+
+func (shelf) Key() string               { return "shelf" }
+func (shelf) AllowedChildren() []string { return []string{"shelf"} }
+func (shelf) RequiresParent() bool      { return false }
+func (shelf) MaxDepth() int             { return 3 }
+
+// Move follows an object leaving its parent: the page and its subtree get
+// their new paths with the same slugs, and the old parent can then be
+// trashed. A place the tree rules refuse is a SourcePageError.
+func TestMoveTakesASourcePageAndItsPathsOutOfItsParent(t *testing.T) {
+	opts := bootstrap.OptionsWith(func(c *cms.Config) {
+		c.PageTypes = append(c.PageTypes, item{}, shelf{})
+		c.Blocks = append(c.Blocks, itemCard{})
+	}, nil)
+	site := opts.Packages[0].(*cms.CMS)
+	client, _ := itemsClientWith(t, opts)
+	ctx := client.Context()
+	pages := site.SourcePages()
+	names := func(name string) func() map[string]string {
+		return func() map[string]string { return map[string]string{"en": name} }
+	}
+	parent := ensure(t, client, site, cms.EnsureSourcePage{Type: "shelf", SourceID: "1", Status: "published", Slug: "phones", Names: names("Phones")})
+	child := ensure(t, client, site, cms.EnsureSourcePage{Type: "shelf", SourceID: "2", Status: "published", Slug: "cheap", Names: names("Cheap"), ParentID: &parent.Page.ID})
+	if urls, _ := pages.URLs(ctx, "shelf", []string{"2"}, "en"); urls["2"] != "/phones/cheap" {
+		t.Fatalf("child URL = %v", urls)
+	}
+	if _, err := pages.Trash(ctx, parent.Page); err == nil {
+		t.Fatal("a page with a live child is not trashed")
+	}
+
+	if err := pages.Move(ctx, child.Page, nil); err != nil {
+		t.Fatal(err)
+	}
+	if urls, _ := pages.URLs(ctx, "shelf", []string{"2"}, "en"); urls["2"] != "/cheap" {
+		t.Fatalf("moved URL = %v", urls)
+	}
+	client.WithoutRedirects().Get("/phones/cheap").AssertRedirect("http://localhost/cheap")
+	if trashed, err := pages.Trash(ctx, parent.Page); err != nil || !trashed {
+		t.Fatalf("Trash after the move = %v, %v", trashed, err)
+	}
+
+	var refused *cms.SourcePageError
+	landing := int64(1)
+	moved, _ := pages.Find(ctx, "shelf", "2")
+	if err := pages.Move(ctx, moved, &landing); !errors.As(err, &refused) {
+		t.Errorf("a parent that takes no such child: %v", err)
 	}
 }

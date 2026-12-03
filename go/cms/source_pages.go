@@ -330,6 +330,47 @@ func (sp SourcePages) Trash(ctx context.Context, page *PageRow) (bool, error) {
 	return true, nil
 }
 
+// Move puts a source page under parentID (nil: the top level) and rewrites
+// its paths and its subtree's, keeping its slugs. Ensure places a page only
+// when it creates it, so this is how a sync follows an object leaving its
+// parent: Trash refuses a page with children, so the children of an object
+// being retired move out first. A place the tree rules refuse is a
+// [SourcePageError]; moving to where the page already is does nothing.
+func (sp SourcePages) Move(ctx context.Context, page *PageRow, parentID *int64) error {
+	c := sp.c
+	source := ""
+	if page.SourceID != nil {
+		source = *page.SourceID
+	}
+	if !c.isSourceBacked(page.Type) {
+		return &SourcePageError{page.Type, source, "the type is not a registered source-backed page type"}
+	}
+	if (page.ParentID == nil && parentID == nil) || (page.ParentID != nil && parentID != nil && *page.ParentID == *parentID) {
+		return nil
+	}
+	msg, err := c.checkPlacement(ctx, sp.t, placement{id: page.ID, typ: page.Type, parentID: parentID, parentChanged: true})
+	if err != nil {
+		return err
+	}
+	if msg != "" {
+		return &SourcePageError{page.Type, source, msg}
+	}
+	values := db.Values{"parent_id": parentID, "updated_at": now(ctx), "updated_by": nil, "lock_version": db.Raw("lock_version + 1")}
+	if err := c.store.bumped(ctx, audited(ctx, auditPage, page.ID, "", nil, func() error {
+		_, err := db.Table(tablePages).WhereEq("id", page.ID).Update(ctx, values)
+
+		return err
+	})); err != nil {
+		return err
+	}
+	moved, err := c.store.page(ctx, page.ID)
+	if err != nil || moved == nil || moved.DeletedAt != nil {
+		return err
+	}
+
+	return c.syncSlugs(ctx, moved, nil)
+}
+
 // URLs are the site paths ("/path", "/en/path" off the default language) of
 // the live pages of typ for sourceIDs in locale, in one query; a source
 // without a live page there is left out.
