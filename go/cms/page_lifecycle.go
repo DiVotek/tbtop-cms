@@ -65,18 +65,22 @@ func (c *CMS) createPage(ctx context.Context, t translate, in newPage, userID st
 type translate = func(key string, pairs ...string) string
 
 // duplicatePage copies a page as an ordinary draft named "… (copy)", last
-// among its siblings (PHP PageDuplicator).
-func (c *CMS) duplicatePage(ctx context.Context, id int64, userID string) (int64, error) {
+// among its siblings (PHP PageDuplicator). The copy's place is checked as a
+// new page's is; the message is why it is refused, "" when it is made.
+func (c *CMS) duplicatePage(ctx context.Context, t translate, id int64, userID string) (int64, string, error) {
 	src, err := c.store.page(ctx, id)
 	if err != nil || src == nil {
-		return 0, err
+		return 0, "", err
+	}
+	if msg, err := c.checkPlacement(ctx, t, placement{typ: src.Type, parentID: src.ParentID}); msg != "" || err != nil {
+		return 0, msg, err
 	}
 	extra, err := db.Table(tablePages).Select("source_id", "starter_blocks").WhereEq("id", id).Limit(1).Get[struct {
 		SourceID      *string `db:"source_id"`
 		StarterBlocks *string `db:"starter_blocks"`
 	}](ctx)
 	if err != nil || len(extra) == 0 {
-		return 0, err
+		return 0, "", err
 	}
 	names := src.Translations("name")
 	for locale, v := range names {
@@ -86,7 +90,7 @@ func (c *CMS) duplicatePage(ctx context.Context, id int64, userID string) (int64
 	}
 	sort, err := c.store.nextSortOrder(ctx, src.ParentID)
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
 	at := now(ctx)
 	copyID, err := db.Table(tablePages).InsertGetID(ctx, db.Values{
@@ -99,19 +103,20 @@ func (c *CMS) duplicatePage(ctx context.Context, id int64, userID string) (int64
 		"created_by": userKeyValue(userID), "updated_by": userKeyValue(userID), "created_at": at, "updated_at": at,
 	})
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
 	page, err := c.store.page(ctx, copyID)
 	if err != nil || page == nil {
-		return copyID, err
+		return copyID, "", err
 	}
 
-	return copyID, c.syncSlugs(ctx, page, nil)
+	return copyID, "", c.syncSlugs(ctx, page, nil)
 }
 
-// nextSortOrder is one past the largest sort_order under parent, 0 for the first.
+// nextSortOrder is one past the largest sort_order of the live pages under
+// parent, 0 for the first.
 func (store) nextSortOrder(ctx context.Context, parent *int64) (int64, error) {
-	q := db.Table(tablePages)
+	q := db.Table(tablePages).WhereNull("deleted_at")
 	if parent == nil {
 		q = q.WhereNull("parent_id")
 	} else {

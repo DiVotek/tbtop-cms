@@ -459,9 +459,12 @@ func (c *CMS) pageDuplicateAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuild
 			if !ok {
 				return nil, notFoundError(tr(actx.Ctx, "pages.port.no_page"))
 			}
-			copyID, err := c.duplicatePage(actx, id, auth.ID(actx))
+			copyID, msg, err := c.duplicatePage(actx, func(key string, pairs ...string) string { return tr(actx.Ctx, key, pairs...) }, id, auth.ID(actx))
 			if err != nil {
 				return nil, err
+			}
+			if msg != "" {
+				return admin.NewEffects().Notify(msg, "error"), nil
 			}
 			if copyID == 0 {
 				return nil, notFoundError(tr(actx.Ctx, "pages.port.no_page"))

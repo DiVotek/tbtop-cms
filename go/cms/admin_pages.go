@@ -384,12 +384,16 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]
 			ch.Type = page.Type
 		}
 		ch.ParentID = optionalID(form["parent_id"])
-		parentChanged := !sameID(ch.ParentID, page.ParentID)
-		msg, err := c.checkPlacement(ctx, t, placement{
-			id: page.ID, typ: ch.Type, parentID: ch.ParentID, typeChanged: ch.Type != page.Type, parentChanged: parentChanged,
-		})
-		if msg != "" || err != nil {
-			return msg, err
+		// Checked only when the page moves or retypes, as PHP's updating():
+		// a stored place the rules no longer allow does not block a text edit.
+		if p := (placement{
+			id: page.ID, typ: ch.Type, parentID: ch.ParentID,
+			typeChanged: ch.Type != page.Type, parentChanged: !sameID(ch.ParentID, page.ParentID),
+		}); p.typeChanged || p.parentChanged {
+			msg, err := c.checkPlacement(ctx, t, p)
+			if msg != "" || err != nil {
+				return msg, err
+			}
 		}
 		var ok bool
 		if ch.PublishedAt, ok = formTime(form["published_at"], ctx.Ctx.Timezone); !ok {
