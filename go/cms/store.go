@@ -36,9 +36,11 @@ const (
 
 // PageRow is a tbtop_pages row.
 type PageRow struct {
-	ID          int64      `db:"id"`
-	Type        string     `db:"type"`
-	Subtype     *string    `db:"subtype"`
+	ID      int64   `db:"id"`
+	Type    string  `db:"type"`
+	Subtype *string `db:"subtype"`
+	// SourceID is the object a page of a [SourceBacked] type stands for.
+	SourceID    *string    `db:"source_id"`
 	ParentID    *int64     `db:"parent_id"`
 	Status      string     `db:"status"`
 	PublishedAt *time.Time `db:"published_at"`
@@ -71,7 +73,7 @@ type PageRow struct {
 }
 
 var pageColumns = []string{
-	"id", "type", "subtype", "parent_id", "status", "published_at", "unpublish_at", "created_at", "updated_at",
+	"id", "type", "subtype", "source_id", "parent_id", "status", "published_at", "unpublish_at", "created_at", "updated_at",
 	"deleted_at", "is_indexable", "is_system", "system_key", "sort_order", "lock_version", "image", "content",
 	"fields", "name", "title", "heading", "summary", "body", "seo", "starter_blocks", "created_by", "updated_by",
 }

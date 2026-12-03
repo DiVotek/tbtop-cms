@@ -33,6 +33,9 @@ type newPage struct {
 
 // createPage inserts a draft and writes its slugs; the placement is checked first.
 func (c *CMS) createPage(ctx context.Context, t translate, in newPage, userID string) (int64, string, error) {
+	if msg := c.sourceTypeRefusal(t, in.Type); msg != "" {
+		return 0, msg, nil
+	}
 	msg, err := c.checkPlacement(ctx, t, placement{typ: in.Type, parentID: in.ParentID})
 	if msg != "" || err != nil {
 		return 0, msg, err
@@ -84,6 +87,10 @@ func (c *CMS) duplicatePage(ctx context.Context, t translate, id int64, userID s
 	src, err := c.store.page(ctx, id)
 	if err != nil || src == nil {
 		return 0, "", err
+	}
+	// A copy would stand for the same source object.
+	if msg := c.sourceTypeRefusal(t, src.Type); msg != "" {
+		return 0, msg, nil
 	}
 	if msg, err := c.checkPlacement(ctx, t, placement{typ: src.Type, parentID: src.ParentID}); msg != "" || err != nil {
 		return 0, msg, err

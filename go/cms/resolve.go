@@ -38,6 +38,8 @@ type ResolveContext struct {
 	request *web.Request
 	// paging is the rendered page and its own paged archive.
 	paging *paging
+	// source is the rendered page's source object (SourceBacked); nil off it.
+	source any
 }
 
 // The cms's own lookups, batched like a host's sources.
@@ -132,6 +134,10 @@ func (rc *ResolveContext) forPage(page *PageRow) *ResolveContext {
 	}
 	out.Page = page
 	out.Fields = map[string]any{}
+	// A layout resolves without the page's source.
+	if page == nil {
+		out.source = nil
+	}
 
 	return &out
 }

@@ -441,6 +441,38 @@ admin or through the API starts with a copy (each block with a fresh id),
 unless it inherits a category's starter blocks, and a page whose content is
 null renders them.
 
+A page type with `Source(ctx, page) (source any, ok bool, err error)`
+(`cms.SourceBacked`, PHP `isSourceBacked()`/`source()`) has one page per
+object the host owns in its own tables (a product, a listing), keyed by
+`page.SourceID`. Host code writes these pages through `site.SourcePages()`;
+the admin never makes one: the create form and the type select leave the type
+out, duplicate is hidden and refused, and the editor shows a Source card (the
+type, the source id, the source's `String()` when it is a `fmt.Stringer`)
+instead of the block tabs. The page keeps a null content and renders its
+type's template; a block reads the object as `rc.Source()`, the schema as
+`sc.Source`, the markdown twin as `mc.Source`. When `Source` answers ok false
+(the object is gone) the site treats the page as unpublished: a redirect,
+else 404.
+
+```go
+pages := site.SourcePages()
+got, err := pages.Ensure(ctx, cms.EnsureSourcePage{
+	Type: "listing", SourceID: id, Status: "published", // "" keeps the status
+	Names: func() map[string]string { return map[string]string{"en": title} }, // on create only
+	Slug: handle, ParentID: &sectionID, // on create only
+})
+_, err = pages.Trash(ctx, got.Page)                        // slugs go; Ensure restores it
+urls, err := pages.URLs(ctx, "listing", ids, rc.Locale()) // live pages only
+```
+
+`Ensure` creates the page when it is missing (name and title from `Names`,
+slug in each of those locales, null content), takes it out of the trash and
+moves its status; slug, texts, SEO, parent and layout belong to the editors
+once it exists. `Find` sees a trashed page, `SourceIDs` lists the types'
+pages out of the trash for a sync that retires the ones whose object is gone.
+A page the tree rules refuse, or a type that is not source-backed, is a
+`*cms.SourcePageError`. Every write moves the content cache.
+
 System pages are pages the site cannot work without, found by key instead
 of an id or slug: the built-in `home`, `error_4xx` and `error_5xx`, plus the
 host's `Config.SystemPages` (`cms.SystemPage{Key: "search", Name: "Search",

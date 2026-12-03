@@ -65,6 +65,10 @@ func (c *CMS) editorSeo(ctx context.Context, page *PageRow, locale string, langu
 	if err != nil {
 		return nil, err
 	}
+	// The schema of a source-backed page reads its source, as the site's does.
+	if rc.source, _, err = c.pageSource(ctx, page); err != nil {
+		return nil, err
+	}
 
 	return c.resolveSeo(rc, page, seoInput{languages: languages, trail: trail})
 }

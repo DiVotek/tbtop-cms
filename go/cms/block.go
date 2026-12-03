@@ -95,6 +95,8 @@ type SchemaContext struct {
 	Fields map[string]any
 	// Blocks are the page's resolved blocks, in order.
 	Blocks []PageBlock
+	// Source is the page's source object ([SourceBacked]); nil off one.
+	Source any
 
 	rc *ResolveContext
 }

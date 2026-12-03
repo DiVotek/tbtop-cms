@@ -174,6 +174,9 @@ const (
 // userKeyValue is a user id as the user columns take it: an integer when it
 // reads as one.
 func userKeyValue(id string) any {
+	if id == "" {
+		return nil
+	}
 	if n, err := strconv.ParseInt(id, 10, 64); err == nil {
 		return n
 	}

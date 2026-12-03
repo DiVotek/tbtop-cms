@@ -80,6 +80,7 @@ func (c *CMS) resolveSeo(rc *ResolveContext, page *PageRow, in seoInput) (map[st
 		Author:      identity.author(),
 		Publisher:   identity.publisher(),
 		Fields:      in.fields,
+		Source:      rc.source,
 		rc:          rc,
 	}
 	if t := page.UpdatedAt; t != nil {

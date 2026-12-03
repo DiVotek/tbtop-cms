@@ -133,6 +133,11 @@ func (c *CMS) pagesList(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 
 					return nil
 				}),
+			// Off by default; projected for the duplicate action, which a
+			// source-backed row does not offer.
+			admin.Col("source_backed").Label(t("pages.columns.source_backed")).Computed().Boolean().Toggleable(true, true).
+				FormatUsing(func(_ any, row admin.Row) any { return c.isSourceBacked(asString(row["type"])) }).
+				Visible(func(*admin.Ctx) bool { return len(c.sourceBackedKeys()) > 0 }),
 			admin.Col(pageSortKeyColumn).Computed().Hidden().SortUsing(treeSort),
 		).
 		Tabs(tabs...).
@@ -389,6 +394,10 @@ func pageChoiceLabel(p *PageRow, locale string) string {
 func (c *CMS) typeChoices(ctx *admin.Ctx) []admin.Choice {
 	out := make([]admin.Choice, 0, len(c.typeOrder))
 	for _, typ := range c.baseTypeOrder() {
+		// A source-backed page is made by host code, never picked.
+		if c.isSourceBacked(typ) {
+			continue
+		}
 		out = append(out, admin.Opt(typ, c.typeLabel(ctx, typ)))
 	}
 
@@ -474,7 +483,7 @@ func (c *CMS) pageDuplicateAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuild
 
 			return admin.NewEffects().Notify(tr(actx.Ctx, "pages.duplicate.notify")).RefreshTable(pagesTable), nil
 		}, admin.NeedRow).
-		HiddenIf(admin.CondNotEmpty("deleted_at"))
+		HiddenIf(admin.CondAny(admin.CondNotEmpty("deleted_at"), admin.CondEq("source_backed", true)))
 }
 
 func (c *CMS) pageRestoreAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {

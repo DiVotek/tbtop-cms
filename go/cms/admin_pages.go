@@ -79,18 +79,27 @@ func (c *CMS) pageEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	confirms, err := c.saveConfirms(ctx.Ctx, page)
-	if err != nil {
-		return nil, err
+	// A source-backed page's blocks are its type's template: no block tabs,
+	// no problems list, no leaf or subtype confirms (PHP PageEditPage).
+	sourceBacked := c.isSourceBacked(page.Type)
+	var confirms []saveConfirm
+	if !sourceBacked {
+		if confirms, err = c.saveConfirms(ctx.Ctx, page); err != nil {
+			return nil, err
+		}
 	}
 	hasChildren, err := c.store.hasLiveChildren(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	editor := &blockEditor{c: c, target: blockTarget{page: page, content: page.Content()}, reload: ctx.URL("cms.pages.edit", id)}
-	blockTabs, err := editor.tabs(s, ctx, ec)
-	if err != nil {
-		return nil, err
+	var blockTabs []*admin.TabSpec
+	var problems *admin.ActionBuilder
+	if !sourceBacked {
+		if blockTabs, err = editor.tabs(s, ctx, ec); err != nil {
+			return nil, err
+		}
+		problems = editor.problemsAction(s, ctx.Ctx, "page")
 	}
 	seo, err := c.seoTab(s, ctx.Ctx, page)
 	if err != nil {
@@ -106,7 +115,7 @@ func (c *CMS) pageEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	if !page.IsSystem && !hasChildren {
 		footer = append([]admin.Node{c.pageDeleteAction(s, ctx.Ctx, page)}, footer...)
 	}
-	statusBar, err := c.pageStatusBar(s, ctx, page, path, editor.problemsAction(s, ctx.Ctx, "page"), save("saveTop"))
+	statusBar, err := c.pageStatusBar(s, ctx, page, path, problems, save("saveTop"))
 	if err != nil {
 		return nil, err
 	}
@@ -115,7 +124,7 @@ func (c *CMS) pageEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 		statusBar,
 		s.Grid(admin.Breakpoints{SM: 1, LG: 3},
 			s.Stack(s.Tabs(tabs...)).ColSpan(admin.Breakpoints{SM: 1, LG: 2}),
-			c.pageSidebar(s, ctx.Ctx, page),
+			c.pageSidebar(s, ctx, page),
 		).Gap(6),
 		s.Flex(footer...).Justify("end").Gap(2),
 	).
@@ -128,20 +137,24 @@ func (c *CMS) pageEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 }
 
 // pageSidebar: publication, structure, ordering and image cards.
-func (c *CMS) pageSidebar(s *admin.S, ctx *admin.Ctx, page *PageRow) admin.Node {
+func (c *CMS) pageSidebar(s *admin.S, pctx *admin.PageCtx, page *PageRow) admin.Node {
+	ctx := pctx.Ctx
 	unpublished := admin.CondNeq("status", "published")
 	card := func(title string, children ...admin.Node) admin.Node {
 		return s.Section(children...).Title(title).Variant("card")
 	}
-	structure := []admin.Node{
-		s.Select("type").Label(tr(ctx, "pages.fields.type")).Required().Options(c.typeChoices(ctx)...).Disabled(page.IsSystem),
-	}
-	if sub := c.subtypeSelect(s, ctx, page.Type, "subtype", true); sub != nil && !page.IsSystem {
-		structure = append(structure, sub)
+	// A source-backed page's type is its source's, not an editor's pick.
+	sourceBacked := c.isSourceBacked(page.Type)
+	var structure []admin.Node
+	if !sourceBacked {
+		structure = append(structure,
+			s.Select("type").Label(tr(ctx, "pages.fields.type")).Required().Options(c.typeChoices(ctx)...).Disabled(page.IsSystem))
+		if sub := c.subtypeSelect(s, ctx, page.Type, "subtype", true); sub != nil && !page.IsSystem {
+			structure = append(structure, sub)
+		}
 	}
 	structure = append(structure, c.parentPicker(s, ctx, page).Disabled(page.IsSystem))
-
-	return s.Stack(
+	cards := []admin.Node{
 		card(tr(ctx, "pages.sections.publication"),
 			// A system page (home, the error pages) keeps its status, as PHP's
 			// PageObserver guards it; the save ignores a submitted one.
@@ -158,7 +171,12 @@ func (c *CMS) pageSidebar(s *admin.S, ctx *admin.Ctx, page *PageRow) admin.Node 
 		card(tr(ctx, "pages.sections.structure"), structure...),
 		card(tr(ctx, "pages.sections.ordering"), s.Number("sort_order").Label(tr(ctx, "pages.fields.sort_order"))),
 		card(tr(ctx, "pages.sections.image"), s.Media("image").Label(tr(ctx, "pages.fields.image")).Variant("preview")),
-	).Gap(4)
+	}
+	if sourceBacked {
+		cards = append(cards, c.sourceCard(s, pctx, page))
+	}
+
+	return s.Stack(cards...).Gap(4)
 }
 
 func (c *CMS) pageDeleteAction(s *admin.S, ctx *admin.Ctx, page *PageRow) *admin.ActionBuilder {
@@ -321,6 +339,7 @@ func (r refusal) invalid() error {
 func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]any, content []any) (refusal, error) {
 	t := func(key string, pairs ...string) string { return tr(ctx.Ctx, key, pairs...) }
 	ch := pageFormChanges(form, page, content, c.foldTypeFields(form, page))
+	ch.KeepContent = c.isSourceBacked(page.Type)
 	ch.ExpectedLock = -1
 	if v, ok := form["lock_version"]; ok && v != nil {
 		if n, isInt := asInteger(v); isInt {
@@ -335,6 +354,13 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]
 		ch.Type = asString(form["type"])
 		if ch.Type == "" {
 			ch.Type = page.Type
+		}
+		// Only host code makes a source-backed page; the editor never offers
+		// the type, so this refuses a form built outside it.
+		if ch.Type != page.Type {
+			if msg := c.sourceTypeRefusal(t, ch.Type); msg != "" {
+				return refuse("type", msg), nil
+			}
 		}
 		ch.ParentID = optionalID(form["parent_id"])
 		typ, parentID, msg, err := c.leafPlace(ctx, t, page.Type, ch.Type, ch.ParentID)

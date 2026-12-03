@@ -34,6 +34,8 @@ type MarkdownContext struct {
 	Fields map[string]any
 	// PerType is the llms.txt per-type limit, which also caps child lists.
 	PerType int
+	// Source is the page's source object ([SourceBacked]); nil off one.
+	Source any
 
 	rc *ResolveContext
 	// markdownLinks: page links point at markdown twins.
@@ -248,6 +250,7 @@ func (c *CMS) markdownAnswer(rc *ResolveContext, page *PageRow, languages []Lang
 		URL:           canonical,
 		Fields:        emptyObject(resolved.ctx.Fields),
 		PerType:       perType(settings),
+		Source:        rc.source,
 		rc:            resolved.ctx,
 		markdownLinks: disc.markdown,
 	}

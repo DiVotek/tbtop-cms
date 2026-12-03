@@ -1,0 +1,299 @@
+package tests
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/DiVotek/tbtop/packages/go/admin"
+	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+
+	"demo/bootstrap"
+	"demo/models"
+
+	"github.com/DiVotek/tbtop-cms/go/cms"
+)
+
+// item is a source-backed page type: one page per demo product, drawn from
+// a template whose block reads the product through rc.Source.
+type item struct{}
+
+func (item) Key() string                  { return "item" }
+func (item) Fields(*admin.S) []admin.Node { return nil }
+func (item) Template(*cms.PageRow) []map[string]any {
+	return []map[string]any{{"id": "item-card", "kind": "itemCard"}}
+}
+
+// Source is the page's product; an archived or deleted one is gone.
+func (item) Source(ctx context.Context, page *cms.PageRow) (any, bool, error) {
+	if page.SourceID == nil {
+		return nil, false, nil
+	}
+	p, err := model.Query[models.Product]().WhereEq("id", *page.SourceID).First(ctx)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil || p.Archived {
+		return nil, false, err
+	}
+
+	return product{p}, true, nil
+}
+
+// Markdown adds the product to the page's markdown twin.
+func (item) Markdown(mc *cms.MarkdownContext) (string, bool) {
+	p, ok := mc.Source.(product)
+
+	return "Product: " + p.Name, ok
+}
+
+// product is a source that names itself on the editor's Source card.
+type product struct{ models.Product }
+
+func (p product) String() string { return p.Name }
+
+// itemCard shows the page's product.
+type itemCard struct{}
+
+type itemCardFields struct{}
+
+type itemCardProps struct {
+	Name string `json:"name"`
+}
+
+func (itemCard) Kind() string               { return "itemCard" }
+func (itemCard) Form(*admin.S) []admin.Node { return nil }
+func (itemCard) Resolve(rc *cms.ResolveContext, _ itemCardFields) (*itemCardProps, error) {
+	p, ok := rc.Source().(product)
+	if !ok {
+		return nil, nil
+	}
+
+	return &itemCardProps{Name: p.Name}, nil
+}
+
+// itemsClient is the landing fixture with the item type and two products;
+// site is the cms the client runs.
+func itemsClient(t *testing.T) (*laraveltest.Client, *cms.CMS) {
+	t.Helper()
+	opts := bootstrap.OptionsWith(func(c *cms.Config) {
+		c.PageTypes = append(c.PageTypes, item{})
+		c.Blocks = append(c.Blocks, itemCard{})
+	}, nil)
+	site := opts.Packages[0].(*cms.CMS)
+	client := laraveltest.New(t, opts,
+		laraveltest.Env(map[string]string{
+			"APP_ENV": "testing", "DATABASE_URL": "sqlite:storage/testing.sqlite", "APP_URL": "http://localhost",
+			"APP_DEBUG": "false", "CACHE_STORE": "memory", "SESSION_DRIVER": "memory",
+		}),
+		laraveltest.RefreshDatabase,
+	)
+	var input goldenInput
+	readJSON(t, fixtures+"/landing/input.json", &input)
+	now, _ := time.Parse(time.RFC3339, input.Now)
+	client.TravelTo(now)
+	seed(t, client, input)
+	at := "2026-01-01 00:00:00"
+	exec(t, client, func() error {
+		return db.Table("categories").Insert(client.Context(), db.Values{"id": 1, "name": "Phones", "created_at": at, "updated_at": at})
+	})
+	for id, name := range []string{"Phone A", "Phone B"} {
+		exec(t, client, func() error {
+			return db.Table("products").Insert(client.Context(), db.Values{
+				"id": id + 1, "name": name, "category_id": 1, "archived": false, "created_at": at, "updated_at": at,
+			})
+		})
+	}
+
+	return client, site
+}
+
+func ensure(t *testing.T, client *laraveltest.Client, site *cms.CMS, in cms.EnsureSourcePage) cms.EnsuredSourcePage {
+	t.Helper()
+	got, err := site.SourcePages().Ensure(client.Context(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return got
+}
+
+func phoneA(status string) cms.EnsureSourcePage {
+	return cms.EnsureSourcePage{
+		Type: "item", SourceID: "1", Status: status, Slug: "phone-a",
+		Names: func() map[string]string { return map[string]string{"en": "Phone A", "uk": "Телефон А"} },
+	}
+}
+
+// A source page renders its type's template, whose blocks read the page's
+// object; once the object is gone the page answers 404 (PHP PageController).
+func TestASourcePageRendersItsObjectAndIsGoneWithIt(t *testing.T) {
+	client, site := itemsClient(t)
+	got := ensure(t, client, site, phoneA("published"))
+	if !got.Created || got.Page.Status != "published" || got.Page.PublishedAt == nil || *got.Page.SourceID != "1" {
+		t.Fatalf("ensured = %+v", got)
+	}
+	if content := column(t, client, "tbtop_pages", "content", "id", got.Page.ID); content != nil {
+		t.Errorf("a new source page keeps a null content, for its template: %v", content)
+	}
+
+	props := inertiaProps(t, client, "/phone-a")
+	if name := props["page"].(map[string]any)["name"]; name != "Phone A" {
+		t.Errorf("page.name = %v", name)
+	}
+	card := props["render"].(map[string]any)["elements"].(map[string]any)["item-card"]
+	if !strings.Contains(asJSON(card), `"name":"Phone A"`) {
+		t.Errorf("the template block must read the source: %s", asJSON(card))
+	}
+	if !strings.Contains(asJSON(inertiaProps(t, client, "/uk/phone-a")["page"]), "Телефон А") {
+		t.Errorf("the page's name is per locale")
+	}
+	if md := client.Get("/phone-a.md").AssertOK().Body; !strings.Contains(md, "Product: Phone A") {
+		t.Errorf("the markdown twin must read the source:\n%s", md)
+	}
+
+	exec(t, client, func() error {
+		_, err := db.Table("products").WhereEq("id", 1).Update(client.Context(), db.Values{"archived": true})
+
+		return err
+	})
+	client.Get("/phone-a").AssertStatus(404)
+}
+
+// Ensure creates once, then restores and moves the status; Trash frees the
+// paths and keeps the texts for the next Ensure. Find sees a trashed page,
+// URLs only live ones.
+func TestEnsureAndTrashKeepOnePagePerObject(t *testing.T) {
+	client, site := itemsClient(t)
+	pages := site.SourcePages()
+	ctx := client.Context()
+
+	first := ensure(t, client, site, phoneA(""))
+	if !first.Created || first.Page.Status != "draft" {
+		t.Fatalf("created = %+v", first)
+	}
+	client.Get("/phone-a").AssertStatus(404)
+	if urls, _ := pages.URLs(ctx, "item", []string{"1"}, "en"); len(urls) != 0 {
+		t.Errorf("a draft has no URL: %v", urls)
+	}
+
+	published := ensure(t, client, site, phoneA("published"))
+	if published.Created || !published.StatusChanged || published.Page.ID != first.Page.ID || published.Page.PublishedAt == nil {
+		t.Fatalf("published = %+v", published)
+	}
+	again := ensure(t, client, site, phoneA("published"))
+	if again.Created || again.StatusChanged || again.Restored {
+		t.Errorf("a second Ensure changes nothing: %+v", again)
+	}
+	urls, err := pages.URLs(ctx, "item", []string{"1", "2"}, "uk")
+	if err != nil || len(urls) != 1 || urls["1"] != "/uk/phone-a" {
+		t.Errorf("URLs = %v, %v", urls, err)
+	}
+
+	trashed, err := pages.Trash(ctx, again.Page)
+	if err != nil || !trashed {
+		t.Fatalf("Trash = %v, %v", trashed, err)
+	}
+	client.Get("/phone-a").AssertStatus(404)
+	found, err := pages.Find(ctx, "item", "1")
+	if err != nil || found == nil || found.DeletedAt == nil {
+		t.Fatalf("Find must see the trashed page: %+v, %v", found, err)
+	}
+	if ids, _ := pages.SourceIDs(ctx, "item"); len(ids) != 0 {
+		t.Errorf("SourceIDs leaves trashed pages out: %v", ids)
+	}
+	if again, err := pages.Trash(ctx, found); err != nil || again {
+		t.Errorf("a trashed page is trashed once: %v, %v", again, err)
+	}
+
+	back := ensure(t, client, site, cms.EnsureSourcePage{Type: "item", SourceID: "1", Status: "published"})
+	if !back.Restored || back.Created || back.Page.ID != first.Page.ID {
+		t.Fatalf("restored = %+v", back)
+	}
+	if name := inertiaProps(t, client, "/phone-a")["page"].(map[string]any)["name"]; name != "Phone A" {
+		t.Errorf("the restored page keeps its texts and path: %v", name)
+	}
+	if ids, _ := pages.SourceIDs(ctx, "item"); len(ids) != 1 || ids[0] != "1" {
+		t.Errorf("SourceIDs = %v", ids)
+	}
+}
+
+// Ensure writes only source-backed types and pages the tree rules allow.
+func TestEnsureRefusesWhatTheCmsWouldNotMake(t *testing.T) {
+	client, site := itemsClient(t)
+	var refused *cms.SourcePageError
+
+	_, err := site.SourcePages().Ensure(client.Context(), cms.EnsureSourcePage{Type: "page", SourceID: "1"})
+	if !errors.As(err, &refused) {
+		t.Errorf("a content-only type: %v", err)
+	}
+	landing := int64(1)
+	in := phoneA("")
+	in.ParentID = &landing
+	_, err = site.SourcePages().Ensure(client.Context(), in)
+	if !errors.As(err, &refused) || !strings.Contains(refused.Reason, "cannot contain") {
+		t.Errorf("a parent that takes no such child: %v", err)
+	}
+	if found, _ := site.SourcePages().Find(client.Context(), "item", "1"); found != nil {
+		t.Errorf("a refused page is not written: %+v", found)
+	}
+}
+
+// The admin never makes a source page by hand: the create form and the
+// type select leave the type out and refuse it, duplicate is hidden and
+// refused, and the editor shows a Source card instead of the block tabs; a
+// save keeps the null content that renders the template.
+func TestTheAdminLeavesSourcePagesToTheirSource(t *testing.T) {
+	client, site := itemsClient(t)
+	page := ensure(t, client, site, phoneA("published")).Page
+	client = client.ActingAs(adminUser(t, client, "admin@example.com"))
+	panel := admintest.New(t, client.Client, "/admin")
+
+	list := panel.Page("cms/pages").AssertOK()
+	if body := list.Response().Body; strings.Contains(body, `"value":"item"`) || !strings.Contains(body, `"value":"landing"`) {
+		t.Errorf("the create form must offer the other types and not item")
+	}
+	list.OpenAction("pageCreate").Fill(admintest.Bag{
+		"name": map[string]any{"en": "Fake"}, "slug": map[string]any{"en": "fake"}, "type": "item",
+	}).CallAction("pageCreateSave").AssertHasErrors("type")
+
+	rows := list.Table("cms_pages").Fetch().Rows()
+	for _, row := range rows {
+		isItem := formatID(row["id"]) == formatID(page.ID)
+		if row["source_backed"] != isItem {
+			t.Errorf("row %v: source_backed = %v", row["id"], row["source_backed"])
+		}
+	}
+	list.Table("cms_pages").CallRowAction("pageDuplicate", page.ID).
+		AssertNotified("Pages of type item are created by their source, not by hand.", "error")
+
+	edit := panel.Page("cms/pages/{page}/edit", admintest.Params{"page": page.ID}).AssertOK()
+	body := edit.Response().Body
+	for _, want := range []string{"Source ID", "Phone A"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the Source card lacks %q", want)
+		}
+	}
+	landingBody := panel.Page("cms/pages/{page}/edit", admintest.Params{"page": 1}).AssertOK().Response().Body
+	for _, marker := range []string{`"name":"type"`, `"name":"add_block"`} {
+		if strings.Contains(body, marker) || !strings.Contains(landingBody, marker) {
+			t.Errorf("only a content page has %s: no type select and no block tabs on a source page", marker)
+		}
+	}
+	edit.Form("pageEditor").Fill(admintest.Bag{"heading": map[string]any{"en": "Best phone"}}).Submit().AssertHasNoErrors()
+	if heading := column(t, client, "tbtop_pages", "heading", "id", page.ID).(map[string]any)["en"]; heading != "Best phone" {
+		t.Errorf("heading = %v", heading)
+	}
+	if content := column(t, client, "tbtop_pages", "content", "id", page.ID); content != nil {
+		t.Errorf("a save must keep the null content: %v", content)
+	}
+
+	landing := panel.Page("cms/pages/{page}/edit", admintest.Params{"page": 1})
+	landing.Form("pageEditor").Fill(admintest.Bag{"type": "item"}).Submit().AssertHasErrors("type")
+}

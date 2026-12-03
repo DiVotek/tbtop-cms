@@ -15,6 +15,9 @@ type pageChanges struct {
 	Status      string
 	Fields, Seo map[string]any
 	Content     []any
+	// KeepContent leaves content as stored: a source-backed page's null
+	// content renders its type's template.
+	KeepContent bool
 	// Image is the media id; "" clears it.
 	Image       string
 	IsIndexable bool
@@ -58,7 +61,6 @@ func (s store) savePage(ctx context.Context, id int64, ch pageChanges) (bool, er
 		"status":       ch.Status,
 		"fields":       jsonColumn(orEmptyMap(ch.Fields)),
 		"seo":          jsonColumn(orEmptyMap(ch.Seo)),
-		"content":      jsonColumn(orEmptyList(ch.Content)),
 		"image":        image,
 		"is_indexable": ch.IsIndexable,
 		"sort_order":   ch.SortOrder,
@@ -66,6 +68,9 @@ func (s store) savePage(ctx context.Context, id int64, ch pageChanges) (bool, er
 		// Every write moves the version, so an open form loaded before it
 		// (PHP's editor, the API) sees the conflict.
 		"lock_version": db.Raw("lock_version + 1"),
+	}
+	if !ch.KeepContent {
+		values["content"] = jsonColumn(orEmptyList(ch.Content))
 	}
 	if ch.Body != nil {
 		values["body"] = jsonColumn(*ch.Body)

@@ -200,6 +200,18 @@ func (c *CMS) answer(ctx context.Context, req siteRequest, at time.Time) (*answe
 	if err != nil {
 		return nil, err
 	}
+	if page != nil {
+		// A source-backed page whose object is gone renders nothing: the same
+		// answer as an unpublished page, for the gap until host code retires it.
+		source, ok, err := c.pageSource(ctx, page)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			page = nil
+		}
+		rc.source = source
+	}
 	if page == nil {
 		if redirect, err := c.redirect(ctx, path, locales, req.query()); redirect != nil || err != nil {
 			return redirect, err
