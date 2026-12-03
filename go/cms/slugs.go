@@ -63,6 +63,10 @@ type slugWriter struct {
 // sync writes page's slug in every frontend locale; overrides are
 // author-chosen slugs by locale. The children's paths follow a change.
 func (w slugWriter) sync(ctx context.Context, page *PageRow, overrides map[string]string) error {
+	// An error page is found by its key, never by a path.
+	if page.isErrorPage() {
+		return nil
+	}
 	stored, err := w.c.store.slugs(ctx, []int64{page.ID})
 	if err != nil {
 		return err
@@ -127,6 +131,9 @@ func (w slugWriter) moveChildren(ctx context.Context, parentID int64) error {
 		}
 		for i := range children {
 			child := &children[i]
+			if child.isErrorPage() {
+				continue
+			}
 			stored, err := w.c.store.slugs(ctx, []int64{child.ID})
 			if err != nil {
 				return err
@@ -134,7 +141,7 @@ func (w slugWriter) moveChildren(ctx context.Context, parentID int64) error {
 			changed := false
 			for _, locale := range w.frontend {
 				existing := findSlug(stored, locale)
-				base := slugBase(child, locale, "")
+				base := slugBase(child, locale, w.def)
 				if existing != nil {
 					base = existing.Slug
 				}

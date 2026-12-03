@@ -225,7 +225,7 @@ func TestTheNotFoundLogAndRedirectsThroughTheAPI(t *testing.T) {
 	if made["is_own"] != true || made["from_path"] != "old-post" || made["status_code"] != float64(301) {
 		t.Errorf("redirect = %v", made)
 	}
-	hit := status(t, as.GetJSON(api+"/not-found?state=all"), 200)["data"].([]any)[0].(map[string]any)
+	hit := status(t, as.GetJSON(api+"/not-found?state=all&min_hits=5"), 200)["data"].([]any)[0].(map[string]any)
 	if hit["is_ignored"] != true || hit["has_redirect"] != true {
 		t.Errorf("the hit = %v", hit)
 	}

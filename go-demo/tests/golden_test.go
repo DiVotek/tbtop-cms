@@ -163,6 +163,10 @@ func seed(t *testing.T, client *laraveltest.Client, input goldenInput) {
 				}
 				values[k] = v
 			}
+			// The PHP fixture's token user model stands for the host's own.
+			if table == "personal_access_tokens" {
+				values["tokenable_type"] = `App\Models\User`
+			}
 			if err := db.Table(table).Insert(ctx, values); err != nil {
 				t.Fatalf("seed %s: %v", table, err)
 			}

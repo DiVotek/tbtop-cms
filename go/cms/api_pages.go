@@ -372,6 +372,9 @@ func (a *apiCall) publish() (apiAnswer, error) {
 				fmt.Sprintf(`The page has no name in "%s", which the site shows.`, locale))
 		}
 	}
+	if !errs.empty() {
+		return apiInvalid(&errs), nil
+	}
 	// Without a date, a page keeps the stamp of an earlier publish; a first one is now.
 	if at == nil {
 		at = p.PublishedAt

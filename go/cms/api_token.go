@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -56,15 +57,17 @@ func sha256Hex(text string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// apiToken is the token a bearer names, if it exists, matches and has not
-// expired; it stamps last_used_at.
+// apiToken is the token a bearer names, if it exists, belongs to the host's
+// user model, matches and has not expired; it stamps last_used_at. A token of
+// another model (a customer's, say) never stands for the user with its id, as
+// Sanctum's guard checks the tokenable is the provider's model.
 func (c *CMS) apiToken(ctx context.Context, bearer string) (*apiToken, error) {
 	rawID, plain, ok := strings.Cut(bearer, "|")
 	id, err := strconv.ParseInt(rawID, 10, 64)
 	if !ok || err != nil {
 		return nil, nil
 	}
-	rows, err := db.Table(tableTokens).WhereEq("id", id).Limit(1).Get[tokenRow](ctx)
+	rows, err := db.Table(tableTokens).WhereEq("id", id).WhereEq("tokenable_type", c.cfg.API.TokenableType).Limit(1).Get[tokenRow](ctx)
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
@@ -210,6 +213,8 @@ func (cmd *apiTokenCommand) scope() (TokenScope, error) {
 		if len(s.Actions) > 0 {
 			return s, fmt.Errorf("--actions needs pages: add --pages, --trees or --parents, or drop --actions.")
 		}
+		// Pages are not reached, so no pages:* ability is stored.
+		s.ChildTypes = nil
 
 		return s, nil
 	}
@@ -246,7 +251,7 @@ func (cmd *apiTokenCommand) Run(ctx context.Context, out *console.Console) error
 
 		return console.Exit(1)
 	}
-	if err := c.checkCategories(ctx, scope.ParentIDs); err != nil {
+	if err := c.checkScope(ctx, scope); err != nil {
 		out.Error(err.Error())
 
 		return console.Exit(1)
@@ -262,6 +267,47 @@ func (cmd *apiTokenCommand) Run(ctx context.Context, out *console.Console) error
 	out.Info(fmt.Sprintf("Token for %s: %s", email, strings.Join(scope.Abilities(), " ")))
 	out.Line("It is shown only once:")
 	out.Line(bearer)
+
+	return nil
+}
+
+// checkScope refuses ids that name no page (--pages), no page but a system
+// one (--trees) or no category (--parents), and types that are not
+// registered.
+func (c *CMS) checkScope(ctx context.Context, s TokenScope) error {
+	if err := c.checkCategories(ctx, s.ParentIDs); err != nil {
+		return err
+	}
+	for _, option := range []struct {
+		name     string
+		ids      []int64
+		isSystem bool
+	}{{"pages", s.PageIDs, true}, {"trees", s.TreeIDs, false}} {
+		pages, err := c.store.pages(ctx, option.ids)
+		if err != nil {
+			return err
+		}
+		var unknown []string
+		for _, id := range option.ids {
+			if !slices.ContainsFunc(pages, func(p PageRow) bool { return p.ID == id && (option.isSystem || !p.IsSystem) }) {
+				unknown = append(unknown, strconv.FormatInt(id, 10))
+			}
+		}
+		if len(unknown) > 0 {
+			return fmt.Errorf("These ids in --%s are not valid pages: %s.", option.name, strings.Join(unknown, ", "))
+		}
+	}
+	var unknown []string
+	for _, t := range s.ChildTypes {
+		if _, ok := c.pageTypes[t]; !ok {
+			unknown = append(unknown, t)
+		}
+	}
+	if len(unknown) > 0 {
+		allowed := slices.Sorted(maps.Keys(c.pageTypes))
+
+		return fmt.Errorf("Unknown value in --types: %s. Allowed: %s.", strings.Join(unknown, ", "), strings.Join(allowed, ", "))
+	}
 
 	return nil
 }
