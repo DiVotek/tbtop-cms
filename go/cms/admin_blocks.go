@@ -199,7 +199,7 @@ func (e *blockEditor) save(ctx *admin.ActionCtx, form map[string]any, change *bl
 		if change != nil {
 			form = e.structuralForm(form)
 		}
-		msg, err := e.c.savePageForm(ctx, e.target.page, form, content)
+		why, err := e.c.savePageForm(ctx, e.target.page, form, content)
 		// A stale form reloads with the latest version, as PHP's answer: the
 		// message says the edits were dropped and Revisions has the rest.
 		if errors.Is(err, errPageConflict) {
@@ -208,9 +208,10 @@ func (e *blockEditor) save(ctx *admin.ActionCtx, form map[string]any, change *bl
 		if err != nil {
 			return nil, err
 		}
-		// Refused: the editor keeps the unsaved edits, PHP's notify-only answer.
-		if msg != "" {
-			return admin.NewEffects().Notify(msg, "error"), nil
+		// Refused: the message sits under its field and the editor keeps the
+		// unsaved edits, as PHP's ValidationException.
+		if why.refused() {
+			return nil, why.invalid()
 		}
 	} else if err := e.c.store.saveLayout(ctx, e.target.slot, layoutContent, content); err != nil {
 		return nil, err

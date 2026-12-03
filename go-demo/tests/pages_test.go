@@ -35,6 +35,9 @@ func TestANewPageIsCreatedUnderItsCategory(t *testing.T) {
 	}
 	create(admintest.Bag{"name": map[string]any{"en": "Loose"}, "slug": map[string]any{"en": "loose"}, "type": "article"}).
 		AssertHasErrors("parent_id") // the picker's required_if, under the field as in PHP
+	// A tree rule the handler checks lands under the field too (PHP ValidationException).
+	create(admintest.Bag{"name": map[string]any{"en": "Nested"}, "slug": map[string]any{"en": "nested"}, "type": "category", "parent_id": "11"}).
+		AssertHasErrors("type")
 
 	create(admintest.Bag{
 		"name": map[string]any{"en": "New post"}, "slug": map[string]any{"en": "new-post"}, "type": "article", "parent_id": "10",
@@ -126,7 +129,7 @@ func TestTheEditorChecksTheTreeAndTheSchedule(t *testing.T) {
 	client, panel := blogAdmin(t)
 	pageEditor(panel, 11).Form("pageEditor").Fill(admintest.Bag{
 		"status": "published", "published_at": "2026-05-02 10:00:00", "unpublish_at": "2026-05-01 10:00:00",
-	}).Submit().AssertNotified("Unpublish date must be after the publish date.", "error")
+	}).Submit().AssertError("unpublish_at", "Unpublish date must be after the publish date.")
 	pageEditor(panel, 11).Form("pageEditor").Fill(admintest.Bag{
 		"sort_order": 7, "is_indexable": false, "body": map[string]any{"en": "<p>Body</p>"},
 	}).Submit().AssertHasNoErrors()

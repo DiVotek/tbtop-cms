@@ -257,21 +257,21 @@ func (c *CMS) createSettings(s *admin.S, ctx *admin.Ctx) []admin.Node {
 }
 
 // createPlace is a new page's type, parent and subtype from the create form;
-// msg is why it is refused.
-func (c *CMS) createPlace(ctx context.Context, t translate, form map[string]any) (string, *int64, *string, string, error) {
+// a refusal says why it is refused, under which field.
+func (c *CMS) createPlace(ctx context.Context, t translate, form map[string]any) (string, *int64, *string, refusal, error) {
 	typ, parent, msg, err := c.leafPlace(ctx, t, "", asString(form["type"]), optionalID(form["parent_id"]))
 	if msg != "" || err != nil {
-		return "", nil, nil, msg, err
+		return "", nil, nil, refuse("parent_id", msg), err
 	}
 	picked := asString(form[createSubtypePrefix+typ])
 	def, err := c.defaultSubtype(ctx, "", typ, parent, picked)
 	if err != nil {
-		return "", nil, nil, "", err
+		return "", nil, nil, refusal{}, err
 	}
 	if def != "" {
 		picked = def
 	}
 	sub, msg := c.subtypeValue(t, nil, map[string]any{"subtype": picked}, typ)
 
-	return typ, parent, sub, msg, nil
+	return typ, parent, sub, refuse(createSubtypePrefix+typ, msg), nil
 }

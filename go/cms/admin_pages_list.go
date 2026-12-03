@@ -375,12 +375,12 @@ func (c *CMS) pageCreateAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder 
 	create := s.Action("pageCreateSave").Label(tr(ctx, "pages.actions.create")).Color(admin.ColorPrimary).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			t := func(key string, pairs ...string) string { return tr(actx.Ctx, key, pairs...) }
-			typ, parent, sub, msg, err := c.createPlace(actx, t, actx.Form)
+			typ, parent, sub, why, err := c.createPlace(actx, t, actx.Form)
 			if err != nil {
 				return nil, err
 			}
-			if msg != "" {
-				return admin.NewEffects().HaltModal(msg), nil
+			if why.refused() {
+				return nil, why.invalid()
 			}
 			id, msg, err := c.createPage(actx, t, newPage{
 				Name: asMap(actx.Form["name"]), Slugs: translatedSlugs(actx.Form["slug"]), Type: typ, Subtype: sub, ParentID: parent,
@@ -389,7 +389,7 @@ func (c *CMS) pageCreateAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder 
 				return nil, err
 			}
 			if msg != "" {
-				return admin.NewEffects().HaltModal(msg), nil
+				return nil, refuse("type", msg).invalid()
 			}
 
 			return admin.NewEffects().Notify(t("pages.actions.created")).CloseModal().Redirect(actx.URL("cms.pages.edit", id)), nil
