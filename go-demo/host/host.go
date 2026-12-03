@@ -16,6 +16,7 @@ import (
 type Landing struct{}
 
 func (Landing) Key() string                  { return "landing" }
+func (Landing) Label() string                { return lang.LandingLabel }
 func (Landing) Fields(*admin.S) []admin.Node { return nil }
 func (Landing) Layout() string               { return "promo" }
 

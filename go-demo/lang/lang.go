@@ -15,6 +15,9 @@ const (
 	// CategoryContent is a block category: blocks group by the key, the
 	// group's title is translated.
 	CategoryContent = "blocks.category.content"
+	// LandingLabel is the landing page type's Label: its tab, column and
+	// type option in the pages list.
+	LandingLabel = "page_types.landing"
 )
 
 // EN is the demo's English.
@@ -26,6 +29,7 @@ var EN = cms.Lang{
 	FaqQuestion:     "Question",
 	FaqAnswer:       "Answer",
 	CategoryContent: "content",
+	LandingLabel:    "Landing",
 }
 
 // UK is the demo's Ukrainian.
@@ -37,4 +41,5 @@ var UK = cms.Lang{
 	FaqQuestion:     "Питання",
 	FaqAnswer:       "Відповідь",
 	CategoryContent: "Вміст",
+	LandingLabel:    "Лендінг",
 }

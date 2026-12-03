@@ -56,3 +56,22 @@ func TestContentEqualToAKeyIsNotTranslated(t *testing.T) {
 	}
 	edit().AssertFieldValue("block_"+id+"_heading", map[string]any{"en": "blocks.faq.heading", "uk": "blocks.faq.heading"})
 }
+
+// The pages list's type tabs read the admin's language, as its Type column
+// does: a cms type's tab and a host type whose Label is a dictionary key.
+func TestPageTabsFollowTheAdminLanguage(t *testing.T) {
+	_, panel := landingAdmin(t)
+	panel.Page("profile").Form("preferences").Fill(admintest.Bag{"locale": "uk", "theme": "light"}).Submit().AssertHasNoErrors()
+
+	body := panel.Page("cms/pages").AssertOK().Response().Body
+	tabs := body[strings.Index(body, `"tabs":[`):]
+	tabs = tabs[:strings.Index(tabs, "]")]
+	for _, want := range []string{`"label":"Лендінг","name":"type_landing"`} {
+		if !strings.Contains(tabs, want) {
+			t.Errorf("uk: the tabs lack %s: %s", want, tabs)
+		}
+	}
+	if strings.Contains(tabs, "page_types.") || strings.Contains(tabs, `"label":"Landing"`) {
+		t.Errorf("uk: a tab shows a key or the English label: %s", tabs)
+	}
+}
