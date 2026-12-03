@@ -3,6 +3,7 @@ package cms
 import (
 	"context"
 	"errors"
+	"maps"
 	"strconv"
 	"strings"
 	"time"
@@ -460,14 +461,26 @@ func pageFormChanges(form map[string]any, page *PageRow, content []any, fields m
 	if status == "" || page.IsSystem {
 		status = page.Status
 	}
+	// Like spatie's setTranslations, a submitted map overlays the stored one:
+	// a locale the site no longer has (the form does not hand it on) stays.
+	overlay := func(column string) map[string]any {
+		submitted := take(column)
+		if len(submitted) == 0 {
+			return submitted
+		}
+		out := cloneMap(page.Translations(column))
+		maps.Copy(out, submitted)
+
+		return out
+	}
 	ch := pageChanges{
-		Name: take("name"), Heading: take("heading"), Summary: take("summary"),
+		Name: overlay("name"), Heading: overlay("heading"), Summary: overlay("summary"),
 		Status: status, Fields: fields, Seo: seo, Content: content, Image: mediaIDText(form["image"]),
 		FirstPublish: status == "published" && page.Status != "published" && page.PublishedAt == nil,
 		IsIndexable:  page.IsIndexable, SortOrder: page.SortOrder, ExpectedLock: -1,
 	}
 	if _, ok := form["body"]; ok {
-		body := take("body")
+		body := overlay("body")
 		ch.Body = &body
 	}
 	if v, ok := form["is_indexable"]; ok {
