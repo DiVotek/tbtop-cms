@@ -3,7 +3,6 @@ package cms
 import (
 	"context"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -12,7 +11,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
-	"go.laravel.com/web"
+	"go.laravel.com/session"
 )
 
 /* The profile page: three tabs, each its own form, so one failing section
@@ -21,11 +20,12 @@ never blocks the others. Personal info (the display name), the password
 theme). A port of PHP ProfilePage + ProfileForms + ProfileActions, without
 the audit log.
 
-An action can't write the session or a cookie, so saving preferences
-redirects through {admin}/profile/preferences, which does both and lands
-back on the page (PHP sets them from the action). adminSession seeds the
-session's locale from the profile, as PHP's SeedsLocaleFromProfile does on
-login, and hands the page the theme cookie. */
+An admin action sees only the request, so adminSession hands it the
+session and a cookie jar through the context: saving preferences writes the
+locale and the theme there, as PHP's action does, and adminSession attaches
+the jar's cookies to the response. adminSession also seeds the session's
+locale from the profile, as PHP's SeedsLocaleFromProfile does on login, and
+hands the page the theme cookie. */
 
 // themeCookie is the admin client's theme cookie: plain text, read by its JS.
 const themeCookie = "tbtop_theme"
@@ -130,16 +130,9 @@ func (c *CMS) profileView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 				return nil, err
 			}
 			theme, _ := in["theme"].(string)
-			apply := url.Values{}
-			if slices.Contains(themes, theme) {
-				apply.Set("theme", theme)
-			}
-			href := c.cfg.AdminPath + "/profile/preferences"
-			if len(apply) > 0 {
-				href += "?" + apply.Encode()
-			}
+			applyPreferences(actx, locale, theme)
 
-			return admin.NewEffects().Notify(tr(actx.Ctx, "profile.actions.saved")).Redirect(href), nil
+			return admin.NewEffects().Notify(tr(actx.Ctx, "profile.actions.saved")).Redirect(c.cfg.AdminPath + "/profile"), nil
 		})
 	tabs = append(tabs, s.Tab(t("profile.sections.preferences")).Name("preferences").Children(preferences))
 
@@ -156,35 +149,35 @@ func requestTheme(ctx context.Context) string {
 	return "system"
 }
 
-// applyPreferences puts the saved profile locale in the session and the
-// picked theme in its cookie, then goes back to the profile page.
-func (c *CMS) applyPreferences(r *web.Request) *web.Response {
-	userID := auth.ID(r.Context())
-	if userID == "" {
-		return web.Abort(http.StatusUnauthorized)
+// requestJar is the session and the cookies adminSession hands an admin
+// action through the context, for writes an action can't make itself.
+type requestJar struct {
+	session *session.Session
+	cookies []*http.Cookie
+}
+
+// jarKey carries the request's jar from adminSession to an action.
+type jarKey struct{}
+
+// applyPreferences puts the saved locale in the session (none forgets it)
+// and the picked theme in its cookie.
+func applyPreferences(ctx context.Context, locale, theme string) {
+	jar, _ := ctx.Value(jarKey{}).(*requestJar)
+	if jar == nil {
+		return
 	}
-	p, err := c.store.adminProfile(r.Context(), userID)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if p == nil {
-		return web.Abort(http.StatusForbidden)
-	}
-	if r.HasSession() {
-		if p.Locale != nil && *p.Locale != "" {
-			r.Session().Put(sessionLocale, *p.Locale)
+	if jar.session != nil {
+		if locale != "" {
+			jar.session.Put(sessionLocale, locale)
 		} else {
-			r.Session().Forget(sessionLocale)
+			jar.session.Forget(sessionLocale)
 		}
 	}
-	res := web.Redirect(c.cfg.AdminPath + "/profile")
-	if theme := r.URL.Query().Get("theme"); slices.Contains(themes, theme) {
-		res = res.WithCookie(&http.Cookie{
+	if slices.Contains(themes, theme) {
+		jar.cookies = append(jar.cookies, &http.Cookie{
 			Name: themeCookie, Value: theme, Path: "/", MaxAge: int((365 * 24 * time.Hour).Seconds()), SameSite: http.SameSiteLaxMode,
 		})
 	}
-
-	return res
 }
 
 // setPassword hashes plain into the host user's password column.

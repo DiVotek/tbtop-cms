@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"go.laravel.com/webtest"
 	"testing"
 
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
@@ -35,19 +36,23 @@ func TestThePasswordChangeChecksTheCurrentOne(t *testing.T) {
 
 func TestPreferencesSetTheLocaleAndTheTheme(t *testing.T) {
 	client, panel := blogAdmin(t)
-	panel.Page("profile").Form("preferences").Fill(admintest.Bag{"locale": "uk", "theme": "dark"}).Submit().
-		AssertHasNoErrors().AssertRedirect("/admin/profile/preferences?theme=dark")
+	res := panel.Page("profile").Form("preferences").Fill(admintest.Bag{"locale": "uk", "theme": "dark"}).Submit().
+		AssertHasNoErrors().AssertRedirect("/admin/profile").Response()
 	if got := column(t, client, "tbtop_user_profiles", "locale", "user_id", user(t, client, "admin@example.com").ID); got != "uk" {
 		t.Errorf("locale = %v", got)
 	}
-	panel.Page("profile").Form("preferences").Fill(admintest.Bag{"theme": "sepia"}).Submit().AssertHasErrors("theme")
-
-	res := client.WithoutRedirects().Get("/admin/profile/preferences?theme=dark").
-		AssertRedirect("/admin/profile").AssertSessionHas("tbtop.locale", "uk")
 	// Plain text: the admin client reads the cookie in JS.
-	if got := sessionCookie(t, res, "tbtop_theme"); got != "dark" {
+	if got := sessionCookie(t, &webtest.Response{Header: res.Header}, "tbtop_theme"); got != "dark" {
 		t.Errorf("tbtop_theme = %q, want plain dark", got)
 	}
+	client.Get("/admin/profile").AssertOK().AssertSessionHas("tbtop.locale", "uk")
+	// A session that already has a locale takes the new one from the action
+	// itself: sign-in seeding fills only an empty session.
+	panel.Page("profile").Form("preferences").Fill(admintest.Bag{"locale": "en", "theme": "light"}).Submit().AssertHasNoErrors()
+	client.Get("/admin/profile").AssertOK().AssertSessionHas("tbtop.locale", "en")
+	panel.Page("profile").Form("preferences").Fill(admintest.Bag{"theme": "sepia"}).Submit().AssertHasErrors("theme")
+	// The old round trip through a GET route is gone.
+	client.WithoutRedirects().Get("/admin/profile/preferences?theme=dark").AssertNotFound()
 }
 
 func TestASignedInAdminGetsTheProfileLocale(t *testing.T) {

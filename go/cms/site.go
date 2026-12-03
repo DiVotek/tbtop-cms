@@ -97,7 +97,6 @@ func (c *CMS) routes(route *routing.Router) {
 		Post("/_cms/forms/{locale}/{page}/{block}", c.Submit).Name("tbtop-cms.forms.submit")
 	route.Post(c.cfg.AdminPath+"/entry-search", c.entrySearch).Name("tbtop-cms.entry-search")
 	route.Post(c.cfg.AdminPath+linkPageSearchPath, c.linkPageSearch).Name("tbtop-cms.link.page-search")
-	route.Get(c.cfg.AdminPath+"/profile/preferences", c.applyPreferences).Name("tbtop-cms.profile.preferences")
 	route.Fallback(c.Show).Name("tbtop-cms.page")
 }
 

@@ -117,6 +117,21 @@ func (m adminSession) Handle(r *web.Request, next web.Next) *web.Response {
 	if theme := r.CookieValue(themeCookie); theme != "" {
 		r = r.WithContext(context.WithValue(r.Context(), themeKey{}, theme))
 	}
+	jar := &requestJar{}
+	if r.HasSession() {
+		jar.session = r.Session()
+	}
+	r = r.WithContext(context.WithValue(r.Context(), jarKey{}, jar))
+	res := m.prepare(r, next)
+	for _, cookie := range jar.cookies {
+		res = res.WithCookie(cookie)
+	}
+
+	return res
+}
+
+// prepare seeds the locale and keeps the profile for gate, then serves r.
+func (m adminSession) prepare(r *web.Request, next web.Next) *web.Response {
 	userID := auth.ID(r.Context())
 	if userID == "" {
 		return next(r)
