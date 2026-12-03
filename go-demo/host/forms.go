@@ -22,14 +22,7 @@ type Callback struct {
 type CallbackRequest struct {
 	Phone string `json:"phone"`
 	// Note is checked and goes to the CRM, but is not kept in the inbox.
-	// json:"-" would not hide it: the request binds by json tag, so the
-	// field would never be read. Handle saves a smaller value instead.
-	Note string `json:"note"`
-}
-
-// callbackStored is what the inbox keeps of a callback.
-type callbackStored struct {
-	Phone string `json:"phone"`
+	Note string `json:"note" inbox:"-"`
 }
 
 func (f *CallbackRequest) Rules() validation.Rules {
@@ -65,7 +58,7 @@ func (Callback) Handle(sc *cms.SubmitContext, _ cms.Input, r *CallbackRequest) e
 	if r.Phone == "999" {
 		return errors.New("the CRM refused the number")
 	}
-	submission, err := sc.Save(callbackStored{Phone: r.Phone})
+	submission, err := sc.Save(r)
 	if err != nil {
 		return err
 	}

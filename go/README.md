@@ -141,7 +141,8 @@ A form block embeds `cms.Accepts[R]`, R being a laravel-go form (json tags,
 (10 a minute) validates the submit into an R and saves it to the inbox
 (Form submissions in the admin), or hands it to the block's
 `Handle(sc *cms.SubmitContext, in cms.Input, r *R) error`; `Check` adds the
-block's own checks, `FieldLabels` names the fields, and `cms.Payload` is the R
+block's own checks, `FieldLabels` names the fields, a request field tagged
+`inbox:"-"` is checked but not stored (a consent box), and `cms.Payload` is the R
 of a form built at runtime. These methods are checked against R when the cms
 starts: a `Handle` that takes `R` instead of `*R`, or a `Handle` on a block
 without `Accepts`, is a start error naming the block and the signature it
