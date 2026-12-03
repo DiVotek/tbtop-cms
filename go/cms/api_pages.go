@@ -605,7 +605,7 @@ func (store) insertPage(ctx context.Context, w *pageWrite, userID string) (int64
 	base := db.Values{
 		"type": w.page.Type, "parent_id": w.page.ParentID, "status": w.page.Status, "is_indexable": w.page.IsIndexable,
 		"is_system": false, "sort_order": 0, "lock_version": 0, "content": "[]",
-		"created_by": userID, "updated_by": userID, "created_at": at, "updated_at": at,
+		"created_by": userKeyValue(userID), "updated_by": userKeyValue(userID), "created_at": at, "updated_at": at,
 	}
 	for k, v := range base {
 		values[k] = v
@@ -615,7 +615,7 @@ func (store) insertPage(ctx context.Context, w *pageWrite, userID string) (int64
 }
 
 func (store) updatePage(ctx context.Context, id int64, values db.Values, userID string) error {
-	values["updated_by"] = userID
+	values["updated_by"] = userKeyValue(userID)
 	values["updated_at"] = now(ctx)
 	values["lock_version"] = db.Raw("lock_version + 1")
 	_, err := db.Table(tablePages).WhereEq("id", id).Update(ctx, values)
@@ -627,7 +627,7 @@ func (store) updatePage(ctx context.Context, id int64, values db.Values, userID 
 // with it, so its paths 404 and are free again (PHP PageObserver::deleting).
 func (store) trashPage(ctx context.Context, id int64, userID string) error {
 	at := now(ctx)
-	if _, err := db.Table(tablePages).WhereEq("id", id).Update(ctx, db.Values{"deleted_at": at, "updated_at": at, "updated_by": userID}); err != nil {
+	if _, err := db.Table(tablePages).WhereEq("id", id).Update(ctx, db.Values{"deleted_at": at, "updated_at": at, "updated_by": userKeyValue(userID)}); err != nil {
 		return err
 	}
 	_, err := db.Table(tableSlugs).WhereEq("page_id", id).Delete(ctx)

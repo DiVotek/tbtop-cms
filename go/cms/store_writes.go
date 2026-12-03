@@ -70,7 +70,7 @@ func (store) savePage(ctx context.Context, id int64, ch pageChanges) (bool, erro
 		values["body"] = jsonColumn(*ch.Body)
 	}
 	if ch.UpdatedBy != "" {
-		values["updated_by"] = ch.UpdatedBy
+		values["updated_by"] = userKeyValue(ch.UpdatedBy)
 	}
 	if ch.Hierarchy {
 		values["type"], values["parent_id"] = ch.Type, ch.ParentID

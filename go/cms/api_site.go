@@ -292,7 +292,7 @@ func (a *apiCall) createRedirect() (apiAnswer, error) {
 		return apiAnswer{}, err
 	}
 	if _, err := db.Table(tableRedirects).WhereEq("id", id).Update(a, db.Values{
-		"created_via_token_id": a.token.row.ID, "created_by": a.token.userID, "updated_by": a.token.userID,
+		"created_via_token_id": a.token.row.ID, "created_by": userKeyValue(a.token.userID), "updated_by": userKeyValue(a.token.userID),
 	}); err != nil {
 		return apiAnswer{}, err
 	}

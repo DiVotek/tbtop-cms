@@ -6,6 +6,7 @@ package tests
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -131,10 +132,15 @@ func readJSON(t *testing.T, path string, into any) {
 }
 
 // seed inserts the scenario's rows as SQLite stored them; columns a Go table
-// lacks are left out.
+// lacks are left out. users go first: the profiles reference them.
 func seed(t *testing.T, client *laraveltest.Client, input goldenInput) {
 	ctx := client.Context()
-	for table, rows := range input.Tables {
+	tables := slices.Sorted(maps.Keys(input.Tables))
+	if i := slices.Index(tables, "users"); i > 0 {
+		tables = append([]string{"users"}, slices.Delete(tables, i, i+1)...)
+	}
+	for _, table := range tables {
+		rows := input.Tables[table]
 		ok, err := schema.HasTable(ctx, table)
 		if err != nil {
 			t.Fatal(err)

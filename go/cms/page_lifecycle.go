@@ -96,7 +96,7 @@ func (c *CMS) duplicatePage(ctx context.Context, id int64, userID string) (int64
 		"name": jsonColumn(names), "title": src.RawTitle, "heading": src.RawHeading, "summary": src.RawSummary,
 		"body": src.RawBody, "image": src.Image, "seo": src.RawSeo, "is_indexable": src.IsIndexable,
 		"is_system": false, "system_key": nil, "error_class": nil, "sort_order": sort, "lock_version": 0,
-		"created_by": userID, "updated_by": userID, "created_at": at, "updated_at": at,
+		"created_by": userKeyValue(userID), "updated_by": userKeyValue(userID), "created_at": at, "updated_at": at,
 	})
 	if err != nil {
 		return 0, err

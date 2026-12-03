@@ -9,11 +9,14 @@ import (
 
 // Migrations are the cms tables in the shape PHP's migrations leave them, so a
 // database the PHP cms made works as is: a table (or column) that is already
-// there is skipped.
-func Migrations() []db.Migration {
+// there is skipped. The user columns (created_by, updated_by, user_id) take
+// the key shape of Config.UserKey, as PHP's UserKeyColumn.
+func (c *CMS) Migrations() []db.Migration {
+	key := c.cfg.UserKey
+
 	return []db.Migration{
-		{Name: "2026_12_02_000001_create_tbtop_site_tables", Run: createSiteTables},
-		{Name: "2026_12_02_000002_create_tbtop_redirects_table", Run: createRedirects},
+		{Name: "2026_12_02_000001_create_tbtop_site_tables", Run: func(ctx context.Context) error { return createSiteTables(ctx, key) }},
+		{Name: "2026_12_02_000002_create_tbtop_redirects_table", Run: func(ctx context.Context) error { return createRedirects(ctx, key) }},
 		{Name: "2026_12_02_000003_create_tbtop_form_submissions_table", Run: createSubmissions},
 		{Name: "2026_12_02_000004_create_tbtop_notification_tables", Run: createNotificationTables},
 		{Name: "2026_12_02_000005_create_personal_access_tokens_table", Run: createTokens},
@@ -21,7 +24,9 @@ func Migrations() []db.Migration {
 		{Name: "2026_12_02_000007_create_tbtop_not_found_hits_table", Run: createNotFound},
 		{Name: "2026_12_02_000008_add_created_via_token_id_to_tbtop_redirects", Run: addRedirectToken},
 		{Name: "2026_12_02_000009_create_tbtop_shared_blocks_table", Run: createSharedBlocks},
-		{Name: "2026_12_02_000010_create_tbtop_user_profiles_table", Run: createProfiles},
+		{Name: "2026_12_02_000010_create_tbtop_user_profiles_table", Run: func(ctx context.Context) error {
+			return createProfiles(ctx, key, c.cfg.UsersTable)
+		}},
 	}
 }
 
@@ -35,7 +40,19 @@ func createIfMissing(ctx context.Context, table string, define func(t *schema.Bl
 	return schema.Create(ctx, table, define)
 }
 
-func createSiteTables(ctx context.Context) error {
+// userKeyColumn adds a column holding a host user's key, in key's shape.
+func userKeyColumn(t *schema.Blueprint, key UserKey, name string) *db.Column {
+	switch key {
+	case UserKeyUUID:
+		return t.UUID(name)
+	case UserKeyULID:
+		return t.ULID(name)
+	}
+
+	return t.BigInteger(name).Unsigned()
+}
+
+func createSiteTables(ctx context.Context, key UserKey) error {
 	steps := []struct {
 		table  string
 		define func(t *schema.Blueprint)
@@ -72,11 +89,12 @@ func createSiteTables(ctx context.Context) error {
 			t.String("error_class").Nullable().Unique()
 			t.Integer("sort_order").Unsigned().Default(0)
 			t.Integer("lock_version").Unsigned().Default(0)
-			t.String("created_by").Nullable()
-			t.String("updated_by").Nullable()
+			userKeyColumn(t, key, "created_by").Nullable()
+			userKeyColumn(t, key, "updated_by").Nullable()
 			t.Timestamps()
 			t.SoftDeletes()
 			t.Index("parent_id", "sort_order")
+			t.Index("type", "source_id")
 		}},
 		{tableSlugs, func(t *schema.Blueprint) {
 			t.ID()
@@ -111,7 +129,7 @@ func createSiteTables(ctx context.Context) error {
 	return nil
 }
 
-func createRedirects(ctx context.Context) error {
+func createRedirects(ctx context.Context, key UserKey) error {
 	return createIfMissing(ctx, tableRedirects, func(t *schema.Blueprint) {
 		t.ID()
 		t.String("locale").Length(5).Nullable()
@@ -119,8 +137,8 @@ func createRedirects(ctx context.Context) error {
 		t.String("to_path").Length(2048)
 		t.Integer("status_code").Unsigned().Default(301)
 		t.Boolean("is_auto").Default(false)
-		t.String("created_by").Nullable()
-		t.String("updated_by").Nullable()
+		userKeyColumn(t, key, "created_by").Nullable()
+		userKeyColumn(t, key, "updated_by").Nullable()
 		t.Unique("locale", "from_path")
 		t.Timestamps()
 	})
@@ -229,7 +247,7 @@ func addRedirectToken(ctx context.Context) error {
 	}
 
 	return schema.Alter(ctx, tableRedirects, func(t *schema.Blueprint) {
-		t.BigInteger("created_via_token_id").Unsigned().Nullable()
+		t.BigInteger("created_via_token_id").Unsigned().Nullable().Index()
 	})
 }
 
@@ -247,12 +265,13 @@ func createSharedBlocks(ctx context.Context) error {
 }
 
 // createProfiles: who of the host's users may use the cms admin (a row each,
-// the first one the owner). user_id is a string so a host's integer and uuid
-// keys both fit.
-func createProfiles(ctx context.Context) error {
+// the first one the owner). The row goes with its user: a reused id never
+// inherits admin access.
+func createProfiles(ctx context.Context, key UserKey, users string) error {
 	return createIfMissing(ctx, tableProfiles, func(t *schema.Blueprint) {
 		t.ID()
-		t.String("user_id").Unique()
+		userKeyColumn(t, key, "user_id").Unique()
+		t.Foreign("user_id").References(users, "id").CascadeOnDelete()
 		t.Boolean("is_owner").Default(false)
 		t.String("locale").Nullable()
 		t.String("avatar_media_id").Nullable()
