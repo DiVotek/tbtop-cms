@@ -10,6 +10,22 @@
         "someone_else_saved_this_entry": "Someone else saved this entry. Reload to see their changes."
       }
     },
+    "dashboard": {
+      "port": {
+        "ago_seconds": ":count second ago|:count seconds ago",
+        "ago_minutes": ":count minute ago|:count minutes ago",
+        "ago_hours": ":count hour ago|:count hours ago",
+        "ago_days": ":count day ago|:count days ago",
+        "ago_weeks": ":count week ago|:count weeks ago",
+        "ago_months": ":count month ago|:count months ago",
+        "ago_years": ":count year ago|:count years ago",
+        "memory_description_go_process": "Go process · :percent% of its memory",
+        "go_version": "Go version",
+        "laravel_go_version": "laravel-go version",
+        "admin_go_version": "tbtop admin (Go) version",
+        "cms_go_version": "tbtop cms (Go) version"
+      }
+    },
     "common": {
       "port": {
         "back": "Back",
@@ -171,6 +187,22 @@
         "no_collection": "Колекції немає.",
         "no_entry": "Запису немає.",
         "someone_else_saved_this_entry": "Хтось інший зберіг цей запис. Перезавантажте сторінку, щоб побачити зміни."
+      }
+    },
+    "dashboard": {
+      "port": {
+        "ago_seconds": ":count секунду тому|:count секунди тому|:count секунд тому",
+        "ago_minutes": ":count хвилину тому|:count хвилини тому|:count хвилин тому",
+        "ago_hours": ":count годину тому|:count години тому|:count годин тому",
+        "ago_days": ":count день тому|:count дні тому|:count днів тому",
+        "ago_weeks": ":count тиждень тому|:count тижні тому|:count тижнів тому",
+        "ago_months": ":count місяць тому|:count місяці тому|:count місяців тому",
+        "ago_years": ":count рік тому|:count роки тому|:count років тому",
+        "memory_description_go_process": "Процес Go · :percent% його пам'яті",
+        "go_version": "Версія Go",
+        "laravel_go_version": "Версія laravel-go",
+        "admin_go_version": "Версія tbtop admin (Go)",
+        "cms_go_version": "Версія tbtop cms (Go)"
       }
     },
     "common": {
