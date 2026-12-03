@@ -27,6 +27,7 @@ type newPage struct {
 	Name     map[string]any
 	Slugs    map[string]string
 	Type     string
+	Subtype  *string
 	ParentID *int64
 }
 
@@ -36,7 +37,7 @@ func (c *CMS) createPage(ctx context.Context, t translate, in newPage, userID st
 	if msg != "" || err != nil {
 		return 0, msg, err
 	}
-	w := newPageWrite(&PageRow{Type: in.Type, ParentID: in.ParentID, Status: "draft", IsIndexable: true})
+	w := newPageWrite(&PageRow{Type: in.Type, Subtype: in.Subtype, ParentID: in.ParentID, Status: "draft", IsIndexable: true})
 	for locale, name := range in.Name {
 		if s, ok := name.(string); ok && s != "" {
 			w.set("name", locale, s)

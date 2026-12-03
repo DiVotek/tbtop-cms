@@ -82,6 +82,10 @@ func (c *CMS) pagesList(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			admin.Col("name").Label(t("pages.columns.title")).Translatable().Emphasized().Sortable(),
 			admin.Col("type").Label(t("pages.columns.type")).Muted().Uppercase().
 				FormatUsing(func(v any, _ admin.Row) any { return c.typeLabel(ctx.Ctx, asString(v)) }),
+			// Only once a host registers a subtype: before that every row would be blank.
+			admin.Col("subtype").Label(t("pages.columns.subtype")).Muted().Uppercase().
+				FormatUsing(func(v any, _ admin.Row) any { return c.typeLabel(ctx.Ctx, asString(v)) }).
+				Visible(func(*admin.Ctx) bool { return len(c.baseTypeOrder()) < len(c.typeOrder) }),
 			admin.Col("parent_name").Label(t("pages.columns.parent")).Muted().Computed().
 				FormatUsing(func(_ any, row admin.Row) any {
 					if id, ok := positiveID(row["parent_id"]); ok {
@@ -328,7 +332,7 @@ func pageChoiceLabel(p *PageRow, locale string) string {
 // typeChoices are the registered page types for a select.
 func (c *CMS) typeChoices(ctx *admin.Ctx) []admin.Choice {
 	out := make([]admin.Choice, 0, len(c.typeOrder))
-	for _, typ := range c.typeOrder {
+	for _, typ := range c.baseTypeOrder() {
 		out = append(out, admin.Opt(typ, c.typeLabel(ctx, typ)))
 	}
 
@@ -360,7 +364,7 @@ func (c *CMS) pageCreateAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder 
 	create := s.Action("pageCreateSave").Label(tr(ctx, "pages.actions.create")).Color(admin.ColorPrimary).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			t := func(key string, pairs ...string) string { return tr(actx.Ctx, key, pairs...) }
-			typ, parent, msg, err := c.leafPlace(actx, t, "", asString(actx.Form["type"]), optionalID(actx.Form["parent_id"]))
+			typ, parent, sub, msg, err := c.createPlace(actx, t, actx.Form)
 			if err != nil {
 				return nil, err
 			}
@@ -368,7 +372,7 @@ func (c *CMS) pageCreateAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder 
 				return admin.NewEffects().HaltModal(msg), nil
 			}
 			id, msg, err := c.createPage(actx, t, newPage{
-				Name: asMap(actx.Form["name"]), Slugs: translatedSlugs(actx.Form["slug"]), Type: typ, ParentID: parent,
+				Name: asMap(actx.Form["name"]), Slugs: translatedSlugs(actx.Form["slug"]), Type: typ, Subtype: sub, ParentID: parent,
 			}, auth.ID(actx))
 			if err != nil {
 				return nil, err
@@ -385,8 +389,7 @@ func (c *CMS) pageCreateAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder 
 			s.Slug("slug").Label(tr(ctx, "pages.fields.slug")).Required().Translatable().FromField("name"),
 		).Title(tr(ctx, "pages.sections.content")),
 		s.Section(
-			s.Select("type").Label(tr(ctx, "pages.fields.type")).Required().Options(c.typeChoices(ctx)...).Default(BasicPage{}.Key()),
-			c.createParentPicker(s, ctx),
+			c.createSettings(s, ctx)...,
 		).Title(tr(ctx, "pages.sections.settings")),
 		modalFooter(s, ctx, "pageCreateCancel", create),
 	)

@@ -34,7 +34,7 @@ func CMS() *cms.CMS {
 			host.Survey{},
 			host.Testimonials{},
 		},
-		PageTypes:      []cms.PageType{host.Landing{}},
+		PageTypes:      []cms.PageType{host.Landing{}, host.Service{}, host.Services{}},
 		Layouts:        []cms.Layout{host.Promo{}},
 		SettingsGroups: []cms.SettingsGroup{host.Shop{}},
 		Collections:    []cms.Collection{host.Reviews{}},

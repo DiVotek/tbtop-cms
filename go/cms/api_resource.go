@@ -102,8 +102,8 @@ func (c *CMS) apiPage(p *PageRow, slugs []SlugRow, fields apiTypeFields, locales
 		typeFields = fields.present(stored)
 	}
 	var childType, image any
-	if p.Type == "category" {
-		childType = "article"
+	if p.Type == categoryType {
+		childType = c.childType(p)
 	}
 	if p.Image != nil {
 		image = numericID(*p.Image)

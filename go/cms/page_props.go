@@ -22,8 +22,8 @@ type resolvedPage struct {
 
 func (c *CMS) resolvePage(rc *ResolveContext, page *PageRow, languages []LanguageRow) (*resolvedPage, error) {
 	ctx := rc.forPage(page)
-	if t, ok := c.pageTypes[page.Type]; ok {
-		ctx.Fields = c.typeFields(ctx, t, page)
+	if types := c.typesOf(page); len(types) > 0 {
+		ctx.Fields = c.pageFields(ctx, types, page)
 	}
 	blocks := ctx.resolveBlockList(page.Content())
 	c.bindActions(blocks, rc.Locales.Locale, page.ID)
@@ -39,11 +39,28 @@ func (c *CMS) resolvePage(rc *ResolveContext, page *PageRow, languages []Languag
 	return &resolvedPage{ctx: ctx, blocks: blocks, trail: trail, seo: seo}, nil
 }
 
-func (c *CMS) typeFields(rc *ResolveContext, t *pageTypeEntry, page *PageRow) map[string]any {
+// pageFields are page.fields: the base type's, then the subtype's. A field
+// both declare is resolved by the subtype alone, and any key both return is
+// the subtype's (PHP BlockContentResolver::resolveFields).
+func (c *CMS) pageFields(rc *ResolveContext, types []*pageTypeEntry, page *PageRow) map[string]any {
 	stored := page.Fields()
-	if stored == nil {
-		stored = map[string]any{}
+	out := map[string]any{}
+	for i, t := range types {
+		own := cloneMap(stored)
+		for _, later := range types[i+1:] {
+			for _, name := range fieldNamesOf(later.pageType.Fields(rc.S())) {
+				delete(own, name)
+			}
+		}
+		for k, v := range c.typeFields(rc, t, page, own) {
+			out[k] = v
+		}
 	}
+
+	return out
+}
+
+func (c *CMS) typeFields(rc *ResolveContext, t *pageTypeEntry, page *PageRow, stored map[string]any) map[string]any {
 	nodes := t.pageType.Fields(rc.S())
 	input := Input(rc.Locales.Flatten(stored, translatablePaths(nodes)))
 	if r, ok := t.pageType.(PageTypeResolver); ok {
@@ -90,12 +107,12 @@ func (c *CMS) pageProps(rc *ResolveContext, page *PageRow, path string, language
 		return nil, err
 	}
 	var layout any
-	if t, ok := c.pageTypes[page.Type]; ok && t.layout != "" {
+	if key := c.pageLayout(page); key != "" {
 		rows, err := c.store.layouts(rc)
 		if err != nil {
 			return nil, err
 		}
-		layout = c.layoutForSite(rc.forPage(page), t.layout, rows)
+		layout = c.layoutForSite(rc.forPage(page), key, rows)
 	}
 	var image any
 	if page.Image != nil && *page.Image != "" {

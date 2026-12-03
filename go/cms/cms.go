@@ -311,6 +311,9 @@ func build(cfg Config) (*CMS, error) {
 			return nil, err
 		}
 	}
+	if err := c.checkSubtypes(); err != nil {
+		return nil, err
+	}
 	if err := c.addNotifications(cfg); err != nil {
 		return nil, err
 	}

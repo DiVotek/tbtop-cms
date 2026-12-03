@@ -603,7 +603,7 @@ func (store) insertPage(ctx context.Context, w *pageWrite, userID string) (int64
 	at := now(ctx)
 	values := w.values()
 	base := db.Values{
-		"type": w.page.Type, "parent_id": w.page.ParentID, "status": w.page.Status, "is_indexable": w.page.IsIndexable,
+		"type": w.page.Type, "subtype": w.page.Subtype, "parent_id": w.page.ParentID, "status": w.page.Status, "is_indexable": w.page.IsIndexable,
 		"is_system": false, "sort_order": 0, "lock_version": 0, "content": "[]",
 		"created_by": userKeyValue(userID), "updated_by": userKeyValue(userID), "created_at": at, "updated_at": at,
 	}

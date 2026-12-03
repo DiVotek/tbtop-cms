@@ -156,8 +156,11 @@ func (c *CMS) pageSidebar(s *admin.S, ctx *admin.Ctx, page *PageRow) admin.Node 
 	}
 	structure := []admin.Node{
 		s.Select("type").Label(tr(ctx, "pages.fields.type")).Required().Options(c.typeChoices(ctx)...).Disabled(page.IsSystem),
-		c.parentPicker(s, ctx, page).Disabled(page.IsSystem),
 	}
+	if sub := c.subtypeSelect(s, ctx, page.Type, "subtype", true); sub != nil && !page.IsSystem {
+		structure = append(structure, sub)
+	}
+	structure = append(structure, c.parentPicker(s, ctx, page).Disabled(page.IsSystem))
 
 	return s.Stack(
 		card(tr(ctx, "pages.sections.publication"),
@@ -195,17 +198,7 @@ func (c *CMS) pageDeleteAction(s *admin.S, ctx *admin.Ctx, page *PageRow) *admin
 		})
 }
 
-// pageTypeFields are the page type's own fields, nil for an unregistered type.
-func (c *CMS) pageTypeFields(s *admin.S, page *PageRow) []admin.Node {
-	if t, ok := c.pageTypes[page.Type]; ok {
-		return t.pageType.Fields(s)
-	}
-
-	return nil
-}
-
 func (c *CMS) generalTab(s *admin.S, ctx *admin.Ctx, page *PageRow, ec *EditorContext) *admin.TabSpec {
-	typeFields := c.renamedForm(c.pageTypeFields(s, page), func(name string) string { return typeFieldPrefix + name }, ec)
 	fields := []admin.Node{
 		s.Text("name").Label(tr(ctx, "pages.fields.name")).Translatable().Required().HelperText(tr(ctx, "pages.fields.name_hint")),
 	}
@@ -218,8 +211,8 @@ func (c *CMS) generalTab(s *admin.S, ctx *admin.Ctx, page *PageRow, ec *EditorCo
 		s.Text("heading").Label(tr(ctx, "pages.fields.heading")).Translatable().HelperText(tr(ctx, "pages.fields.heading_hint")),
 		s.Textarea("summary").Label(tr(ctx, "pages.fields.summary")).Translatable(),
 		s.Richtext("body").Label(tr(ctx, "pages.fields.body")).Translatable(),
-		s.Stack(typeFields...),
 	)
+	fields = append(fields, c.typeFieldNodes(s, ctx, page, ec)...)
 
 	return s.Tab(tr(ctx, "pages.tabs_edit.general")).Name("general").Children(fields...)
 }
@@ -240,7 +233,7 @@ func (c *CMS) seoTab(s *admin.S, ctx *admin.Ctx, page *PageRow) *admin.TabSpec {
 		s.Text("seo_canonical").Label(tr(ctx, "pages.fields.seo_canonical")).Translatable().
 			Rules("nullable", "url:http,https").HelperText(tr(ctx, "pages.fields.seo_canonical_hint")),
 	}
-	if e, ok := c.pageTypes[page.Type]; ok {
+	if e, ok := c.mostSpecific(page); ok {
 		if keys := e.schemaTypes(); len(keys) >= 2 {
 			options := make([]admin.Choice, 0, len(keys))
 			for _, key := range keys {
@@ -323,9 +316,9 @@ func (c *CMS) pageRecord(page *PageRow, slugs []SlugRow, tz *time.Location) map[
 	if id, ok := positiveID(seo["og_image"]); ok {
 		record["og_image"] = id
 	}
-	stored := page.Fields()
-	for _, f := range formFields(c.pageTypeFields(admin.NewS(nil), page)) {
-		record[typeFieldPrefix+f.FieldName()] = stored[f.FieldName()]
+	record["subtype"] = page.subtype()
+	for k, v := range c.typeFieldRecord(page) {
+		record[k] = v
 	}
 	for k, v := range c.blocksRecord(blockRows(page.Content())) {
 		record[k] = v
@@ -365,7 +358,7 @@ func formTime(v any, tz *time.Location) (*time.Time, bool) {
 // why the save is refused, "" when it is written; its slugs follow.
 func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]any, content []any) (string, error) {
 	t := func(key string, pairs ...string) string { return tr(ctx.Ctx, key, pairs...) }
-	ch := pageFormChanges(form, page, content)
+	ch := pageFormChanges(form, page, content, c.foldTypeFields(form, page))
 	ch.ExpectedLock = -1
 	if v, ok := form["lock_version"]; ok && v != nil {
 		if n, isInt := asInteger(v); isInt {
@@ -387,6 +380,21 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]
 			return msg, err
 		}
 		ch.Type, ch.ParentID = typ, parentID
+		picked := page.subtype()
+		if v, ok := form["subtype"]; ok {
+			picked = asString(v)
+		}
+		def, err := c.defaultSubtype(ctx, page.Type, ch.Type, ch.ParentID, picked)
+		if err != nil {
+			return "", err
+		}
+		if def != "" {
+			form = cloneMap(form)
+			form["subtype"] = def
+		}
+		if ch.Subtype, msg = c.subtypeValue(t, page, form, ch.Type); msg != "" {
+			return msg, nil
+		}
 		// Checked only when the page moves or retypes, as PHP's updating():
 		// a stored place the rules no longer allow does not block a text edit.
 		if p := (placement{
@@ -443,7 +451,7 @@ func (store) hasLiveChildren(ctx context.Context, id int64) (bool, error) {
 
 // pageFormChanges are the submitted form as the row's new values; content
 // is the edited block list.
-func pageFormChanges(form map[string]any, page *PageRow, content []any) pageChanges {
+func pageFormChanges(form map[string]any, page *PageRow, content []any, fields map[string]any) pageChanges {
 	take := func(key string) map[string]any {
 		if m := asMap(form[key]); m != nil {
 			return m
@@ -460,12 +468,6 @@ func pageFormChanges(form map[string]any, page *PageRow, content []any) pageChan
 	seo["og_image"] = mediaIDText(form["og_image"])
 	if v, ok := form["schema_type"]; ok {
 		seo["schema"] = map[string]any{"type": asString(v)}
-	}
-	fields := cloneMap(page.Fields())
-	for key, value := range form {
-		if name, ok := strings.CutPrefix(key, typeFieldPrefix); ok {
-			fields[name] = value
-		}
 	}
 	status := asString(form["status"])
 	if status == "" || page.IsSystem {

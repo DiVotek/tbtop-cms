@@ -247,11 +247,9 @@ func (c *CMS) markdownAnswer(rc *ResolveContext, page *PageRow, languages []Lang
 	for _, b := range resolved.blocks {
 		parts = append(parts, c.blockMarkdown(b, mc))
 	}
-	if t, ok := c.pageTypes[page.Type]; ok {
-		if m, ok := t.pageType.(PageTypeMarkdown); ok {
-			if md, ok := m.Markdown(mc); ok {
-				parts = append(parts, strings.TrimSpace(md))
-			}
+	if m := c.pageMarkdown(page); m != nil {
+		if md, ok := m.Markdown(mc); ok {
+			parts = append(parts, strings.TrimSpace(md))
 		}
 	}
 	parts = append(parts, c.aboutMarkdown(mc, settings))

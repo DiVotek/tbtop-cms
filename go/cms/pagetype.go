@@ -1,6 +1,8 @@
 package cms
 
 import (
+	"fmt"
+
 	"github.com/DiVotek/tbtop/packages/go/admin"
 
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
@@ -10,7 +12,7 @@ import (
 // stored on pages.fields and resolved into page.fields.
 //
 // Optional: [Labeled], [InLayout], [SchemaTyped], [PageTypeResolver],
-// [PageTypeMarkdown].
+// [PageTypeMarkdown], [Nesting], [Subtype], [ChildSubtyped].
 type PageType interface {
 	Key() string
 	// Fields are the type fields; nil for none.
@@ -97,4 +99,137 @@ func (ArticleType) Key() string                  { return "article" }
 func (ArticleType) Fields(*admin.S) []admin.Node { return nil }
 func (ArticleType) SchemaTypes() []string {
 	return []string{"Article", "NewsArticle", "BlogPosting"}
+}
+
+// Subtype makes a page type a subtype of another registered type, its base
+// (a "service" under "article"). A page stores the base in type and the
+// subtype's key in subtype; tree rules are always the base's. The page gets
+// the base's fields, then the subtype's; the subtype's layout, schema types
+// and markdown win over the base's. Optional on a [PageType].
+type Subtype interface{ Base() string }
+
+// ChildSubtyped names the subtype a new article under a page of this type
+// gets when none is picked (a "Services" category's children are services).
+// Read from the parent's subtype first, then its base; only a subtype of
+// the article type applies. Optional on a [PageType].
+type ChildSubtyped interface{ ChildSubtype() string }
+
+// base is the type this one is a subtype of, its own key for a base type.
+func (e *pageTypeEntry) base() string {
+	if s, ok := e.pageType.(Subtype); ok && s.Base() != "" {
+		return s.Base()
+	}
+
+	return e.key
+}
+
+func (e *pageTypeEntry) isSubtype() bool { return e.base() != e.key }
+
+// subtypesOf are the registered subtypes of base, in registration order.
+func (c *CMS) subtypesOf(base string) []*pageTypeEntry {
+	var out []*pageTypeEntry
+	for _, key := range c.typeOrder {
+		if e := c.pageTypes[key]; e.isSubtype() && e.base() == base {
+			out = append(out, e)
+		}
+	}
+
+	return out
+}
+
+// baseTypeOrder are the registered base types, in registration order.
+func (c *CMS) baseTypeOrder() []string {
+	var out []string
+	for _, key := range c.typeOrder {
+		if !c.pageTypes[key].isSubtype() {
+			out = append(out, key)
+		}
+	}
+
+	return out
+}
+
+// typesOf are the registered types a page is made of: its base, then its
+// subtype; each only when registered, since both columns outlive a registration.
+func (c *CMS) typesOf(page *PageRow) []*pageTypeEntry {
+	var out []*pageTypeEntry
+	if e, ok := c.pageTypes[page.Type]; ok {
+		out = append(out, e)
+	}
+	if sub := page.subtype(); sub != "" {
+		if e, ok := c.pageTypes[sub]; ok {
+			out = append(out, e)
+		}
+	}
+
+	return out
+}
+
+// mostSpecific is the page's subtype when registered, else its base type.
+func (c *CMS) mostSpecific(page *PageRow) (*pageTypeEntry, bool) {
+	types := c.typesOf(page)
+	if len(types) == 0 {
+		return nil, false
+	}
+
+	return types[len(types)-1], true
+}
+
+// checkSubtypes refuses a subtype whose base is not registered or is itself
+// a subtype (PHP doctor's page_subtype_bases, refused at registration here).
+func (c *CMS) checkSubtypes() error {
+	for _, key := range c.typeOrder {
+		e := c.pageTypes[key]
+		if !e.isSubtype() {
+			continue
+		}
+		base, ok := c.pageTypes[e.base()]
+		if !ok || base.isSubtype() {
+			return fmt.Errorf("Page type [%s] is a subtype of [%s], which is not a registered base type", key, e.base())
+		}
+	}
+
+	return nil
+}
+
+// pageLayout is the layout the page's types name, the subtype's winning; "" for the Shell alone.
+func (c *CMS) pageLayout(page *PageRow) string {
+	key := ""
+	for _, e := range c.typesOf(page) {
+		if e.layout != "" {
+			key = e.layout
+		}
+	}
+
+	return key
+}
+
+// pageMarkdown is the type that adds to the page's markdown twin, the
+// subtype's winning; nil when neither does.
+func (c *CMS) pageMarkdown(page *PageRow) PageTypeMarkdown {
+	var out PageTypeMarkdown
+	for _, e := range c.typesOf(page) {
+		if m, ok := e.pageType.(PageTypeMarkdown); ok {
+			out = m
+		}
+	}
+
+	return out
+}
+
+// childType is the type the API gives a page created under a category: the
+// ChildSubtype its types declare (the subtype's winning) when registered,
+// else article (PHP PageResource::childType).
+func (c *CMS) childType(page *PageRow) string {
+	declared := ""
+	for _, e := range c.typesOf(page) {
+		if d, ok := e.pageType.(ChildSubtyped); ok && d.ChildSubtype() != "" {
+			declared = d.ChildSubtype()
+		}
+	}
+	if _, ok := c.pageTypes[declared]; ok {
+		return declared
+	}
+
+	return articleType
 }

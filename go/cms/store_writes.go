@@ -25,6 +25,7 @@ type pageChanges struct {
 	// Hierarchy writes Type, ParentID and the schedule; a system page keeps them.
 	Hierarchy                bool
 	Type                     string
+	Subtype                  *string
 	ParentID                 *int64
 	PublishedAt, UnpublishAt *time.Time
 	// ExpectedLock is the lock_version the form was loaded at, -1 for none:
@@ -73,7 +74,7 @@ func (store) savePage(ctx context.Context, id int64, ch pageChanges) (bool, erro
 		values["updated_by"] = userKeyValue(ch.UpdatedBy)
 	}
 	if ch.Hierarchy {
-		values["type"], values["parent_id"] = ch.Type, ch.ParentID
+		values["type"], values["subtype"], values["parent_id"] = ch.Type, ch.Subtype, ch.ParentID
 		values["published_at"], values["unpublish_at"] = ch.PublishedAt, ch.UnpublishAt
 	}
 	if ch.FirstPublish {

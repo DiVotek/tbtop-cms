@@ -446,7 +446,7 @@ type openGraph struct {
 // schemaType is seo.schema.type when the page's type allows it, else the
 // type's first; WebPage for an unregistered type.
 func (c *CMS) schemaType(page *PageRow) string {
-	t, ok := c.pageTypes[page.Type]
+	t, ok := c.mostSpecific(page)
 	if !ok {
 		return "WebPage"
 	}
