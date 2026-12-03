@@ -104,6 +104,13 @@ func TestInstallThenDoctor(t *testing.T) {
 		t.Errorf("error heading = %v", got)
 	}
 	client.Get("/").AssertOK()
+	// The fresh error page has no blocks: the client shows its heading for a
+	// page with no path and an empty root (CmsPage.tsx), so these must hold.
+	missing := inertiaProps(t, client, "/no-such-page")
+	root := missing["render"].(map[string]any)["elements"].(map[string]any)["$root"].(map[string]any)
+	if missing["path"] != nil || missing["page"].(map[string]any)["heading"] != "Page not found" || len(root["children"].([]any)) != 0 {
+		t.Errorf("404 props: path %v, page %v, root %v", missing["path"], missing["page"], root)
+	}
 
 	adminUser(t, client, "owner@example.com")
 	res := client.Command("cms:doctor").AssertSuccessful().AssertErrorOutputContains("8 ok, 0 warning(s), 0 error(s).")
