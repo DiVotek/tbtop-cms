@@ -128,6 +128,8 @@ type blockEntry struct {
 	// the form's fields.
 	resolver *blockResolver
 	form     *formSpec
+	// formName is the block's FormName when it is a NamedForm.
+	formName string
 }
 
 func newBlockEntry(b Block) (*blockEntry, error) {

@@ -141,7 +141,7 @@ func (c *CMS) submitLocales(ctx context.Context, locale string) (Locales, error)
 }
 
 // locate finds the active form block of blockID: the page's own blocks
-// first, then the layouts' block areas. A shared row reads its shared block's
+// first, then the layouts' block areas, then a named form of that name. A shared row reads its shared block's
 // values; inactive rows and blocks that are not forms do not count.
 func (c *CMS) locate(ctx context.Context, page *PageRow, blockID string, locales Locales) (*located, error) {
 	raw := findBlock(c.renderedContent(page), blockID)
@@ -157,6 +157,11 @@ func (c *CMS) locate(ctx context.Context, page *PageRow, blockID string, locales
 		}
 	}
 	if raw == nil {
+		// No row of that id: a named form, with no editor values (PHP Forms).
+		if entry, ok := c.namedForms[blockID]; ok {
+			return &located{entry: entry, data: Input{}}, nil
+		}
+
 		return nil, nil
 	}
 	kind := asString(raw["kind"])

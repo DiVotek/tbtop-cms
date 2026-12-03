@@ -242,6 +242,9 @@ type CMS struct {
 
 	blocks     map[string]*blockEntry
 	blockOrder []string
+	// namedForms are the blocks reachable by FormName, with their names in order.
+	namedForms map[string]*blockEntry
+	formNames  []string
 	fieldTypes map[string]*fieldTypeEntry
 	pageTypes  map[string]*pageTypeEntry
 	typeOrder  []string
@@ -324,6 +327,7 @@ func build(cfg Config) (*CMS, error) {
 	c := &CMS{
 		cfg:         cfg,
 		blocks:      map[string]*blockEntry{},
+		namedForms:  map[string]*blockEntry{},
 		fieldTypes:  map[string]*fieldTypeEntry{},
 		pageTypes:   map[string]*pageTypeEntry{},
 		layouts:     map[string]Layout{},
@@ -398,6 +402,11 @@ func (c *CMS) addBlock(b Block) error {
 	}
 	if _, taken := c.blocks[entry.kind]; taken {
 		return fmt.Errorf("Block [%s] is already registered", entry.kind)
+	}
+	if named, ok := b.(NamedForm); ok {
+		if err := c.addNamedForm(entry, named); err != nil {
+			return err
+		}
 	}
 	c.blocks[entry.kind] = entry
 	c.blockOrder = append(c.blockOrder, entry.kind)

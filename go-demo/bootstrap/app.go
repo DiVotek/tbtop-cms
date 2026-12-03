@@ -35,6 +35,7 @@ func Config() cms.Config {
 			host.Faq{},
 			host.Callback{},
 			host.Survey{},
+			host.ServiceOrder{},
 			host.Testimonials{},
 			host.ProductGrid{},
 			host.Accessories{},
