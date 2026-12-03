@@ -63,3 +63,27 @@ func TestACollectionIsRefusedAsPHPRefusesIt(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+type pickBlock struct{ translatable bool }
+
+func (pickBlock) Kind() string { return "picks" }
+func (b pickBlock) Form(s *admin.S) []admin.Node {
+	pick := CollectionPick(s, "items", "phones").Label("Phones")
+	if b.translatable {
+		pick.Translatable()
+	}
+
+	return []admin.Node{pick}
+}
+
+// A translatable collection field is refused, as PHP throws: its stored pick
+// would be a per-locale map the collection_value rule never accepts, so the
+// block could never be saved.
+func TestATranslatableCollectionFieldIsRefused(t *testing.T) {
+	if _, err := build(Config{Blocks: []Block{pickBlock{translatable: true}}}); err == nil || !strings.Contains(err.Error(), "not translatable") {
+		t.Errorf("err = %v", err)
+	}
+	if _, err := build(Config{Blocks: []Block{pickBlock{}}}); err != nil {
+		t.Fatal(err)
+	}
+}

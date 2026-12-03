@@ -562,6 +562,9 @@ func (c *CMS) checkCollectionFields() error {
 				if _, ok := c.collections[key]; !ok {
 					return fmt.Errorf("%s: the collection field [%s] lists [%s], which is not a registered collection", owner, f.FieldName(), key)
 				}
+				if info.translatable {
+					return fmt.Errorf("%s: the collection field [%s] is not translatable: the entries carry their own translations", owner, f.FieldName())
+				}
 			}
 			if err := check(owner, info.children); err != nil {
 				return err
