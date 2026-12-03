@@ -106,7 +106,7 @@ func (c *CMS) leafFlip(ctx context.Context, t translate, page *PageRow) (*saveCo
 		return &saveConfirm{
 			suffix: "LeafFlip",
 			when:   admin.CondAny(admin.CondEq("type", leafArticle), toArticle),
-			title: t("pages.leaf_flip.to_article_title"), description: t("pages.leaf_flip.to_article"),
+			title:  t("pages.leaf_flip.to_article_title"), description: t("pages.leaf_flip.to_article"),
 		}, nil
 	case leafArticle:
 		when := admin.CondEq("type", leafPage)

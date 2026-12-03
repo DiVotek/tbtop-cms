@@ -39,6 +39,7 @@ func Config() cms.Config {
 			host.ProductGrid{},
 			host.Accessories{},
 			host.Spotlight{},
+			host.Related{},
 		},
 		FieldTypes:     []cms.FieldType{host.ProductPick{}},
 		PageTypes:      []cms.PageType{host.Landing{}, host.Service{}, host.Services{}, host.Topic{}},

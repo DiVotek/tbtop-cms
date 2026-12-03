@@ -209,6 +209,12 @@ a referencing field does not accept asks first and names those pages. A type
 with `ListedInAll() bool` answering false (tags) leaves the pages list's All
 tab and its base's tab for a tab of its own.
 
+`cms.PagesMax(field, 3)` caps the pick, and `cms.PagesCreatable(field)` on a
+field of one `PagesOf` type adds "+ Create" to the select: the typed name
+becomes a published page of that type under the parent of the newest one
+(starter blocks and slugs as any new page), or picks the page of that type
+already named so. The first page of a type is made in Pages.
+
 A page type with `Template(page *cms.PageRow) []map[string]any`
 (`cms.PageTemplate`, PHP `template()`) has default blocks: a page made in the
 admin or through the API starts with a copy (each block with a fresh id),
