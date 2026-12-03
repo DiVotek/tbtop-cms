@@ -65,6 +65,31 @@
         "slug": "kak-my-perenosili-sait-na-go-kes-oceredi-transliteraciia-iakorei-i-vnesnie-ssylki"
     },
     {
+        "text": "Коли конструктора достатньо",
+        "language": "en",
+        "slug": "koli-konstruktora-dostatnyo"
+    },
+    {
+        "text": "сьогодні",
+        "language": "en",
+        "slug": "syogodni"
+    },
+    {
+        "text": "льон",
+        "language": "en",
+        "slug": "lyon"
+    },
+    {
+        "text": "нього",
+        "language": "en",
+        "slug": "nyogo"
+    },
+    {
+        "text": "Сьогодні і НЬОГО",
+        "language": "en",
+        "slug": "syogodni-i-nogo"
+    },
+    {
         "text": "",
         "language": "en",
         "slug": ""
@@ -143,6 +168,31 @@
         "text": "Как мы переносили сайт на Go: кэш, очереди, транслитерация якорей и внешние ссылки",
         "language": "uk",
         "slug": "kak-my-perenosyly-sayt-na-go-kesh-ocheredy-translyteratsyia-iakorey-y-vneshnye-ssylky"
+    },
+    {
+        "text": "Коли конструктора достатньо",
+        "language": "uk",
+        "slug": "koly-konstruktora-dostatnyo"
+    },
+    {
+        "text": "сьогодні",
+        "language": "uk",
+        "slug": "syohodni"
+    },
+    {
+        "text": "льон",
+        "language": "uk",
+        "slug": "lyon"
+    },
+    {
+        "text": "нього",
+        "language": "uk",
+        "slug": "nyoho"
+    },
+    {
+        "text": "Сьогодні і НЬОГО",
+        "language": "uk",
+        "slug": "syohodni-i-noho"
     },
     {
         "text": "",
@@ -225,6 +275,31 @@
         "slug": "kak-my-perenosili-sayt-na-go-kesh-ocheredi-transliteratsiya-yakorey-i-vneshnie-ssylki"
     },
     {
+        "text": "Коли конструктора достатньо",
+        "language": "ru",
+        "slug": "koli-konstruktora-dostatnyo"
+    },
+    {
+        "text": "сьогодні",
+        "language": "ru",
+        "slug": "syogodni"
+    },
+    {
+        "text": "льон",
+        "language": "ru",
+        "slug": "lyon"
+    },
+    {
+        "text": "нього",
+        "language": "ru",
+        "slug": "nyogo"
+    },
+    {
+        "text": "Сьогодні і НЬОГО",
+        "language": "ru",
+        "slug": "syogodni-i-nogo"
+    },
+    {
         "text": "",
         "language": "ru",
         "slug": ""
@@ -303,6 +378,31 @@
         "text": "Как мы переносили сайт на Go: кэш, очереди, транслитерация якорей и внешние ссылки",
         "language": "kk",
         "slug": "kak-my-perenosili-sait-na-go-kes-oceredi-transliteraciia-iakorei-i-vnesnie-ssylki"
+    },
+    {
+        "text": "Коли конструктора достатньо",
+        "language": "kk",
+        "slug": "koli-konstruktora-dostatnyo"
+    },
+    {
+        "text": "сьогодні",
+        "language": "kk",
+        "slug": "syogodni"
+    },
+    {
+        "text": "льон",
+        "language": "kk",
+        "slug": "lyon"
+    },
+    {
+        "text": "нього",
+        "language": "kk",
+        "slug": "nyogo"
+    },
+    {
+        "text": "Сьогодні і НЬОГО",
+        "language": "kk",
+        "slug": "syogodni-i-nogo"
     },
     {
         "text": "",
@@ -385,6 +485,31 @@
         "slug": "kak-my-perenosili-sayt-na-go-kesh-ocheredi-transliteraciya-yakorey-i-vneshnie-ssylki"
     },
     {
+        "text": "Коли конструктора достатньо",
+        "language": "bg",
+        "slug": "koli-konstruktora-dostatnyo"
+    },
+    {
+        "text": "сьогодні",
+        "language": "bg",
+        "slug": "syogodni"
+    },
+    {
+        "text": "льон",
+        "language": "bg",
+        "slug": "lyon"
+    },
+    {
+        "text": "нього",
+        "language": "bg",
+        "slug": "nyogo"
+    },
+    {
+        "text": "Сьогодні і НЬОГО",
+        "language": "bg",
+        "slug": "syogodni-i-nogo"
+    },
+    {
         "text": "",
         "language": "bg",
         "slug": ""
@@ -465,6 +590,31 @@
         "slug": "kak-my-perenosili-sait-na-go-kes-oceredi-transliteraciia-iakorei-i-vnesnie-ssylki"
     },
     {
+        "text": "Коли конструктора достатньо",
+        "language": "de",
+        "slug": "koli-konstruktora-dostatnyo"
+    },
+    {
+        "text": "сьогодні",
+        "language": "de",
+        "slug": "syogodni"
+    },
+    {
+        "text": "льон",
+        "language": "de",
+        "slug": "lyon"
+    },
+    {
+        "text": "нього",
+        "language": "de",
+        "slug": "nyogo"
+    },
+    {
+        "text": "Сьогодні і НЬОГО",
+        "language": "de",
+        "slug": "syogodni-i-nogo"
+    },
+    {
         "text": "",
         "language": "de",
         "slug": ""
@@ -545,6 +695,31 @@
         "slug": "kak-my-perenosili-sait-na-go-kes-oceredi-transliteraciia-iakorei-i-vnesnie-ssylki"
     },
     {
+        "text": "Коли конструктора достатньо",
+        "language": "el",
+        "slug": "koli-konstruktora-dostatnyo"
+    },
+    {
+        "text": "сьогодні",
+        "language": "el",
+        "slug": "syogodni"
+    },
+    {
+        "text": "льон",
+        "language": "el",
+        "slug": "lyon"
+    },
+    {
+        "text": "нього",
+        "language": "el",
+        "slug": "nyogo"
+    },
+    {
+        "text": "Сьогодні і НЬОГО",
+        "language": "el",
+        "slug": "syogodni-i-nogo"
+    },
+    {
         "text": "",
         "language": "el",
         "slug": ""
@@ -625,6 +800,31 @@
         "slug": "kak-my-perenosili-sait-na-go-kes-oceredi-transliteraciia-iakorei-i-vnesnie-ssylki"
     },
     {
+        "text": "Коли конструктора достатньо",
+        "language": "tr",
+        "slug": "koli-konstruktora-dostatnyo"
+    },
+    {
+        "text": "сьогодні",
+        "language": "tr",
+        "slug": "syogodni"
+    },
+    {
+        "text": "льон",
+        "language": "tr",
+        "slug": "lyon"
+    },
+    {
+        "text": "нього",
+        "language": "tr",
+        "slug": "nyogo"
+    },
+    {
+        "text": "Сьогодні і НЬОГО",
+        "language": "tr",
+        "slug": "syogodni-i-nogo"
+    },
+    {
         "text": "",
         "language": "tr",
         "slug": ""
@@ -705,6 +905,31 @@
         "slug": "kak-my-perenosili-sait-na-go-kes-oceredi-transliteraciia-iakorei-i-vnesnie-ssylki"
     },
     {
+        "text": "Коли конструктора достатньо",
+        "language": "pl",
+        "slug": "koli-konstruktora-dostatnyo"
+    },
+    {
+        "text": "сьогодні",
+        "language": "pl",
+        "slug": "syogodni"
+    },
+    {
+        "text": "льон",
+        "language": "pl",
+        "slug": "lyon"
+    },
+    {
+        "text": "нього",
+        "language": "pl",
+        "slug": "nyogo"
+    },
+    {
+        "text": "Сьогодні і НЬОГО",
+        "language": "pl",
+        "slug": "syogodni-i-nogo"
+    },
+    {
         "text": "",
         "language": "pl",
         "slug": ""
@@ -783,6 +1008,31 @@
         "text": "Как мы переносили сайт на Go: кэш, очереди, транслитерация якорей и внешние ссылки",
         "language": "uk_UA",
         "slug": "kak-my-perenosili-sait-na-go-kes-oceredi-transliteraciia-iakorei-i-vnesnie-ssylki"
+    },
+    {
+        "text": "Коли конструктора достатньо",
+        "language": "uk_UA",
+        "slug": "koli-konstruktora-dostatnyo"
+    },
+    {
+        "text": "сьогодні",
+        "language": "uk_UA",
+        "slug": "syogodni"
+    },
+    {
+        "text": "льон",
+        "language": "uk_UA",
+        "slug": "lyon"
+    },
+    {
+        "text": "нього",
+        "language": "uk_UA",
+        "slug": "nyogo"
+    },
+    {
+        "text": "Сьогодні і НЬОГО",
+        "language": "uk_UA",
+        "slug": "syogodni-i-nogo"
     },
     {
         "text": "",
@@ -865,6 +1115,31 @@
         "slug": "kak-my-perenosili-sait-na-go-kes-oceredi-transliteraciia-iakorei-i-vnesnie-ssylki"
     },
     {
+        "text": "Коли конструктора достатньо",
+        "language": "de-DE",
+        "slug": "koli-konstruktora-dostatnyo"
+    },
+    {
+        "text": "сьогодні",
+        "language": "de-DE",
+        "slug": "syogodni"
+    },
+    {
+        "text": "льон",
+        "language": "de-DE",
+        "slug": "lyon"
+    },
+    {
+        "text": "нього",
+        "language": "de-DE",
+        "slug": "nyogo"
+    },
+    {
+        "text": "Сьогодні і НЬОГО",
+        "language": "de-DE",
+        "slug": "syogodni-i-nogo"
+    },
+    {
         "text": "",
         "language": "de-DE",
         "slug": ""
@@ -943,6 +1218,31 @@
         "text": "Как мы переносили сайт на Go: кэш, очереди, транслитерация якорей и внешние ссылки",
         "language": "xx",
         "slug": "kak-my-perenosili-sait-na-go-kes-oceredi-transliteraciia-iakorei-i-vnesnie-ssylki"
+    },
+    {
+        "text": "Коли конструктора достатньо",
+        "language": "xx",
+        "slug": "koli-konstruktora-dostatnyo"
+    },
+    {
+        "text": "сьогодні",
+        "language": "xx",
+        "slug": "syogodni"
+    },
+    {
+        "text": "льон",
+        "language": "xx",
+        "slug": "lyon"
+    },
+    {
+        "text": "нього",
+        "language": "xx",
+        "slug": "nyogo"
+    },
+    {
+        "text": "Сьогодні і НЬОГО",
+        "language": "xx",
+        "slug": "syogodni-i-nogo"
     },
     {
         "text": "",
@@ -1023,6 +1323,31 @@
         "text": "Как мы переносили сайт на Go: кэш, очереди, транслитерация якорей и внешние ссылки",
         "language": "",
         "slug": "как-мы-переносили-сайт-на-go-кэш-очереди-транслитерация-якорей-и-внешние-ссылки"
+    },
+    {
+        "text": "Коли конструктора достатньо",
+        "language": "",
+        "slug": "коли-конструктора-достатньо"
+    },
+    {
+        "text": "сьогодні",
+        "language": "",
+        "slug": "сьогодні"
+    },
+    {
+        "text": "льон",
+        "language": "",
+        "slug": "льон"
+    },
+    {
+        "text": "нього",
+        "language": "",
+        "slug": "нього"
+    },
+    {
+        "text": "Сьогодні і НЬОГО",
+        "language": "",
+        "slug": "сьогодні-і-нього"
     },
     {
         "text": "",

@@ -56,18 +56,18 @@ func pageSlug(text string) string {
 	return strings.TrimRight(slug, "-")
 }
 
-// phpASCIIFor is PHP Str::ascii(text, language): the language's own
-// characters and runs (longest first), then the "en" table.
+// phpASCIIFor is PHP Str::ascii(text, language): one strtr over every
+// language's table with the language's own on top, so at each position the
+// longest key wins, the language's entry (own) before a run every language
+// reads (phpASCIIRuns); a character neither has goes through the "en" table.
+// It runs before Slugify lowers the case, as in PHP: "Ьо" and "ьо" are
+// separate keys.
 func phpASCIIFor(text, language string) string {
 	own := phpASCIIByLanguage[asciiLanguage(language)]
-	longest := 1
-	for key := range own {
-		longest = max(longest, utf8.RuneCountInString(key))
-	}
 	runes := []rune(text)
 	var b strings.Builder
 	for i := 0; i < len(runes); {
-		if n, to, ok := matchOwn(own, runes[i:], longest); ok {
+		if n, to, ok := matchKey(own, runes[i:]); ok {
 			b.WriteString(to)
 			i += n
 
@@ -86,16 +86,36 @@ func phpASCIIFor(text, language string) string {
 	return b.String()
 }
 
-// matchOwn is the longest key of own that starts runes.
-func matchOwn(own map[string]string, runes []rune, longest int) (int, string, bool) {
-	for n := min(longest, len(runes)); n >= 1 && len(own) > 0; n-- {
-		if to, ok := own[string(runes[:n])]; ok {
+// matchKey is the longest key that starts runes, own's or phpASCIIRuns'
+// (own wins a key both have).
+func matchKey(own map[string]string, runes []rune) (int, string, bool) {
+	for n := min(longestASCIIKey, len(runes)); n >= 1; n-- {
+		key := string(runes[:n])
+		if to, ok := own[key]; ok {
+			return n, to, true
+		}
+		if to, ok := phpASCIIRuns[key]; ok && n > 1 {
 			return n, to, true
 		}
 	}
 
 	return 0, "", false
 }
+
+// longestASCIIKey is the most characters a key of the generated tables has.
+var longestASCIIKey = func() int {
+	longest := 1
+	for key := range phpASCIIRuns {
+		longest = max(longest, utf8.RuneCountInString(key))
+	}
+	for _, own := range phpASCIIByLanguage {
+		for key := range own {
+			longest = max(longest, utf8.RuneCountInString(key))
+		}
+	}
+
+	return longest
+}()
 
 // asciiLanguage is voku ASCII::get_language: lower case, "-" as "_", and a
 // doubled code folded (de_DE → de; uk_UA stays uk_ua, a language with no table).
