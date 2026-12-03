@@ -274,3 +274,23 @@ func TestAFormBlocksHooksAreCheckedAtStart(t *testing.T) {
 		}
 	}
 }
+
+func TestThePanelLooksLikePHPsUnlessTheHostSetsIt(t *testing.T) {
+	site, err := build(Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bare := &admin.Panel{}
+	set := &admin.Panel{Brand: "Shop", Navigation: admin.NavSidebar, Appearance: admin.Appearance{Density: admin.DensityDefault}}
+	for _, p := range []*admin.Panel{bare, set} {
+		if err := site.ExtendPanel(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if bare.Brand != "TableTop CMS" || bare.Navigation != admin.NavTopbarSidebar || bare.Appearance.Density != admin.DensityCompact || bare.Appearance.MaxContentWidth != admin.SizeFull {
+		t.Errorf("bare panel = %q %q %+v", bare.Brand, bare.Navigation, bare.Appearance)
+	}
+	if set.Brand != "Shop" || set.Navigation != admin.NavSidebar || set.Appearance.Density != admin.DensityDefault {
+		t.Errorf("the host's settings were overridden: %q %q %+v", set.Brand, set.Navigation, set.Appearance)
+	}
+}

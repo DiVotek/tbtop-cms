@@ -33,6 +33,7 @@ func (c *CMS) ExtendPanel(p *admin.Panel) error {
 	if p.Home == "" && !slices.ContainsFunc(p.Pages, func(page *admin.Page) bool { return strings.Trim(page.Path, "/") == "" }) {
 		p.Home = dashboardPath
 	}
+	lookLikePHP(p)
 	c.uiLocales, c.uiLocale = p.Locales, p.Locale
 	if len(c.uiLocales) == 0 {
 		c.uiLocales = []string{"en"}
@@ -201,4 +202,21 @@ func (c *CMS) editorContext(ctx *admin.Ctx) (*EditorContext, error) {
 	}
 
 	return ec, nil
+}
+
+// lookLikePHP gives the panel PHP CmsPanel's shell (the "TableTop CMS" brand,
+// topbar and sidebar, compact, full width) where the host left it unset.
+func lookLikePHP(p *admin.Panel) {
+	if p.Brand == "" {
+		p.Brand = "TableTop CMS"
+	}
+	if p.Navigation == "" {
+		p.Navigation = admin.NavTopbarSidebar
+	}
+	if p.Appearance.Density == "" {
+		p.Appearance.Density = admin.DensityCompact
+	}
+	if p.Appearance.MaxContentWidth == "" {
+		p.Appearance.MaxContentWidth = admin.SizeFull
+	}
 }
