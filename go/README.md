@@ -134,6 +134,13 @@ func (Topic) ResolveFields(rc *cms.ResolveContext, in cms.Input) (TopicFields, e
   `?page=N` on `seo.canonical` and `seo.ogUrl`, and a number past the last
   page answers 404. Another page's archive (a sidebar) and a given `Page`
   start where told and leave the canonical alone.
+- `rc.Children(page, from...)` and `rc.PagesOf(types...)` list live pages
+  unpaged, for a menu or a grid: a page's children, or every page whose
+  type or subtype is one of `types` (`rc.PagesOf("solutions", "cases")`;
+  none given is none). `from` keeps only children of those types or
+  subtypes. Order as `ReferencedBy`; `rc.ChildrenLinks` and
+  `rc.PagesOfLinks` give `{id, name, url}` links. The lookups of a wave
+  share one query each.
 - Only type fields are indexed, not a pages field inside a block;
   `cms:page-refs:rebuild` rebuilds the index.
 

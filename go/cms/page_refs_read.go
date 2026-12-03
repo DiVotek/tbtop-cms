@@ -180,16 +180,7 @@ func (rc *ResolveContext) ReferencedBy(page *PageRow, field, from string) ([]Pag
 			out = append(out, *p)
 		}
 	}
-	slices.SortStableFunc(out, func(a, b PageRow) int {
-		if c := cmp.Compare(a.SortOrder, b.SortOrder); c != 0 {
-			return c
-		}
-		if c := naturalCompareFold(pageName(&a, rc.Locales.Locale, rc.Locales.Fallback), pageName(&b, rc.Locales.Locale, rc.Locales.Fallback)); c != 0 {
-			return c
-		}
-
-		return cmp.Compare(a.ID, b.ID)
-	})
+	rc.sortListed(out)
 
 	return out, nil
 }
