@@ -1,6 +1,7 @@
 package cms
 
 import (
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -47,6 +48,10 @@ func (c *CMS) resolveSeo(rc *ResolveContext, page *PageRow, in seoInput) (map[st
 		if a.locale == locales.Fallback {
 			xDefault = a.url
 		}
+	}
+
+	if override := validCanonicalOverride(page.Seo(), locales.Locale); override != "" {
+		canonical = override
 	}
 
 	ownTitle := ownSeoTitle(page, locales)
@@ -282,6 +287,25 @@ func localizedWithFallback(raw any, locale, def string) string {
 	}
 
 	return localized(raw, def)
+}
+
+// validCanonicalOverride is seo.canonical in locale when it is an absolute
+// http(s) URL with a host; a stored value of any other shape is no override
+// (PHP SchemaContextFactory::validCanonicalOverride).
+func validCanonicalOverride(seo map[string]any, locale string) string {
+	override := localized(seo["canonical"], locale)
+	if override == "" {
+		return ""
+	}
+	u, err := url.Parse(override)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	if scheme := strings.ToLower(u.Scheme); scheme != "http" && scheme != "https" {
+		return ""
+	}
+
+	return override
 }
 
 func orString(s, fallback string) string {
