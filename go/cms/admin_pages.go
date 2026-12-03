@@ -303,17 +303,36 @@ func formTime(v any, tz *time.Location) (*time.Time, bool) {
 	return nil, false
 }
 
+// refusal is why a page write is refused, under the form field it concerns
+// (PHP throws a ValidationException on that field); zero when it is written.
+type refusal struct{ field, message string }
+
+func refuse(field, message string) refusal {
+	if message == "" {
+		return refusal{}
+	}
+
+	return refusal{field, message}
+}
+
+func (r refusal) refused() bool { return r.message != "" }
+
+// invalid is the refusal as the form's field error.
+func (r refusal) invalid() error {
+	return admin.Invalid(admin.ValidationErrors{r.field: {r.message}})
+}
+
 // savePageForm writes the editor's form and content to page: the lock
-// version first, then where the page sits and its schedule. The message is
-// why the save is refused, "" when it is written; its slugs follow.
-func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]any, content []any) (string, error) {
+// version first, then where the page sits and its schedule. A refusal says
+// why the save is refused, under which field; its slugs follow.
+func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]any, content []any) (refusal, error) {
 	t := func(key string, pairs ...string) string { return tr(ctx.Ctx, key, pairs...) }
 	ch := pageFormChanges(form, page, content, c.foldTypeFields(form, page))
 	ch.ExpectedLock = -1
 	if v, ok := form["lock_version"]; ok && v != nil {
 		if n, isInt := asInteger(v); isInt {
 			if n != page.LockVersion {
-				return "", errPageConflict
+				return refusal{}, errPageConflict
 			}
 			ch.ExpectedLock = n
 		}
@@ -327,7 +346,7 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]
 		ch.ParentID = optionalID(form["parent_id"])
 		typ, parentID, msg, err := c.leafPlace(ctx, t, page.Type, ch.Type, ch.ParentID)
 		if msg != "" || err != nil {
-			return msg, err
+			return refuse("parent_id", msg), err
 		}
 		ch.Type, ch.ParentID = typ, parentID
 		picked := page.subtype()
@@ -336,14 +355,18 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]
 		}
 		def, err := c.defaultSubtype(ctx, page.Type, ch.Type, ch.ParentID, picked)
 		if err != nil {
-			return "", err
+			return refusal{}, err
 		}
 		if def != "" {
 			form = cloneMap(form)
 			form["subtype"] = def
 		}
 		if ch.Subtype, msg = c.subtypeValue(t, page, form, ch.Type); msg != "" {
-			return msg, nil
+			if ch.Type != page.Type {
+				return refuse("type", msg), nil
+			}
+
+			return refuse("subtype", msg), nil
 		}
 		// Checked only when the page moves or retypes, as PHP's updating():
 		// a stored place the rules no longer allow does not block a text edit.
@@ -353,7 +376,7 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]
 		}); p.typeChanged || p.parentChanged {
 			msg, err := c.checkPlacement(ctx, t, p)
 			if msg != "" || err != nil {
-				return msg, err
+				return refuse("type", msg), err
 			}
 		}
 		var ok bool
@@ -364,30 +387,30 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]
 			ch.UnpublishAt = page.UnpublishAt
 		}
 		if ch.PublishedAt != nil && ch.UnpublishAt != nil && !ch.UnpublishAt.After(*ch.PublishedAt) {
-			return t("pages.validation.unpublish_before_published"), nil
+			return refuse("unpublish_at", t("pages.validation.unpublish_before_published")), nil
 		}
 		ch.FirstPublish = ch.Status == "published" && page.Status != "published" && ch.PublishedAt == nil
 	}
 	ch.UpdatedBy = auth.ID(ctx)
 	saved, err := c.store.savePage(ctx, page.ID, ch)
 	if err != nil {
-		return "", err
+		return refusal{}, err
 	}
 	if !saved {
-		return "", errPageConflict
+		return refusal{}, errPageConflict
 	}
 	if err := c.writePageRefs(ctx, page.ID); err != nil {
-		return "", err
+		return refusal{}, err
 	}
 	if err := c.recordSave(ctx, page, ch.UpdatedBy); err != nil {
-		return "", err
+		return refusal{}, err
 	}
 	fresh, err := c.store.page(ctx, page.ID)
 	if err != nil || fresh == nil {
-		return "", err
+		return refusal{}, err
 	}
 
-	return "", c.syncSlugs(ctx, fresh, translatedSlugs(form["slug"]))
+	return refusal{}, c.syncSlugs(ctx, fresh, translatedSlugs(form["slug"]))
 }
 
 func sameID(a, b *int64) bool {

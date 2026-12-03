@@ -28,19 +28,17 @@ func (c *CMS) ExtendPanel(p *admin.Panel) error {
 	if p.Prefix != "" {
 		c.cfg.AdminPath = "/" + strings.Trim(p.Prefix, "/")
 	}
-	// The dashboard is the panel's home unless the host has one.
-	home := ""
-	for _, page := range p.Pages {
-		if strings.Trim(page.Path, "/") == "" {
-			home = "dashboard"
-		}
+	// The bare prefix opens the dashboard, as PHP's /admin → /admin/dashboard,
+	// unless the host has a root page or its own Home.
+	if p.Home == "" && !slices.ContainsFunc(p.Pages, func(page *admin.Page) bool { return strings.Trim(page.Path, "/") == "" }) {
+		p.Home = dashboardPath
 	}
 	c.uiLocales, c.uiLocale = p.Locales, p.Locale
 	if len(c.uiLocales) == 0 {
 		c.uiLocales = []string{"en"}
 	}
 	p.Pages = append(p.Pages,
-		c.dashboardPage(home), c.profilePage(),
+		c.dashboardPage(), c.profilePage(),
 		c.section(c.pagesIndexPage(), AbilityPages), c.section(c.pageEditPage(), AbilityPages),
 		c.section(c.redirectsPage(), AbilityRedirects), c.section(c.notFoundPage(), AbilityRedirects),
 		c.section(c.collectionsPage(), AbilityPages), c.section(c.collectionEntryPage(), AbilityPages),

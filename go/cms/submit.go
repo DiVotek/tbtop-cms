@@ -144,7 +144,7 @@ func (c *CMS) submitLocales(ctx context.Context, locale string) (Locales, error)
 // first, then the layouts' block areas. A shared row reads its shared block's
 // values; inactive rows and blocks that are not forms do not count.
 func (c *CMS) locate(ctx context.Context, page *PageRow, blockID string, locales Locales) (*located, error) {
-	raw := findBlock(page.Content(), blockID)
+	raw := findBlock(c.renderedContent(page), blockID)
 	if raw == nil {
 		layouts, err := c.store.layouts(ctx)
 		if err != nil {

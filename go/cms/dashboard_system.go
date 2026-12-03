@@ -73,13 +73,32 @@ func sample(metric string, value float64) ([]float64, string) {
 	return append([]float64(nil), series...), trend
 }
 
+// recentTrend is a metric's trend from the samples so far: "down" when the
+// last went down, else "up".
+func recentTrend(metric string) string {
+	metricSeries.Lock()
+	defer metricSeries.Unlock()
+	if series := metricSeries.values[metric]; len(series) > 1 && series[len(series)-1] < series[len(series)-2] {
+		return "down"
+	}
+
+	return "up"
+}
+
+// liveMetric is a tile's value: each render and poll takes one sample and
+// answers the history with it, so the sparkline moves (PHP re-renders the
+// tile from its cached history).
+func liveMetric(metric string, read func() (float64, string)) admin.StatValue {
+	return func(*admin.Ctx, map[string]any) (any, error) {
+		v, text := read()
+		series, _ := sample(metric, v)
+
+		return admin.StatResult{Value: text, Sparkline: series}, nil
+	}
+}
+
 func (c *CMS) systemMetrics(s *admin.S, ctx *admin.Ctx) []admin.Node {
-	cpu := cpuLoadPercent()
-	cpuSeries, cpuTrend := sample("cpu-load", cpu)
 	used, total, host := memoryMB()
-	memSeries, memTrend := sample("memory-used", used)
-	diskUsed, _ := diskGB()
-	diskSeries, diskTrend := sample("disk-used", diskUsed)
 	percent := 0.0
 	if total > 0 {
 		percent = math.Round(used / total * 100)
@@ -90,30 +109,27 @@ func (c *CMS) systemMetrics(s *admin.S, ctx *admin.Ctx) []admin.Node {
 	}
 
 	return []admin.Node{
-		s.Stat(tr(ctx, "dashboard.system.cpu_title")).Icon("cpu").Trend(cpuTrend).Sparkline(cpuSeries, "bottom").SparklineColor(admin.ColorSuccess).
+		s.Stat(tr(ctx, "dashboard.system.cpu_title")).Icon("cpu").Trend(recentTrend("cpu-load")).Sparkline(nil, "bottom").SparklineColor(admin.ColorSuccess).
 			Description(tr(ctx, "dashboard.system.cpu_description")).Poll(metricsPoll).
-			Value(func(*admin.Ctx, map[string]any) (any, error) {
+			Value(liveMetric("cpu-load", func() (float64, string) {
 				v := cpuLoadPercent()
-				sample("cpu-load", v)
 
-				return fmt.Sprintf("%.0f %%", v), nil
-			}),
-		s.Stat(tr(ctx, "dashboard.system.memory_title")).Icon("memory-stick").Trend(memTrend).Sparkline(memSeries, "bottom").SparklineColor(admin.ColorSuccess).
+				return v, fmt.Sprintf("%.0f %%", v)
+			})),
+		s.Stat(tr(ctx, "dashboard.system.memory_title")).Icon("memory-stick").Trend(recentTrend("memory-used")).Sparkline(nil, "bottom").SparklineColor(admin.ColorSuccess).
 			Description(tr(ctx, memoryKey, "percent", strconv.FormatFloat(percent, 'f', 0, 64))).Poll(metricsPoll).
-			Value(func(*admin.Ctx, map[string]any) (any, error) {
+			Value(liveMetric("memory-used", func() (float64, string) {
 				used, total, _ := memoryMB()
-				sample("memory-used", used)
 
-				return fmt.Sprintf("%.0f MB / %.0f MB", used, total), nil
-			}),
-		s.Stat(tr(ctx, "dashboard.system.disk_title")).Icon("hard-drive").Trend(diskTrend).Sparkline(diskSeries, "bottom").SparklineColor(admin.ColorSuccess).
+				return used, fmt.Sprintf("%.0f MB / %.0f MB", used, total)
+			})),
+		s.Stat(tr(ctx, "dashboard.system.disk_title")).Icon("hard-drive").Trend(recentTrend("disk-used")).Sparkline(nil, "bottom").SparklineColor(admin.ColorSuccess).
 			Description(tr(ctx, "dashboard.system.disk_description")).Poll(metricsPoll).
-			Value(func(*admin.Ctx, map[string]any) (any, error) {
+			Value(liveMetric("disk-used", func() (float64, string) {
 				used, total := diskGB()
-				sample("disk-used", used)
 
-				return fmt.Sprintf("%.1f / %.1f GB", used, total), nil
-			}),
+				return used, fmt.Sprintf("%.1f / %.1f GB", used, total)
+			})),
 	}
 }
 

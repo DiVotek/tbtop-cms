@@ -211,15 +211,6 @@ func (noAccess) IsTranslatable() bool { return false }
 func (noAccess) DefaultValue() any    { return nil }
 func (noAccess) LabelText() string    { return "" }
 
-// setCustom sets an option on a custom-kind field (link, collection).
-func setCustom(field admin.Field, key string, value any) {
-	if f, ok := field.(interface {
-		Set(key string, value any) *admin.CustomField
-	}); ok {
-		f.Set(key, value)
-	}
-}
-
 // setOption calls the field's fluent Set(key, value), whatever kind it is:
 // admin.Field has no setter of its own.
 func setOption(field admin.Field, key string, value any) {

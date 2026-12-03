@@ -420,10 +420,27 @@ func TestTheInboxFiltersByDeliveryAndLocale(t *testing.T) {
 func TestTheDashboardIsThePanelHome(t *testing.T) {
 	client, panel := blogAdmin(t)
 	insertSubmission(t, client, 10, `{"name":"Ada"}`, `["name"]`)
-	body := panel.Page("").AssertOK().AssertTitle("Dashboard").Response().Body
+	client.WithoutRedirects().Get("/admin").AssertRedirect("/admin/dashboard")
+	body := panel.Page("dashboard").AssertOK().AssertTitle("Dashboard").Response().Body
 	for _, want := range []string{"5 published · 1 draft", "needs review", "Recently updated pages", "Latest submissions", "tbtop cms (Go) version"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the dashboard lacks %q", want)
 		}
+	}
+}
+
+// A System tile's poll answers its sparkline with the new sample, so the
+// history moves between reloads (PHP resends it from the cache).
+func TestASystemTilesPollMovesItsSparkline(t *testing.T) {
+	client, _ := blogAdmin(t)
+	length := func() int {
+		got := status(t, client.GetJSON("/admin/dashboard/data/CPU%20load"), 200)
+		line, _ := got["data"].(map[string]any)["sparkline"].([]any)
+
+		return len(line)
+	}
+	first := length()
+	if second := length(); second != first+1 && second != 30 {
+		t.Errorf("sparkline %d then %d samples, want one more", first, second)
 	}
 }

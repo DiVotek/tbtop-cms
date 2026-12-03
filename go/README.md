@@ -186,7 +186,8 @@ entries are edited on Content → Collections, a tab per collection after the
 built-in phones, emails and socials, which feed the site's contacts
 (`cms.settings['site.contacts.*']`, the JSON-LD identity, llms.txt). A block
 lists entries with `cms.CollectionPick(s, "reviews", "reviews")` (`.Single()`,
-`.Max(n)`, `.Modes(...)`): the editor picks all, the latest N, those related
+`.Max(n)`, `.Modes(...)`, chained with `.Label` and the other field setters in
+any order): the editor picks all, the latest N, those related
 to the page or by hand, and the site gets `[{id, ...fields}]` of the published
 ones. Code reads them with `rc.Collection("reviews")`.
 
@@ -195,6 +196,12 @@ pages through that `cms.Pages` field (a topic through services' `topics`).
 While no live page picks one, it is noindex and left out of the sitemap, so
 empty tag pages do not dilute the site. The picks live in `tbtop_page_refs`,
 written on every page save; `cms:page-refs:rebuild` recomputes it.
+
+A page type with `Template(page *cms.PageRow) []map[string]any`
+(`cms.PageTemplate`, PHP `template()`) has default blocks: a page made in the
+admin or through the API starts with a copy (each block with a fresh id),
+unless it inherits a category's starter blocks, and a page whose content is
+null renders them.
 
 Setup and upkeep commands: `cms:install` (runs `migrate --force` unless
 `--skip-migrations`, seeds `Config.Languages`, creates the home and error

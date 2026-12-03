@@ -28,7 +28,7 @@ func TestAnArticleTakesASubtypeAndItsFields(t *testing.T) {
 
 	pageEditor(panel, 11).Form("pageEditor").Fill(admintest.Bag{"subtype": "nope"}).Submit().AssertHasErrors("subtype")
 	pageEditor(panel, 11).Form("pageEditor").Fill(admintest.Bag{"type": "category", "parent_id": nil}).Submit().
-		AssertNotified("This page has the subtype service, which the new type does not have — clear the subtype first.", "error")
+		AssertError("type", "This page has the subtype service, which the new type does not have — clear the subtype first.")
 }
 
 // A new article under a "Services" category is a service unless picked otherwise.

@@ -21,9 +21,12 @@ const trendDays = 14
 // chartPeriods are the submissions chart's spans in days; the second is the default.
 var chartPeriods = []int{7, 30, 90}
 
-func (c *CMS) dashboardPage(path string) *admin.Page {
+// dashboardPath is the dashboard under the panel prefix (/admin/dashboard), as PHP.
+const dashboardPath = "dashboard"
+
+func (c *CMS) dashboardPage() *admin.Page {
 	return &admin.Page{
-		Path: path, Name: "cms.dashboard", Title: "Dashboard", TitleFn: trFn("dashboard.title"),
+		Path: dashboardPath, Name: "cms.dashboard", Title: "Dashboard", TitleFn: trFn("dashboard.title"),
 		SubtitleFn: trFn("dashboard.welcome"),
 		Breadcrumbs: func(ctx *admin.PageCtx) []admin.Crumb {
 			return []admin.Crumb{{Label: tr(ctx.Ctx, "dashboard.title")}}

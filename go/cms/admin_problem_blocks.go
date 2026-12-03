@@ -87,15 +87,16 @@ func (e *blockEditor) problemRow(s *admin.S, ctx *admin.Ctx, prefix string, row 
 func (e *blockEditor) deleteProblemRow(ctx *admin.ActionCtx, id string) (admin.Outcome, error) {
 	content := withoutRow(e.c.applyBlocks(blockRows(e.target.content), ctx.Form), id)
 	if e.target.page != nil {
-		msg, err := e.c.savePageForm(ctx, e.target.page, e.structuralForm(ctx.Form), content)
+		why, err := e.c.savePageForm(ctx, e.target.page, e.structuralForm(ctx.Form), content)
 		if errors.Is(err, errPageConflict) {
 			return admin.NewEffects().HaltModal(tr(ctx.Ctx, "pages.conflict.message")), nil
 		}
 		if err != nil {
 			return nil, err
 		}
-		if msg != "" {
-			return admin.NewEffects().HaltModal(msg), nil
+		// The modal has none of the editor's fields: its message halts it.
+		if why.refused() {
+			return admin.NewEffects().HaltModal(why.message), nil
 		}
 	} else if err := e.c.store.saveLayout(ctx, e.target.slot, layoutContent, content); err != nil {
 		return nil, err
