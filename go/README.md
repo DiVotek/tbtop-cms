@@ -54,6 +54,17 @@ key); a failed delivery is retried from the submission's page. A host adds its
 own `cms.NotificationType`s and `cms.Channel`s in `Config` and calls
 `site.Notify(ctx, key, payload, recipients)`.
 
+Collections are kinds of entries that are not pages (reviews, team members):
+a `cms.Collection` (`Key`, `Label`, `Fields`; optional `SingularLabel`,
+`TitleField`, `RelatedField`, `ResolveEntry`) in `Config.Collections`. Their
+entries are edited on Content → Collections, a tab per collection after the
+built-in phones, emails and socials, which feed the site's contacts
+(`cms.settings['site.contacts.*']`, the JSON-LD identity, llms.txt). A block
+lists entries with `cms.CollectionPick(s, "reviews", "reviews")` (`.Single()`,
+`.Max(n)`, `.Modes(...)`): the editor picks all, the latest N, those related
+to the page or by hand, and the site gets `[{id, ...fields}]` of the published
+ones. Code reads them with `rc.Collection("reviews")`.
+
 | Package | What |
 |---|---|
 | `cms` | registries, migrations, the site route (pages, markdown twins, robots.txt, sitemap, llms.txt), SEO |

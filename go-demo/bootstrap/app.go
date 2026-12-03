@@ -32,10 +32,12 @@ func CMS() *cms.CMS {
 			cms.WithResolve(host.Faq{}),
 			host.Callback{},
 			host.Survey{},
+			host.Testimonials{},
 		},
 		PageTypes:      []cms.PageType{host.Landing{}},
 		Layouts:        []cms.Layout{host.Promo{}},
 		SettingsGroups: []cms.SettingsGroup{host.Shop{}},
+		Collections:    []cms.Collection{host.Reviews{}},
 	})
 }
 

@@ -44,6 +44,9 @@ type Config struct {
 	Layouts []Layout
 	// SettingsGroups are the host's own settings, a page each under Settings.
 	SettingsGroups []SettingsGroup
+	// Collections are kinds of entries (reviews, team members), after the
+	// built-in phones, emails and socials.
+	Collections []Collection
 
 	// BaseURL is the site's absolute base URL without a trailing slash; ""
 	// takes the application's APP_URL.
@@ -170,6 +173,9 @@ type CMS struct {
 	// layoutOrder is the shell first, then the host's layouts as registered.
 	layoutOrder []string
 	groups      []SettingsGroup
+	// collections are by key, with their keys in order, the built-ins first.
+	collections    map[string]Collection
+	collectionKeys []string
 	// notificationTypes and channels are by key, with their keys in order.
 	notificationTypes map[string]NotificationType
 	typeKeys          []string
@@ -220,11 +226,17 @@ func build(cfg Config) (*CMS, error) {
 		cfg.Languages = defaultLanguages()
 	}
 	c := &CMS{
-		cfg:        cfg,
-		blocks:     map[string]*blockEntry{},
-		fieldTypes: map[string]FieldType{},
-		pageTypes:  map[string]*pageTypeEntry{},
-		layouts:    map[string]Layout{},
+		cfg:         cfg,
+		blocks:      map[string]*blockEntry{},
+		fieldTypes:  map[string]FieldType{},
+		pageTypes:   map[string]*pageTypeEntry{},
+		layouts:     map[string]Layout{},
+		collections: map[string]Collection{},
+	}
+	for _, col := range append(builtInCollections(), cfg.Collections...) {
+		if err := c.addCollection(col); err != nil {
+			return nil, err
+		}
 	}
 	for _, b := range cfg.Blocks {
 		if err := c.addBlock(b); err != nil {
@@ -256,6 +268,9 @@ func build(cfg Config) (*CMS, error) {
 		}
 	}
 	if err := c.addNotifications(cfg); err != nil {
+		return nil, err
+	}
+	if err := c.checkCollectionFields(); err != nil {
 		return nil, err
 	}
 

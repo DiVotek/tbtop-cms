@@ -1,37 +1,536 @@
 package cms
 
 import (
+	"context"
+	"fmt"
+	"log/slog"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
 	"github.com/DiVotek/tbtop/packages/go/admin"
+	"go.laravel.com/db"
+
+	"github.com/DiVotek/tbtop-cms/go/cms/lang"
+	"github.com/DiVotek/tbtop-cms/go/cms/mdtext"
 )
 
-// CollectionField is the collection field type: entries picked from a
-// collection. It resolves in slice 7 (collections); until then a list
-// resolves to [] and a single pick to null.
-type CollectionField struct{}
+/* Collections: kinds of records that are not pages (reviews, team members,
+vacancies). The schema is code, like a block's form; the entries are
+tbtop_entries rows, edited on the admin's Collections page and read on the
+site through a block's collection field or ResolveContext.Collection. A port
+of PHP Tbtop\Cms\Collection. Built in: phones, emails and socials, which feed
+the site's contacts (JSON-LD identity, llms.txt, cms.settings). Not ported:
+entry events and the audit log. */
 
-func (CollectionField) Kind() string { return "collection" }
-
-func (CollectionField) Field(_ *admin.S, name string) admin.Field {
-	return admin.NewCustomField("collection", name)
+// Collection is a kind of entry, registered in Config.Collections.
+//
+//	type Reviews struct{}
+//
+//	func (Reviews) Key() string   { return "reviews" }
+//	func (Reviews) Label() string { return "Reviews" }
+//	func (Reviews) Fields(s *admin.S) []admin.Node {
+//		return []admin.Node{s.Text("author").Required(), s.Textarea("quote").Translatable(), cms.Field[cms.Pages](s, "services")}
+//	}
+//
+// In a block's form: cms.CollectionPick(s, "reviews", "reviews").Max(6).
+//
+// Optional: [SingularLabeled], [TitleFielded], [RelatedFielded],
+// [EntryResolver].
+type Collection interface {
+	// Key is stored in each entry's collection column and used in admin
+	// URLs: [a-z][a-z0-9_-]*, at most 64 characters.
+	Key() string
+	// Label is the plural name: the collection's tab in the admin.
+	Label() string
+	// Fields are the entry form; every field kind a block form takes works.
+	// The names id, status and lock_version are the admin's own.
+	Fields(s *admin.S) []admin.Node
 }
 
-func (CollectionField) Resolve(_ *ResolveContext, _ Value, f admin.Field) (any, error) {
-	if access(f).Option("single") == true {
-		return nil, nil
+// SingularLabeled names one entry, for the create button (the label by default).
+type SingularLabeled interface{ SingularLabel() string }
+
+// TitleFielded names the field shown as the entry's name in the admin list
+// and the pickers (the first field by default).
+type TitleFielded interface{ TitleField() string }
+
+// RelatedFielded names the pages field the "related to this page" mode
+// filters on (the first pages field by default; "" for none).
+type RelatedFielded interface{ RelatedField() string }
+
+// EntryResolver is one entry as the site gets it, from its values already in
+// the locale. Default: every field by its kind.
+type EntryResolver interface {
+	ResolveEntry(rc *ResolveContext, in Input) (map[string]any, error)
+}
+
+// reservedFields are the field names the entry form keeps for itself.
+var reservedFields = []string{"id", "status", "lock_version"}
+
+var collectionKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`)
+
+func builtInCollections() []Collection { return []Collection{Phones{}, Emails{}, Socials{}} }
+
+func (c *CMS) addCollection(col Collection) error {
+	key := col.Key()
+	if !collectionKeyPattern.MatchString(key) {
+		return fmt.Errorf("Collection key [%s] must match [a-z][a-z0-9_-]* and be at most 64 characters", key)
+	}
+	if _, taken := c.collections[key]; taken {
+		return fmt.Errorf("Collection [%s] is already registered", key)
+	}
+	for _, f := range formFields(col.Fields(admin.NewS(nil))) {
+		if slices.Contains(reservedFields, f.FieldName()) {
+			return fmt.Errorf("Collection [%s] has a field named [%s], which the entry form keeps for itself", key, f.FieldName())
+		}
+	}
+	c.collections[key] = col
+	c.collectionKeys = append(c.collectionKeys, key)
+
+	return nil
+}
+
+func collectionFields(col Collection) []admin.Field { return formFields(col.Fields(admin.NewS(nil))) }
+
+func singularLabel(col Collection) string {
+	if s, ok := col.(SingularLabeled); ok && s.SingularLabel() != "" {
+		return s.SingularLabel()
 	}
 
-	return []any{}, nil
+	return col.Label()
+}
+
+func titleField(col Collection) string {
+	if t, ok := col.(TitleFielded); ok && t.TitleField() != "" {
+		return t.TitleField()
+	}
+	if fields := collectionFields(col); len(fields) > 0 {
+		return fields[0].FieldName()
+	}
+
+	return "id"
+}
+
+func relatedField(col Collection) string {
+	if r, ok := col.(RelatedFielded); ok {
+		return r.RelatedField()
+	}
+	for _, f := range collectionFields(col) {
+		if infoOf(f, false).resolver == (Pages{}).Kind() {
+			return f.FieldName()
+		}
+	}
+
+	return ""
+}
+
+// collectionLabel is the label in the admin's locale: the cms's own strings
+// for the built-ins, the collection's otherwise.
+func collectionLabel(ctx *admin.Ctx, col Collection, singular bool) string {
+	key := "collections." + col.Key() + ".label"
+	fallback := col.Label()
+	if singular {
+		key, fallback = "collections."+col.Key()+".singular", singularLabel(col)
+	}
+	if ctx != nil && isBuiltInCollection(col.Key()) && lang.Has(ui(ctx), key) {
+		return tr(ctx, key)
+	}
+
+	return fallback
+}
+
+func isBuiltInCollection(key string) bool {
+	return key == PhonesKey || key == EmailsKey || key == SocialsKey
+}
+
+// EntryRow is a tbtop_entries row.
+type EntryRow struct {
+	ID          int64      `db:"id"`
+	Collection  string     `db:"collection"`
+	RawData     string     `db:"data"`
+	Title       string     `db:"title"`
+	Status      string     `db:"status"`
+	SortOrder   int64      `db:"sort_order"`
+	LockVersion int64      `db:"lock_version"`
+	CreatedAt   *time.Time `db:"created_at"`
+	UpdatedAt   *time.Time `db:"updated_at"`
+}
+
+const (
+	EntryPublished = "published"
+	EntryDraft     = "draft"
+)
+
+// Data are the entry's field values.
+func (r EntryRow) Data() map[string]any {
+	if m := asMap(decodeJSON(&r.RawData)); m != nil {
+		return m
+	}
+
+	return map[string]any{}
+}
+
+func entriesQuery(key string) *db.Query {
+	return db.Table(tableEntries).WhereEq("collection", key).OrderBy("sort_order").OrderBy("id")
+}
+
+// entries are a collection's rows in the editor's order; drafts too when withDrafts.
+func (store) entries(ctx context.Context, key string, withDrafts bool) ([]EntryRow, error) {
+	q := entriesQuery(key)
+	if !withDrafts {
+		q = q.WhereEq("status", EntryPublished)
+	}
+
+	return q.Get[EntryRow](ctx)
+}
+
+func (store) entry(ctx context.Context, id int64) (*EntryRow, error) {
+	rows, err := db.Table(tableEntries).WhereEq("id", id).Limit(1).Get[EntryRow](ctx)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+
+	return &rows[0], nil
+}
+
+// searchEntries are the first limit entries whose title holds term (any
+// case), drafts included. In memory: a LIKE would need an escape clause the
+// query builder does not write, and a collection is small.
+func (st store) searchEntries(ctx context.Context, key, term string, limit int) ([]EntryRow, error) {
+	rows, err := st.entries(ctx, key, true)
+	if err != nil {
+		return nil, err
+	}
+	term = strings.ToLower(term)
+	var out []EntryRow
+	for _, row := range rows {
+		if len(out) == limit {
+			break
+		}
+		if term == "" || strings.Contains(strings.ToLower(row.Title), term) {
+			out = append(out, row)
+		}
+	}
+
+	return out, nil
+}
+
+// entriesByID are the collection's entries with these ids, drafts too.
+func (store) entriesByID(ctx context.Context, key string, ids []int64) ([]EntryRow, error) {
+	return db.Table(tableEntries).WhereEq("collection", key).WhereIn("id", ids).Get[EntryRow](ctx)
+}
+
+func (st store) countEntries(ctx context.Context, key string, ids []int64) (int, error) {
+	return db.Table(tableEntries).WhereEq("collection", key).WhereIn("id", ids).Count(ctx)
+}
+
+// insertEntry adds an entry last in the editor's order.
+func (store) insertEntry(ctx context.Context, key, title, status string, data map[string]any) (int64, error) {
+	rows, err := db.Table(tableEntries).WhereEq("collection", key).OrderByDesc("sort_order").Limit(1).Get[EntryRow](ctx)
+	if err != nil {
+		return 0, err
+	}
+	next := int64(1)
+	if len(rows) > 0 {
+		next = rows[0].SortOrder + 1
+	}
+	at := now(ctx)
+
+	return db.Table(tableEntries).InsertGetID(ctx, db.Values{
+		"collection": key, "data": jsonColumn(orEmptyMap(data)), "title": title, "status": status,
+		"sort_order": next, "lock_version": 0, "created_at": at, "updated_at": at,
+	})
+}
+
+// updateEntry saves over the row at lockVersion; false when someone else
+// saved it in between.
+func (store) updateEntry(ctx context.Context, id, lockVersion int64, title, status string, data map[string]any) (bool, error) {
+	n, err := db.Table(tableEntries).WhereEq("id", id).WhereEq("lock_version", lockVersion).Update(ctx, db.Values{
+		"data": jsonColumn(orEmptyMap(data)), "title": title, "status": status,
+		"lock_version": lockVersion + 1, "updated_at": now(ctx),
+	})
+
+	return n > 0, err
+}
+
+func (store) deleteEntry(ctx context.Context, key string, id int64) (bool, error) {
+	n, err := db.Table(tableEntries).WhereEq("collection", key).WhereEq("id", id).Delete(ctx)
+
+	return n > 0, err
+}
+
+// Collection is the published entries of key, each {id, ...fields} in the
+// locale, in the editor's order; read once per request. An entry that fails
+// to resolve is logged and left out; an unknown key is none.
+func (rc *ResolveContext) Collection(key string) []map[string]any {
+	if cached, ok := rc.memo.collections[key]; ok {
+		return cached
+	}
+	out := rc.loadCollection(key)
+	rc.memo.collections[key] = out
+
+	return out
+}
+
+func (rc *ResolveContext) loadCollection(key string) []map[string]any {
+	col, ok := rc.site.collections[key]
+	if !ok {
+		slog.WarnContext(rc, "cms.collection_unknown", "collection", key)
+
+		return []map[string]any{}
+	}
+	rows, err := rc.site.store.entries(rc, key, false)
+	if err != nil {
+		slog.WarnContext(rc, "collection.load_failed", "collection", key, "error", err)
+
+		return []map[string]any{}
+	}
+	nodes := col.Fields(admin.NewS(nil))
+	paths := translatablePaths(nodes)
+	out := make([]map[string]any, 0, len(rows))
+	for _, row := range rows {
+		in := Input(rc.Locales.Flatten(row.Data(), paths))
+		var fields map[string]any
+		if r, ok := col.(EntryResolver); ok {
+			if fields, err = r.ResolveEntry(rc, in); err != nil {
+				slog.WarnContext(rc, "collection.entry_failed", "collection", key, "entry", row.ID, "error", err)
+
+				continue
+			}
+		} else {
+			fields = resolveForm(rc, nodes, in)
+		}
+		entry := map[string]any{}
+		for k, v := range fields {
+			entry[k] = v
+		}
+		entry["id"] = row.ID
+		if value, err := toJSONValue(entry); err == nil {
+			if m, ok := value.(map[string]any); ok {
+				entry = m
+			}
+		}
+		out = append(out, entry)
+	}
+
+	return out
+}
+
+// The built-in collections' keys.
+const (
+	PhonesKey  = "phones"
+	EmailsKey  = "emails"
+	SocialsKey = "socials"
+)
+
+// Phones are the site's phone numbers, in the editor's order.
+type Phones struct{}
+
+func (Phones) Key() string           { return PhonesKey }
+func (Phones) Label() string         { return "Phones" }
+func (Phones) SingularLabel() string { return "phone" }
+func (Phones) Fields(s *admin.S) []admin.Node {
+	return []admin.Node{s.Text("number").Label("Number").Placeholder("+380 44 000 00 00").Required().Rules("max:40")}
+}
+
+// Emails are the site's email addresses.
+type Emails struct{}
+
+func (Emails) Key() string           { return EmailsKey }
+func (Emails) Label() string         { return "Emails" }
+func (Emails) SingularLabel() string { return "email" }
+func (Emails) Fields(s *admin.S) []admin.Node {
+	return []admin.Node{s.Text("address").Label("Address").Placeholder("hello@example.com").Required().Rules("email", "max:190")}
+}
+
+// Socials are the site's social links (TG → a Telegram channel).
+type Socials struct{}
+
+func (Socials) Key() string           { return SocialsKey }
+func (Socials) Label() string         { return "Social links" }
+func (Socials) SingularLabel() string { return "social link" }
+func (Socials) TitleField() string    { return "name" }
+func (Socials) Fields(s *admin.S) []admin.Node {
+	return []admin.Node{
+		s.Text("name").Label("Name").Placeholder("Telegram").Rules("max:40"),
+		s.Text("label").Label("Short label").Placeholder("TG").Required().Rules("max:8"),
+		s.Text("href").Label("Link").Required().Rules("url", "max:255"),
+	}
 }
 
 // siteContacts are the built-in phones, emails and socials collections: the
-// identity node reads the first phone and email and the social hrefs.
+// identity node reads the first phone and email and the social hrefs. A
+// port of PHP SiteContacts.
 type siteContacts struct {
-	phones, emails, socials []string
+	phones, emails []string
+	socials        []socialLink
 }
 
-// siteContacts reads the contacts collections (slice 7); none until then.
-func (c *CMS) siteContacts(rc *ResolveContext) siteContacts { return siteContacts{} }
+type socialLink struct {
+	label, name, href string
+}
 
-// contactLines are the "- Phone: …" lines of the about section and
-// llms.txt (slice 7: contacts collections); none until then.
-func (c *CMS) contactLines(rc *ResolveContext) []string { return nil }
+func trimmedText(v any) string {
+	s, _ := v.(string)
+
+	return strings.TrimSpace(s)
+}
+
+// siteContacts reads the contacts collections in the request's locale.
+func (c *CMS) siteContacts(rc *ResolveContext) siteContacts {
+	var out siteContacts
+	column := func(key, field string) []string {
+		var values []string
+		for _, e := range rc.Collection(key) {
+			if v := trimmedText(e[field]); v != "" {
+				values = append(values, v)
+			}
+		}
+
+		return values
+	}
+	out.phones = column(PhonesKey, "number")
+	out.emails = column(EmailsKey, "address")
+	for _, e := range rc.Collection(SocialsKey) {
+		label, href := trimmedText(e["label"]), trimmedText(e["href"])
+		if label != "" && href != "" {
+			out.socials = append(out.socials, socialLink{label: label, name: trimmedText(e["name"]), href: href})
+		}
+	}
+
+	return out
+}
+
+// contacts are the contacts under the settings keys they were stored at
+// before the collections took over, in the same row shapes, so a template
+// reading cms.settings['site.contacts.phones'] keeps working.
+func (c *CMS) contacts(rc *ResolveContext) map[string]any {
+	contacts := c.siteContacts(rc)
+	phones, emails, socials := []any{}, []any{}, []any{}
+	for _, p := range contacts.phones {
+		phones = append(phones, map[string]any{"number": p})
+	}
+	for _, e := range contacts.emails {
+		emails = append(emails, map[string]any{"address": e})
+	}
+	for _, s := range contacts.socials {
+		var name any
+		if s.name != "" {
+			name = s.name
+		}
+		socials = append(socials, map[string]any{"label": s.label, "name": name, "href": s.href})
+	}
+
+	return map[string]any{"site.contacts.phones": phones, "site.contacts.emails": emails, "site.contacts.socials": socials}
+}
+
+// contactLines are the site's contacts as "- Label: value" lines for the
+// about section and llms.txt: phones, emails, the identity's address and
+// opening hours, then one line per social link. Read from the sources the
+// JSON-LD identity uses, so both agree. A port of PHP LlmsTxtContacts.
+func (c *CMS) contactLines(rc *ResolveContext) []string {
+	settings, err := c.frontendSettings(rc)
+	if err != nil {
+		slog.WarnContext(rc, "cms.contacts_failed", "error", err)
+
+		return nil
+	}
+	contacts := c.siteContacts(rc)
+	node := Obj()
+	newSiteIdentity(c, rc, settings).properties(node, rc.Locales, contacts)
+	var lines []string
+	add := func(label, value string) {
+		if value != "" {
+			lines = append(lines, "- "+lang.T(rc.Locales.Locale, "llms.contacts."+label)+": "+mdtext.Inline(value))
+		}
+	}
+	add("phone", strings.Join(contacts.phones, ", "))
+	add("email", strings.Join(contacts.emails, ", "))
+	address, _ := node.Get("address")
+	add("address", addressLine(address))
+	hours, _ := node.Get("openingHoursSpecification")
+	add("hours", hoursLine(hours, rc.Locales.Locale))
+	for _, s := range contacts.socials {
+		lines = append(lines, "- "+mdtext.Inline(s.label)+": "+mdtext.URL(s.href))
+	}
+
+	return lines
+}
+
+// addressLine is the PostalAddress parts joined by commas.
+func addressLine(address any) string {
+	node, ok := address.(*Object)
+	if !ok {
+		return ""
+	}
+	var parts []string
+	for _, key := range []string{"streetAddress", "addressLocality", "addressRegion", "postalCode", "addressCountry"} {
+		if v, _ := node.Get(key); asString(v) != "" {
+			parts = append(parts, asString(v))
+		}
+	}
+
+	return strings.Join(parts, ", ")
+}
+
+// hoursLine is "Monday, Tuesday 09:00–18:00; Saturday 10:00–14:00".
+func hoursLine(specs any, locale string) string {
+	list, _ := specs.([]any)
+	var rows []string
+	for _, raw := range list {
+		spec, ok := raw.(*Object)
+		if !ok {
+			continue
+		}
+		dayList, _ := spec.Get("dayOfWeek")
+		var days []string
+		for _, d := range asList(dayList) {
+			name := asString(d)
+			days = append(days, lang.T(locale, "settings.seo.days."+strings.ToLower(name[strings.LastIndex(name, "/")+1:])))
+		}
+		opens, _ := spec.Get("opens")
+		closes, _ := spec.Get("closes")
+		rows = append(rows, strings.Join(days, ", ")+" "+asString(opens)+"–"+asString(closes))
+	}
+
+	return strings.Join(rows, "; ")
+}
+
+// checkCollectionFields fails registration on a block's collection field
+// that names no registered collection, as PHP throws on the first render.
+func (c *CMS) checkCollectionFields() error {
+	var check func(owner string, fields []admin.Field) error
+	check = func(owner string, fields []admin.Field) error {
+		for _, f := range fields {
+			info := infoOf(f, false)
+			if info.resolver == (CollectionField{}).Kind() {
+				key := collectionKeyOf(f)
+				if key == "" {
+					return fmt.Errorf("%s: the collection field [%s] names no collection: use cms.CollectionPick", owner, f.FieldName())
+				}
+				if _, ok := c.collections[key]; !ok {
+					return fmt.Errorf("%s: the collection field [%s] lists [%s], which is not a registered collection", owner, f.FieldName(), key)
+				}
+			}
+			if err := check(owner, info.children); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	}
+	for _, kind := range c.blockOrder {
+		if err := check("Block ["+kind+"]", formFields(c.blocks[kind].fields(admin.NewS(nil)))); err != nil {
+			return err
+		}
+	}
+	for _, key := range c.collectionKeys {
+		if err := check("Collection ["+key+"]", collectionFields(c.collections[key])); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}

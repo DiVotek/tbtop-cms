@@ -143,9 +143,9 @@ func (i siteIdentity) node(locales Locales) *Object {
 	contacts := i.c.siteContacts(i.rc)
 	i.properties(node, locales, contacts)
 	sameAs := []any{}
-	for _, href := range contacts.socials {
-		if profileURLValid(href) {
-			sameAs = append(sameAs, href)
+	for _, social := range contacts.socials {
+		if profileURLValid(social.href) {
+			sameAs = append(sameAs, social.href)
 		}
 	}
 	if len(sameAs) > 0 {

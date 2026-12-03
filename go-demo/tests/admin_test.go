@@ -81,12 +81,14 @@ func TestEveryCmsAdminPageRenders(t *testing.T) {
 		t.Fatal(err)
 	}
 	insertSubmission(t, client, 1, `{"name":"Ada"}`, `["name"]`)
+	insertEntry(t, client, "reviews", "published", 1, map[string]any{"author": "Ada"})
 	panel.CheckPages(bootstrap.Panel(bootstrap.CMS()), map[string]admintest.Params{
-		"cms/pages/{page}/edit":             {"page": 1},
-		"cms/layouts/{layout}":              {"layout": "promo"},
-		"cms/layouts/{layout}/areas/{area}": {"layout": "promo", "area": "banner"},
-		"cms/shared-blocks/{shared}/edit":   {"shared": 1},
-		"cms/submissions/{submission}":      {"submission": 1},
+		"cms/pages/{page}/edit":                     {"page": 1},
+		"cms/layouts/{layout}":                      {"layout": "promo"},
+		"cms/layouts/{layout}/areas/{area}":         {"layout": "promo", "area": "banner"},
+		"cms/shared-blocks/{shared}/edit":           {"shared": 1},
+		"cms/submissions/{submission}":              {"submission": 1},
+		"cms/collections/{collection}/{entry}/edit": {"collection": "reviews", "entry": 1},
 	})
 }
 

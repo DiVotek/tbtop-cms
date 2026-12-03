@@ -28,6 +28,7 @@ func (c *CMS) Admin(p *admin.Panel) *admin.Panel {
 	p.Pages = append(p.Pages,
 		c.pagesIndexPage(), c.pageEditPage(),
 		c.redirectsPage(),
+		c.collectionsPage(), c.collectionEntryPage(),
 		c.layoutsPage(), c.layoutEditPage(), c.layoutAreaPage(),
 		c.sharedBlocksPage(), c.sharedBlockEditPage(),
 		c.submissionsPage(), c.submissionPage(),
@@ -55,6 +56,7 @@ func (c *CMS) Admin(p *admin.Panel) *admin.Panel {
 	if p.HostRules == nil {
 		p.HostRules = map[string]admin.HostRule{}
 	}
+	p.HostRules[collectionValueRule] = admin.HostRule{Message: "This selection is not valid.", Check: c.collectionValueCheck}
 	p.HostRules[SafeHrefRule] = admin.HostRule{
 		Message: "The :attribute must be a relative link or an http, https, mailto or tel URL.",
 		Check: func(_ *admin.Ctx, value any, _ []string, _ string) (bool, string, error) {
@@ -159,7 +161,7 @@ func (c *CMS) editorContext(ctx *admin.Ctx) (*EditorContext, error) {
 	if err != nil {
 		return nil, err
 	}
-	ec := &EditorContext{Locale: ctx.DefaultContentLocale}
+	ec := &EditorContext{Locale: ctx.DefaultContentLocale, site: c, ui: ctx}
 	for _, l := range languages {
 		if !l.IsAdminActive && !l.IsDefault {
 			continue

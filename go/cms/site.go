@@ -91,6 +91,7 @@ type notFoundHit struct {
 func (c *CMS) routes(route *routing.Router) {
 	route.Middleware(middleware.Throttle{Limit: rate.PerMinute(10), Bucket: "tbtop-cms.forms"}).
 		Post("/_cms/forms/{locale}/{page}/{block}", c.Submit).Name("tbtop-cms.forms.submit")
+	route.Post(c.cfg.AdminPath+"/entry-search", c.entrySearch).Name("tbtop-cms.entry-search")
 	route.Fallback(c.Show).Name("tbtop-cms.page")
 }
 
@@ -510,17 +511,6 @@ func (c *CMS) shared(rc *ResolveContext, languages []LanguageRow, formPage *Page
 			},
 		},
 	}, nil
-}
-
-// contacts are the contacts under the settings keys they were stored at
-// before the phones, emails and socials collections took over, in the same
-// row shapes.
-func (c *CMS) contacts(rc *ResolveContext) map[string]any {
-	return map[string]any{
-		"site.contacts.phones":  []any{},
-		"site.contacts.emails":  []any{},
-		"site.contacts.socials": []any{},
-	}
 }
 
 // systemPageURLs is cms.systemPages: the URL of each live system page that
