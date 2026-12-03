@@ -2,6 +2,7 @@ package cms
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/mail"
 	"strconv"
@@ -17,7 +18,7 @@ import (
 	"go.laravel.com/str"
 )
 
-/* cms:admin:create / grant / revoke on the host's users table
+/* cms:admin:create / grant / revoke / password on the host's users table
 (Config.UsersTable, Laravel's users shape: integer id, name, email,
 password). A host on other keys calls CMS.GrantAdmin itself. */
 
@@ -72,9 +73,26 @@ func (cmd *adminCreateCommand) Run(ctx context.Context, out *console.Console) er
 		if userID, err = cmd.createUser(ctx, c, out, email); err != nil || userID == "" {
 			return err
 		}
+	} else {
+		cmd.warnExisting(out, email)
 	}
 
 	return c.grant(ctx, out, email, userID)
+}
+
+// warnExisting tells the operator an existing user keeps their password and
+// name: create only grants access, cms:admin:password changes the password.
+func (cmd *adminCreateCommand) warnExisting(out *console.Console, email string) {
+	ignored := ""
+	switch {
+	case cmd.password != "" && cmd.name != "":
+		ignored = " --password and --name were ignored."
+	case cmd.password != "":
+		ignored = " --password was ignored."
+	case cmd.name != "":
+		ignored = " --name was ignored."
+	}
+	out.Warn(fmt.Sprintf("%s already exists: the password and the name are unchanged.%s Set a new password with cms:admin:password %s.", email, ignored, email))
 }
 
 func (cmd *adminCreateCommand) createUser(ctx context.Context, c *CMS, out *console.Console, email string) (string, error) {
@@ -83,8 +101,8 @@ func (cmd *adminCreateCommand) createUser(ctx context.Context, c *CMS, out *cons
 
 		return "", console.Exit(1)
 	}
-	if cmd.password != "" && utf8.RuneCountInString(cmd.password) < 8 {
-		out.Error("The password must be at least 8 characters.")
+	if cmd.password != "" && tooShort(cmd.password) {
+		out.Error(passwordTooShort)
 
 		return "", console.Exit(1)
 	}
@@ -201,6 +219,67 @@ func (adminRevokeCommand) Run(ctx context.Context, out *console.Console) error {
 		c.warnManaged(out, email)
 		out.Info("Revoked CMS admin access from " + email + ".")
 	}
+
+	return nil
+}
+
+// passwordTooShort is the rule PHP's command and the Users form share.
+const passwordTooShort = "The password must be at least 8 characters."
+
+func tooShort(password string) bool { return utf8.RuneCountInString(password) < 8 }
+
+// adminPasswordCommand sets a new password for an existing user: typed
+// without echo, or generated and printed once when the answer is empty or
+// nobody can type (a non-interactive shell, such as flyctl ssh -C). A new
+// hash ends every session and "remember me" cookie of the user, since each
+// carries a fingerprint of the old hash. API tokens are not sessions and stay.
+type adminPasswordCommand struct{}
+
+func (adminPasswordCommand) Name() string { return "cms:admin:password" }
+func (adminPasswordCommand) Description() string {
+	return "Set a new password for an existing user and sign them out everywhere"
+}
+func (adminPasswordCommand) Arguments() []laravel.Argument { return emailArgument() }
+
+func (adminPasswordCommand) Run(ctx context.Context, out *console.Console) error {
+	c := From(ctx)
+	email := out.Args[0]
+	userID, err := c.findUser(ctx, email)
+	if err != nil {
+		return err
+	}
+	if userID == "" {
+		out.Error("No user found for " + email + ".")
+
+		return console.Exit(1)
+	}
+	plain, err := out.Secret(ctx, "New password", console.Default(""),
+		console.Hint("Leave empty to generate one"),
+		console.Validate(func(answer string) error {
+			if answer != "" && tooShort(answer) {
+				return errors.New(passwordTooShort)
+			}
+
+			return nil
+		}))
+	if err != nil {
+		return err
+	}
+	generated := plain == ""
+	if generated {
+		plain = str.Password(20)
+	}
+	hashed, err := hash.Make(ctx, plain)
+	if err != nil {
+		return err
+	}
+	if _, err := db.Table(c.cfg.UsersTable).WhereEq("id", userID).Update(ctx, db.Values{"password": hashed, "updated_at": now(ctx)}); err != nil {
+		return err
+	}
+	if generated {
+		out.Info("Generated password: " + plain)
+	}
+	out.Info("Changed the password of " + email + " and signed them out of every session.")
 
 	return nil
 }

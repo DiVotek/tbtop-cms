@@ -511,7 +511,7 @@ func (c *CMS) addPageType(t PageType) error {
 func (c *CMS) Register(app *laravel.Registrar) error {
 	app.Services(c)
 	app.Migrations(c.Migrations()...)
-	app.Commands(&adminCreateCommand{}, adminGrantCommand{}, adminRevokeCommand{}, &apiTokenCommand{}, notFoundPruneCommand{}, pageRefsRebuildCommand{}, &installCommand{}, systemPagesCommand{}, doctorCommand{}, &blockTypesCommand{}, seoSnapshotCommand{})
+	app.Commands(&adminCreateCommand{}, adminGrantCommand{}, adminRevokeCommand{}, adminPasswordCommand{}, &apiTokenCommand{}, notFoundPruneCommand{}, pageRefsRebuildCommand{}, &installCommand{}, systemPagesCommand{}, doctorCommand{}, &blockTypesCommand{}, seoSnapshotCommand{})
 	app.Schedule(c.schedule)
 	if c.cfg.API.Enabled {
 		app.Bare(func(route *routing.Router, _ *config.Config) { c.apiRoutes(route) })

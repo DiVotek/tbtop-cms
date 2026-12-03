@@ -197,6 +197,10 @@ The host owns its users and the sign-in (`auth.Session`, `Panel.User`,
 `tbtop_user_profiles` row and answers 403 to anyone else. `cms:admin:create EMAIL [--name] [--password]`,
 `cms:admin:grant EMAIL` and `cms:admin:revoke EMAIL` manage them on
 `Config.UsersTable`; the first admin is the owner and is never revoked.
+For an existing user `cms:admin:create` only grants access and says the
+password is unchanged; `cms:admin:password EMAIL` sets a new one (typed
+without echo, or generated and printed once when left empty or without a
+terminal) and signs the user out of every session.
 A profile row references its user and goes with it (cascade), and
 `created_by`, `updated_by` and `user_id` take the key shape of
 `Config.UserKey`: `cms.UserKeyInt` (default), `cms.UserKeyUUID` or
