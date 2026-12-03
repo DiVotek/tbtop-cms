@@ -40,16 +40,17 @@ func (c *CMS) ExtendPanel(p *admin.Panel) error {
 	}
 	p.Pages = append(p.Pages,
 		c.dashboardPage(home), c.profilePage(),
-		c.pagesIndexPage(), c.pageEditPage(),
-		c.redirectsPage(), c.notFoundPage(),
-		c.collectionsPage(), c.collectionEntryPage(),
-		c.layoutsPage(), c.layoutEditPage(), c.layoutAreaPage(),
-		c.sharedBlocksPage(), c.sharedBlockEditPage(),
-		c.submissionsPage(), c.submissionPage(),
-		c.siteSettingsPage(), c.seoSettingsPage(), c.notificationSettingsPage(),
+		c.section(c.pagesIndexPage(), AbilityPages), c.section(c.pageEditPage(), AbilityPages),
+		c.section(c.redirectsPage(), AbilityRedirects), c.section(c.notFoundPage(), AbilityRedirects),
+		c.section(c.collectionsPage(), AbilityPages), c.section(c.collectionEntryPage(), AbilityPages),
+		c.section(c.layoutsPage(), AbilityDesign), c.section(c.layoutEditPage(), AbilityDesign), c.section(c.layoutAreaPage(), AbilityDesign),
+		c.section(c.sharedBlocksPage(), AbilityDesign), c.section(c.sharedBlockEditPage(), AbilityDesign),
+		c.section(c.submissionsPage(), AbilitySubmissions), c.section(c.submissionPage(), AbilitySubmissions),
+		c.section(c.siteSettingsPage(), AbilitySettings), c.section(c.seoSettingsPage(), AbilitySettings),
+		c.section(c.notificationSettingsPage(), AbilitySettings),
 	)
 	for i, g := range c.groups {
-		p.Pages = append(p.Pages, c.settingsGroupPage(g, i))
+		p.Pages = append(p.Pages, c.section(c.settingsGroupPage(g, i), AbilitySettings))
 	}
 	c.addNavGroups(p)
 	if p.Notifications == nil {

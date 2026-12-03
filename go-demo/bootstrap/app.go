@@ -23,8 +23,11 @@ import (
 
 // CMS is the demo's cms: the stock blocks, the FAQ block and the landing
 // page type with its promo layout.
-func CMS() *cms.CMS {
-	return cms.New(cms.Config{
+func CMS() *cms.CMS { return cms.New(Config()) }
+
+// Config is the demo cms's config.
+func Config() cms.Config {
+	return cms.Config{
 		API: cms.APIConfig{Enabled: true},
 		Blocks: []cms.Block{
 			blocks.Hero{},
@@ -42,7 +45,7 @@ func CMS() *cms.CMS {
 		Layouts:        []cms.Layout{host.Promo{}},
 		SettingsGroups: []cms.SettingsGroup{host.Shop{}},
 		Collections:    []cms.Collection{host.Reviews{}},
-	})
+	}
 }
 
 // Panel is the admin with the cms pages, behind the host's sign-in.
@@ -57,11 +60,23 @@ func Panel(site *cms.CMS) *admin.Panel {
 	}
 }
 
-func Options() laravel.Options {
-	site := CMS()
+func Options() laravel.Options { return OptionsWith(nil, nil) }
+
+// OptionsWith is the demo with its cms config and its panel changed (nil
+// keeps one as it is), for a test of another setup such as Config.Roles.
+func OptionsWith(withCMS func(*cms.Config), withPanel func(*admin.Panel)) laravel.Options {
+	cfg := Config()
+	if withCMS != nil {
+		withCMS(&cfg)
+	}
+	site := cms.New(cfg)
+	full := Panel(site)
+	if withPanel != nil {
+		withPanel(full)
+	}
 
 	return laravel.Options{
-		Packages: []laravel.Package{site, admin.New(Panel(site))},
+		Packages: []laravel.Package{site, admin.New(full)},
 		Configure: func(cfg *config.Config, env *config.Env) {
 			// Sessions live in the database unless the host picks a store:
 			// a cookie session would outlive sign-out in a copied cookie.

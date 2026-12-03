@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/http"
 	"slices"
 	"strings"
 
@@ -285,6 +286,9 @@ func (e *blockEditor) change(ctx *admin.ActionCtx, content []any, ch *blockChang
 
 		return content, tr(ctx.Ctx, "pages.port.detached_this_copy_is_edited"), nil, nil
 	case "share":
+		if !e.c.mayEditShared(ctx.Ctx) {
+			return nil, "", nil, &admin.HTTPError{Status: http.StatusForbidden, Message: "This action is unauthorized."}
+		}
 		row := findRow(content, ch.id)
 		if row == nil {
 			return nil, "", reload, nil
@@ -375,13 +379,20 @@ func (e *blockEditor) tab(s *admin.S, ctx *admin.PageCtx, ec *EditorContext, row
 		label = entry.label() + " · " + source.Name
 		edit := s.Action("editShared_" + id).Label(tr(ctx.Ctx, "shared-blocks.reference.edit_source")).Icon("pencil").
 			URL(ctx.URL("cms.shared-blocks.edit", source.ID))
+		actions := []*admin.ActionBuilder{e.detachAction(s, ctx.Ctx, id)}
+		if e.c.mayEditShared(ctx.Ctx) {
+			actions = append([]*admin.ActionBuilder{edit}, actions...)
+		}
 		body = s.Stack(
 			muted(s, tr(ctx.Ctx, "shared-blocks.reference.info", "name", source.Name)),
-			s.ActionsRow(edit, e.detachAction(s, ctx.Ctx, id)),
+			s.ActionsRow(actions...),
 		)
 	} else {
 		nodes := e.c.renamedForm(entry.fields(s), func(name string) string { return blockKey(id, name) }, ec)
-		body = s.Stack(s.Stack(nodes...), s.ActionsRow(e.shareAction(s, ctx.Ctx, id)))
+		body = s.Stack(s.Stack(nodes...))
+		if e.c.mayEditShared(ctx.Ctx) {
+			body = s.Stack(s.Stack(nodes...), s.ActionsRow(e.shareAction(s, ctx.Ctx, id)))
+		}
 	}
 	tab := s.Tab(label).Name(blockKey(id, "tab")).Children(
 		body,

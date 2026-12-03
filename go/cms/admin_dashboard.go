@@ -40,23 +40,29 @@ func (c *CMS) dashboardPage(path string) *admin.Page {
 }
 
 func (c *CMS) dashboardView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
-	stats, err := c.dashboardStats(s, ctx.Ctx)
+	inbox := c.mayReadInbox(ctx.Ctx)
+	stats, err := c.dashboardStats(s, ctx.Ctx, inbox)
 	if err != nil {
 		return nil, err
 	}
+	rows := []admin.Node{s.Grid(admin.Breakpoints{SM: 1, MD: 2, LG: 4}, stats...).Gap(4)}
+	recent := []admin.Node{c.recentPagesCard(s, ctx.Ctx)}
+	if inbox {
+		rows = append(rows, s.Grid(admin.Breakpoints{SM: 1, LG: 2}, c.leadsChart(s, ctx.Ctx), c.submissionsChart(s, ctx.Ctx)).Gap(4))
+		recent = append(recent, c.latestSubmissionsCard(s, ctx.Ctx))
+	}
+	rows = append(rows, s.Grid(admin.Breakpoints{SM: 1, LG: 2}, recent...).Gap(4))
 
-	return s.Stack(
-		s.Grid(admin.Breakpoints{SM: 1, MD: 2, LG: 4}, stats...).Gap(4),
-		s.Grid(admin.Breakpoints{SM: 1, LG: 2}, c.leadsChart(s, ctx.Ctx), c.submissionsChart(s, ctx.Ctx)).Gap(4),
-		s.Grid(admin.Breakpoints{SM: 1, LG: 2}, c.recentPagesCard(s, ctx.Ctx), c.latestSubmissionsCard(s, ctx.Ctx)).Gap(4),
+	return s.Stack(append(rows,
 		s.Section(
 			s.Grid(admin.Breakpoints{SM: 1, LG: 3}, c.systemMetrics(s, ctx.Ctx)...).Gap(4),
 			s.Grid(admin.Breakpoints{SM: 1, LG: 2}, c.versionsCard(s, ctx.Ctx), c.infrastructureCard(s, ctx.Ctx)).Gap(4),
 		).Title(tr(ctx.Ctx, "dashboard.system.title")),
-	).Gap(6), nil
+	)...).Gap(6), nil
 }
 
-func (c *CMS) dashboardStats(s *admin.S, ctx *admin.Ctx) ([]admin.Node, error) {
+// dashboardStats are the stat cards; the submissions card only with inbox.
+func (c *CMS) dashboardStats(s *admin.S, ctx *admin.Ctx, inbox bool) ([]admin.Node, error) {
 	t := func(key string, pairs ...string) string { return tr(ctx, key, pairs...) }
 	statuses, err := db.Table(tablePages).WhereNull("deleted_at").Pluck[string](ctx, "status")
 	if err != nil {
@@ -78,18 +84,13 @@ func (c *CMS) dashboardStats(s *admin.S, ctx *admin.Ctx) ([]admin.Node, error) {
 	pages := s.Stat(t("dashboard.stats.pages")).Value(published+draft).Icon("file-text").Sparkline(pageTrend, "bottom").
 		Description(t("dashboard.stats.pages_description", "published", strconv.Itoa(published), "draft", strconv.Itoa(draft)))
 
-	fresh, err := db.Table(tableSubmissions).WhereEq("lead_status", string(LeadNew)).Count(ctx)
-	if err != nil {
-		return nil, err
-	}
-	leadTrend, err := dailyCounts(ctx, db.Table(tableSubmissions))
-	if err != nil {
-		return nil, err
-	}
-	leads := s.Stat(t("dashboard.stats.submissions_new")).Value(fresh).Icon("inbox").Sparkline(leadTrend, "bottom").
-		URL(ctx.URL("cms.submissions"))
-	if fresh > 0 {
-		leads = leads.Description(t("dashboard.stats.submissions_needs_review")).Color(admin.ColorWarning)
+	cards := []admin.Node{pages}
+	if inbox {
+		leads, err := c.leadsStat(s, ctx)
+		if err != nil {
+			return nil, err
+		}
+		cards = append(cards, leads)
 	}
 
 	media, err := c.mediaStat(s, ctx)
@@ -107,7 +108,27 @@ func (c *CMS) dashboardStats(s *admin.S, ctx *admin.Ctx) ([]admin.Node, error) {
 	layoutCard := s.Stat(t("dashboard.stats.layouts")).Value(layouts).Icon("layout-template").Sparkline(layoutTrend, "bottom").
 		Description(t("dashboard.stats.layouts_description", "layouts", strconv.Itoa(layouts)))
 
-	return []admin.Node{pages, leads, media, layoutCard}, nil
+	return append(cards, media, layoutCard), nil
+}
+
+// leadsStat counts the new submissions, warning while there are any.
+func (c *CMS) leadsStat(s *admin.S, ctx *admin.Ctx) (admin.Node, error) {
+	t := func(key string, pairs ...string) string { return tr(ctx, key, pairs...) }
+	fresh, err := db.Table(tableSubmissions).WhereEq("lead_status", string(LeadNew)).Count(ctx)
+	if err != nil {
+		return nil, err
+	}
+	leadTrend, err := dailyCounts(ctx, db.Table(tableSubmissions))
+	if err != nil {
+		return nil, err
+	}
+	leads := s.Stat(t("dashboard.stats.submissions_new")).Value(fresh).Icon("inbox").Sparkline(leadTrend, "bottom").
+		URL(ctx.URL("cms.submissions"))
+	if fresh > 0 {
+		leads = leads.Description(t("dashboard.stats.submissions_needs_review")).Color(admin.ColorWarning)
+	}
+
+	return leads, nil
 }
 
 // mediaStat counts the media library; zero when the host has no media table.

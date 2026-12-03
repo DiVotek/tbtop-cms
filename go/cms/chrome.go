@@ -25,6 +25,10 @@ func (c *CMS) chrome(own *admin.Chrome) *admin.Chrome {
 	out.HeaderItems = func(s *admin.S, _ []admin.Node) []admin.Node {
 		ctx := s.Ctx()
 
+		if !c.mayReadInbox(ctx) {
+			return []admin.Node{s.Notifications(), c.viewSiteAction(s, ctx), s.UserMenuWithoutLocales()}
+		}
+
 		return []admin.Node{s.Notifications(), c.inboxAction(s, ctx), c.viewSiteAction(s, ctx), s.UserMenuWithoutLocales()}
 	}
 

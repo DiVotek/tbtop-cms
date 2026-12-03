@@ -111,6 +111,15 @@ A profile row references its user and goes with it (cascade), and
 `Config.UserKey`: `cms.UserKeyInt` (default), `cms.UserKeyUUID` or
 `cms.UserKeyULID`, as PHP derives it from the user model.
 
+`Config.Roles` turns on the section abilities, as PHP `tbtop-cms.roles`:
+each cms page asks the panel's `Abilities` (or `Can`) for its section
+(`cms.AbilityPages`, `AbilityDesign`, `AbilitySubmissions`,
+`AbilityRedirects`, `AbilitySettings`; `cms.Abilities` lists them all), and a
+section the user may not use answers 403 and leaves the nav. The inbox in the
+header and the dashboard's submissions need `AbilitySubmissions`; making a
+block shared needs `AbilityDesign`. An ability the panel does not define is
+denied. Off (the default), every cms admin sees every section.
+
 Dates in the admin use the app timezone: `APP_TIMEZONE` (an IANA name, as
 Laravel's `config('app.timezone')`, default UTC); `Panel.Timezone` overrides
 it. Tables show dates in it, submitted datetimes are read in it.

@@ -81,6 +81,11 @@ type Config struct {
 	Languages []LanguageRow
 	// UsersTable is the host's users table cms:admin:* reads and writes ("users").
 	UsersTable string
+	// Roles turns on the section abilities (tbtop-cms.pages, …): each cms
+	// admin page asks the panel's Abilities or Can for its section, and the
+	// host answers them. Off, every cms admin sees every section (PHP
+	// tbtop-cms.roles). See Abilities.
+	Roles bool
 	// UserKey is the shape of the host users' primary key, which the
 	// migrations give created_by, updated_by and user_id: UserKeyInt (the
 	// default), UserKeyUUID or UserKeyULID, as PHP's UserKeyColumn derives it
