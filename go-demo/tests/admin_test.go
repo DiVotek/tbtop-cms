@@ -445,3 +445,17 @@ func TestASystemTilesPollMovesItsSparkline(t *testing.T) {
 		t.Errorf("sparkline %d then %d samples, want one more", first, second)
 	}
 }
+
+// As PHP's Languages::adminActive(): the default language is listed only
+// while it is admin-active.
+func TestTheInboxLocaleFilterListsOnlyAdminActiveLanguages(t *testing.T) {
+	client, panel := landingAdmin(t)
+	if _, err := db.Table("tbtop_languages").WhereEq("locale", "en").Update(client.Context(), db.Values{"is_admin_active": false}); err != nil {
+		t.Fatal(err)
+	}
+	body := panel.Page("cms/submissions").AssertOK().Response().Body
+	want := `"name":"locale","options":{"label":"Locale","options":[{"label":"Українська","value":"uk"}]}`
+	if !strings.Contains(body, want) {
+		t.Errorf("the locale filter must list uk alone, page: %.300s", body[strings.Index(body, `"name":"locale"`):])
+	}
+}

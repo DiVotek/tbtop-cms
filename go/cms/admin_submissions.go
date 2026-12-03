@@ -76,14 +76,14 @@ func (c *CMS) submissionsView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error
 	return s.Stack(muted(s, tr(ctx.Ctx, "form-submissions.port.everything_visitors_sent_through_the")), table), nil
 }
 
-// adminLocaleChoices are the admin-active languages (and the default), by
-// name: a submission keeps the locale it was sent in even once the site
-// stops showing it.
+// adminLocaleChoices are the admin-active languages by name, as PHP's
+// Languages::adminActive(): a submission keeps the locale it was sent in
+// even once the site stops showing it.
 func (c *CMS) adminLocaleChoices(ctx context.Context) ([]admin.Choice, error) {
 	languages, err := c.store.languages(ctx)
 	var out []admin.Choice
 	for _, l := range languages {
-		if l.IsAdminActive || l.IsDefault {
+		if l.IsAdminActive {
 			out = append(out, admin.Opt(l.Locale, l.Name))
 		}
 	}
