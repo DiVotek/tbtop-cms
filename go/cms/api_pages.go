@@ -321,8 +321,12 @@ func (a *apiCall) create() (apiAnswer, error) {
 	if err != nil {
 		return apiAnswer{}, err
 	}
+	answer, err := a.saved(id, slugs, 201)
+	if err == nil && answer.status == 201 {
+		err = auditCreated(a, auditPage, id, "created", nil)
+	}
 
-	return a.saved(id, slugs, 201)
+	return answer, err
 }
 
 // saved writes the slugs of page id and answers with it.
@@ -357,17 +361,25 @@ func (a *apiCall) update() (apiAnswer, error) {
 	}
 	w := newPageWrite(p)
 	slugs := w.overlay(a.input, fields)
-	if err := a.c.store.updatePage(a, p.ID, w.values(), a.token.userID); err != nil {
-		return apiAnswer{}, err
-	}
-	if err := a.c.writePageRefs(a, p.ID); err != nil {
-		return apiAnswer{}, err
-	}
-	if err := a.c.recordSave(a, p, a.token.userID); err != nil {
-		return apiAnswer{}, err
-	}
+	values := w.values()
+	var answer apiAnswer
+	err = audited(a, auditPage, p.ID, statusEvent(p.Status, asString(values["status"])), nil, func() error {
+		if err := a.c.store.updatePage(a, p.ID, values, a.token.userID); err != nil {
+			return err
+		}
+		if err := a.c.writePageRefs(a, p.ID); err != nil {
+			return err
+		}
+		if err := a.c.recordSave(a, p, a.token.userID); err != nil {
+			return err
+		}
+		var err error
+		answer, err = a.saved(p.ID, slugs, 200)
 
-	return a.saved(p.ID, slugs, 200)
+		return err
+	})
+
+	return answer, err
 }
 
 // publish is POST /pages/{id}/publish: now, or at published_at. Refuses a
@@ -418,7 +430,10 @@ func (a *apiCall) publish() (apiAnswer, error) {
 		return apiInvalid(&errs), nil
 	}
 	values := db.Values{"status": "published", "published_at": *at}
-	if err := a.c.store.updatePage(a, p.ID, values, a.token.userID); err != nil {
+	err = audited(a, auditPage, p.ID, "published", nil, func() error {
+		return a.c.store.updatePage(a, p.ID, values, a.token.userID)
+	})
+	if err != nil {
 		return apiAnswer{}, err
 	}
 
@@ -445,7 +460,9 @@ func (a *apiCall) destroy() (apiAnswer, error) {
 		return apiMessage(409, "This page has child pages — move or delete them first."), nil
 	}
 
-	return apiAnswer{status: 204}, a.c.store.trashPage(a, p.ID, a.token.userID)
+	return apiAnswer{status: 204}, audited(a, auditPage, p.ID, "deleted", nil, func() error {
+		return a.c.store.trashPage(a, p.ID, a.token.userID)
+	})
 }
 
 // denied: a body key outside the token's field groups is a 403 listing the

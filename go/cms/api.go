@@ -160,6 +160,7 @@ func (c *CMS) apiServe(r *web.Request, work func(*apiCall) (apiAnswer, error)) (
 	if bad != nil {
 		return *bad, nil
 	}
+	ctx = actingAs(ctx, token.userID)
 	call := &apiCall{Context: ctx, c: c, r: r, token: token, input: input, locales: newAPILocales(languages)}
 
 	return work(call)

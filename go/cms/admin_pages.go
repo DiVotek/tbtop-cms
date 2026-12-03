@@ -392,25 +392,41 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]
 		ch.FirstPublish = ch.Status == "published" && page.Status != "published" && ch.PublishedAt == nil
 	}
 	ch.UpdatedBy = auth.ID(ctx)
-	saved, err := c.store.savePage(ctx, page.ID, ch)
-	if err != nil {
-		return refusal{}, err
-	}
-	if !saved {
-		return refusal{}, errPageConflict
-	}
-	if err := c.writePageRefs(ctx, page.ID); err != nil {
-		return refusal{}, err
-	}
-	if err := c.recordSave(ctx, page, ch.UpdatedBy); err != nil {
-		return refusal{}, err
-	}
-	fresh, err := c.store.page(ctx, page.ID)
-	if err != nil || fresh == nil {
-		return refusal{}, err
+
+	return refusal{}, audited(ctx, auditPage, page.ID, statusEvent(page.Status, ch.Status), nil, func() error {
+		saved, err := c.store.savePage(ctx, page.ID, ch)
+		if err != nil {
+			return err
+		}
+		if !saved {
+			return errPageConflict
+		}
+		if err := c.writePageRefs(ctx, page.ID); err != nil {
+			return err
+		}
+		if err := c.recordSave(ctx, page, ch.UpdatedBy); err != nil {
+			return err
+		}
+		fresh, err := c.store.page(ctx, page.ID)
+		if err != nil || fresh == nil {
+			return err
+		}
+
+		return c.syncSlugs(ctx, fresh, translatedSlugs(form["slug"]))
+	})
+}
+
+// statusEvent is the audit event of a save that moves a page from status
+// before to after: published or unpublished, "" (updated) when it stays.
+func statusEvent(before, after string) string {
+	switch {
+	case after == "" || after == before:
+		return ""
+	case after == "published":
+		return "published"
 	}
 
-	return refusal{}, c.syncSlugs(ctx, fresh, translatedSlugs(form["slug"]))
+	return "unpublished"
 }
 
 func sameID(a, b *int64) bool {

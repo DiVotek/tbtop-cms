@@ -63,6 +63,7 @@ func (c *CMS) GrantAdmin(ctx context.Context, userID string) (granted, owner boo
 	})
 	if granted {
 		slog.InfoContext(ctx, "tbtop-cms: admin access granted", "user_id", userID, "owner", owner)
+		err = c.auditAccess(ctx, userID, "access_granted", owner)
 	}
 
 	return granted, owner, err
@@ -96,7 +97,7 @@ func (c *CMS) RevokeAdmin(ctx context.Context, userID string) (Revoked, error) {
 	}
 	slog.InfoContext(ctx, "tbtop-cms: admin access revoked", "user_id", userID)
 
-	return RevokedAccess, nil
+	return RevokedAccess, c.auditAccess(ctx, userID, "access_revoked", false)
 }
 
 // adminSession prepares a cms admin's request before the panel serves it:

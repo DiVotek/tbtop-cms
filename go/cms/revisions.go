@@ -176,7 +176,12 @@ func (c *CMS) restoreRevision(ctx context.Context, pageID, id int64, userID stri
 	if userID != "" {
 		values["updated_by"] = userKeyValue(userID)
 	}
-	if _, err := db.Table(tablePages).WhereEq("id", pageID).Update(ctx, values); err != nil {
+	err = audited(ctx, auditPage, pageID, "revision_restored", map[string]any{"revision_id": id}, func() error {
+		_, err := db.Table(tablePages).WhereEq("id", pageID).Update(ctx, values)
+
+		return err
+	})
+	if err != nil {
 		return false, err
 	}
 	if err := c.writePageRefs(ctx, pageID); err != nil {

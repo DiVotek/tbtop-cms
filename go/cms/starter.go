@@ -136,31 +136,46 @@ func (c *CMS) applyStarter(ctx context.Context, category *PageRow, typ, userID s
 	if err != nil {
 		return 0, err
 	}
+	auditContext := map[string]any{"category_id": category.ID, "starter_type": typ, "affected_pages": len(pages)}
 	err = db.Transaction(ctx, func(ctx context.Context) error {
-		for i := range pages {
-			before := &pages[i]
-			values := db.Values{
-				"content":    jsonColumn(mergeStarter(envelopeRows(before.Content()), starter)),
-				"updated_at": now(ctx), "lock_version": db.Raw("lock_version + 1"),
-			}
-			if userID != "" {
-				values["updated_by"] = userKeyValue(userID)
-			}
-			if _, err := db.Table(tablePages).WhereEq("id", before.ID).Update(ctx, values); err != nil {
-				return err
-			}
-			if err := c.recordSave(ctx, before, userID); err != nil {
-				return err
-			}
-		}
-
-		return nil
+		return auditBatch(ctx, func(ctx context.Context) error {
+			return c.applyStarterTo(ctx, category, pages, starter, userID, auditContext)
+		})
 	})
 	if err != nil {
 		return 0, err
 	}
 
 	return len(pages), nil
+}
+
+// applyStarterTo writes the merged starter onto each page, one recorded and
+// audited save per page, then logs the apply on the category.
+func (c *CMS) applyStarterTo(ctx context.Context, category *PageRow, pages []PageRow, starter []map[string]any, userID string, auditContext map[string]any) error {
+	for i := range pages {
+		before := &pages[i]
+		values := db.Values{
+			"content":    jsonColumn(mergeStarter(envelopeRows(before.Content()), starter)),
+			"updated_at": now(ctx), "lock_version": db.Raw("lock_version + 1"),
+		}
+		if userID != "" {
+			values["updated_by"] = userKeyValue(userID)
+		}
+		err := audited(ctx, auditPage, before.ID, "starter_blocks_applied", auditContext, func() error {
+			_, err := db.Table(tablePages).WhereEq("id", before.ID).Update(ctx, values)
+
+			return err
+		})
+		if err != nil {
+			return err
+		}
+		if err := c.recordSave(ctx, before, userID); err != nil {
+			return err
+		}
+	}
+	label := auditPage.label(rowMap(category, "name"), category.ID, auditLocale(ctx))
+
+	return auditEvent(ctx, auditPage.typ, category.ID, "starter_blocks_applied", label, nil, auditContext, false)
 }
 
 // mergeStarter is the page's blocks after a structural sync with starter.

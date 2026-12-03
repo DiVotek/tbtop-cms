@@ -109,11 +109,14 @@ const (
 func (store) saveLayout(ctx context.Context, slot string, column layoutColumn, value any) error {
 	at := now(ctx)
 	encoded := jsonColumn(value)
-	_, err := db.Table(tableLayouts).Upsert(ctx,
-		[]db.Values{{"slot": slot, string(column): encoded, "created_at": at, "updated_at": at}},
-		[]string{"slot"}, []string{string(column), "updated_at"})
 
-	return err
+	return audited(ctx, auditLayout, slot, "", nil, func() error {
+		_, err := db.Table(tableLayouts).Upsert(ctx,
+			[]db.Values{{"slot": slot, string(column): encoded, "created_at": at, "updated_at": at}},
+			[]string{"slot"}, []string{string(column), "updated_at"})
+
+		return err
+	})
 }
 
 func (store) sharedBlock(ctx context.Context, id int64) (*SharedBlockRow, error) {
@@ -127,27 +130,39 @@ func (store) sharedBlock(ctx context.Context, id int64) (*SharedBlockRow, error)
 
 func (store) insertSharedBlock(ctx context.Context, name, kind string, data map[string]any) (int64, error) {
 	at := now(ctx)
-
-	return db.Table(tableSharedBlocks).InsertGetID(ctx, db.Values{
+	id, err := db.Table(tableSharedBlocks).InsertGetID(ctx, db.Values{
 		"name": name, "kind": kind, "data": jsonColumn(orEmptyMap(data)), "lock_version": 0,
 		"created_at": at, "updated_at": at,
 	})
+	if err != nil {
+		return 0, err
+	}
+
+	return id, auditCreated(ctx, auditSharedBlock, id, "", nil)
 }
 
 // updateSharedBlock saves name and data over the row at lockVersion; false
 // when someone else saved it in between.
 func (store) updateSharedBlock(ctx context.Context, id, lockVersion int64, name string, data map[string]any) (bool, error) {
-	changed, err := db.Table(tableSharedBlocks).WhereEq("id", id).WhereEq("lock_version", lockVersion).Update(ctx, db.Values{
-		"name": name, "data": jsonColumn(orEmptyMap(data)), "lock_version": lockVersion + 1, "updated_at": now(ctx),
+	var changed int64
+	err := audited(ctx, auditSharedBlock, id, "", nil, func() error {
+		var err error
+		changed, err = db.Table(tableSharedBlocks).WhereEq("id", id).WhereEq("lock_version", lockVersion).Update(ctx, db.Values{
+			"name": name, "data": jsonColumn(orEmptyMap(data)), "lock_version": lockVersion + 1, "updated_at": now(ctx),
+		})
+
+		return err
 	})
 
 	return changed > 0, err
 }
 
 func (store) deleteSharedBlock(ctx context.Context, id int64) error {
-	_, err := db.Table(tableSharedBlocks).WhereEq("id", id).Delete(ctx)
+	return audited(ctx, auditSharedBlock, id, "", nil, func() error {
+		_, err := db.Table(tableSharedBlocks).WhereEq("id", id).Delete(ctx)
 
-	return err
+		return err
+	})
 }
 
 // sharedPlacement is where a shared block is placed: a page (soft-deleted ones
@@ -228,16 +243,27 @@ func (store) saveRedirect(ctx context.Context, row RedirectRow) (int64, error) {
 	}
 	if row.ID == 0 {
 		values["created_at"] = at
+		id, err := db.Table(tableRedirects).InsertGetID(ctx, values)
+		if err != nil {
+			return 0, err
+		}
 
-		return db.Table(tableRedirects).InsertGetID(ctx, values)
+		return id, auditCreated(ctx, auditRedirect, id, "", nil)
 	}
-	n, err := db.Table(tableRedirects).WhereEq("id", row.ID).Update(ctx, values)
-	if err == nil && n == 0 {
-		// Deleted between the check and the write.
-		return 0, ErrNotFound
+	err := audited(ctx, auditRedirect, row.ID, "", nil, func() error {
+		n, err := db.Table(tableRedirects).WhereEq("id", row.ID).Update(ctx, values)
+		if err == nil && n == 0 {
+			// Deleted between the check and the write.
+			return ErrNotFound
+		}
+
+		return err
+	})
+	if err != nil {
+		return 0, err
 	}
 
-	return row.ID, err
+	return row.ID, nil
 }
 
 // redirectLocales are the distinct locales of the locale-specific redirects.
@@ -256,9 +282,11 @@ func (store) slugPathTaken(ctx context.Context, locale *string, path string) (bo
 }
 
 func (store) deleteRedirect(ctx context.Context, id int64) error {
-	_, err := db.Table(tableRedirects).WhereEq("id", id).Delete(ctx)
+	return audited(ctx, auditRedirect, id, "", nil, func() error {
+		_, err := db.Table(tableRedirects).WhereEq("id", id).Delete(ctx)
 
-	return err
+		return err
+	})
 }
 
 // settingsMap is every stored setting, JSON-decoded; a value that fails to

@@ -190,7 +190,7 @@ func (c *CMS) submissionDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBu
 			if !ok {
 				return nil, notFoundError(tr(actx.Ctx, "form-submissions.port.no_submission"))
 			}
-			if _, err := c.store.deleteSubmissions(actx, []int64{id}); err != nil {
+			if _, err := c.removeSubmissions(actx, []int64{id}); err != nil {
 				return nil, err
 			}
 
@@ -207,7 +207,7 @@ func (c *CMS) leadBulkAction(s *admin.S, ctx *admin.Ctx, name, label string, sta
 	return s.Action(name).Label(tr(ctx, label)).
 		Confirm(tr(ctx, "form-submissions.actions."+confirm), tr(ctx, "form-submissions.actions."+message)).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
-			if err := c.store.updateSubmissions(actx, selectedIDs(actx.Selection), db.Values{"lead_status": status}); err != nil {
+			if err := c.setLeadStatus(actx, selectedIDs(actx.Selection), status); err != nil {
 				return nil, err
 			}
 			done := tr(actx.Ctx, "form-submissions.status_section.updated", "status", strings.ToLower(leadStatusLabel(actx.Ctx, status)))
@@ -220,7 +220,7 @@ func (c *CMS) submissionsDeleteBulkAction(s *admin.S, ctx *admin.Ctx) *admin.Act
 	return s.Action("deleteSelected").Label(tr(ctx, "form-submissions.actions.delete")).Color(admin.ColorDanger).
 		Confirm(tr(ctx, "form-submissions.actions.delete_bulk_title"), tr(ctx, "form-submissions.actions.delete_confirm")).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
-			deleted, err := c.store.deleteSubmissions(actx, selectedIDs(actx.Selection))
+			deleted, err := c.removeSubmissions(actx, selectedIDs(actx.Selection))
 			if err != nil {
 				return nil, err
 			}
@@ -329,6 +329,11 @@ func (c *CMS) retryAction(s *admin.S, ctx *admin.PageCtx, id int64) *admin.Actio
 			if err != nil {
 				return nil, err
 			}
+			if outcome.Retried {
+				if err := c.auditRetry(actx, id); err != nil {
+					return nil, err
+				}
+			}
 			effects := admin.NewEffects()
 			switch {
 			case !outcome.Retried:
@@ -387,7 +392,7 @@ func (c *CMS) submissionStatus(s *admin.S, ctx *admin.PageCtx, row *SubmissionRo
 		button := s.Action("lead_" + string(status)).
 			Label(tr(ctx.Ctx, "form-submissions.status_section.set_to", "status", label)).
 			Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
-				if err := c.store.updateSubmissions(actx, []int64{row.ID}, db.Values{"lead_status": status}); err != nil {
+				if err := c.setLeadStatus(actx, []int64{row.ID}, status); err != nil {
 					return nil, err
 				}
 				done := tr(actx.Ctx, "form-submissions.status_section.updated", "status", label)
@@ -411,7 +416,7 @@ func (c *CMS) submissionFooter(s *admin.S, ctx *admin.PageCtx, id int64) admin.N
 	remove := s.Action("deleteSubmission").Label(tr(ctx.Ctx, "form-submissions.actions.delete")).Icon("trash").Color(admin.ColorDanger).
 		Confirm(tr(ctx.Ctx, "form-submissions.actions.delete_title"), tr(ctx.Ctx, "form-submissions.actions.delete_confirm")).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
-			if _, err := c.store.deleteSubmissions(actx, []int64{id}); err != nil {
+			if _, err := c.removeSubmissions(actx, []int64{id}); err != nil {
 				return nil, err
 			}
 

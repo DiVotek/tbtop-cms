@@ -5,6 +5,8 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/schema"
+
+	"github.com/DiVotek/tbtop-cms/go/activitylog"
 )
 
 // Migrations are the cms tables in the shape PHP's migrations leave them, so a
@@ -34,6 +36,10 @@ func (c *CMS) Migrations() []db.Migration {
 		{Name: "2026_12_03_000010_create_tbtop_media_tables", Run: createMediaTables},
 		{Name: "2026_12_03_000020_create_notifications_table", Run: func(ctx context.Context) error {
 			return createNotifications(ctx, key)
+		}},
+		// The audit log, spatie's activity_log (PHP's activitylog migrations).
+		{Name: "2026_12_03_000030_create_activity_log_table", Run: func(ctx context.Context) error {
+			return activitylog.CreateTable(ctx, activitylog.Table())
 		}},
 	}
 }

@@ -275,26 +275,42 @@ func (store) insertEntry(ctx context.Context, key, title, status string, data ma
 		next = rows[0].SortOrder + 1
 	}
 	at := now(ctx)
-
-	return db.Table(tableEntries).InsertGetID(ctx, db.Values{
+	id, err := db.Table(tableEntries).InsertGetID(ctx, db.Values{
 		"collection": key, "data": jsonColumn(orEmptyMap(data)), "title": title, "status": status,
 		"sort_order": next, "lock_version": 0, "created_at": at, "updated_at": at,
 	})
+	if err != nil {
+		return 0, err
+	}
+
+	return id, auditCreated(ctx, auditEntry, id, "", nil)
 }
 
 // updateEntry saves over the row at lockVersion; false when someone else
 // saved it in between.
 func (store) updateEntry(ctx context.Context, id, lockVersion int64, title, status string, data map[string]any) (bool, error) {
-	n, err := db.Table(tableEntries).WhereEq("id", id).WhereEq("lock_version", lockVersion).Update(ctx, db.Values{
-		"data": jsonColumn(orEmptyMap(data)), "title": title, "status": status,
-		"lock_version": lockVersion + 1, "updated_at": now(ctx),
+	var n int64
+	err := audited(ctx, auditEntry, id, "", nil, func() error {
+		var err error
+		n, err = db.Table(tableEntries).WhereEq("id", id).WhereEq("lock_version", lockVersion).Update(ctx, db.Values{
+			"data": jsonColumn(orEmptyMap(data)), "title": title, "status": status,
+			"lock_version": lockVersion + 1, "updated_at": now(ctx),
+		})
+
+		return err
 	})
 
 	return n > 0, err
 }
 
 func (store) deleteEntry(ctx context.Context, key string, id int64) (bool, error) {
-	n, err := db.Table(tableEntries).WhereEq("collection", key).WhereEq("id", id).Delete(ctx)
+	var n int64
+	err := audited(ctx, auditEntry, id, "", nil, func() error {
+		var err error
+		n, err = db.Table(tableEntries).WhereEq("collection", key).WhereEq("id", id).Delete(ctx)
+
+		return err
+	})
 
 	return n > 0, err
 }

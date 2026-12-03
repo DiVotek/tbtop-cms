@@ -66,10 +66,7 @@ func (f settingsForm) view(s *admin.S, ctx *admin.PageCtx, name string, fields a
 				}
 				values[pair[1]] = v
 			}
-			if err := f.c.store.saveSettings(actx, values); err != nil {
-				return nil, err
-			}
-			if err := f.c.store.forgetSettings(actx, cleared); err != nil {
+			if err := f.c.saveSettingsAudited(actx, values, cleared, f.secretKeys()); err != nil {
 				return nil, err
 			}
 
@@ -175,4 +172,16 @@ func (c *CMS) notificationSettingsView(s *admin.S, ctx *admin.PageCtx) (admin.No
 	).Title(tr(ctx.Ctx, "settings.notifications.sections.telegram")).Variant("card")
 
 	return form.view(s, ctx, "notificationSettings", s.Stack(types, mail, telegram))
+}
+
+// secretKeys are the store keys of the secret fields.
+func (f settingsForm) secretKeys() []string {
+	keys := []string{}
+	for _, pair := range f.fields {
+		if slices.Contains(f.secrets, pair[0]) {
+			keys = append(keys, pair[1])
+		}
+	}
+
+	return keys
 }

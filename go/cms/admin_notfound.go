@@ -95,7 +95,7 @@ func (c *CMS) notFoundRedirectAction(s *admin.S, ctx *admin.Ctx, locales []admin
 			if err != nil {
 				return nil, err
 			}
-			if _, err := c.store.setNotFoundIgnored(actx, []int64{id}, true); err != nil {
+			if _, err := c.ignoreNotFound(actx, []int64{id}, true); err != nil {
 				return nil, err
 			}
 
@@ -135,7 +135,7 @@ func (c *CMS) notFoundIgnoreAction(s *admin.S, ctx *admin.Ctx, ignore bool) *adm
 			if !ok {
 				return nil, notFoundError(tr(actx.Ctx, "not-found.port.no_404_row"))
 			}
-			n, err := c.store.setNotFoundIgnored(actx, []int64{id}, ignore)
+			n, err := c.ignoreNotFound(actx, []int64{id}, ignore)
 			if err != nil {
 				return nil, err
 			}
@@ -166,7 +166,7 @@ func (c *CMS) notFoundDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuil
 			if !ok {
 				return nil, notFoundError(tr(actx.Ctx, "not-found.port.no_404_row"))
 			}
-			if _, err := c.store.deleteNotFound(actx, []int64{id}); err != nil {
+			if _, err := c.removeNotFound(actx, []int64{id}); err != nil {
 				return nil, err
 			}
 
@@ -177,7 +177,7 @@ func (c *CMS) notFoundDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuil
 func (c *CMS) notFoundBulkIgnoreAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
 	return s.Action("notFoundBulkIgnore").Label(tr(ctx, "not-found.actions.bulk_ignore")).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
-			if _, err := c.store.setNotFoundIgnored(actx, selectedIDs(actx.Selection), true); err != nil {
+			if _, err := c.ignoreNotFound(actx, selectedIDs(actx.Selection), true); err != nil {
 				return nil, err
 			}
 
@@ -189,7 +189,7 @@ func (c *CMS) notFoundBulkDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.Action
 	return s.Action("notFoundBulkDelete").Label(tr(ctx, "not-found.actions.delete")).Color(admin.ColorDanger).
 		Confirm(tr(ctx, "not-found.port.delete_the_selected_rows"), tr(ctx, "not-found.port.they_come_back_on_the")).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
-			n, err := c.store.deleteNotFound(actx, selectedIDs(actx.Selection))
+			n, err := c.removeNotFound(actx, selectedIDs(actx.Selection))
 			if err != nil {
 				return nil, err
 			}

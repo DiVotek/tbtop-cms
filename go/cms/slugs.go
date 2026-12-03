@@ -244,9 +244,14 @@ func (store) recordMove(ctx context.Context, locale, from, to string) error {
 		return err
 	}
 
-	return db.Table(tableRedirects).Insert(ctx, db.Values{
+	id, err := db.Table(tableRedirects).InsertGetID(ctx, db.Values{
 		"locale": locale, "from_path": from, "to_path": to, "status_code": 301, "is_auto": true, "created_at": at, "updated_at": at,
 	})
+	if err != nil {
+		return err
+	}
+
+	return auditCreated(ctx, auditRedirect, id, "", nil)
 }
 
 // clearRedirectAt drops the redirects from path in locale: a page lives there now.

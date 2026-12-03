@@ -67,8 +67,11 @@ func (c *CMS) createPage(ctx context.Context, t translate, in newPage, userID st
 	if err != nil || page == nil {
 		return id, "", err
 	}
+	if err := c.syncSlugs(ctx, page, in.Slugs); err != nil {
+		return id, "", err
+	}
 
-	return id, "", c.syncSlugs(ctx, page, in.Slugs)
+	return id, "", auditCreated(ctx, auditPage, id, "created", nil)
 }
 
 // translate is a lang lookup in the editor's locale.
@@ -125,8 +128,11 @@ func (c *CMS) duplicatePage(ctx context.Context, t translate, id int64, userID s
 	if err != nil || page == nil {
 		return copyID, "", err
 	}
+	if err := c.syncSlugs(ctx, page, nil); err != nil {
+		return copyID, "", err
+	}
 
-	return copyID, "", c.syncSlugs(ctx, page, nil)
+	return copyID, "", auditCreated(ctx, auditPage, copyID, "duplicated", map[string]any{"source_page_id": id})
 }
 
 // nextSortOrder is one past the largest sort_order of the live pages under
@@ -170,7 +176,7 @@ func (c *CMS) trashPageChecked(ctx context.Context, t translate, page *PageRow, 
 		return t("pages.validation.delete_has_children"), nil
 	}
 
-	return "", c.store.trashPage(ctx, page.ID, userID)
+	return "", audited(ctx, auditPage, page.ID, "deleted", nil, func() error { return c.store.trashPage(ctx, page.ID, userID) })
 }
 
 // trashedPage is a page in the trash, nil when there is none.
@@ -200,7 +206,12 @@ func (c *CMS) restorePage(ctx context.Context, t translate, page *PageRow) (stri
 	if msg != "" || err != nil {
 		return msg, err
 	}
-	if _, err := db.Table(tablePages).WhereEq("id", page.ID).Update(ctx, db.Values{"deleted_at": nil, "updated_at": now(ctx)}); err != nil {
+	err = audited(ctx, auditPage, page.ID, "restored", nil, func() error {
+		_, err := db.Table(tablePages).WhereEq("id", page.ID).Update(ctx, db.Values{"deleted_at": nil, "updated_at": now(ctx)})
+
+		return err
+	})
+	if err != nil {
 		return "", err
 	}
 	page.DeletedAt = nil
@@ -221,12 +232,14 @@ func (c *CMS) forceDeletePage(ctx context.Context, t translate, page *PageRow) (
 	if has {
 		return t("pages.validation.delete_has_children"), nil
 	}
-	for _, table := range []string{tableSlugs, tablePageRefs} {
-		if _, err := db.Table(table).WhereEq("page_id", page.ID).Delete(ctx); err != nil {
-			return "", err
+	return "", audited(ctx, auditPage, page.ID, "force_deleted", nil, func() error {
+		for _, table := range []string{tableSlugs, tablePageRefs} {
+			if _, err := db.Table(table).WhereEq("page_id", page.ID).Delete(ctx); err != nil {
+				return err
+			}
 		}
-	}
-	_, err = db.Table(tablePages).WhereEq("id", page.ID).Delete(ctx)
+		_, err := db.Table(tablePages).WhereEq("id", page.ID).Delete(ctx)
 
-	return "", err
+		return err
+	})
 }

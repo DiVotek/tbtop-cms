@@ -80,6 +80,9 @@ func (c *CMS) profileView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			if err := c.store.updateProfile(actx, auth.ID(actx), db.Values{"display_name": nullable(name)}); err != nil {
 				return nil, err
 			}
+			if err := c.auditProfileChange(actx, "display_name", nullable(profile.DisplayName), nullable(name)); err != nil {
+				return nil, err
+			}
 
 			return admin.NewEffects().Notify(tr(actx.Ctx, "profile.actions.saved")), nil
 		})
@@ -97,6 +100,9 @@ func (c *CMS) profileView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 		).OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
 			plain, _ := in["password"].(string)
 			if err := c.setPassword(actx, auth.ID(actx), plain); err != nil {
+				return nil, err
+			}
+			if err := c.auditPasswordChange(actx); err != nil {
 				return nil, err
 			}
 
@@ -127,6 +133,9 @@ func (c *CMS) profileView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 		OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
 			locale, _ := in["locale"].(string)
 			if err := c.store.updateProfile(actx, auth.ID(actx), db.Values{"locale": nullable(locale)}); err != nil {
+				return nil, err
+			}
+			if err := c.auditProfileChange(actx, "locale", nullable(profile.Locale), nullable(locale)); err != nil {
 				return nil, err
 			}
 			theme, _ := in["theme"].(string)
