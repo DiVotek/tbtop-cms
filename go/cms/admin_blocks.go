@@ -15,9 +15,9 @@ import (
 /* The block editor shared by the page editor and a layout area: one tab per
 stored block, its fields renamed block_{id}_{field}, plus an "Add block" tab.
 A shared block's tab has no fields: it links to the shared block and can
-detach it; an inline block can be made shared. A reference whose shared block
-is gone gets a tab that can only remove it. A port of PHP PageEditBlockTabs
-without the problem-blocks modal and starter blocks. */
+detach it; an inline block can be made shared. A row the site skips (an
+unregistered kind, a missing or other-kind shared block) has no tab: Problem
+blocks lists it. A port of PHP PageEditBlockTabs. */
 
 // blockRows are the stored envelope rows ({id, kind, active, sort, data}) in
 // display order.
@@ -159,6 +159,8 @@ type blockEditor struct {
 	c      *CMS
 	target blockTarget
 	reload string
+	// shared are the shared blocks by id, loaded by tabs.
+	shared map[int64]SharedBlockRow
 }
 
 // blockChange is a change to the block list on top of the submitted values.
@@ -301,13 +303,16 @@ func (e *blockEditor) tabs(s *admin.S, ctx *admin.PageCtx, ec *EditorContext) ([
 	if err != nil {
 		return nil, err
 	}
-	byID := map[int64]SharedBlockRow{}
+	e.shared = map[int64]SharedBlockRow{}
 	for _, b := range shared {
-		byID[b.ID] = b
+		e.shared[b.ID] = b
 	}
 	var tabs []*admin.TabSpec
 	for _, row := range blockRows(e.target.content) {
-		if tab := e.tab(s, ctx, ec, row, byID); tab != nil {
+		if e.c.blockProblem(row, e.shared) != "" {
+			continue
+		}
+		if tab := e.tab(s, ctx, ec, row); tab != nil {
 			tabs = append(tabs, tab)
 		}
 	}
@@ -337,22 +342,15 @@ func (e *blockEditor) addActions(s *admin.S) []*admin.ActionBuilder {
 
 // tab is one stored row's tab: its fields (renamed, then as their field type
 // shows them) or, for a shared one, where it comes from; active and sort, and
-// the row's actions. nil for a row of an unregistered kind.
-func (e *blockEditor) tab(s *admin.S, ctx *admin.PageCtx, ec *EditorContext, row map[string]any, shared map[int64]SharedBlockRow) *admin.TabSpec {
+// the row's actions. A row the site skips has none: Problem blocks lists it.
+func (e *blockEditor) tab(s *admin.S, ctx *admin.PageCtx, ec *EditorContext, row map[string]any) *admin.TabSpec {
 	entry, ok := e.c.blocks[rowKind(row)]
 	if !ok {
 		return nil
 	}
 	id := rowID(row)
 	ref, isRef := sharedRef(row)
-	source, found := shared[ref]
-	found = found && source.Kind == rowKind(row)
-	if isRef && !found {
-		return s.Tab(tr(ctx.Ctx, "pages.port.shared_block_is_missing")).Name(blockKey(id, "tab")).Badge("!").Children(
-			muted(s, tr(ctx.Ctx, "pages.port.the_shared_block_this_place")),
-			s.ActionsRow(e.removeAction(s, ctx.Ctx, id)),
-		)
-	}
+	source := e.shared[ref]
 	var body admin.Node
 	label := entry.label()
 	if isRef {

@@ -102,7 +102,7 @@ func (c *CMS) pageEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	if !page.IsSystem && !hasChildren {
 		footer = append([]admin.Node{c.pageDeleteAction(s, ctx.Ctx, page)}, footer...)
 	}
-	statusBar, err := c.pageStatusBar(s, ctx, page, path, save("saveTop"))
+	statusBar, err := c.pageStatusBar(s, ctx, page, path, editor.problemsAction(s, ctx.Ctx, "page"), save("saveTop"))
 	if err != nil {
 		return nil, err
 	}

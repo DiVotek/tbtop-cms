@@ -12,7 +12,7 @@ import (
 /* The layouts list, a layout's page (a card per block area, then the
 layout's own fields) and an area's page (its blocks in the page editor's
 block tabs). A port of PHP LayoutPage, LayoutEditPage and LayoutAreaEditPage
-(no problem-blocks modal, no audit). */
+(no audit). */
 
 // layoutArea is a layout's block list field.
 type layoutArea struct{ name, label string }
@@ -293,7 +293,12 @@ func (c *CMS) layoutAreaEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, erro
 	}
 	save := s.Action("save").Label(tr(ctx.Ctx, "layout.actions.save")).Color(admin.ColorPrimary).Submit()
 	back := s.Action("back").Label(tr(ctx.Ctx, "common.port.back")).URL(ctx.URL("cms.layouts.edit", key))
-	form := s.Form("layoutEditor", s.Tabs(tabs...), s.ActionsRow(back, save)).
+	var nodes []admin.Node
+	if problems := editor.problemsAction(s, ctx.Ctx, "layout"); problems != nil {
+		nodes = append(nodes, s.Flex(s.Spacer(), problems))
+	}
+	nodes = append(nodes, s.Tabs(tabs...), s.ActionsRow(back, save))
+	form := s.Form("layoutEditor", nodes...).
 		Record(c.blocksRecord(blockRows(content))).
 		OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
 			return editor.save(actx, in, nil)

@@ -119,13 +119,11 @@
         "or_place_a_shared_block": "Or place a shared block:",
         "remove_this_block": "Remove this block?",
         "seo_title": "SEO title",
-        "shared_block_is_missing": "Shared block is missing",
         "shared_block_placed": "Shared block placed.",
         "shared_edit_it_on_its": "Shared: edit it on its own page from now on.",
         "social_image": "Social image",
         "sort": "Sort",
         "that_shared_block_is_gone": "That shared block is gone.",
-        "the_shared_block_this_place": "The shared block this place pointed to no longer exists. The site skips it; remove it here.",
         "this_place_gets_its_own": "This place gets its own copy; later edits to the shared block skip it.",
         "unsaved_changes_here_are_saved": "Unsaved changes here are saved with it."
       }
@@ -297,13 +295,11 @@
         "or_place_a_shared_block": "Або розмістіть спільний блок:",
         "remove_this_block": "Видалити цей блок?",
         "seo_title": "SEO-заголовок",
-        "shared_block_is_missing": "Спільний блок відсутній",
         "shared_block_placed": "Спільний блок розміщено.",
         "shared_edit_it_on_its": "Спільний: відтепер редагуйте його на власній сторінці.",
         "social_image": "Зображення для соцмереж",
         "sort": "Порядок",
         "that_shared_block_is_gone": "Цього спільного блоку вже немає.",
-        "the_shared_block_this_place": "Спільного блоку, на який вказувало це місце, більше немає. Сайт його пропускає; видаліть його тут.",
         "this_place_gets_its_own": "Це місце отримає власну копію; подальші зміни спільного блоку його не торкнуться.",
         "unsaved_changes_here_are_saved": "Незбережені зміни тут збережуться разом із ним."
       }

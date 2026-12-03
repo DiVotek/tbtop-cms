@@ -18,7 +18,7 @@ var stateColors = map[string]admin.Color{
 	"draft": admin.ColorWarning, "scheduled": admin.ColorGray, "published": admin.ColorSuccess, "expired": admin.ColorGray,
 }
 
-func (c *CMS) pageStatusBar(s *admin.S, ctx *admin.PageCtx, page *PageRow, path *string, save []admin.Node) (admin.Node, error) {
+func (c *CMS) pageStatusBar(s *admin.S, ctx *admin.PageCtx, page *PageRow, path *string, problems *admin.ActionBuilder, save []admin.Node) (admin.Node, error) {
 	state := displayState(page, now(ctx))
 	label := tr(ctx.Ctx, "pages.status."+state)
 	nodes := []admin.Node{s.DisplayValue(label).Badge(admin.Badges{label: {Color: stateColors[state]}})}
@@ -41,7 +41,7 @@ func (c *CMS) pageStatusBar(s *admin.S, ctx *admin.PageCtx, page *PageRow, path 
 		return nil, err
 	}
 	nodes = append(nodes, stamps...)
-	if problems := c.problemBlocksAction(s, ctx, page); problems != nil {
+	if problems != nil {
 		nodes = append(nodes, problems)
 	}
 	if c.revisionsOn() {
