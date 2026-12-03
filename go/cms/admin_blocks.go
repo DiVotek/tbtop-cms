@@ -7,10 +7,8 @@ import (
 	"math"
 	"net/http"
 	"slices"
-	"strings"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
-	"go.laravel.com/str"
 )
 
 /* The block editor shared by the page editor and a layout area: one tab per
@@ -140,8 +138,11 @@ func newBlockRow(kind string, rows []any) map[string]any {
 		}
 	}
 
+	// Inactive, as PHP: the add is saved at once, outside the page's Save,
+	// so an empty block must not go live on a published page; the editor
+	// switches it on once it is filled in.
 	return map[string]any{
-		"id": strings.ToLower(str.ULID()), "kind": kind, "active": true, "sort": last + 1, "data": map[string]any{},
+		"id": newBlockID(), "kind": kind, "active": false, "sort": last + 1, "data": map[string]any{},
 	}
 }
 
