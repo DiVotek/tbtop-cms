@@ -1,6 +1,7 @@
 package cms
 
 import (
+	"context"
 	"log/slog"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
@@ -12,12 +13,18 @@ const ShellKey = "shell"
 // Layout is what wraps a page, filled once for every page that uses it.
 // cms.Blocks("banner") among its fields adds a block list.
 //
-// Optional: [LayoutResolver].
+// Optional: [LayoutResolver], [LayoutCaching].
 type Layout interface {
 	Key() string
 	Label() string
 	Fields(s *admin.S) []admin.Node
 }
+
+// LayoutCaching opts a layout out of the cache with Cache() false: it is
+// then resolved on every request instead of once per locale, so
+// ResolveData may read the visitor (a cart, the signed-in user). Leave the
+// cache on for anything the same for every visitor.
+type LayoutCaching interface{ Cache() bool }
 
 // LayoutResolver computes the site's data from the stored values (in the
 // page's locale, block lists already resolved). Default: every field by its kind.
@@ -80,7 +87,56 @@ func (c *CMS) layoutBlockLists(rc *ResolveContext, key string, rows []LayoutRow)
 	return out
 }
 
+// layoutValues are a layout's resolved data, its block lists apart, as the
+// cache keeps them.
+type layoutValues struct {
+	Data        map[string]any
+	Blocks      map[string][]resolvedBlock
+	BlockFields []string
+}
+
+// resolveLayout is the layout's data in rc's locale, each block list field
+// as resolved blocks whose forms post to rc.Page. Cached per layout and
+// locale until the content or the live set changes, unless the layout opts
+// out with [LayoutCaching] (PHP LayoutResolver::bound); form actions are
+// bound after the read, since they differ per page.
 func (c *CMS) resolveLayout(rc *ResolveContext, key string, layout Layout, rows []LayoutRow) (map[string]any, []string) {
+	compute := func(context.Context) (layoutValues, error) { return c.computeLayout(rc, key, layout, rows), nil }
+	var v layoutValues
+	if caching, ok := layout.(LayoutCaching); ok && !caching.Cache() {
+		v, _ = compute(rc)
+	} else {
+		var err error
+		if v, err = rememberLive(rc, c.store.content, "layout:"+key+":"+rc.Locale(), compute); err != nil {
+			slog.WarnContext(rc, "layout.cache_failed", "layout", key, "error", err)
+			v, _ = compute(rc)
+		}
+	}
+	data := map[string]any{}
+	for k, value := range v.Data {
+		data[k] = value
+	}
+	for _, field := range v.BlockFields {
+		blocks := make([]resolvedBlock, len(v.Blocks[field]))
+		for i, b := range v.Blocks[field] {
+			props := Props{}
+			for k, value := range b.Props {
+				props[k] = value
+			}
+			blocks[i] = resolvedBlock{ID: b.ID, Kind: b.Kind, Props: props}
+		}
+		// Form blocks post to the page the layout is shown on (rc.Page).
+		if rc.Page != nil {
+			c.bindActions(blocks, rc.Locales.Locale, rc.Page.ID)
+		}
+		data[field] = blocks
+	}
+
+	return data, v.BlockFields
+}
+
+// computeLayout resolves the layout for no page.
+func (c *CMS) computeLayout(rc *ResolveContext, key string, layout Layout, rows []LayoutRow) layoutValues {
 	nodes := layout.Fields(admin.NewS(admin.NewCtx(rc)))
 	fields := formFields(nodes)
 	var blockFields []string
@@ -133,16 +189,21 @@ func (c *CMS) resolveLayout(rc *ResolveContext, key string, layout Layout, rows 
 		}
 		data = resolveFields(ctx, own, input)
 	}
+	blocks := map[string][]resolvedBlock{}
 	for _, field := range blockFields {
-		blocks := ctx.resolveBlockList(contents[field])
-		// Form blocks post to the page the layout is shown on (rc.Page).
-		if rc.Page != nil {
-			c.bindActions(blocks, rc.Locales.Locale, rc.Page.ID)
+		blocks[field] = ctx.resolveBlockList(contents[field])
+	}
+	if data == nil {
+		data = map[string]any{}
+	}
+	// Through JSON, as the cache keeps it, so a cached and a fresh read match.
+	if value, err := toJSONValue(data); err == nil {
+		if m, ok := value.(map[string]any); ok {
+			data = m
 		}
-		data[field] = blocks
 	}
 
-	return data, blockFields
+	return layoutValues{Data: data, Blocks: blocks, BlockFields: blockFields}
 }
 
 func orEmptyList(list []any) []any {

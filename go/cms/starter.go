@@ -161,11 +161,11 @@ func (c *CMS) applyStarterTo(ctx context.Context, category *PageRow, pages []Pag
 		if userID != "" {
 			values["updated_by"] = userKeyValue(userID)
 		}
-		err := audited(ctx, auditPage, before.ID, "starter_blocks_applied", auditContext, func() error {
+		err := c.store.bumped(ctx, audited(ctx, auditPage, before.ID, "starter_blocks_applied", auditContext, func() error {
 			_, err := db.Table(tablePages).WhereEq("id", before.ID).Update(ctx, values)
 
 			return err
-		})
+		}))
 		if err != nil {
 			return err
 		}

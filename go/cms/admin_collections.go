@@ -1,6 +1,7 @@
 package cms
 
 import (
+	"context"
 	"fmt"
 	"net/url"
 	"strings"
@@ -86,10 +87,29 @@ func (c *CMS) entriesTable(s *admin.S, ctx *admin.Ctx, col Collection) *admin.Ta
 		).
 		Selects("id").
 		Searchable("title").
-		Reorderable("sort_order").
+		Reorderable("sort_order", c.reorderEntries(key)).
 		RecordURL(func(row admin.Row) string { return ctx.URL("cms.collections.edit", key, row["id"]) }).
 		RowActions(c.deleteEntryAction(s, ctx, key, name)).
 		EmptyState(tr(ctx, "collections.empty.title"), tr(ctx, "collections.empty.description"), "library")
+}
+
+// reorderEntries writes each id's index to sort_order, as the admin's own
+// reorder does, and moves the content version so the site follows.
+func (c *CMS) reorderEntries(key string) admin.ReorderUsing {
+	return func(actx *admin.ActionCtx, ids []any, _ any) (*admin.Effects, error) {
+		err := db.Transaction(actx, func(ctx context.Context) error {
+			for index, id := range ids {
+				if _, err := db.Table(tableEntries).WhereEq("collection", key).WhereEq("id", id).
+					Update(ctx, db.Values{"sort_order": index}); err != nil {
+					return err
+				}
+			}
+
+			return c.store.bumped(ctx, nil)
+		})
+
+		return nil, err
+	}
 }
 
 func (c *CMS) deleteEntryAction(s *admin.S, ctx *admin.Ctx, key, table string) *admin.ActionBuilder {

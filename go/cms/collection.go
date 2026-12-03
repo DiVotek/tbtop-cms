@@ -265,7 +265,7 @@ func (st store) countEntries(ctx context.Context, key string, ids []int64) (int,
 }
 
 // insertEntry adds an entry last in the editor's order.
-func (store) insertEntry(ctx context.Context, key, title, status string, data map[string]any) (int64, error) {
+func (s store) insertEntry(ctx context.Context, key, title, status string, data map[string]any) (int64, error) {
 	rows, err := db.Table(tableEntries).WhereEq("collection", key).OrderByDesc("sort_order").Limit(1).Get[EntryRow](ctx)
 	if err != nil {
 		return 0, err
@@ -283,12 +283,12 @@ func (store) insertEntry(ctx context.Context, key, title, status string, data ma
 		return 0, err
 	}
 
-	return id, auditCreated(ctx, auditEntry, id, "", nil)
+	return id, s.bumped(ctx, auditCreated(ctx, auditEntry, id, "", nil))
 }
 
 // updateEntry saves over the row at lockVersion; false when someone else
 // saved it in between.
-func (store) updateEntry(ctx context.Context, id, lockVersion int64, title, status string, data map[string]any) (bool, error) {
+func (s store) updateEntry(ctx context.Context, id, lockVersion int64, title, status string, data map[string]any) (bool, error) {
 	var n int64
 	err := audited(ctx, auditEntry, id, "", nil, func() error {
 		var err error
@@ -300,10 +300,10 @@ func (store) updateEntry(ctx context.Context, id, lockVersion int64, title, stat
 		return err
 	})
 
-	return n > 0, err
+	return n > 0, s.bumped(ctx, err)
 }
 
-func (store) deleteEntry(ctx context.Context, key string, id int64) (bool, error) {
+func (s store) deleteEntry(ctx context.Context, key string, id int64) (bool, error) {
 	var n int64
 	err := audited(ctx, auditEntry, id, "", nil, func() error {
 		var err error
@@ -312,28 +312,41 @@ func (store) deleteEntry(ctx context.Context, key string, id int64) (bool, error
 		return err
 	})
 
-	return n > 0, err
+	return n > 0, s.bumped(ctx, err)
 }
 
 // Collection is the published entries of key, each {id, ...fields} in the
-// locale, in the editor's order; read once per request. An entry that fails
-// to resolve is logged and left out; an unknown key is none.
+// locale, in the editor's order. The list is cached whole per locale under
+// the content version (any page, entry, layout, settings or language write
+// moves it, PHP CollectionEntries), and read once per request. An entry that
+// fails to resolve is logged and left out; an unknown key is none.
 func (rc *ResolveContext) Collection(key string) []map[string]any {
-	return rc.collections.get(rc, key, func() []map[string]any { return rc.loadCollection(key) })
+	return rc.collections.get(rc, key, func() []map[string]any {
+		col, ok := rc.site.collections[key]
+		if !ok {
+			slog.WarnContext(rc, "cms.collection_unknown", "collection", key)
+
+			return []map[string]any{}
+		}
+		out, err := rememberContent(rc, rc.site.store.content, "collection:"+key+":"+rc.Locale(), func(context.Context) ([]map[string]any, error) {
+			// No page: the cached list is the same on every page (PHP resolves with a null page too).
+			return rc.forPage(nil).loadCollection(col)
+		})
+		if err != nil {
+			slog.WarnContext(rc, "collection.load_failed", "collection", key, "error", err)
+
+			return []map[string]any{}
+		}
+
+		return out
+	})
 }
 
-func (rc *ResolveContext) loadCollection(key string) []map[string]any {
-	col, ok := rc.site.collections[key]
-	if !ok {
-		slog.WarnContext(rc, "cms.collection_unknown", "collection", key)
-
-		return []map[string]any{}
-	}
+func (rc *ResolveContext) loadCollection(col Collection) ([]map[string]any, error) {
+	key := col.Key()
 	rows, err := rc.site.store.entries(rc, key, false)
 	if err != nil {
-		slog.WarnContext(rc, "collection.load_failed", "collection", key, "error", err)
-
-		return []map[string]any{}
+		return nil, err
 	}
 	nodes := col.Fields(admin.NewS(nil))
 	paths := translatablePaths(nodes)
@@ -363,7 +376,7 @@ func (rc *ResolveContext) loadCollection(key string) []map[string]any {
 		out = append(out, entry)
 	}
 
-	return out
+	return out, nil
 }
 
 // The built-in collections' keys.

@@ -105,8 +105,16 @@ func groupValues(g SettingsGroup, fields []admin.Field, stored map[string]any) m
 	return values
 }
 
-// publicGroups are the public groups resolved in the request's locale, by key.
+// publicGroups are the public groups resolved in the request's locale, by
+// key, cached per locale under the content version (PHP
+// SettingsGroups::forFrontend).
 func (c *CMS) publicGroups(rc *ResolveContext) (map[string]any, error) {
+	return rememberContent(rc, c.store.content, "settings-groups:"+rc.Locale(), func(context.Context) (map[string]any, error) {
+		return c.resolvePublicGroups(rc.forPage(nil))
+	})
+}
+
+func (c *CMS) resolvePublicGroups(rc *ResolveContext) (map[string]any, error) {
 	out := map[string]any{}
 	var stored map[string]any
 	for _, g := range c.groups {
@@ -142,7 +150,7 @@ func (c *CMS) Settings(ctx context.Context) (map[string]any, error) {
 //
 // A value the app key cannot open (APP_KEY changed) is an error.
 func Secret(ctx context.Context, key string) (string, error) {
-	settings, err := store{}.settingsMap(ctx)
+	settings, err := From(ctx).store.settingsMap(ctx)
 	if err != nil {
 		return "", err
 	}

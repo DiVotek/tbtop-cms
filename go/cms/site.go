@@ -543,8 +543,21 @@ func (c *CMS) shared(rc *ResolveContext, languages []LanguageRow, formPage *Page
 }
 
 // systemPageURLs is cms.systemPages: the URL of each live system page that
-// has one, in the locale; [] when none has one, as PHP serializes an empty array.
+// has one, in the locale; [] when none has one, as PHP serializes an empty
+// array. Cached per locale until the content or the live set changes (PHP
+// SystemPages::urls).
 func (c *CMS) systemPageURLs(rc *ResolveContext) (any, error) {
+	urls, err := rememberLive(rc, c.store.content, "system-pages:"+rc.Locale(), func(context.Context) (map[string]any, error) {
+		return c.liveSystemPageURLs(rc)
+	})
+	if err != nil || len(urls) == 0 {
+		return []any{}, err
+	}
+
+	return urls, nil
+}
+
+func (c *CMS) liveSystemPageURLs(rc *ResolveContext) (map[string]any, error) {
 	urls := map[string]any{}
 	for _, p := range c.systemPages {
 		if p.NoURL {
@@ -561,9 +574,6 @@ func (c *CMS) systemPageURLs(rc *ResolveContext) (any, error) {
 		if path, ok := rc.path(page.ID, rc.Locales.Locale); ok {
 			urls[key] = c.urlPath(path, rc.Locales.Locale, rc.Locales.Fallback)
 		}
-	}
-	if len(urls) == 0 {
-		return []any{}, nil
 	}
 
 	return urls, nil

@@ -72,6 +72,7 @@ func TestAnEmptyArchiveIsNoindexAndOutOfTheSitemap(t *testing.T) {
 
 		return err
 	})
+	staleContent(t, client)
 	client.Command("cms:page-refs:rebuild").AssertSuccessful()
 	if n := refCount(t, client); n != 1 {
 		t.Fatalf("rebuilt index rows for the topic = %d, want 1", n)

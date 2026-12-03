@@ -45,7 +45,7 @@ func jsonColumn(v any) string {
 }
 
 // savePage writes ch; false when the row moved past ch.ExpectedLock.
-func (store) savePage(ctx context.Context, id int64, ch pageChanges) (bool, error) {
+func (s store) savePage(ctx context.Context, id int64, ch pageChanges) (bool, error) {
 	var image any
 	if ch.Image != "" {
 		image = ch.Image
@@ -86,7 +86,7 @@ func (store) savePage(ctx context.Context, id int64, ch pageChanges) (bool, erro
 	}
 	n, err := q.Update(ctx, values)
 
-	return n > 0, err
+	return n > 0, s.bumped(ctx, err)
 }
 
 func orEmptyMap(m map[string]any) map[string]any {
@@ -106,17 +106,17 @@ const (
 	layoutData    layoutColumn = "data"
 )
 
-func (store) saveLayout(ctx context.Context, slot string, column layoutColumn, value any) error {
+func (s store) saveLayout(ctx context.Context, slot string, column layoutColumn, value any) error {
 	at := now(ctx)
 	encoded := jsonColumn(value)
 
-	return audited(ctx, auditLayout, slot, "", nil, func() error {
+	return s.bumped(ctx, audited(ctx, auditLayout, slot, "", nil, func() error {
 		_, err := db.Table(tableLayouts).Upsert(ctx,
 			[]db.Values{{"slot": slot, string(column): encoded, "created_at": at, "updated_at": at}},
 			[]string{"slot"}, []string{string(column), "updated_at"})
 
 		return err
-	})
+	}))
 }
 
 func (store) sharedBlock(ctx context.Context, id int64) (*SharedBlockRow, error) {
@@ -128,7 +128,7 @@ func (store) sharedBlock(ctx context.Context, id int64) (*SharedBlockRow, error)
 	return &rows[0], nil
 }
 
-func (store) insertSharedBlock(ctx context.Context, name, kind string, data map[string]any) (int64, error) {
+func (s store) insertSharedBlock(ctx context.Context, name, kind string, data map[string]any) (int64, error) {
 	at := now(ctx)
 	id, err := db.Table(tableSharedBlocks).InsertGetID(ctx, db.Values{
 		"name": name, "kind": kind, "data": jsonColumn(orEmptyMap(data)), "lock_version": 0,
@@ -138,12 +138,12 @@ func (store) insertSharedBlock(ctx context.Context, name, kind string, data map[
 		return 0, err
 	}
 
-	return id, auditCreated(ctx, auditSharedBlock, id, "", nil)
+	return id, s.bumped(ctx, auditCreated(ctx, auditSharedBlock, id, "", nil))
 }
 
 // updateSharedBlock saves name and data over the row at lockVersion; false
 // when someone else saved it in between.
-func (store) updateSharedBlock(ctx context.Context, id, lockVersion int64, name string, data map[string]any) (bool, error) {
+func (s store) updateSharedBlock(ctx context.Context, id, lockVersion int64, name string, data map[string]any) (bool, error) {
 	var changed int64
 	err := audited(ctx, auditSharedBlock, id, "", nil, func() error {
 		var err error
@@ -154,15 +154,15 @@ func (store) updateSharedBlock(ctx context.Context, id, lockVersion int64, name 
 		return err
 	})
 
-	return changed > 0, err
+	return changed > 0, s.bumped(ctx, err)
 }
 
-func (store) deleteSharedBlock(ctx context.Context, id int64) error {
-	return audited(ctx, auditSharedBlock, id, "", nil, func() error {
+func (s store) deleteSharedBlock(ctx context.Context, id int64) error {
+	return s.bumped(ctx, audited(ctx, auditSharedBlock, id, "", nil, func() error {
 		_, err := db.Table(tableSharedBlocks).WhereEq("id", id).Delete(ctx)
 
 		return err
-	})
+	}))
 }
 
 // sharedPlacement is where a shared block is placed: a page (soft-deleted ones

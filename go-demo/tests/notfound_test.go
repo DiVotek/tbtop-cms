@@ -31,6 +31,7 @@ func TestTheSiteRecordsItsMisses(t *testing.T) {
 	if err := db.Table("tbtop_settings").Insert(client.Context(), db.Values{"key": "seo.not_found.enabled", "value": "false"}); err != nil {
 		t.Fatal(err)
 	}
+	staleContent(t, client)
 	client.Get("/another-miss").AssertStatus(404)
 	if n, _ := db.Table("tbtop_not_found_hits").Count(client.Context()); n != 2 {
 		t.Errorf("recorded while the log is off: %d rows", n)

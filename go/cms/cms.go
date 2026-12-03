@@ -112,6 +112,8 @@ type Config struct {
 	Revisions RevisionsConfig
 	// Preview configures the signed draft preview links.
 	Preview PreviewConfig
+	// Cache configures the cross-request cache of the site's content reads.
+	Cache CacheConfig
 }
 
 // RevisionsConfig configures page revisions, PHP tbtop-cms.revisions.
@@ -326,6 +328,7 @@ func build(cfg Config) (*CMS, error) {
 		pageTypes:   map[string]*pageTypeEntry{},
 		layouts:     map[string]Layout{},
 		collections: map[string]Collection{},
+		store:       store{content: contentCache{cfg.Cache}},
 	}
 	for _, col := range append(builtInCollections(), cfg.Collections...) {
 		if err := c.addCollection(col); err != nil {

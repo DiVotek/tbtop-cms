@@ -263,7 +263,9 @@ func (r SharedBlockRow) Data() map[string]any {
 }
 
 // store reads and writes the cms tables on the context's connection.
-type store struct{}
+// store reads and writes the cms tables; content is the cache its content
+// writes move the version of.
+type store struct{ content contentCache }
 
 func now(ctx context.Context) time.Time { return date.Now(ctx).UTC().Truncate(time.Second) }
 
@@ -375,13 +377,18 @@ type settingRow struct {
 	Value *string `db:"value"`
 }
 
-// settings are tbtop_settings as (key, raw JSON value), in id order.
-func (store) settings(ctx context.Context) ([]settingRow, error) {
-	return db.Table(tableSettings).Select("key", "value").OrderBy("id").Get[settingRow](ctx)
+// settings are tbtop_settings as (key, raw JSON value), in id order, cached
+// under the content version for the admin and the site alike (PHP
+// Settings::rawAll): every settings write moves it. Secrets stay sealed in
+// the cache.
+func (s store) settings(ctx context.Context) ([]settingRow, error) {
+	return rememberContent(ctx, s.content, "settings", func(ctx context.Context) ([]settingRow, error) {
+		return db.Table(tableSettings).Select("key", "value").OrderBy("id").Get[settingRow](ctx)
+	})
 }
 
 // saveSettings upserts settings: key → value (JSON-encoded here).
-func (store) saveSettings(ctx context.Context, values map[string]any) error {
+func (s store) saveSettings(ctx context.Context, values map[string]any) error {
 	at := now(ctx)
 	var rows []db.Values
 	for _, key := range sortedKeys(values) {
@@ -396,17 +403,17 @@ func (store) saveSettings(ctx context.Context, values map[string]any) error {
 	}
 	_, err := db.Table(tableSettings).Upsert(ctx, rows, []string{"key"}, []string{"value", "updated_at"})
 
-	return err
+	return s.bumped(ctx, err)
 }
 
 // forgetSettings deletes keys, so they read as never saved.
-func (store) forgetSettings(ctx context.Context, keys []string) error {
+func (s store) forgetSettings(ctx context.Context, keys []string) error {
 	if len(keys) == 0 {
 		return nil
 	}
 	_, err := db.Table(tableSettings).WhereIn("key", keys).Delete(ctx)
 
-	return err
+	return s.bumped(ctx, err)
 }
 
 func (store) media(ctx context.Context, ids []int64) ([]MediaRow, error) {

@@ -21,7 +21,8 @@ const (
 
 // siteFile is the file at path (the request path as sent, locale prefix
 // included): robots.txt, sitemap.xml and its chunks, llms.txt; nil for
-// another path. In PHP they are routes of their own; here the site route
+// another path. The sitemap and llms.txt are cached until the content or
+// the live set changes; the indexing switches are read outside the cache. In PHP they are routes of their own; here the site route
 // answers them before looking a page up.
 func (c *CMS) siteFile(ctx context.Context, path string, locales Locales, languages []LanguageRow, disc discovery, at time.Time) (*answer, error) {
 	path, _, _ = strings.Cut(path, "?")
@@ -33,7 +34,9 @@ func (c *CMS) siteFile(ctx context.Context, path string, locales Locales, langua
 		return nil, nil
 	}
 	if disc.llms && llmsPath(path, locales) {
-		body, err := c.llmsTxt(ctx, locales, languages, disc, at)
+		body, err := rememberLive(ctx, c.store.content, "llms-txt:"+locales.Locale, func(ctx context.Context) (string, error) {
+			return c.llmsTxt(ctx, locales, languages, disc, at)
+		})
 		if err != nil {
 			return nil, err
 		}
@@ -41,7 +44,9 @@ func (c *CMS) siteFile(ctx context.Context, path string, locales Locales, langua
 		return textAnswer(plainText, body), nil
 	}
 	if path == "sitemap.xml" {
-		body, err := c.sitemapIndex(ctx, at)
+		body, err := rememberLive(ctx, c.store.content, "sitemap-index", func(ctx context.Context) (string, error) {
+			return c.sitemapIndex(ctx, at)
+		})
 		if err != nil {
 			return nil, err
 		}
@@ -49,7 +54,9 @@ func (c *CMS) siteFile(ctx context.Context, path string, locales Locales, langua
 		return textAnswer(xmlContentType, body), nil
 	}
 	if chunk, ok := sitemapChunkNumber(path); ok {
-		body, err := c.sitemapChunk(ctx, chunk, locales, at)
+		body, err := rememberLive(ctx, c.store.content, "sitemap-chunk:"+strconv.Itoa(chunk), func(ctx context.Context) (string, error) {
+			return c.sitemapChunk(ctx, chunk, locales, at)
+		})
 		if err != nil || body == "" {
 			return nil, err
 		}

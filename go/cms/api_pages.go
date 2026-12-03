@@ -646,7 +646,7 @@ func (w *pageWrite) values() db.Values {
 	return out
 }
 
-func (store) insertPage(ctx context.Context, w *pageWrite, userID string) (int64, error) {
+func (s store) insertPage(ctx context.Context, w *pageWrite, userID string) (int64, error) {
 	at := now(ctx)
 	values := w.values()
 	base := db.Values{
@@ -661,28 +661,30 @@ func (store) insertPage(ctx context.Context, w *pageWrite, userID string) (int64
 		values[k] = v
 	}
 
-	return db.Table(tablePages).InsertGetID(ctx, values)
+	id, err := db.Table(tablePages).InsertGetID(ctx, values)
+
+	return id, s.bumped(ctx, err)
 }
 
-func (store) updatePage(ctx context.Context, id int64, values db.Values, userID string) error {
+func (s store) updatePage(ctx context.Context, id int64, values db.Values, userID string) error {
 	values["updated_by"] = userKeyValue(userID)
 	values["updated_at"] = now(ctx)
 	values["lock_version"] = db.Raw("lock_version + 1")
 	_, err := db.Table(tablePages).WhereEq("id", id).Update(ctx, values)
 
-	return err
+	return s.bumped(ctx, err)
 }
 
 // trashPage soft-deletes a page, as the admin's delete does; its slugs go
 // with it, so its paths 404 and are free again (PHP PageObserver::deleting).
-func (store) trashPage(ctx context.Context, id int64, userID string) error {
+func (s store) trashPage(ctx context.Context, id int64, userID string) error {
 	at := now(ctx)
 	if _, err := db.Table(tablePages).WhereEq("id", id).Update(ctx, db.Values{"deleted_at": at, "updated_at": at, "updated_by": userKeyValue(userID)}); err != nil {
 		return err
 	}
 	_, err := db.Table(tableSlugs).WhereEq("page_id", id).Delete(ctx)
 
-	return err
+	return s.bumped(ctx, err)
 }
 
 // parseAPIDate is an RFC 3339 date-time, Y-m-d H:i:s (UTC) or, with

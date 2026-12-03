@@ -213,17 +213,17 @@ func slugBase(page *PageRow, locale, def string) string {
 }
 
 // saveSlug writes the page's slug row in a locale, inserting or replacing it.
-func (store) saveSlug(ctx context.Context, row SlugRow) error {
+func (s store) saveSlug(ctx context.Context, row SlugRow) error {
 	at := now(ctx)
 	n, err := db.Table(tableSlugs).WhereEq("page_id", row.PageID).WhereEq("locale", row.Locale).
 		Update(ctx, db.Values{"slug": row.Slug, "path": row.Path, "updated_at": at})
 	if err != nil || n > 0 {
-		return err
+		return s.bumped(ctx, err)
 	}
 
-	return db.Table(tableSlugs).Insert(ctx, db.Values{
+	return s.bumped(ctx, db.Table(tableSlugs).Insert(ctx, db.Values{
 		"page_id": row.PageID, "locale": row.Locale, "slug": row.Slug, "path": row.Path, "created_at": at, "updated_at": at,
-	})
+	}))
 }
 
 // recordMove is PHP RedirectWriter::recordMove: the automatic redirects that

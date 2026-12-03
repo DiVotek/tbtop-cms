@@ -176,11 +176,11 @@ func (c *CMS) restoreRevision(ctx context.Context, pageID, id int64, userID stri
 	if userID != "" {
 		values["updated_by"] = userKeyValue(userID)
 	}
-	err = audited(ctx, auditPage, pageID, "revision_restored", map[string]any{"revision_id": id}, func() error {
+	err = c.store.bumped(ctx, audited(ctx, auditPage, pageID, "revision_restored", map[string]any{"revision_id": id}, func() error {
 		_, err := db.Table(tablePages).WhereEq("id", pageID).Update(ctx, values)
 
 		return err
-	})
+	}))
 	if err != nil {
 		return false, err
 	}

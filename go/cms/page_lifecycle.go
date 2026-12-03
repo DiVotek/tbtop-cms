@@ -206,11 +206,11 @@ func (c *CMS) restorePage(ctx context.Context, t translate, page *PageRow) (stri
 	if msg != "" || err != nil {
 		return msg, err
 	}
-	err = audited(ctx, auditPage, page.ID, "restored", nil, func() error {
+	err = c.store.bumped(ctx, audited(ctx, auditPage, page.ID, "restored", nil, func() error {
 		_, err := db.Table(tablePages).WhereEq("id", page.ID).Update(ctx, db.Values{"deleted_at": nil, "updated_at": now(ctx)})
 
 		return err
-	})
+	}))
 	if err != nil {
 		return "", err
 	}
@@ -232,7 +232,7 @@ func (c *CMS) forceDeletePage(ctx context.Context, t translate, page *PageRow) (
 	if has {
 		return t("pages.validation.delete_has_children"), nil
 	}
-	return "", audited(ctx, auditPage, page.ID, "force_deleted", nil, func() error {
+	return "", c.store.bumped(ctx, audited(ctx, auditPage, page.ID, "force_deleted", nil, func() error {
 		for _, table := range []string{tableSlugs, tablePageRefs} {
 			if _, err := db.Table(table).WhereEq("page_id", page.ID).Delete(ctx); err != nil {
 				return err
@@ -241,5 +241,5 @@ func (c *CMS) forceDeletePage(ctx context.Context, t translate, page *PageRow) (
 		_, err := db.Table(tablePages).WhereEq("id", page.ID).Delete(ctx)
 
 		return err
-	})
+	}))
 }

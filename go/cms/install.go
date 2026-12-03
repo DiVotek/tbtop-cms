@@ -127,7 +127,7 @@ func (c *CMS) createSystemPage(ctx context.Context, p systemPage, locale string,
 	}
 	values["content"] = jsonColumn(content)
 	id, err := db.Table(tablePages).InsertGetID(ctx, values)
-	if err != nil {
+	if err := c.store.bumped(ctx, err); err != nil {
 		return err
 	}
 	if err := c.recordRevision(ctx, id, "create", ""); err != nil {
@@ -149,7 +149,7 @@ func (c *CMS) createSystemPage(ctx context.Context, p systemPage, locale string,
 func tr0(locale, key string) string { return lang.T(lang.Bundled(locale), key) }
 
 // insertLanguage adds l unless its locale exists (a trashed row counts).
-func (store) insertLanguage(ctx context.Context, l LanguageRow, sort int64) (bool, error) {
+func (s store) insertLanguage(ctx context.Context, l LanguageRow, sort int64) (bool, error) {
 	n, err := db.Table(tableLanguages).WhereEq("locale", l.Locale).Count(ctx)
 	if err != nil || n > 0 {
 		return false, err
@@ -161,7 +161,7 @@ func (store) insertLanguage(ctx context.Context, l LanguageRow, sort int64) (boo
 		"created_at": at, "updated_at": at,
 	})
 
-	return err == nil, err
+	return err == nil, s.bumped(ctx, err)
 }
 
 type installCommand struct{ skipMigrations bool }
