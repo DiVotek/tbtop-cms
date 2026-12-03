@@ -42,7 +42,7 @@ type CollectionField struct{}
 
 func (CollectionField) Kind() string { return "collection" }
 
-func (CollectionField) Field(_ *admin.S, name string) admin.Field {
+func (CollectionField) Field(_ *admin.S, name string) *admin.CustomField {
 	return admin.NewCustomField("collection", name)
 }
 
@@ -310,7 +310,7 @@ func (CollectionField) Editor(f admin.Field, ec *EditorContext) admin.Field {
 		"addLabel":          tr(ec.ui, "collections.field.add"),
 		"removeLabel":       tr(ec.ui, "collections.field.remove"),
 	} {
-		setOption(f, k, v)
+		setCustom(f, k, v)
 	}
 	modeNames := make([]string, len(modes))
 	for i, m := range modes {

@@ -1,6 +1,8 @@
 package cms
 
 import (
+	"reflect"
+
 	"github.com/DiVotek/tbtop/packages/go/admin"
 
 	"github.com/DiVotek/tbtop-cms/go/cms/richtext"
@@ -19,7 +21,7 @@ type Pages struct{}
 
 func (Pages) Kind() string { return "pages" }
 
-func (Pages) Field(s *admin.S, name string) admin.Field {
+func (Pages) Field(s *admin.S, name string) *admin.SelectField {
 	return s.Select(name).Multiple().Searchable()
 }
 
@@ -30,7 +32,7 @@ type PageRef struct {
 	URL  string `json:"url"`
 }
 
-func (Pages) Resolve(rc *ResolveContext, v Value, _ admin.Field) (any, error) {
+func (Pages) Resolve(rc *ResolveContext, v Value, _ admin.Field) ([]PageRef, error) {
 	ids := pageIDs(v.Raw())
 	rc.prime(ids)
 	out := []PageRef{}
@@ -77,9 +79,9 @@ type Richtext struct{}
 
 func (Richtext) Kind() string { return "richtext" }
 
-func (Richtext) Field(s *admin.S, name string) admin.Field { return s.Richtext(name) }
+func (Richtext) Field(s *admin.S, name string) *admin.RichtextField { return s.Richtext(name) }
 
-func (Richtext) Resolve(_ *ResolveContext, v Value, _ admin.Field) (any, error) {
+func (Richtext) Resolve(_ *ResolveContext, v Value, _ admin.Field) (*string, error) {
 	if v.IsBlank() {
 		return nil, nil
 	}
@@ -88,7 +90,7 @@ func (Richtext) Resolve(_ *ResolveContext, v Value, _ admin.Field) (any, error) 
 		return nil, nil
 	}
 
-	return html, nil
+	return &html, nil
 }
 
 // Media is the media field type, on admin's own media kind: s.Media("photo")
@@ -99,7 +101,16 @@ type Media struct{}
 
 func (Media) Kind() string { return "media" }
 
-func (Media) Field(s *admin.S, name string) admin.Field { return s.Media(name) }
+func (Media) Field(s *admin.S, name string) *admin.MediaField { return s.Media(name) }
+
+// PropType is the prop's type for f: one URL, or a list when multiple.
+func (Media) PropType(f admin.Field) reflect.Type {
+	if access(f).Option("multiple") == true {
+		return reflect.TypeFor[[]string]()
+	}
+
+	return reflect.TypeFor[*string]()
+}
 
 func (Media) Resolve(rc *ResolveContext, v Value, f admin.Field) (any, error) {
 	if access(f).Option("multiple") != true {

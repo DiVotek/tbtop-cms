@@ -41,6 +41,24 @@ markdown and its schema, without a warning; an error leaves it out with one.
 `Resolve` runs concurrently with the page's other blocks, so guard any state
 they share.
 
+A field type (`Config.FieldTypes`) is a stored value with its own resolve:
+`Kind()`, `Field(s, name) F` (F the admin field it builds) and
+`Resolve(rc, v cms.Value, f admin.Field) (P, error)`, both checked when the
+cms starts. `cms.Field[Products](s, "products")` builds it typed as F, so
+`.Label("Products").Required()` chain on. P is what `cms:blocks:types`
+prints for the frontend.
+
+`cms:blocks:types` writes the zod schema and TS type of every block's props
+to `resources/js/cms/blocks.generated.ts` (`--path` to move it), the same
+file PHP `cms:blocks:types` writes: a block with `Resolve` from its props
+type (a pointer is `.nullable()`, `omitempty` `.optional()`, structs and
+slices spelled out), a block without from its form, each field as the cms
+resolves it and a field type by its `Resolve`'s prop type. With a `blocks/`
+folder next to the file it also writes `registry.generated.ts` (the catalog
+and `blocks/<Kind>.tsx` components). `--check` exits 1 when a file is stale,
+for CI. Return `[]T{}`, not a nil slice: nil is `null` on the wire and fails
+the schema. Not ported: the page types file (`pages.generated.ts`).
+
 A block or field type that reads records goes through a source, so a page
 reads each table once however many blocks and repeater rows ask:
 

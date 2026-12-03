@@ -34,7 +34,7 @@ func (DefaultShell) Label() string { return "Shell" }
 
 func (DefaultShell) Fields(s *admin.S) []admin.Node {
 	links := func(name, label string) admin.Field {
-		return s.Repeater(name).Label(label).Fields(Field[Link](s, "link").(*admin.CustomField).Label("Link"))
+		return s.Repeater(name).Label(label).Fields(Field[Link](s, "link").Label("Link"))
 	}
 
 	return []admin.Node{

@@ -66,7 +66,7 @@ func (Link) Editor(f admin.Field, ec *EditorContext) admin.Field {
 		{"pageEmpty", tr(ui, "link.page_empty")},
 		{"textLabel", tr(ui, "link.text")},
 	} {
-		setOption(f, kv.key, kv.value)
+		setCustom(f, kv.key, kv.value)
 	}
 	rule := linkShapeRule
 	if types := linkTypesOf(f); len(types) > 0 {
