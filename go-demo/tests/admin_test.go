@@ -474,3 +474,18 @@ func TestAnInactiveBlocksRequiredFieldsDoNotBlockTheSave(t *testing.T) {
 	edit(true).AssertHasErrors("block_" + hero + "_title.en")
 	edit(false).AssertHasNoErrors()
 }
+
+// An added block is saved inactive with an upper-case ULID, as PHP's
+// handleAdd: the add saves at once, so an empty block must not go live.
+func TestAnAddedBlockStartsInactive(t *testing.T) {
+	client, panel := landingAdmin(t)
+	panel.Page("cms/pages/{page}/edit", admintest.Params{"page": 1}).CallAction("addBlock_faq").AssertNotified("Block added.")
+	content := column(t, client, "tbtop_pages", "content", "id", 1).([]any)
+	added := content[len(content)-1].(map[string]any)
+	if added["active"] != false {
+		t.Errorf("active = %v, want false", added["active"])
+	}
+	if id, _ := added["id"].(string); len(id) != 26 || id != strings.ToUpper(id) {
+		t.Errorf("id = %q, want an upper-case ULID", id)
+	}
+}

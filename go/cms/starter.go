@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
-	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/str"
@@ -40,7 +39,8 @@ func (p *PageRow) starterOf(typ string) []map[string]any {
 	return envelopeRows(asMap(p.json("starter_blocks"))[typ])
 }
 
-func newBlockID() string { return strings.ToLower(str.ULID()) }
+// newBlockID is a new block row's id: an upper-case ULID, as PHP's (string) Str::ulid().
+func newBlockID() string { return str.ULID() }
 
 // starterContent is a new page's content from its ancestors' starters: nil
 // for any type but article and category, or when nothing applies.
