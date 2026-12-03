@@ -3,12 +3,13 @@ module github.com/DiVotek/tbtop-cms/go
 go 1.27
 
 require (
-	github.com/DiVotek/tbtop/packages/go v0.0.0-20261202231228-c174a3dcf3c3
+	github.com/DiVotek/tbtop/packages/go v0.0.0-20261203085210-605554165c77
 	go.laravel.com v0.1.0
 	golang.org/x/net v0.63.0
 )
 
 require (
+	github.com/HugoSmits86/nativewebp v1.3.0 // indirect
 	github.com/aymerick/douceur v0.2.0 // indirect
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
@@ -35,6 +36,7 @@ require (
 	go.opentelemetry.io/proto/otlp v1.11.0 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
 	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/image v0.48.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/term v0.48.0 // indirect
 	golang.org/x/text v0.44.0 // indirect

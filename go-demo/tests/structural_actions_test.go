@@ -9,12 +9,15 @@ import (
 
 // A block action saves the form outside Save, as PHP's PageEditBlockTabs: it
 // never publishes or unpublishes (the stored status stays), and on a draft
-// the form's rules do not block it. (On a published page they run first once
-// the Go admin validates NeedForm actions, tbtop#496.)
+// the form's rules do not block it, while a published page runs them first.
 func TestABlockActionKeepsTheStatusAndGatesOnlyAPublishedPage(t *testing.T) {
 	client, panel := landingAdmin(t)
 	edit := func() *admintest.Page { return panel.Page("cms/pages/{page}/edit", admintest.Params{"page": 1}) }
 	blank := admintest.Bag{"name": map[string]any{"en": "", "uk": ""}}
+
+	edit().Form("pageEditor").Fill(blank).CallAction("addBlock_faq").AssertHasErrors("name.en")
+	edit().Form("pageEditor").Fill(admintest.Bag{"block_" + hero + "_ctaHref": "javascript:alert(1)"}).
+		CallAction("addBlock_faq").AssertHasErrors("block_" + hero + "_ctaHref")
 
 	if _, err := db.Table("tbtop_pages").WhereEq("id", 1).Update(client.Context(), db.Values{"status": "draft"}); err != nil {
 		t.Fatal(err)
