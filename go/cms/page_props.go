@@ -435,3 +435,26 @@ func asFieldsMap(out any) (map[string]any, error) {
 
 	return fields, json.Unmarshal(raw, &fields)
 }
+
+// PageText is a translatable text column of the page being rendered (name,
+// title, heading or summary) in the locale, else the default locale; false
+// when neither is filled or there is no page (a layout). PHP
+// ResolveContext::pageText.
+func (rc *ResolveContext) PageText(column string) (string, bool) {
+	if rc.Page == nil {
+		return "", false
+	}
+
+	return pageText(rc.Page, column, rc.Locales)
+}
+
+// PageBodyHTML is the Body of the page being rendered as HTML, with the same
+// locale fallback; "" when empty or there is no page. PHP
+// ResolveContext::pageBodyHtml.
+func (rc *ResolveContext) PageBodyHTML() string {
+	if rc.Page == nil {
+		return ""
+	}
+
+	return pageBody(rc.Page, rc.Locales)
+}

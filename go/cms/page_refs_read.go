@@ -440,3 +440,20 @@ func naturalCompareFold(a, b string) int {
 
 	return cmp.Compare(len(ra)-i, len(rb)-j)
 }
+
+// RequestedPage is ?page= of the request when it is a positive integer,
+// else 1: the page a block that pages its own list (not pages: products,
+// entries) shows. PHP PagedPages::requested.
+func (rc *ResolveContext) RequestedPage() int { return rc.requestedPage() }
+
+// Paginate tells the cms that the rendered page's own list shows page of
+// pages, as ChildrenPaged does for pages: page 2 and on get a ?page=N
+// canonical, a page past the last answers 404. A block resolving on another
+// page (a layout, a shared block of a listing elsewhere) records nothing.
+// PHP CurrentPage::paginate.
+func (rc *ResolveContext) Paginate(page, pages int) {
+	if rc.Page == nil || rc.paging.renderedID() != rc.Page.ID {
+		return
+	}
+	rc.paging.record(page, max(1, pages))
+}

@@ -97,6 +97,15 @@ block, a field type or a type's `ResolveFields` reads:
   `?page=2`), "" when missing. `rc.Request()` is the `*web.Request` itself;
   both are empty when the cms resolves outside a site request (the SEO
   report, the sitemap, llms.txt).
+- `rc.PageText("heading")`: a translatable text of the rendered page (name,
+  title, heading, summary) in the locale, else the default locale; false
+  when blank or on a layout. `rc.PageBodyHTML()` is its Body as HTML, with
+  the same fallback.
+- `rc.RequestedPage()` and `rc.Paginate(page, pages)` page a list that is
+  not pages (entries a block reads from its own tables): `?page=` as a
+  positive integer, else 1, and the page of how many the rendered page
+  shows, so page 2 and on get their `?page=N` canonical and a number past
+  the last answers 404, as `rc.ChildrenPaged` does.
 - `rc.Identity()`: who runs the site (Settings → SEO → Identity) in the
   rendered locale, as the JSON-LD claims it: `Kind`, `SchemaType`, `Name`
   (else the site name), and for an organisation `LegalName`, `Logo` and
