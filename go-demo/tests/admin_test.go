@@ -459,3 +459,18 @@ func TestTheInboxLocaleFilterListsOnlyAdminActiveLanguages(t *testing.T) {
 		t.Errorf("the locale filter must list uk alone, page: %.300s", body[strings.Index(body, `"name":"locale"`):])
 	}
 }
+
+// An inactive block's empty required fields do not block the save (PHP
+// PrefixedField::rename conditions required on the active flag); an active
+// one's still do.
+func TestAnInactiveBlocksRequiredFieldsDoNotBlockTheSave(t *testing.T) {
+	_, panel := landingAdmin(t)
+	edit := func(active bool) *admintest.Result {
+		return panel.Page("cms/pages/{page}/edit", admintest.Params{"page": 1}).Form("pageEditor").Fill(admintest.Bag{
+			"block_" + hero + "_title":  map[string]any{"en": "", "uk": ""},
+			"block_" + hero + "_active": active,
+		}).Submit()
+	}
+	edit(true).AssertHasErrors("block_" + hero + "_title.en")
+	edit(false).AssertHasNoErrors()
+}

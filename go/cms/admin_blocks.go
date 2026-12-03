@@ -390,6 +390,7 @@ func (e *blockEditor) tab(s *admin.S, ctx *admin.PageCtx, ec *EditorContext, row
 		)
 	} else {
 		nodes := e.c.renamedForm(entry.fields(s), func(name string) string { return blockKey(id, name) }, ec)
+		requiredWhileActive(nodes, blockKey(id, "active"))
 		body = s.Stack(s.Stack(nodes...))
 		if e.c.mayEditShared(ctx.Ctx) {
 			body = s.Stack(s.Stack(nodes...), s.ActionsRow(e.shareAction(s, ctx.Ctx, id)))
@@ -408,6 +409,25 @@ func (e *blockEditor) tab(s *admin.S, ctx *admin.PageCtx, ec *EditorContext, row
 	}
 
 	return tab
+}
+
+// requiredWhileActive makes each of the block's own fields required only
+// while the block is active (required_unless:{active},false,0, per locale
+// too), so an inactive block's empty fields do not block the save; a
+// payload that drops the flag still requires them. Repeater rows keep their
+// rules, as PHP PrefixedField::rename gates the field-level rule only.
+func requiredWhileActive(nodes []admin.Node, active string) {
+	for _, f := range formFields(nodes) {
+		admin.ReplaceRules(f, func(rules []string) []string {
+			for i, r := range rules {
+				if r == "required" {
+					rules[i] = "required_unless:" + active + ",false,0"
+				}
+			}
+
+			return rules
+		})
+	}
 }
 
 // renamedForm is a form's nodes with every submitted field renamed and shown
