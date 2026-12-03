@@ -3,7 +3,9 @@ package cms
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"go.laravel.com/db"
 	"go.laravel.com/str"
@@ -17,16 +19,62 @@ new one (PHP PageSlugRedirects + RedirectWriter). */
 
 const maxSlug = 120
 
-// Slugify is PHP's Str::slug: transliterated to ASCII as Laravel does
-// (Третій допис → tretii-dopis), "@" as "at", at most 120 characters.
-func Slugify(text string) string {
+// Slugify is PHP's Str::slug(text, '-', language): transliterated to ASCII
+// as Laravel does for that language (uk: Щастя → shchastia, ru: schastya,
+// en: shhastia), "@" as "at", every other character that is not a letter,
+// digit, space or dash dropped, and runs of spaces and dashes joined by one
+// dash. language "" keeps the text's letters as they are (Щастя → щастя), as
+// PHP's empty language does; a language voku/portable-ascii has no table for
+// slugs as "en". Use the page's locale for a heading anchor so links to it
+// match the PHP site's.
+func Slugify(text, language string) string {
+	if language != "" {
+		text = phpASCIIFor(text, language)
+	}
+	text = underscoreRun.ReplaceAllString(text, "-")
+	text = strings.ReplaceAll(text, "@", "-at-")
+	text = notSlugChar.ReplaceAllString(strings.ToLower(text), "")
+	text = slugSeparatorRun.ReplaceAllString(text, "-")
+
+	return strings.Trim(text, "-")
+}
+
+var (
+	underscoreRun    = regexp.MustCompile(`_+`)
+	notSlugChar      = regexp.MustCompile(`[^-\pL\pN\s]+`)
+	slugSeparatorRun = regexp.MustCompile(`[-\s]+`)
+)
+
+// pageSlug is a page's slug from a name or an override: Slugify in "en", as
+// PHP PageSlugWriter calls Str::slug, cut to 120 characters.
+func pageSlug(text string) string {
+	slug := Slugify(text, "en")
+	if len(slug) > maxSlug {
+		slug = slug[:maxSlug]
+	}
+
+	return strings.TrimRight(slug, "-")
+}
+
+// phpASCIIFor is PHP Str::ascii(text, language): the language's own
+// characters and runs (longest first), then the "en" table.
+func phpASCIIFor(text, language string) string {
+	own := phpASCIIByLanguage[asciiLanguage(language)]
+	longest := 1
+	for key := range own {
+		longest = max(longest, utf8.RuneCountInString(key))
+	}
+	runes := []rune(text)
 	var b strings.Builder
-	for _, r := range text {
-		if r == '@' {
-			b.WriteString(" at ")
+	for i := 0; i < len(runes); {
+		if n, to, ok := matchOwn(own, runes[i:], longest); ok {
+			b.WriteString(to)
+			i += n
 
 			continue
 		}
+		r := runes[i]
+		i++
 		if s, ok := phpASCII[r]; ok {
 			b.WriteString(s)
 
@@ -34,12 +82,33 @@ func Slugify(text string) string {
 		}
 		b.WriteString(str.ASCII(string(r)))
 	}
-	slug := str.Slug(strings.ReplaceAll(b.String(), "_", " "))
-	if len(slug) > maxSlug {
-		slug = slug[:maxSlug]
+
+	return b.String()
+}
+
+// matchOwn is the longest key of own that starts runes.
+func matchOwn(own map[string]string, runes []rune, longest int) (int, string, bool) {
+	for n := min(longest, len(runes)); n >= 1 && len(own) > 0; n-- {
+		if to, ok := own[string(runes[:n])]; ok {
+			return n, to, true
+		}
 	}
 
-	return strings.TrimRight(slug, "-")
+	return 0, "", false
+}
+
+// asciiLanguage is voku ASCII::get_language: lower case, "-" as "_", and a
+// doubled code folded (de_DE → de; uk_UA stays uk_ua, a language with no table).
+func asciiLanguage(language string) string {
+	if !strings.ContainsAny(language, "_-") {
+		return strings.ToLower(language)
+	}
+	language = strings.ReplaceAll(strings.ToLower(language), "-", "_")
+	if first, rest, _ := strings.Cut(language, "_"); first == rest {
+		return first
+	}
+
+	return language
 }
 
 func joinPath(parent, slug string) string {
@@ -80,7 +149,7 @@ func (w slugWriter) sync(ctx context.Context, page *PageRow, overrides map[strin
 	changed := false
 	for _, locale := range w.frontend {
 		existing := findSlug(stored, locale)
-		base := Slugify(overrides[locale])
+		base := pageSlug(overrides[locale])
 		switch {
 		case base != "" && !page.IsHome():
 		case existing != nil:
@@ -205,7 +274,7 @@ func slugBase(page *PageRow, locale, def string) string {
 	if name == "" {
 		name = asString(names[def])
 	}
-	if slug := Slugify(name); slug != "" {
+	if slug := pageSlug(name); slug != "" {
 		return slug
 	}
 

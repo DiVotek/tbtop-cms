@@ -37,7 +37,9 @@ var childSource = NewSource(func(ctx context.Context, parents []int64) (map[int6
 // in one query, live or not; trashed pages stay out.
 var typeSource = NewSource(func(ctx context.Context, keys []string) (map[string][]int64, error) {
 	rows, err := db.Table(tablePages).Select("id", "type", "subtype").WhereNull("deleted_at").
-		WhereGroup(func(q *db.Query) *db.Query { return q.WhereIn("type", keys).OrWhereGroup(func(g *db.Query) *db.Query { return g.WhereIn("subtype", keys) }) }).
+		WhereGroup(func(q *db.Query) *db.Query {
+			return q.WhereIn("type", keys).OrWhereGroup(func(g *db.Query) *db.Query { return g.WhereIn("subtype", keys) })
+		}).
 		OrderBy("id").Get[struct {
 		ID      int64   `db:"id"`
 		Type    string  `db:"type"`

@@ -104,6 +104,12 @@ block, a field type or a type's `ResolveFields` reads:
   local business `Geo` and the valid `OpeningHours` rows, days in week order.
   Read once per request. Phones, emails and socials are the contacts
   collection: `rc.Collection(cms.PhonesKey)`.
+- `cms.Slugify(text, language)` is PHP `Str::slug(text, '-', language)`,
+  transliterated per language as Laravel does (uk "Щастя" → `shchastia`,
+  ru → `schastya`, en → `shhastia`); "" keeps the letters as typed. Pass
+  `rc.Locale()` for a heading anchor so links to a section match the PHP
+  site's. `go/bin/gen-ascii-languages.php` regenerates the tables and the
+  PHP samples the tests compare with.
 
 A `cms.Pages` type field picks pages; the picked page reads, in turn, who
 picks it from the `tbtop_page_refs` index (PHP `Cms::referencedBy*`), say a
