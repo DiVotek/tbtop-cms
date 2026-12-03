@@ -336,7 +336,7 @@ by the `Category()` key, only its title is translated. A page type's own
 values and stored strings (page names, options from a query) are never
 translated, even when they equal a key. `rc.T` reads the page's language,
 else the site's default one. The start fails when the dictionaries' keys
-differ (it names the key and the language) or a key is one of the cms's own;
+differ (it names the key and the language), a key is one of the cms's own or a text is itself a key;
 a language added in the admin without a dictionary falls back. Plain
 tbtop/admin gets the same through `admin.Panel.Strings` and `ctx.Text`.
 

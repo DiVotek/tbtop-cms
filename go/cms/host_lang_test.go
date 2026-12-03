@@ -27,6 +27,9 @@ func TestHostDictionariesMustHaveTheSameKeys(t *testing.T) {
 	if msg := startError(Config{Lang: map[string]Lang{"en": {"pages.types.page": "Page"}}}); !strings.Contains(msg, `"pages.types.page"`) {
 		t.Fatalf("a cms key in the host dictionary should stop the start, got %q", msg)
 	}
+	if msg := startError(Config{Lang: map[string]Lang{"en": {"a.b": "a.c", "a.c": "C"}}}); !strings.Contains(msg, `"a.b"`) {
+		t.Fatalf("a text that is a key should stop the start, got %q", msg)
+	}
 	if msg := startError(Config{Lang: map[string]Lang{"en": {}, "uk": {}}}); msg != "" {
 		t.Fatalf("empty dictionaries are fine, got %q", msg)
 	}

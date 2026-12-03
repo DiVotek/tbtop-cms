@@ -24,8 +24,9 @@ looks a key up in the page's language, else the site's default one. Content
 //	var UK = cms.Lang{"blocks.case_grid.label": "Сітка кейсів", "site.price_from": "від :sum"}
 type Lang map[string]string
 
-// checkLang refuses dictionaries whose keys differ (each names the first
-// missing key and its language) and keys the cms uses for its own strings.
+// checkLang refuses dictionaries whose keys differ (each names the missing
+// key and its language), keys the cms uses for its own strings, and a text
+// that is itself a key.
 func checkLang(langs map[string]Lang) error {
 	locales := slices.Sorted(maps.Keys(langs))
 	all := map[string]bool{}
@@ -42,8 +43,13 @@ func checkLang(langs map[string]Lang) error {
 			continue
 		}
 		for _, locale := range locales {
-			if _, ok := langs[locale][key]; !ok {
+			text, ok := langs[locale][key]
+			switch {
+			case !ok:
 				errs = append(errs, fmt.Errorf("Lang key %q is missing from %q", key, locale))
+			case all[text]:
+				// a text is looked up again where the cms builds on a translated label
+				errs = append(errs, fmt.Errorf("Lang %q: the text of %q is itself a key", locale, key))
 			}
 		}
 	}
