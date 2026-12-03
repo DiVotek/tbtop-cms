@@ -124,8 +124,17 @@ func (c *CMS) grant(ctx context.Context, out *console.Console, email, userID str
 		suffix = " (the owner)"
 	}
 	out.Info(fmt.Sprintf("Granted CMS admin access to %s%s.", email, suffix))
+	c.warnManaged(out, email)
 
 	return nil
+}
+
+// warnManaged tells the operator the profile row does not decide access
+// while Config.IsAdmin is set (PHP's CmsAdmin warning).
+func (c *CMS) warnManaged(out *console.Console, email string) {
+	if c.accessManaged() {
+		out.Warn(email + " is checked by Config.IsAdmin; access is controlled there, not by this profile row.")
+	}
 }
 
 type adminGrantCommand struct{}
@@ -180,8 +189,16 @@ func (adminRevokeCommand) Run(ctx context.Context, out *console.Console) error {
 
 		return console.Exit(1)
 	case RevokedNotAdmin:
-		out.Warn(email + " has no CMS admin access; nothing to revoke.")
+		// Config.IsAdmin decides, so a missing profile row is not "no access".
+		if !c.accessManaged() {
+			out.Warn(email + " has no CMS admin access; nothing to revoke.")
+
+			return nil
+		}
+		c.warnManaged(out, email)
+		out.Info("Revoked CMS admin access from " + email + ".")
 	default:
+		c.warnManaged(out, email)
 		out.Info("Revoked CMS admin access from " + email + ".")
 	}
 

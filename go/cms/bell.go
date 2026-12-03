@@ -70,6 +70,9 @@ func (c *CMS) admins(ctx context.Context) ([]adminRecipient, error) {
 	if err != nil {
 		return nil, err
 	}
+	if c.accessManaged() {
+		return c.managedAdmins(ctx, rows)
+	}
 	out := make([]adminRecipient, len(rows))
 	for i, r := range rows {
 		out[i] = adminRecipient{ID: r.UserID, Locale: c.adminLocale(r.Locale)}
@@ -97,4 +100,33 @@ func (c *CMS) uiDefault() string {
 	}
 
 	return "en"
+}
+
+// managedAdmins are the users Config.IsAdmin lets in, scanned in chunks of
+// the users table since only the host can answer (PHP AdminUsers::all in
+// CmsAdmin mode), each in their profile's locale when they have one.
+func (c *CMS) managedAdmins(ctx context.Context, profiles []profileRow) ([]adminRecipient, error) {
+	locales := map[string]*string{}
+	for _, p := range profiles {
+		locales[p.UserID] = p.Locale
+	}
+	var out []adminRecipient
+	for chunk, err := range db.Table(c.cfg.UsersTable).Select("id").ChunkByID[struct {
+		ID string `db:"id"`
+	}](ctx, 500, "id") {
+		if err != nil {
+			return nil, err
+		}
+		for _, u := range chunk {
+			ok, err := c.cfg.IsAdmin(ctx, u.ID)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				out = append(out, adminRecipient{ID: u.ID, Locale: c.adminLocale(locales[u.ID])})
+			}
+		}
+	}
+
+	return out, nil
 }

@@ -130,6 +130,14 @@ access; another admin's row and its revoke belong to the owner, and while
 `Config.Roles` is on to whoever holds `cms.AbilityAdmins` too (not in
 `cms.Abilities`, as PHP `CmsAbilities::ADMINS`).
 
+`Config.IsAdmin func(ctx, userID string) (bool, error)` hands the access
+decision to the host, as a PHP user model implementing `CmsAdmin`: the panel
+gate, sign-in, draft preview, the API and the bell's recipients ask it
+instead of the profile rows. Users then shows "Managed by application" on
+every row and refuses grant and revoke, `cms:admin:*` warn that the profile
+row does not decide, and the profile page creates a profile row on its first
+save (the owner keeps theirs from `cms:admin:create`).
+
 Settings → Languages adds a language from a catalog of 33 locales (the
 native name and og:locale come with it), edits, trashes, restores and
 deletes it, with PHP `LanguageObserver`'s rules: the default is active

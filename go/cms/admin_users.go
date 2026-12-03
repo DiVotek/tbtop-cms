@@ -101,6 +101,10 @@ func (c *CMS) usersView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			admin.Col("has_access").Label(t("columns.access")).Computed().
 				FormatUsing(func(_ any, row admin.Row) any {
 					switch {
+					// The host decides, so an admin cannot be told from a
+					// stranger; the owner's row keeps its Edit hidden from others.
+					case c.accessManaged():
+						return t("access.managed")
 					case access.owners[id(row)]:
 						return t("access.owner")
 					case access.granted[id(row)]:
@@ -113,6 +117,7 @@ func (c *CMS) usersView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 					t("access.granted"): {Color: admin.ColorInfo},
 					t("access.owner"):   {Color: admin.ColorSuccess},
 					t("access.none"):    {Color: admin.ColorGray},
+					t("access.managed"): {Color: admin.ColorGray},
 				}),
 			// Off by default: projected so the row actions can be hidden per row.
 			admin.Col("is_self").Label("is_self").Computed().Toggleable(true, true).
@@ -175,10 +180,15 @@ func (c *CMS) userGrantAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
 
 	return c.userRowAction(s, "userGrant", c.grantFromAdmin, "users.actions.granted").
 		Label(t("actions.grant")).Confirm(t("actions.grant_title"), t("actions.grant_confirm")).
-		HiddenIf(admin.CondAny(admin.CondEq("is_self", true), admin.CondNeq("has_access", t("access.none"))))
+		HiddenIf(admin.CondAny(
+			admin.CondEq("is_self", true), admin.CondEq("has_access", t("access.managed")), admin.CondNeq("has_access", t("access.none")),
+		))
 }
 
 func (c *CMS) grantFromAdmin(ctx *admin.ActionCtx, id string) error {
+	if c.accessManaged() {
+		return userRefusal("validation.access_managed_by_application")
+	}
 	if id == auth.ID(ctx) {
 		return userRefusal("validation.cannot_manage_self")
 	}
@@ -199,12 +209,15 @@ func (c *CMS) userRevokeAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder 
 	return c.userRowAction(s, "userRevoke", c.revokeFromAdmin, "users.actions.revoked").
 		Label(t("actions.revoke")).Color(admin.ColorDanger).Confirm(t("actions.revoke_title"), t("actions.revoke_confirm")).
 		HiddenIf(admin.CondAny(
-			admin.CondEq("is_self", true), admin.CondEq("has_access", t("access.none")),
+			admin.CondEq("is_self", true), admin.CondEq("has_access", t("access.managed")), admin.CondEq("has_access", t("access.none")),
 			admin.CondEq("is_owner", true), admin.CondNeq("manages_admins", true),
 		))
 }
 
 func (c *CMS) revokeFromAdmin(ctx *admin.ActionCtx, id string) error {
+	if c.accessManaged() {
+		return userRefusal("validation.access_managed_by_application")
+	}
 	if id == auth.ID(ctx) {
 		return userRefusal("validation.cannot_manage_self")
 	}
@@ -242,8 +255,10 @@ func (c *CMS) mayEditUser(ctx *admin.ActionCtx, id string) error {
 	if p != nil && p.IsOwner {
 		return userRefusal("validation.cannot_edit_owner")
 	}
-	if p == nil {
-		return nil
+	// Another admin, by the rule that lets them in (Config.IsAdmin or a profile).
+	target, err := c.IsAdmin(ctx, id)
+	if err != nil || !target {
+		return err
 	}
 	manages, err := c.managesAdmins(ctx.Ctx)
 	if err != nil {

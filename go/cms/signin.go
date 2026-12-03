@@ -59,8 +59,13 @@ func attemptAdmin(r *web.Request, email, password string, remember bool, locale 
 	if err := auth.Attempt(r, email, password, remember); err != nil {
 		return err
 	}
-	profile, err := From(r.Context()).store.adminProfile(r.Context(), auth.ID(r.Context()))
-	if err == nil && profile != nil {
+	c := From(r.Context())
+	allowed, err := c.IsAdmin(r.Context(), auth.ID(r.Context()))
+	var profile *profileRow
+	if err == nil && allowed {
+		profile, err = c.store.adminProfile(r.Context(), auth.ID(r.Context()))
+	}
+	if err == nil && allowed {
 		seedLocale(r, profile)
 
 		return nil
@@ -82,7 +87,7 @@ func seedLocale(r *web.Request, profile *profileRow) {
 	if !r.HasSession() {
 		return
 	}
-	if profile.Locale != nil && *profile.Locale != "" {
+	if profile != nil && profile.Locale != nil && *profile.Locale != "" {
 		r.Session().Put(sessionLocale, *profile.Locale)
 
 		return

@@ -245,11 +245,25 @@ func (store) profileDetails(ctx context.Context, usersTable, userID string) (pro
 	return out, nil
 }
 
+// updateProfile writes the user's profile, creating it when there is none
+// (PHP CurrentAdmin::profile()->save(): an admin Config.IsAdmin lets in may
+// have no row yet).
 func (store) updateProfile(ctx context.Context, userID string, values db.Values) error {
-	values["updated_at"] = now(ctx)
-	_, err := db.Table(tableProfiles).WhereEq("user_id", userKeyValue(userID)).Update(ctx, values)
+	at := now(ctx)
+	values["updated_at"] = at
+	// Counted, not read off Update: MySQL reports an unchanged row as 0 affected.
+	n, err := db.Table(tableProfiles).WhereEq("user_id", userKeyValue(userID)).Count(ctx)
+	if err != nil {
+		return err
+	}
+	if n > 0 {
+		_, err = db.Table(tableProfiles).WhereEq("user_id", userKeyValue(userID)).Update(ctx, values)
 
-	return err
+		return err
+	}
+	values["user_id"], values["is_owner"], values["created_at"] = userKeyValue(userID), false, at
+
+	return db.Table(tableProfiles).Insert(ctx, values)
 }
 
 // nullable is NULL for an empty string.

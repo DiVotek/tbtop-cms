@@ -89,6 +89,14 @@ type Config struct {
 	Languages []LanguageRow
 	// UsersTable is the host's users table cms:admin:* reads and writes ("users").
 	UsersTable string
+	// IsAdmin lets the host decide who may use the cms admin, as a PHP user
+	// model implementing CmsAdmin does with canAccessCmsAdmin(): the panel
+	// gate, sign-in, draft preview, the API and the bell's recipients ask it
+	// instead of tbtop_user_profiles. Users then shows every user as
+	// "Managed by application" and refuses grant and revoke. A profile row
+	// still holds the owner, the display name and the admin locale (the
+	// profile page creates one on save). Nil: a profile row is access.
+	IsAdmin func(ctx context.Context, userID string) (bool, error)
 	// Roles turns on the section abilities (tbtop-cms.pages, …): each cms
 	// admin page asks the panel's Abilities or Can for its section, and the
 	// host answers them. Off, every cms admin sees every section (PHP

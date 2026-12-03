@@ -34,12 +34,20 @@ func (store) adminProfile(ctx context.Context, userID string) (*profileRow, erro
 	return &rows[0], nil
 }
 
-// IsAdmin reports whether the host user userID may use the cms admin.
+// IsAdmin reports whether the host user userID may use the cms admin:
+// Config.IsAdmin when the host set it, else a tbtop_user_profiles row (PHP
+// CurrentAdmin::allows).
 func (c *CMS) IsAdmin(ctx context.Context, userID string) (bool, error) {
+	if c.cfg.IsAdmin != nil {
+		return c.cfg.IsAdmin(ctx, userID)
+	}
 	p, err := c.store.adminProfile(ctx, userID)
 
 	return p != nil, err
 }
+
+// accessManaged reports whether the host decides access (Config.IsAdmin).
+func (c *CMS) accessManaged() bool { return c.cfg.IsAdmin != nil }
 
 // GrantAdmin gives userID access to the cms admin. granted is false when it
 // had access already; owner is true when it became the owner (the first
@@ -150,7 +158,7 @@ func (m adminSession) prepare(r *web.Request, next web.Next) *web.Response {
 }
 
 // gate is the cms panel gate (PHP EnsureCmsAdmin): a signed-in user without
-// a tbtop_user_profiles row gets 403. The admin sends guests to its
+// a tbtop_user_profiles row (or refused by Config.IsAdmin) gets 403. The admin sends guests to its
 // LoginPath and keeps logout open, so a refused user can sign out.
 func (c *CMS) gate(r *web.Request, _ any) error {
 	userID := auth.ID(r.Context())
@@ -165,7 +173,15 @@ func (c *CMS) gate(r *web.Request, _ any) error {
 		}
 		lookup.profile = p
 	}
-	if lookup.profile == nil {
+	allowed := lookup.profile != nil
+	if c.accessManaged() {
+		ok, err := c.cfg.IsAdmin(r.Context(), userID)
+		if err != nil {
+			return err
+		}
+		allowed = ok
+	}
+	if !allowed {
 		return &admin.HTTPError{Status: http.StatusForbidden, Message: "This action is unauthorized."}
 	}
 
