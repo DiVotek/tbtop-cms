@@ -25,6 +25,31 @@ it('serves a real page even when a redirect exists at its path', function (): vo
         ->assertJsonPath('props.page.id', $page->id);
 });
 
+it('serves a page only at its path in the case it was stored', function (): void {
+    Page::factory()->create(['status' => PageStatus::Published, 'name' => ['en' => 'Publikatsii']]);
+
+    $this->get('/publikatsii', ['X-Inertia' => 'true'])->assertOk();
+    $this->get('/PUBLIKATSII', ['X-Inertia' => 'true'])->assertNotFound();
+});
+
+it('matches a redirect only in the case its from path was stored', function (): void {
+    Redirect::create(['locale' => 'en', 'from_path' => 'old-page', 'to_path' => 'new', 'status_code' => 301]);
+
+    $this->get('/old-page')->assertRedirect('/new');
+    $this->get('/OLD-PAGE', ['X-Inertia' => 'true'])->assertNotFound();
+});
+
+it('keeps redirects whose from paths differ only in case or accents apart', function (): void {
+    Redirect::create(['locale' => 'en', 'from_path' => 'old-page', 'to_path' => 'lower', 'status_code' => 301]);
+    Redirect::create(['locale' => 'en', 'from_path' => 'Old-Page', 'to_path' => 'mixed', 'status_code' => 301]);
+    Redirect::create(['locale' => 'en', 'from_path' => 'cafe', 'to_path' => 'plain', 'status_code' => 301]);
+    Redirect::create(['locale' => 'en', 'from_path' => 'café', 'to_path' => 'accented', 'status_code' => 301]);
+
+    $this->get('/Old-Page')->assertRedirect('/mixed');
+    $this->get('/old-page')->assertRedirect('/lower');
+    $this->get('/cafe')->assertRedirect('/plain');
+});
+
 it('redirects after a page lookup miss', function (): void {
     Redirect::create(['locale' => 'en', 'from_path' => 'old', 'to_path' => 'new', 'status_code' => 301]);
 

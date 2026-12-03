@@ -73,6 +73,12 @@ it('rejects creating a language with a blank locale', function (): void {
     ]);
 })->throws(ValidationException::class);
 
+it('saves a negative sort order', function (): void {
+    $language = LanguageForm::save(['locale' => 'de', 'sort_order' => -1]);
+
+    expect($language->refresh()->sort_order)->toBe(-1);
+});
+
 it('restores a soft-deleted language when its locale is picked again', function (): void {
     $original = LanguageForm::save(['locale' => 'de', 'sort_order' => 3]);
     $original->delete();

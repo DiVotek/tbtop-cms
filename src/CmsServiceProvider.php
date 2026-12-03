@@ -123,6 +123,7 @@ class CmsServiceProvider extends PackageServiceProvider
             ->hasMigration('2026_11_17_000000_add_created_via_token_id_to_redirects_table')
             ->hasMigration('2026_12_01_000000_add_system_key_to_pages_table')
             ->hasMigration('2026_12_01_000001_add_data_to_layouts_table')
+            ->hasMigration('2026_12_03_000000_allow_negative_sort_order_and_exact_paths')
             ->hasCommands([
                 InstallCommand::class,
                 CreateAdminCommand::class,

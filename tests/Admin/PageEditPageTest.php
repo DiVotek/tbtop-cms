@@ -477,6 +477,24 @@ it('saves general and SEO fields including the seo json column', function (): vo
         ]);
 });
 
+it('saves a negative sort order from the page editor', function (): void {
+    $page = Page::create(['type' => 'page', 'status' => PageStatus::Published, 'name' => ['en' => 'About']]);
+
+    test()->actingAs(PageEditHelpers::admin(), 'web')->post(
+        "/admin/pages/{$page->id}/edit/forms/pageEditor",
+        [
+            'name' => ['en' => 'About'],
+            'slug' => ['en' => 'about'],
+            'type' => 'page',
+            'parent_id' => 'none',
+            'status' => PageStatus::Published->value,
+            'sort_order' => -1,
+        ],
+    )->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($page->refresh()->sort_order)->toBe(-1);
+});
+
 it('keeps the stored title when the editor saves the page', function (): void {
     $page = Page::create([
         'type' => 'page',
