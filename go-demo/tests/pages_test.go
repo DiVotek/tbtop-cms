@@ -34,7 +34,7 @@ func TestANewPageIsCreatedUnderItsCategory(t *testing.T) {
 		return panel.Page("cms/pages").OpenAction("pageCreate").Fill(bag).CallAction("pageCreateSave")
 	}
 	create(admintest.Bag{"name": map[string]any{"en": "Loose"}, "slug": map[string]any{"en": "loose"}, "type": "article"}).
-		AssertHalted("An article lives in a category — choose one.")
+		AssertHasErrors("parent_id") // the picker's required_if, under the field as in PHP
 
 	create(admintest.Bag{
 		"name": map[string]any{"en": "New post"}, "slug": map[string]any{"en": "new-post"}, "type": "article", "parent_id": "10",
