@@ -13,6 +13,7 @@ use Tbtop\Admin\Dsl\S;
 use Tbtop\Cms\Admin\Commands\CreateAdminCommand;
 use Tbtop\Cms\Admin\Commands\GrantAdminCommand;
 use Tbtop\Cms\Admin\Commands\RevokeAdminCommand;
+use Tbtop\Cms\Admin\Commands\SetAdminPasswordCommand;
 use Tbtop\Cms\Admin\Fields\Blocks;
 use Tbtop\Cms\Admin\Fields\CollectionField;
 use Tbtop\Cms\Admin\Fields\Link;
@@ -129,6 +130,7 @@ class CmsServiceProvider extends PackageServiceProvider
                 CreateAdminCommand::class,
                 GrantAdminCommand::class,
                 RevokeAdminCommand::class,
+                SetAdminPasswordCommand::class,
                 PruneNotFoundHitsCommand::class,
                 SnapshotSeoAuditCommand::class,
                 DoctorCommand::class,

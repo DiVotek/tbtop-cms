@@ -56,6 +56,7 @@ class CreateAdminCommand extends Command
             }
         } else {
             $this->grantAccess($user);
+            $this->warnExisting($email);
         }
 
         if ($this->overridesProfileAccess($user)) {
@@ -65,5 +66,22 @@ class CreateAdminCommand extends Command
         $this->info("Granted CMS admin access to {$email}.");
 
         return self::SUCCESS;
+    }
+
+    /** Create only grants access to an existing user; cms:admin:password changes the password. */
+    private function warnExisting(string $email): void
+    {
+        $ignored = array_values(array_filter(
+            ['password', 'name'],
+            fn (string $option): bool => is_string($this->option($option)) && $this->option($option) !== '',
+        ));
+        $note = match (count($ignored)) {
+            0 => '',
+            1 => " --{$ignored[0]} was ignored.",
+            default => ' --password and --name were ignored.',
+        };
+
+        $this->warn("{$email} already exists: the password and the name are unchanged.{$note}");
+        $this->line("Set a new password with cms:admin:password {$email}.");
     }
 }

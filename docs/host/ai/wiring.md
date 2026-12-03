@@ -521,6 +521,7 @@ contract first, the profile row only as fallback for a plain user model).
 php artisan cms:admin:create admin@example.com   # create a user and grant access
 php artisan cms:admin:grant admin@example.com    # grant to an existing user
 php artisan cms:admin:revoke admin@example.com   # revoke
+php artisan cms:admin:password admin@example.com # new password, signs the user out everywhere
 ```
 
 **The first admin becomes the owner** (`is_owner` on the profile row). The
