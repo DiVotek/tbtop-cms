@@ -53,16 +53,33 @@ func (mc *MarkdownContext) Escape(text string) string { return mdtext.Escape(tex
 // is the only H1).
 func (mc *MarkdownContext) Heading(text string, level int) string { return mdtext.Heading(level, text) }
 
-// Link is [label](url); an unsafe URL leaves the label only.
+// Link is [label](url), a relative url made absolute against the site (PHP
+// Markdown::url); an unsafe URL leaves the label only.
 func (mc *MarkdownContext) Link(label, url string) string {
-	return mdtext.Link(label, url, richtext.SafeURL)
+	if !richtext.SafeURL(url) {
+		return mdtext.Link(label, url, richtext.SafeURL)
+	}
+
+	return mdtext.Link(label, mdtext.Absolute(url, mc.base()), richtext.SafeURL)
+}
+
+// base is the site URL links are made absolute against.
+func (mc *MarkdownContext) base() string {
+	if mc.rc == nil || mc.rc.site == nil {
+		return ""
+	}
+
+	return mc.rc.site.baseURL()
 }
 
 // List is a bullet list of already rendered items.
 func (mc *MarkdownContext) List(items []string) string { return mdtext.List(items) }
 
-// Richtext is a stored richtext value (a document or HTML) as markdown.
-func (mc *MarkdownContext) Richtext(value any) string { return richtext.ToMarkdown(value) }
+// Richtext is a stored richtext value (a document or HTML) as markdown, its
+// relative links made absolute against the site.
+func (mc *MarkdownContext) Richtext(value any) string {
+	return richtext.ToMarkdownAt(value, mc.base())
+}
 
 // Children are the page's live, indexable children with a path in the
 // locale, by sort order, then newest first, at most limit.

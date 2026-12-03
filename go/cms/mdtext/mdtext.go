@@ -3,6 +3,8 @@
 package mdtext
 
 import (
+	"net/url"
+	"regexp"
 	"strings"
 )
 
@@ -138,6 +140,34 @@ func URL(url string) string {
 		"\t", "%09", "\n", "%0A", "\r", "%0D")
 
 	return r.Replace(strings.TrimSpace(url))
+}
+
+var keptURL = regexp.MustCompile(`^(#|//|https?://|(mailto|tel|sms):)`)
+
+// Absolute is target made absolute against base (the site URL, no trailing
+// slash), as Laravel's URL::to that PHP Markdown::url runs: a fragment, a
+// protocol-relative URL and one with a scheme (https:, mailto:, tel:) are
+// kept; a path loses its trailing slash, "/" is base itself. A markdown twin
+// and llms.txt are read away from the site, so a root-relative link would
+// point nowhere. "" base keeps target.
+func Absolute(target, base string) string {
+	target = strings.TrimSpace(target)
+	if base == "" || keptURL.MatchString(target) {
+		return target
+	}
+	if u, err := url.Parse(target); err == nil && u.Scheme != "" {
+		return target
+	}
+	path, query := target, ""
+	if i := strings.IndexByte(target, '?'); i >= 0 {
+		path, query = target[:i], target[i:]
+	}
+	path = strings.Trim(path, "/")
+	if path == "" {
+		return base + query
+	}
+
+	return base + "/" + path + query
 }
 
 // LinkText is link text for llms.txt: inline, with `\`, `[` and `]` escaped.
