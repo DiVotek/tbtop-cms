@@ -314,13 +314,7 @@ func (store) deleteEntry(ctx context.Context, key string, id int64) (bool, error
 // locale, in the editor's order; read once per request. An entry that fails
 // to resolve is logged and left out; an unknown key is none.
 func (rc *ResolveContext) Collection(key string) []map[string]any {
-	if cached, ok := rc.memo.collections[key]; ok {
-		return cached
-	}
-	out := rc.loadCollection(key)
-	rc.memo.collections[key] = out
-
-	return out
+	return rc.collections.get(rc, key, func() []map[string]any { return rc.loadCollection(key) })
 }
 
 func (rc *ResolveContext) loadCollection(key string) []map[string]any {

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"go.laravel.com/date"
@@ -103,7 +104,13 @@ func (p *PageRow) subtype() string {
 	return *p.Subtype
 }
 
+// pageJSONMu guards every PageRow's decoded cache: blocks resolve
+// concurrently and share the rows the request read.
+var pageJSONMu sync.Mutex
+
 func (p *PageRow) json(column string) any {
+	pageJSONMu.Lock()
+	defer pageJSONMu.Unlock()
 	if p.decoded == nil {
 		p.decoded = map[string]any{}
 	}

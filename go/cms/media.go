@@ -139,18 +139,10 @@ func (rc *ResolveContext) mediaItem(value any) *MediaRow {
 	if !ok {
 		return nil
 	}
-	if row, ok := rc.memo.media[id]; ok {
-		return row
-	}
-	rows, err := rc.site.store.media(rc, []int64{id})
+	row, _, err := rc.Load(mediaSource, id)
 	if err != nil {
 		slog.WarnContext(rc, "cms.media_lookup_failed", "id", id, "error", err)
 	}
-	var row *MediaRow
-	if len(rows) > 0 {
-		row = &rows[0]
-	}
-	rc.memo.media[id] = row
 
 	return row
 }

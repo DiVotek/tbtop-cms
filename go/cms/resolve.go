@@ -23,33 +23,85 @@ type ResolveContext struct {
 
 	site *CMS
 	now  time.Time
-	memo *requestMemo
+	// batch is the request's loads, shared with forPage copies.
+	batch *batcher
+	// task is the goroutine this context resolves on.
+	task *task
+	// collections resolved in this request, by key.
+	collections *onceMap[[]map[string]any]
 }
 
-// requestMemo holds what one request has read, so each page, path or media
-// row is read once however many blocks ask for it.
-type requestMemo struct {
-	pages  map[int64]*PageRow
-	paths  map[string]map[int64]*string
-	media  map[int64]*MediaRow
-	shared map[int64]SharedBlockRow
-	// collections resolved in this request, by key.
-	collections map[string][]map[string]any
+// The cms's own lookups, batched like a host's sources.
+var (
+	pageSource = NewSource(func(ctx context.Context, ids []int64) (map[int64]*PageRow, error) {
+		rows, err := store{}.pages(ctx, ids)
+		out := make(map[int64]*PageRow, len(rows))
+		for i := range rows {
+			out[rows[i].ID] = &rows[i]
+		}
+
+		return out, err
+	})
+	pathSource = NewSource(func(ctx context.Context, keys []pathKey) (map[pathKey]string, error) {
+		byLocale := map[string][]int64{}
+		var order []string
+		for _, k := range keys {
+			if _, seen := byLocale[k.locale]; !seen {
+				order = append(order, k.locale)
+			}
+			byLocale[k.locale] = append(byLocale[k.locale], k.id)
+		}
+		out := map[pathKey]string{}
+		for _, locale := range order {
+			found, err := store{}.paths(ctx, locale, byLocale[locale])
+			if err != nil {
+				return nil, err
+			}
+			for id, p := range found {
+				out[pathKey{locale, id}] = p
+			}
+		}
+
+		return out, nil
+	})
+	mediaSource = NewSource(func(ctx context.Context, ids []int64) (map[int64]*MediaRow, error) {
+		rows, err := store{}.media(ctx, ids)
+		out := make(map[int64]*MediaRow, len(rows))
+		for i := range rows {
+			out[rows[i].ID] = &rows[i]
+		}
+
+		return out, err
+	})
+	// sharedSource reads every shared block on the first reference.
+	sharedSource = NewSource(func(ctx context.Context, _ []int64) (map[int64]SharedBlockRow, error) {
+		rows, err := store{}.sharedBlocks(ctx)
+		out := make(map[int64]SharedBlockRow, len(rows))
+		for _, r := range rows {
+			out[r.ID] = r
+		}
+
+		return out, err
+	})
+)
+
+type pathKey struct {
+	locale string
+	id     int64
 }
 
 func (c *CMS) newResolveContext(ctx context.Context, locales Locales, at time.Time) *ResolveContext {
+	batch, root := newBatcher(ctx)
+
 	return &ResolveContext{
-		Context: ctx,
-		Locales: locales,
-		Fields:  map[string]any{},
-		site:    c,
-		now:     at,
-		memo: &requestMemo{
-			pages:       map[int64]*PageRow{},
-			paths:       map[string]map[int64]*string{},
-			media:       map[int64]*MediaRow{},
-			collections: map[string][]map[string]any{},
-		},
+		Context:     ctx,
+		Locales:     locales,
+		Fields:      map[string]any{},
+		site:        c,
+		now:         at,
+		batch:       batch,
+		task:        root,
+		collections: &onceMap[[]map[string]any]{},
 	}
 }
 
@@ -93,69 +145,29 @@ func (rc *ResolveContext) LivePage(id int64) *PageRow {
 }
 
 func (rc *ResolveContext) anyPage(id int64) *PageRow {
-	if page, ok := rc.memo.pages[id]; ok {
-		return page
-	}
-	page, err := rc.site.store.page(rc, id)
+	page, _, err := rc.Load(pageSource, id)
 	if err != nil {
 		slog.WarnContext(rc, "cms.page_lookup_failed", "id", id, "error", err)
 	}
-	rc.memo.pages[id] = page
 
 	return page
 }
 
-// prime reads the pages among ids that are not read yet, in one query.
+// prime reads the pages among ids that are not read yet, in one wave.
 func (rc *ResolveContext) prime(ids []int64) {
-	var missing []int64
-	for _, id := range ids {
-		if _, ok := rc.memo.pages[id]; !ok && !slices.Contains(missing, id) {
-			missing = append(missing, id)
-		}
-	}
-	if len(missing) == 0 {
-		return
-	}
-	rows, err := rc.site.store.pages(rc, missing)
-	if err != nil {
+	if _, err := rc.LoadMany(pageSource, ids); err != nil {
 		slog.WarnContext(rc, "cms.page_lookup_failed", "error", err)
-
-		return
-	}
-	for _, id := range missing {
-		rc.memo.pages[id] = nil
-	}
-	for i := range rows {
-		rc.memo.pages[rows[i].ID] = &rows[i]
 	}
 }
 
 // path is the page's path in locale; false without a slug there.
 func (rc *ResolveContext) path(id int64, locale string) (string, bool) {
-	byID := rc.memo.paths[locale]
-	if byID == nil {
-		byID = map[int64]*string{}
-		rc.memo.paths[locale] = byID
-	}
-	if p, ok := byID[id]; ok {
-		if p == nil {
-			return "", false
-		}
-
-		return *p, true
-	}
-	found, err := rc.site.store.paths(rc, locale, []int64{id})
+	p, ok, err := rc.Load(pathSource, pathKey{locale, id})
 	if err != nil {
 		slog.WarnContext(rc, "cms.page_path_lookup_failed", "id", id, "error", err)
 	}
-	if p, ok := found[id]; ok {
-		byID[id] = &p
 
-		return p, true
-	}
-	byID[id] = nil
-
-	return "", false
+	return p, ok
 }
 
 // PageURL is the page's site URL (/uk/pro-nas) in this locale; false
@@ -172,17 +184,10 @@ func (rc *ResolveContext) PageURL(id int64) (string, bool) {
 // SharedBlock is the shared block id; false when it does not exist. Every
 // shared block is read once per request, on the first reference.
 func (rc *ResolveContext) SharedBlock(id int64) (SharedBlockRow, bool) {
-	if rc.memo.shared == nil {
-		rc.memo.shared = map[int64]SharedBlockRow{}
-		rows, err := rc.site.store.sharedBlocks(rc)
-		if err != nil {
-			slog.WarnContext(rc, "cms.shared_blocks_lookup_failed", "error", err)
-		}
-		for _, r := range rows {
-			rc.memo.shared[r.ID] = r
-		}
+	row, ok, err := rc.Load(sharedSource, id)
+	if err != nil {
+		slog.WarnContext(rc, "cms.shared_blocks_lookup_failed", "error", err)
 	}
-	row, ok := rc.memo.shared[id]
 
 	return row, ok
 }
@@ -227,9 +232,14 @@ func (rc *ResolveContext) resolveBlockList(content []any) []resolvedBlock {
 		rows = append(rows, row{sort, m})
 	}
 	slices.SortStableFunc(rows, func(a, b row) int { return int(a.sort - b.sort) })
+	resolved := make([]resolvedBlock, len(rows))
+	kept := make([]bool, len(rows))
+	rc.parallel(len(rows), func(rc *ResolveContext, i int) {
+		resolved[i], kept[i] = rc.resolveOne(rows[i].raw)
+	})
 	out := []resolvedBlock{}
-	for _, r := range rows {
-		if b, ok := rc.resolveOne(r.raw); ok {
+	for i, b := range resolved {
+		if kept[i] {
 			out = append(out, b)
 		}
 	}

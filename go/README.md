@@ -41,6 +41,32 @@ markdown and its schema, without a warning; an error leaves it out with one.
 `Resolve` runs concurrently with the page's other blocks, so guard any state
 they share.
 
+A block or field type that reads records goes through a source, so a page
+reads each table once however many blocks and repeater rows ask:
+
+```go
+var products = cms.NewSource(func(ctx context.Context, ids []int64) (map[int64]Product, error) {
+	rows, err := model.Query[Product]().WhereIn("id", ids).Get(ctx)
+	...
+})
+
+p, ok, err := rc.Load(products, id)
+m, err := rc.LoadMany(products, ids)
+```
+
+The page's blocks, their fields and repeater rows resolve on their own
+goroutines; a `Load` waits until every one of them is waiting or done, then
+each source fetches the keys asked for in one query (the sources of a wave in
+parallel, one after another inside a transaction). A key is fetched once per
+request, a missing record included; a lookup that needs a loaded record (a
+product's category) goes in the next wave. Pages, paths, media and shared
+blocks load the same way, and the page, its layout and its shared blocks share
+the cache. Call `Load` on the goroutine the cms runs `Resolve` on: from a
+goroutine `Resolve` starts itself it returns `cms.ErrLoadOutsideResolve`
+(load the keys together with `LoadMany`). A cancelled request wakes every
+waiting `Load` with the context's error; a panic in one block is logged and
+leaves only that block out.
+
 `Kind()` is stored in every page and names the React component, so it stays
 explicit. `Label()` is optional: without it the admin shows the kind as words
 (`productSpotlight` is "Product Spotlight", as PHP `Str::headline`).

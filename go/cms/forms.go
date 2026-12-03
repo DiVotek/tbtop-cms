@@ -141,11 +141,26 @@ func resolveForm(rc *ResolveContext, nodes []admin.Node, input map[string]any) m
 	return resolveFields(rc, formFields(nodes), input)
 }
 
+// resolveFields resolves each field; those that may load (a field type, a
+// repeater, a block list) resolve concurrently, so their loads share a wave.
 func resolveFields(rc *ResolveContext, fields []admin.Field, input map[string]any) map[string]any {
 	out := make(map[string]any, len(fields))
+	var loading []fieldInfo
 	for _, field := range fields {
 		info := infoOf(field, false)
+		if _, typed := rc.site.fieldTypes[info.resolver]; typed || info.kind == "repeater" || info.kind == BlocksKind {
+			loading = append(loading, info)
+
+			continue
+		}
 		out[info.name] = resolveField(rc, info, input[info.name])
+	}
+	values := make([]any, len(loading))
+	rc.parallel(len(loading), func(rc *ResolveContext, i int) {
+		values[i] = resolveField(rc, loading[i], input[loading[i].name])
+	})
+	for i, info := range loading {
+		out[info.name] = values[i]
 	}
 
 	return out
@@ -179,15 +194,20 @@ func asList(value any) []any {
 // repeaterRows are a repeater's rows, each resolved by the item fields; blank
 // rows are dropped.
 func repeaterRows(rc *ResolveContext, children []admin.Field, value any) []any {
-	out := []any{}
+	var rows []map[string]any
 	for _, item := range orderedValues(value) {
-		row, ok := item.(map[string]any)
-		if !ok {
-			continue
+		if row, ok := item.(map[string]any); ok {
+			rows = append(rows, row)
 		}
-		resolved := resolveFields(rc, children, row)
-		if !rowIsEmpty(resolved) {
-			out = append(out, resolved)
+	}
+	resolved := make([]map[string]any, len(rows))
+	rc.parallel(len(rows), func(rc *ResolveContext, i int) {
+		resolved[i] = resolveFields(rc, children, rows[i])
+	})
+	out := []any{}
+	for _, row := range resolved {
+		if row != nil && !rowIsEmpty(row) {
+			out = append(out, row)
 		}
 	}
 
