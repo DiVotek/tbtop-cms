@@ -297,8 +297,16 @@ func (a *apiCall) create() (apiAnswer, error) {
 	if !a.token.scope.allowsChild(parentID, articleType) {
 		return apiOutOfScope(), nil
 	}
-	w := newPageWrite(&PageRow{Type: articleType, ParentID: &parentID, Status: "draft", IsIndexable: true})
+	// A new article takes its category's ChildSubtype and starter, as in the admin.
+	sub, err := a.c.defaultSubtype(a, "", articleType, &parentID, "")
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	w := newPageWrite(&PageRow{Type: articleType, Subtype: optionalString(sub), ParentID: &parentID, Status: "draft", IsIndexable: true})
 	slugs := w.overlay(a.input, fields)
+	if w.content, err = a.c.starterContent(a, articleType, &parentID); err != nil {
+		return apiAnswer{}, err
+	}
 	id, err := a.c.store.insertPage(a, w, a.token.userID)
 	if err == nil {
 		err = a.c.recordRevision(a, id, "create", a.token.userID)
@@ -493,6 +501,8 @@ type pageWrite struct {
 	fields                            map[string]any
 	image                             *string
 	touched                           map[string]bool
+	// content is a new page's blocks; nil starts it empty.
+	content []any
 }
 
 func newPageWrite(p *PageRow) *pageWrite {
@@ -616,6 +626,9 @@ func (store) insertPage(ctx context.Context, w *pageWrite, userID string) (int64
 		"type": w.page.Type, "subtype": w.page.Subtype, "parent_id": w.page.ParentID, "status": w.page.Status, "is_indexable": w.page.IsIndexable,
 		"is_system": false, "sort_order": 0, "lock_version": 0, "content": "[]",
 		"created_by": userKeyValue(userID), "updated_by": userKeyValue(userID), "created_at": at, "updated_at": at,
+	}
+	if w.content != nil {
+		base["content"] = jsonColumn(w.content)
 	}
 	for k, v := range base {
 		values[k] = v

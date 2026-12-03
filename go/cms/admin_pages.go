@@ -188,6 +188,9 @@ func (c *CMS) generalTab(s *admin.S, ctx *admin.Ctx, page *PageRow, ec *EditorCo
 		s.Richtext("body").Label(tr(ctx, "pages.fields.body")).Translatable(),
 	)
 	fields = append(fields, c.typeFieldNodes(s, ctx, page, ec)...)
+	if starter := c.starterSection(s, ctx, page); starter != nil {
+		fields = append(fields, starter)
+	}
 
 	return s.Tab(tr(ctx, "pages.tabs_edit.general")).Name("general").Children(fields...)
 }
