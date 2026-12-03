@@ -1,6 +1,7 @@
 package cms
 
 import (
+	"context"
 	"strings"
 	"time"
 
@@ -77,9 +78,10 @@ func numericID(value any) any {
 // apiPage is a page as the API returns it: its own attributes, its texts and
 // SEO per locale with the locale's slug, its type fields, and where it lives
 // per locale. A port of PHP PageResource; richtext comes back as HTML, the
-// form the API takes it in. preview_url is null: the port has no signed
-// draft preview yet.
-func (c *CMS) apiPage(p *PageRow, slugs []SlugRow, fields apiTypeFields, locales apiLocales, at time.Time) *Object {
+// form the API takes it in. preview_url is the signed draft link while the
+// page is not live.
+func (c *CMS) apiPage(ctx context.Context, p *PageRow, slugs []SlugRow, fields apiTypeFields, locales apiLocales, at time.Time) (*Object, error) {
+	canPreview := canPreview(p, at)
 	seo := p.Seo()
 	translations, urls, previews := &Object{}, &Object{}, &Object{}
 	for _, locale := range locales.writable {
@@ -95,7 +97,15 @@ func (c *CMS) apiPage(p *PageRow, slugs []SlugRow, fields apiTypeFields, locales
 			url = c.absolute(c.urlPath(slug.Path, locale, locales.def))
 		}
 		urls.Set(locale, url)
-		previews.Set(locale, nil)
+		var preview any
+		if slug != nil && canPreview {
+			link, err := c.previewLink(ctx, slug.Path, locale, locales.def)
+			if err != nil {
+				return nil, err
+			}
+			preview = link
+		}
+		previews.Set(locale, preview)
 	}
 	var typeFields any = []any{}
 	if stored := p.Fields(); len(stored) > 0 {
@@ -116,7 +126,7 @@ func (c *CMS) apiPage(p *PageRow, slugs []SlugRow, fields apiTypeFields, locales
 		"is_indexable", p.IsIndexable, "image", image, "og_image", numericID(seo["og_image"]),
 		"translations", translations, "fields", typeFields, "url", urls, "preview_url", previews,
 		"created_at", isoTime(p.CreatedAt), "updated_at", isoTime(p.UpdatedAt),
-	)
+	), nil
 }
 
 func apiTranslation(p *PageRow, seo map[string]any, locale string, slug *SlugRow) *Object {

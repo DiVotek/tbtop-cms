@@ -230,7 +230,7 @@ func check(t *testing.T, client *laraveltest.Client, c goldenCase) {
 		if err := json.Unmarshal([]byte(res.Body), &got); err != nil {
 			t.Fatalf("body is not JSON: %v\n%s", err, truncate(res.Body))
 		}
-		for _, d := range diff("body", got, apiBody(c.Response.Body)) {
+		for _, d := range diff("body", unsigned(got), unsigned(c.Response.Body)) {
 			t.Error(d)
 		}
 
@@ -250,32 +250,6 @@ func check(t *testing.T, client *laraveltest.Client, c goldenCase) {
 			t.Error(d)
 		}
 	}
-}
-
-// apiBody is PHP's API body without what the port does not send: the
-// signed draft previews (preview_url) are null, as the port has no draft
-// preview yet.
-func apiBody(body any) any {
-	nullPreviews := func(page any) {
-		if previews, ok := page.(map[string]any)["preview_url"].(map[string]any); ok {
-			for k := range previews {
-				previews[k] = nil
-			}
-		}
-	}
-	m, ok := body.(map[string]any)
-	if !ok {
-		return body
-	}
-	if pages, ok := m["data"].([]any); ok {
-		for _, p := range pages {
-			nullPreviews(p)
-		}
-	} else {
-		nullPreviews(m)
-	}
-
-	return body
 }
 
 // checkDB compares the rows a case pins with the database.
@@ -398,4 +372,35 @@ func truncate(s string) string {
 	}
 
 	return s
+}
+
+// unsigned drops what a signed preview link owes to its app key and host
+// from an API body: PHP signs with a random test key on localhost. The path
+// and expiry stay compared.
+func unsigned(body any) any {
+	strip := func(page any) {
+		previews, _ := page.(map[string]any)["preview_url"].(map[string]any)
+		for locale, link := range previews {
+			if s, ok := link.(string); ok {
+				u, err := url.Parse(s)
+				if err != nil {
+					continue
+				}
+				previews[locale] = u.EscapedPath() + "?expires=" + u.Query().Get("expires")
+			}
+		}
+	}
+	m, ok := body.(map[string]any)
+	if !ok {
+		return body
+	}
+	if pages, ok := m["data"].([]any); ok {
+		for _, p := range pages {
+			strip(p)
+		}
+	} else {
+		strip(m)
+	}
+
+	return body
 }

@@ -37,7 +37,7 @@ func (a *apiCall) pageJSON(p *PageRow) (*Object, error) {
 		return nil, err
 	}
 
-	return a.c.apiPage(p, slugs, a.c.apiFieldsOf(a.s(), p.Type), a.locales, now(a)), nil
+	return a.c.apiPage(a, p, slugs, a.c.apiFieldsOf(a.s(), p.Type), a.locales, now(a))
 }
 
 func stringsOf[T ~string](list []T) []string {
@@ -178,7 +178,11 @@ func (a *apiCall) index() (apiAnswer, error) {
 		if _, ok := fields[p.Type]; !ok {
 			fields[p.Type] = a.c.apiFieldsOf(a.s(), p.Type)
 		}
-		data = append(data, a.c.apiPage(p, slugs, fields[p.Type], a.locales, now(a)))
+		row, err := a.c.apiPage(a, p, slugs, fields[p.Type], a.locales, now(a))
+		if err != nil {
+			return apiAnswer{}, err
+		}
+		data = append(data, row)
 	}
 
 	return apiJSON(200, Obj("data", data, "meta", pageMeta(page, per, total))), nil

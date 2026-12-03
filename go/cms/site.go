@@ -29,6 +29,9 @@ type siteRequest struct {
 	inertia   bool
 	referer   string
 	userAgent string
+	// preview is a cms admin or a valid signed link: a page that is not live
+	// answers too (PHP PageController::hasPreviewAccess).
+	preview bool
 }
 
 func (r siteRequest) path() string {
@@ -121,6 +124,11 @@ func (c *CMS) show(r *web.Request) *web.Response {
 	if r.Method != "GET" && r.Method != "HEAD" {
 		return web.Abort(405)
 	}
+	preview, err := c.hasPreviewAccess(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	req.preview = preview
 	a, err := c.answer(r, req, now(r))
 	if err != nil {
 		return web.Fail(err)
@@ -153,7 +161,7 @@ func (c *CMS) show(r *web.Request) *web.Response {
 	return res
 }
 
-// answer is GET uri for a visitor (no preview), at now.
+// answer is GET uri at now, for a visitor or, with req.preview, an editor.
 func (c *CMS) answer(ctx context.Context, req siteRequest, at time.Time) (*answer, error) {
 	if location, ok := canonicalURI(req.sent); ok {
 		return &answer{kind: answerRedirect, location: location, status: 301}, nil
@@ -186,7 +194,8 @@ func (c *CMS) answer(ctx context.Context, req siteRequest, at time.Time) (*answe
 	if isTwin {
 		path = suffix
 	}
-	page, err := c.livePage(ctx, locale, path, at)
+	// Markdown is for agents: never a draft or a preview.
+	page, err := c.sitePage(ctx, locale, path, at, req.preview && !wantsMarkdown)
 	if err != nil {
 		return nil, err
 	}
@@ -213,6 +222,13 @@ func (c *CMS) answer(ctx context.Context, req siteRequest, at time.Time) (*answe
 	if err != nil {
 		return nil, err
 	}
+	headers := c.advertise(props, path, locales, disc)
+	if !page.IsLive(at) {
+		// Reaching a page that is not live means preview access.
+		props["isPreview"] = true
+		asMap(props["seo"])["noindex"] = true
+		headers = previewHeaders(disc)
+	}
 
 	return &answer{
 		kind:      answerPage,
@@ -221,8 +237,18 @@ func (c *CMS) answer(ctx context.Context, req siteRequest, at time.Time) (*answe
 		shared:    shared,
 		props:     props,
 		status:    200,
-		headers:   c.advertise(props, path, locales, disc),
+		headers:   headers,
 	}, nil
+}
+
+// previewHeaders: noindex, and no Link to a twin or llms.txt for a preview.
+func previewHeaders(disc discovery) [][2]string {
+	headers := [][2]string{{"X-Robots-Tag", "noindex"}}
+	if disc.markdown {
+		headers = append(headers, [2]string{"Vary", "Accept"})
+	}
+
+	return headers
 }
 
 func defaultLocale(languages []LanguageRow) string {
@@ -244,13 +270,14 @@ func localeList(languages []LanguageRow) []string {
 	return out
 }
 
-func (c *CMS) livePage(ctx context.Context, locale, path string, at time.Time) (*PageRow, error) {
+// sitePage is the page at path in locale: live only, unless withDrafts.
+func (c *CMS) sitePage(ctx context.Context, locale, path string, at time.Time, withDrafts bool) (*PageRow, error) {
 	id, ok, err := c.store.pageIDByPath(ctx, locale, path)
 	if err != nil || !ok {
 		return nil, err
 	}
 	page, err := c.store.page(ctx, id)
-	if err != nil || page == nil || !page.IsLive(at) {
+	if err != nil || page == nil || (!withDrafts && !page.IsLive(at)) {
 		return nil, err
 	}
 
