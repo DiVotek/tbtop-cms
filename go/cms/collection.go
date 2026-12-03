@@ -514,7 +514,7 @@ func (c *CMS) contactLines(rc *ResolveContext) []string {
 	hours, _ := node.Get("openingHoursSpecification")
 	add("hours", hoursLine(hours, rc.Locales.Locale))
 	for _, s := range contacts.socials {
-		lines = append(lines, "- "+mdtext.Inline(s.label)+": "+mdtext.URL(s.href))
+		lines = append(lines, "- "+mdtext.Inline(s.label)+": "+mdtext.URL(mdtext.Absolute(s.href, c.baseURL())))
 	}
 
 	return lines

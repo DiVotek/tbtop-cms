@@ -33,7 +33,7 @@ func (c *CMS) resolvePage(rc *ResolveContext, page *PageRow, languages []Languag
 	if err != nil {
 		return nil, err
 	}
-	seo, err := c.resolveSeo(rc, page, seoInput{languages: languages, blocks: blocks, trail: trail})
+	seo, err := c.resolveSeo(rc, page, seoInput{languages: languages, blocks: blocks, trail: trail, fields: ctx.Fields})
 	if err != nil {
 		return nil, err
 	}

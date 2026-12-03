@@ -23,8 +23,7 @@ host's wiring (media disk, notification settings, scheduler heartbeat,
 APP_URL, session driver: doctor_wiring.go) and static robots.txt / llms.txt
 under public/. Not ported: the PHP-only checks (Inertia root view, JS entry,
 package versions, routes, activity log, agent docs, block discovery and
-types, schema type keys: Go has no schema type registry; subtype pairs and
-bases: Go refuses them at boot). */
+types; schema type keys, subtype pairs and bases: Go refuses them at boot). */
 
 // HealthStatus is a check's outcome.
 type HealthStatus string

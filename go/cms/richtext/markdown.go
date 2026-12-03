@@ -11,6 +11,8 @@ import (
 // twin. A port of PHP RichtextMarkdownRenderer.
 type markdownRenderer struct {
 	nodes int
+	// base makes relative links absolute; "" keeps them.
+	base string
 }
 
 // mdFormats are the format bits and their markers; code (16) wraps alone.
@@ -142,7 +144,7 @@ func (m *markdownRenderer) node(node map[string]any, depth int) string {
 	case "linebreak":
 		return "  \n"
 	case "link", "autolink":
-		return mdLink(node, m.inline(node, depth))
+		return m.link(node, m.inline(node, depth))
 	}
 
 	return m.inline(node, depth)
@@ -188,13 +190,13 @@ func mdTextNode(node map[string]any) string {
 	return lead + inner + trail
 }
 
-func mdLink(node map[string]any, text string) string {
+func (m *markdownRenderer) link(node map[string]any, text string) string {
 	url := strings.TrimSpace(str(node, "url"))
 	if url == "" || !SafeURL(url) || strings.TrimSpace(text) == "" {
 		return text
 	}
 
-	return "[" + text + "](" + mdtext.URL(url) + ")"
+	return "[" + text + "](" + mdtext.URL(mdtext.Absolute(url, m.base)) + ")"
 }
 
 func quote(markdown string) string {

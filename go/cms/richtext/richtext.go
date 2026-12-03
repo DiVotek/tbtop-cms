@@ -29,13 +29,18 @@ func ToHTML(value any) string {
 	return r.children(root, 0)
 }
 
-// ToMarkdown is the markdown of a stored richtext value; "" when there is nothing to render.
-func ToMarkdown(value any) string {
+// ToMarkdown is the markdown of a stored richtext value; "" when there is
+// nothing to render. Links keep their stored URLs; see [ToMarkdownAt].
+func ToMarkdown(value any) string { return ToMarkdownAt(value, "") }
+
+// ToMarkdownAt is [ToMarkdown] with every relative link made absolute against
+// base, the site URL (mdtext.Absolute), as a page's markdown twin needs.
+func ToMarkdownAt(value any, base string) string {
 	root, ok := Root(value)
 	if !ok {
 		return ""
 	}
-	m := &markdownRenderer{}
+	m := &markdownRenderer{base: base}
 
 	return strings.TrimSpace(m.blocks(root, 0))
 }

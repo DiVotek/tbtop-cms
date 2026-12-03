@@ -48,7 +48,8 @@ func (i siteIdentity) kind() string {
 	return "none"
 }
 
-func (i siteIdentity) id() string { return i.c.baseURL() + "/#identity" }
+// id is PHP url("/") . "#identity": the base URL, no slash before the #.
+func (i siteIdentity) id() string { return i.c.baseURL() + "#identity" }
 
 func (i siteIdentity) isOrganisation() bool { return isOrganisationKind(i.kind()) }
 

@@ -459,7 +459,7 @@ func (c *CMS) llmsTxt(ctx context.Context, locales Locales, languages []Language
 	}
 	sections = append(sections, section{"Optional", optional})
 	for _, s := range sections {
-		blocks = append(blocks, llmsSection(s.title, s.links))
+		blocks = append(blocks, llmsSection(s.title, s.links, c.baseURL()))
 	}
 
 	return strings.Join(blocks, "\n\n") + "\n", nil
@@ -597,14 +597,14 @@ func sortByTree(pages []*PageRow, paths map[int64]string) {
 	})
 }
 
-func llmsSection(title string, links []LlmsLink) string {
+func llmsSection(title string, links []LlmsLink, base string) string {
 	lines := []string{"## " + mdtext.Inline(title)}
 	for _, link := range links {
 		notes := mdtext.Inline(link.Notes)
 		if notes != "" {
 			notes = ": " + notes
 		}
-		lines = append(lines, "- ["+mdtext.LinkText(link.Name)+"]("+mdtext.URL(link.URL)+")"+notes)
+		lines = append(lines, "- ["+mdtext.LinkText(link.Name)+"]("+mdtext.URL(mdtext.Absolute(link.URL, base))+")"+notes)
 	}
 
 	return strings.Join(lines, "\n")

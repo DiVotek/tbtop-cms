@@ -10,7 +10,7 @@ Needs Go 1.27 (`GOTOOLCHAIN=auto` fetches it).
 ```go
 cms.New(cms.Config{
 	Blocks:    []cms.Block{blocks.Hero{}, blocks.ContactForm{}, Spotlight{}, Faq{}},
-	PageTypes: []cms.PageType{Landing{}},
+	PageTypes: append(cms.DefaultPageTypes(), Landing{}),
 	Layouts:   []cms.Layout{Promo{}},
 })
 ```
@@ -276,6 +276,56 @@ lists entries with `cms.CollectionPick(s, "reviews", "reviews")` (`.Single()`,
 any order): the editor picks all, the latest N, those related
 to the page or by hand, and the site gets `[{id, ...fields}]` of the published
 ones. Code reads them with `rc.Collection("reviews")`.
+
+Page types are only what the host lists in `Config.PageTypes`: the cms
+registers none itself. The stock ones are a recipe, `cms.DefaultPageTypes()`
+(`cms.BasicPage` "page", `cms.CategoryType` "category", `cms.ArticleType`
+"article"). To change one (a field, a label, a template), embed it in your own
+type with the same key and list that in its place; the embedded type keeps its
+tree rules, schema types and markdown:
+
+```go
+type Page struct{ cms.BasicPage }
+
+func (Page) Label() string { return "Page" }
+func (Page) Fields(s *admin.S) []admin.Node {
+	return []admin.Node{s.Text("hero_label").Translatable()}
+}
+func (Page) Template(*cms.PageRow) []map[string]any { return []map[string]any{{"kind": "Hero"}} }
+
+cms.Config{PageTypes: []cms.PageType{Page{}, cms.CategoryType{}, cms.ArticleType{}}}
+```
+
+Home and the error pages are pages of the "page" type, so a site lists one
+keyed "page"; without it `cms:doctor` reports them as invalid system pages.
+Category and article are optional: a site with no blog leaves them out.
+
+A page type's `SchemaTypes() []string` are the schema.org types its pages
+may publish (the first by default, the editor picks another in SEO). The
+stock ones are WebPage, AboutPage, ContactPage, ItemPage, Article,
+NewsArticle, BlogPosting and CollectionPage; a host adds its own in
+`Config.SchemaTypes` (PHP `tbtop-cms.seo.schema_types`), and one with a stock
+key replaces it. A `cms.SchemaType` is `Key()` and `Build(sc cms.SchemaContext)
+[]any`, the page's nodes in order; `sc` carries the page, its name,
+description, image, dates, the identity as author and publisher, the resolved
+`page.fields` and blocks, and `sc.BaseNode(type)`. Embed a stock type to add
+to it:
+
+```go
+type FaqArticle struct{ cms.ArticleSchema }
+
+func (a FaqArticle) Build(sc cms.SchemaContext) []any {
+	return append(a.ArticleSchema.Build(sc), faqPage(sc.Fields["faq"]))
+}
+
+cms.Config{SchemaTypes: []cms.SchemaType{FaqArticle{"Article"}}}
+```
+
+Optional: `Label()` for the editor's select, `OpenGraph(sc) cms.OpenGraph` for
+og:type and the article times (without it og:type is website). A page type
+listing a key no schema type registers (a typo, a type not added yet) fails
+`cms.New`, where PHP only warns in doctor. go-demo's `host.ServiceSchema`
+publishes a service with its price as an Offer.
 
 A page type with `ArchiveOf() string` is an archive: other pages pick its
 pages through that `cms.Pages` field (a topic through services' `topics`).
