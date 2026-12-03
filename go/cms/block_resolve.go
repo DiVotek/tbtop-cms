@@ -33,12 +33,18 @@ const resolveSignature = "func(rc *cms.ResolveContext, in YourFields) (YourProps
 
 // findResolver is the block's Resolve method; nil without one.
 func findResolver(b Block, kind string) (*blockResolver, error) {
-	value := reflect.ValueOf(b)
-	method, ok := value.Type().MethodByName("Resolve")
+	return findTypedMethod(b, "Resolve", "block ["+kind+"]", resolveSignature)
+}
+
+// findTypedMethod is owner's method name as a typed resolver, checked:
+// func(rc *ResolveContext, in Struct|Input) (Out, error); nil without one.
+func findTypedMethod(owner any, name, label, want string) (*blockResolver, error) {
+	value := reflect.ValueOf(owner)
+	method, ok := value.Type().MethodByName(name)
 	if !ok {
 		if value.Kind() != reflect.Pointer {
-			if _, onPtr := reflect.PointerTo(value.Type()).MethodByName("Resolve"); onPtr {
-				return nil, fmt.Errorf("block [%s]: Resolve has a pointer receiver; register &%s{} or use a value receiver", kind, value.Type().Name())
+			if _, onPtr := reflect.PointerTo(value.Type()).MethodByName(name); onPtr {
+				return nil, fmt.Errorf("%s: %s has a pointer receiver; register &%s{} or use a value receiver", label, name, value.Type().Name())
 			}
 		}
 
@@ -46,7 +52,7 @@ func findResolver(b Block, kind string) (*blockResolver, error) {
 	}
 	t := method.Type
 	if t.NumIn() != 3 || t.In(1) != resolveContextType || t.NumOut() != 2 || t.Out(1) != errorType || !validInput(t.In(2)) {
-		return nil, fmt.Errorf("block [%s]: Resolve is %s, want %s", kind, signature(t), resolveSignature)
+		return nil, fmt.Errorf("%s: %s is %s, want %s", label, name, signature(t), want)
 	}
 
 	return &blockResolver{method: value.Method(method.Index), In: t.In(2), Out: t.Out(0)}, nil

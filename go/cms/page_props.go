@@ -2,7 +2,9 @@ package cms
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -71,18 +73,18 @@ func (c *CMS) pageFields(rc *ResolveContext, types []*pageTypeEntry, page *PageR
 func (c *CMS) typeFields(rc *ResolveContext, t *pageTypeEntry, page *PageRow, stored map[string]any) map[string]any {
 	nodes := t.pageType.Fields(rc.S())
 	input := Input(rc.Locales.Flatten(stored, translatablePaths(nodes)))
-	if r, ok := t.pageType.(PageTypeResolver); ok {
-		fields, err := r.ResolveFields(rc, input)
-		if err != nil {
-			slog.WarnContext(rc, "page.fields_resolve_failed", "page", page.ID, "error", err)
-
-			return map[string]any{}
+	if t.fields != nil {
+		out, err := t.fields.call(rc, input)
+		if err == nil {
+			var fields map[string]any
+			fields, err = asFieldsMap(out)
+			if err == nil {
+				return fields
+			}
 		}
-		if fields == nil {
-			return map[string]any{}
-		}
+		slog.WarnContext(rc, "page.fields_resolve_failed", "page", page.ID, "error", err)
 
-		return fields
+		return map[string]any{}
 	}
 
 	return resolveForm(rc, nodes, input)
@@ -406,4 +408,26 @@ func crumbLabel(page *PageRow, locales Locales) string {
 	}
 
 	return ""
+}
+
+// asFieldsMap is a ResolveFields result as page.fields: a map as is, a
+// struct as encoding/json writes it; nil is empty.
+func asFieldsMap(out any) (map[string]any, error) {
+	if m, ok := out.(map[string]any); ok || out == nil {
+		if m == nil {
+			m = map[string]any{}
+		}
+
+		return m, nil
+	}
+	if v := reflect.ValueOf(out); v.Kind() == reflect.Pointer && v.IsNil() {
+		return map[string]any{}, nil
+	}
+	raw, err := json.Marshal(out)
+	if err != nil {
+		return nil, err
+	}
+	fields := map[string]any{}
+
+	return fields, json.Unmarshal(raw, &fields)
 }
