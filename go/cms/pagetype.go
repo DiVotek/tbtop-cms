@@ -105,7 +105,13 @@ func (CategoryType) Fields(*admin.S) []admin.Node { return nil }
 func (CategoryType) SchemaTypes() []string        { return []string{"CollectionPage"} }
 
 // Markdown is "## In this section" with the live, indexable children.
-func (CategoryType) Markdown(mc *MarkdownContext) (string, bool) {
+func (CategoryType) Markdown(mc *MarkdownContext) (string, bool) { return ChildrenMarkdown(mc) }
+
+// ChildrenMarkdown is "## In this section" with the page's live, indexable
+// children, up to the llms.txt per-type limit; ok false without one. A type
+// with [Nesting] children and no [PageTypeMarkdown] gets it on its own, as
+// PHP BasePageType::toMarkdown; a type with its own Markdown can add it.
+func ChildrenMarkdown(mc *MarkdownContext) (string, bool) {
 	var items []string
 	for _, child := range mc.Children(mc.PerType) {
 		if item, ok := mc.PageItem(&child); ok {

@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -47,5 +48,31 @@ func TestAnAPIArticleGoesUnderAHostTypeThatAllowsArticles(t *testing.T) {
 	}), 201)
 	if created["type"] != "article" {
 		t.Errorf("type = %v, want article", created["type"])
+	}
+}
+
+// A host type that takes children lists them in its markdown twin, as PHP
+// BasePageType::toMarkdown does for every type with allowedChildren.
+func TestAHostTypeWithChildrenListsThemInMarkdown(t *testing.T) {
+	client := laraveltest.New(t,
+		bootstrap.OptionsWith(func(c *cms.Config) { c.PageTypes = append(c.PageTypes, newsroom{}) }, nil),
+		laraveltest.Env(map[string]string{
+			"APP_ENV": "testing", "DATABASE_URL": "sqlite:storage/testing.sqlite", "APP_URL": "http://localhost",
+			"APP_DEBUG": "false", "CACHE_STORE": "memory", "SESSION_DRIVER": "memory",
+		}),
+		laraveltest.RefreshDatabase,
+	)
+	var input goldenInput
+	readJSON(t, fixtures+"/blog/input.json", &input)
+	now, _ := time.Parse(time.RFC3339, input.Now)
+	client.TravelTo(now)
+	seed(t, client, input)
+	if _, err := db.Table("tbtop_pages").WhereEq("id", 10).Update(client.Context(), db.Values{"type": "newsroom"}); err != nil {
+		t.Fatal(err)
+	}
+
+	md := client.Get("/blog.md").AssertOK().Body
+	if !strings.Contains(md, "## In this section\n\n- [") {
+		t.Errorf("the newsroom's markdown must list its articles:\n%s", md)
 	}
 }

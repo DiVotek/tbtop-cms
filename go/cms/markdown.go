@@ -271,6 +271,11 @@ func (c *CMS) markdownAnswer(rc *ResolveContext, page *PageRow, languages []Lang
 		if md, ok := m.Markdown(mc); ok {
 			parts = append(parts, strings.TrimSpace(md))
 		}
+	} else if allowed, _, _ := c.nesting(page.Type); len(allowed) > 0 {
+		// PHP BasePageType::toMarkdown: a type that takes children lists them.
+		if md, ok := ChildrenMarkdown(mc); ok {
+			parts = append(parts, md)
+		}
 	}
 	parts = append(parts, c.aboutMarkdown(mc, settings))
 	if nodes, ok := seo["jsonLd"].([]any); ok && len(nodes) > 0 {
