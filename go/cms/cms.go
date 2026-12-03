@@ -212,7 +212,10 @@ type CMS struct {
 	channelKeys       []string
 	appURL            string
 	appDebug          bool
-	store             store
+	// infra is what the dashboard's System section names: the database
+	// driver and file, the cache store and the queue connection.
+	infra infraInfo
+	store store
 }
 
 // New returns the package for laravel.Options.Packages. It panics on a
@@ -387,6 +390,7 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 	app.Web(func(route *routing.Router, cfg *config.Config) {
 		c.appURL = strings.TrimRight(cfg.App.URL, "/")
 		c.appDebug = cfg.App.Debug
+		c.infra = newInfraInfo(cfg)
 		c.routes(route)
 	})
 

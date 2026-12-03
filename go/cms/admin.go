@@ -25,7 +25,15 @@ func (c *CMS) Admin(p *admin.Panel) *admin.Panel {
 	if p.Prefix != "" {
 		c.cfg.AdminPath = "/" + strings.Trim(p.Prefix, "/")
 	}
+	// The dashboard is the panel's home unless the host has one.
+	home := ""
+	for _, page := range p.Pages {
+		if strings.Trim(page.Path, "/") == "" {
+			home = "dashboard"
+		}
+	}
 	p.Pages = append(p.Pages,
+		c.dashboardPage(home),
 		c.pagesIndexPage(), c.pageEditPage(),
 		c.redirectsPage(), c.notFoundPage(),
 		c.collectionsPage(), c.collectionEntryPage(),

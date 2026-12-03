@@ -1,0 +1,259 @@
+package cms
+
+import (
+	"bufio"
+	"fmt"
+	"math"
+	"os"
+	"runtime"
+	"runtime/debug"
+	"strconv"
+	"strings"
+	"sync"
+	"syscall"
+
+	"github.com/DiVotek/tbtop/packages/go/admin"
+	"go.laravel.com/config"
+)
+
+/* The dashboard's System section: CPU, memory and disk tiles polled every
+10 seconds with a short history, and the versions and infrastructure
+cards. A port of PHP SystemMetrics / SystemMemory / SystemEnvironment; the
+versions are Go's (the runtime and the modules built in), not PHP's. */
+
+// metricsPoll is how often the system tiles refresh, in seconds.
+const metricsPoll = 10
+
+// metricsHistory is how many samples a tile's sparkline keeps.
+const metricsHistory = 30
+
+// infraInfo is the part of the app config the dashboard names: never a
+// password, only drivers and the SQLite file.
+type infraInfo struct {
+	dbDriver, sqliteFile, cache, queue string
+}
+
+func newInfraInfo(cfg *config.Config) infraInfo {
+	url := cfg.Database.URL
+	if conn, ok := cfg.Database.Connections[cfg.Database.Default]; ok && cfg.Database.Default != "" {
+		url = conn.URL
+	}
+	info := infraInfo{cache: cfg.Cache.Store, queue: cfg.Queue.Default}
+	if scheme, rest, ok := strings.Cut(url, ":"); ok {
+		info.dbDriver = scheme
+		if scheme == "sqlite" || scheme == "sqlite3" {
+			file, _, _ := strings.Cut(strings.TrimPrefix(rest, "//"), "?")
+			info.sqliteFile = file
+		}
+	}
+
+	return info
+}
+
+// metricSeries keeps each tile's recent samples for its sparkline, per process.
+var metricSeries = struct {
+	sync.Mutex
+	values map[string][]float64
+}{values: map[string][]float64{}}
+
+// sample records value under metric; it answers the history and whether
+// the value went down since the last sample.
+func sample(metric string, value float64) ([]float64, string) {
+	metricSeries.Lock()
+	defer metricSeries.Unlock()
+	series := append(metricSeries.values[metric], value)
+	if len(series) > metricsHistory {
+		series = series[len(series)-metricsHistory:]
+	}
+	metricSeries.values[metric] = series
+	trend := "up"
+	if n := len(series); n > 1 && series[n-1] < series[n-2] {
+		trend = "down"
+	}
+
+	return append([]float64(nil), series...), trend
+}
+
+func (c *CMS) systemMetrics(s *admin.S, ctx *admin.Ctx) []admin.Node {
+	cpu := cpuLoadPercent()
+	cpuSeries, cpuTrend := sample("cpu-load", cpu)
+	used, total, host := memoryMB()
+	memSeries, memTrend := sample("memory-used", used)
+	diskUsed, _ := diskGB()
+	diskSeries, diskTrend := sample("disk-used", diskUsed)
+	percent := 0.0
+	if total > 0 {
+		percent = math.Round(used / total * 100)
+	}
+	memoryKey := "dashboard.system.memory_description"
+	if !host {
+		memoryKey = "dashboard.port.memory_description_go_process"
+	}
+
+	return []admin.Node{
+		s.Stat(tr(ctx, "dashboard.system.cpu_title")).Icon("cpu").Trend(cpuTrend).Sparkline(cpuSeries, "bottom").SparklineColor(admin.ColorSuccess).
+			Description(tr(ctx, "dashboard.system.cpu_description")).Poll(metricsPoll).
+			Value(func(*admin.Ctx, map[string]any) (any, error) {
+				v := cpuLoadPercent()
+				sample("cpu-load", v)
+
+				return fmt.Sprintf("%.0f %%", v), nil
+			}),
+		s.Stat(tr(ctx, "dashboard.system.memory_title")).Icon("memory-stick").Trend(memTrend).Sparkline(memSeries, "bottom").SparklineColor(admin.ColorSuccess).
+			Description(tr(ctx, memoryKey, "percent", strconv.FormatFloat(percent, 'f', 0, 64))).Poll(metricsPoll).
+			Value(func(*admin.Ctx, map[string]any) (any, error) {
+				used, total, _ := memoryMB()
+				sample("memory-used", used)
+
+				return fmt.Sprintf("%.0f MB / %.0f MB", used, total), nil
+			}),
+		s.Stat(tr(ctx, "dashboard.system.disk_title")).Icon("hard-drive").Trend(diskTrend).Sparkline(diskSeries, "bottom").SparklineColor(admin.ColorSuccess).
+			Description(tr(ctx, "dashboard.system.disk_description")).Poll(metricsPoll).
+			Value(func(*admin.Ctx, map[string]any) (any, error) {
+				used, total := diskGB()
+				sample("disk-used", used)
+
+				return fmt.Sprintf("%.1f / %.1f GB", used, total), nil
+			}),
+	}
+}
+
+// cpuLoadPercent is the 1-minute load average over the cores, capped at 100.
+func cpuLoadPercent() float64 {
+	raw, err := os.ReadFile("/proc/loadavg")
+	if err != nil {
+		return 0
+	}
+	fields := strings.Fields(string(raw))
+	if len(fields) == 0 {
+		return 0
+	}
+	load, err := strconv.ParseFloat(fields[0], 64)
+	if err != nil {
+		return 0
+	}
+
+	return math.Min(100, load/float64(max(1, runtime.NumCPU()))*100)
+}
+
+// memoryMB is the host's used and total memory from /proc/meminfo; without
+// it, this process's memory against what it took from the OS (host false).
+func memoryMB() (used, total float64, host bool) {
+	if info := procMeminfo(); info != nil {
+		return float64(info["MemTotal"]-info["MemAvailable"]) / 1024, float64(info["MemTotal"]) / 1024, true
+	}
+	var m runtime.MemStats
+	runtime.ReadMemStats(&m)
+
+	return float64(m.HeapAlloc) / 1024 / 1024, float64(m.Sys) / 1024 / 1024, false
+}
+
+func procMeminfo() map[string]int64 {
+	f, err := os.Open("/proc/meminfo")
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	out := map[string]int64{}
+	scan := bufio.NewScanner(f)
+	for scan.Scan() {
+		key, rest, ok := strings.Cut(scan.Text(), ":")
+		if !ok {
+			continue
+		}
+		if fields := strings.Fields(rest); len(fields) > 0 {
+			if n, err := strconv.ParseInt(fields[0], 10, 64); err == nil {
+				out[key] = n
+			}
+		}
+	}
+	if out["MemTotal"] == 0 || out["MemAvailable"] == 0 {
+		return nil
+	}
+
+	return out
+}
+
+// diskGB is the used and total space of the disk the app runs from.
+func diskGB() (used, total float64) {
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(".", &st); err != nil {
+		return 0, 0
+	}
+	const gb = 1024 * 1024 * 1024
+	size := float64(st.Blocks) * float64(st.Bsize)
+	free := float64(st.Bavail) * float64(st.Bsize)
+
+	return (size - free) / gb, size / gb
+}
+
+func (c *CMS) versionsCard(s *admin.S, ctx *admin.Ctx) admin.Node {
+	list := s.List("dashboardSystemVersions").Items(func(actx *admin.Ctx) ([]*admin.ListItem, error) {
+		item := func(key, value string) *admin.ListItem {
+			return s.ListItem(tr(actx, key)).Meta(value).Color(admin.ColorMuted)
+		}
+
+		return []*admin.ListItem{
+			item("dashboard.port.go_version", runtime.Version()),
+			item("dashboard.port.laravel_go_version", moduleVersion(actx, "go.laravel.com")),
+			item("dashboard.port.admin_go_version", moduleVersion(actx, "github.com/DiVotek/tbtop/packages/go")),
+			item("dashboard.port.cms_go_version", moduleVersion(actx, "github.com/DiVotek/tbtop-cms/go")),
+		}, nil
+	})
+
+	return s.Section(list).Title(tr(ctx, "dashboard.system.versions_title")).Variant("card")
+}
+
+// moduleVersion is a module's version in this binary's build info, n/a when
+// it is not there; "(devel)" for the main module built from source.
+func moduleVersion(ctx *admin.Ctx, path string) string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return tr(ctx, "dashboard.system.not_available")
+	}
+	if info.Main.Path == path {
+		return info.Main.Version
+	}
+	for _, dep := range info.Deps {
+		if dep.Path == path {
+			if dep.Replace != nil && dep.Replace.Version != "" {
+				return dep.Replace.Version
+			}
+
+			return dep.Version
+		}
+	}
+
+	return tr(ctx, "dashboard.system.not_available")
+}
+
+func (c *CMS) infrastructureCard(s *admin.S, ctx *admin.Ctx) admin.Node {
+	list := s.List("dashboardSystemInfrastructure").Items(func(actx *admin.Ctx) ([]*admin.ListItem, error) {
+		na := tr(actx, "dashboard.system.not_available")
+		or := func(v string) string {
+			if v == "" {
+				return na
+			}
+
+			return v
+		}
+		size := na
+		if c.infra.sqliteFile != "" {
+			if st, err := os.Stat(c.infra.sqliteFile); err == nil {
+				size = fileSize(st.Size())
+			}
+		}
+		item := func(key, value string) *admin.ListItem {
+			return s.ListItem(tr(actx, key)).Meta(value).Color(admin.ColorMuted)
+		}
+
+		return []*admin.ListItem{
+			item("dashboard.system.db_driver", or(c.infra.dbDriver)),
+			item("dashboard.system.db_size", size),
+			item("dashboard.system.cache_driver", or(c.infra.cache)),
+			item("dashboard.system.queue_driver", or(c.infra.queue)),
+		}, nil
+	})
+
+	return s.Section(list).Title(tr(ctx, "dashboard.system.infrastructure_title")).Variant("card")
+}

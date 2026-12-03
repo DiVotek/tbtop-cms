@@ -400,3 +400,14 @@ func TestTheInboxFiltersByDeliveryAndLocale(t *testing.T) {
 	panel.Page("cms/submissions").Table("cms_submissions").Filter("status", "failed").Fetch().AssertCanSeeRecords(2).AssertCountRecords(1)
 	panel.Page("cms/submissions").Table("cms_submissions").Filter("locale", "en").Fetch().AssertCanSeeRecords(1).AssertCountRecords(1)
 }
+
+func TestTheDashboardIsThePanelHome(t *testing.T) {
+	client, panel := blogAdmin(t)
+	insertSubmission(t, client, 10, `{"name":"Ada"}`, `["name"]`)
+	body := panel.Page("").AssertOK().AssertTitle("Dashboard").Response().Body
+	for _, want := range []string{"5 published · 1 draft", "needs review", "Recently updated pages", "Latest submissions", "tbtop cms (Go) version"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the dashboard lacks %q", want)
+		}
+	}
+}
