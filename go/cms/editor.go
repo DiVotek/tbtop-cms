@@ -12,4 +12,6 @@ type EditorContext struct {
 
 	site *CMS
 	ui   *admin.Ctx
+	// pageID is the page whose own type fields are edited; 0 elsewhere.
+	pageID int64
 }

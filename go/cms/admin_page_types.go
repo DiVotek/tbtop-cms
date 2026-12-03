@@ -96,6 +96,9 @@ func (c *CMS) typeFieldNodes(s *admin.S, ctx *admin.Ctx, page *PageRow, ec *Edit
 	if len(sections) > 1 {
 		redeclared = fieldNamesOf(sections[1].entry.pageType.Fields(admin.NewS(nil)))
 	}
+	// A page's own pages fields leave the page out (PHP PageEditTypeFields).
+	own := *ec
+	own.pageID = page.ID
 	var out []admin.Node
 	for _, sec := range sections {
 		nodes := sec.entry.pageType.Fields(s)
@@ -106,7 +109,7 @@ func (c *CMS) typeFieldNodes(s *admin.S, ctx *admin.Ctx, page *PageRow, ec *Edit
 			continue
 		}
 		sub := sec.subtype
-		nodes = c.renamedForm(nodes, func(name string) string { return typeInputName(sub, name) }, ec)
+		nodes = c.renamedForm(nodes, func(name string) string { return typeInputName(sub, name) }, &own)
 		section := s.Section(nodes...).Title(c.typeLabel(ctx, sec.entry.key))
 		if sub != "" {
 			section = section.HiddenIf(admin.CondNeq("subtype", sub))

@@ -54,6 +54,7 @@ func (c *CMS) Admin(p *admin.Panel) *admin.Panel {
 	if p.Notifications == nil {
 		p.Notifications = &admin.Notifications{Store: BellStore{}}
 	}
+	p.Chrome = c.chrome(p.Chrome)
 	p.Middleware = append(p.Middleware, adminGate{c: c, logout: c.cfg.AdminPath + "/logout", locales: c.uiLocales})
 	if !slices.ContainsFunc(p.UserMenuItems, func(l admin.NavLink) bool { return strings.TrimRight(l.URL, "/") == c.cfg.AdminPath+"/profile" }) {
 		p.UserMenuItems = append([]admin.NavLink{c.profileMenuItem()}, p.UserMenuItems...)
@@ -73,6 +74,8 @@ func (c *CMS) Admin(p *admin.Panel) *admin.Panel {
 		p.HostRules = map[string]admin.HostRule{}
 	}
 	p.HostRules[collectionValueRule] = admin.HostRule{Message: "This selection is not valid.", Check: c.collectionValueCheck}
+	p.HostRules[pageRefRule] = admin.HostRule{Message: "This page cannot be referenced here.", Check: c.pageRefCheck}
+	p.HostRules[linkShapeRule] = admin.HostRule{Message: "This link is not valid.", Check: c.linkShapeCheck}
 	p.HostRules[currentPasswordRule] = admin.HostRule{Message: "The password is incorrect.", Check: c.checkCurrentPassword}
 	p.HostRules[SafeHrefRule] = admin.HostRule{
 		Message: "The :attribute must be a relative link or an http, https, mailto or tel URL.",
@@ -162,6 +165,10 @@ func heading(s *admin.S, text string) admin.Node { return s.DisplayText(text).Va
 // editorField is field as its field type shows it in an admin form.
 func (c *CMS) editorField(field admin.Field, ec *EditorContext) admin.Field {
 	info := infoOf(field, false)
+	// A repeater's row fields are adjusted in place: they live in its options.
+	for _, child := range info.children {
+		c.editorField(child, ec)
+	}
 	if t, ok := c.fieldTypes[info.resolver]; ok {
 		if editor, ok := t.(FieldEditor); ok {
 			return editor.Editor(field, ec)

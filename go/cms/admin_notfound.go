@@ -145,7 +145,17 @@ func (c *CMS) notFoundIgnoreAction(s *admin.S, ctx *admin.Ctx, ignore bool) *adm
 
 			return admin.NewEffects().Notify(tr(actx.Ctx, done)).RefreshTable(notFoundTable), nil
 		}, admin.NeedRow).
-		HiddenIf(admin.CondEq("is_ignored", ignore))
+		HiddenIf(ignoredIs(ignore))
+}
+
+// ignoredIs holds for a row whose is_ignored is ignore. Truthiness, not
+// equality: the driver reads the column as a bool or as 0/1 (SQLite, MySQL).
+func ignoredIs(ignore bool) admin.Cond {
+	if ignore {
+		return admin.CondTruthy("is_ignored")
+	}
+
+	return admin.CondNot(admin.CondTruthy("is_ignored"))
 }
 
 func (c *CMS) notFoundDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
