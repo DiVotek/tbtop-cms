@@ -42,40 +42,36 @@ type CollectionField struct{}
 
 func (CollectionField) Kind() string { return "collection" }
 
-func (CollectionField) Field(_ *admin.S, name string) *admin.CustomField {
-	return admin.NewCustomField("collection", name)
+func (CollectionField) Field(_ *admin.S, name string) *CollectionPicker {
+	p := &CollectionPicker{}
+
+	return admin.InitField(p, &p.FieldBase, "collection", name)
 }
 
-// CollectionPicker is a collection field, from [CollectionPick].
-type CollectionPicker struct{ *admin.CustomField }
+// CollectionPicker is a collection field, from [CollectionPick]. Its own
+// setters and the admin's (Label, Required…) chain in any order.
+type CollectionPicker struct {
+	admin.FieldBase[*CollectionPicker]
+}
 
 // CollectionPick is a field listing entries of the collection key:
 //
-//	cms.CollectionPick(s, "reviews", "reviews").Max(6)
+//	cms.CollectionPick(s, "reviews", "reviews").Label("Reviews").Max(6)
 //
 // Not translatable: the entries carry their own translations.
-func CollectionPick(_ *admin.S, name, collection string) *CollectionPicker {
-	f := admin.NewCustomField("collection", name)
-	f.Set("collection", collection)
-
-	return &CollectionPicker{f}
+func CollectionPick(s *admin.S, name, collection string) *CollectionPicker {
+	return CollectionField{}.Field(s, name).Set("collection", collection)
 }
 
 // Single is one entry or null instead of a list.
-func (p *CollectionPicker) Single() *CollectionPicker {
-	p.Set("single", true)
-
-	return p
-}
+func (p *CollectionPicker) Single() *CollectionPicker { return p.Set("single", true) }
 
 // Max caps the entries, whatever the mode. It panics below 1.
 func (p *CollectionPicker) Max(count int) *CollectionPicker {
 	if count < 1 {
 		panic(fmt.Sprintf("tbtop-cms: %q: Max needs at least 1", p.FieldName()))
 	}
-	p.Set("max", count)
-
-	return p
+	return p.Set("max", count)
 }
 
 // Modes are the modes the editor may pick from, the first the default. It
@@ -93,9 +89,7 @@ func (p *CollectionPicker) Modes(modes ...PickMode) *CollectionPicker {
 	if len(values) == 0 {
 		panic(fmt.Sprintf("tbtop-cms: %q: Modes needs at least one mode", p.FieldName()))
 	}
-	p.Set("modes", values)
-
-	return p
+	return p.Set("modes", values)
 }
 
 // collectionKeyOf is the collection a field lists.
@@ -310,7 +304,7 @@ func (CollectionField) Editor(f admin.Field, ec *EditorContext) admin.Field {
 		"addLabel":          tr(ec.ui, "collections.field.add"),
 		"removeLabel":       tr(ec.ui, "collections.field.remove"),
 	} {
-		setCustom(f, k, v)
+		setOption(f, k, v)
 	}
 	modeNames := make([]string, len(modes))
 	for i, m := range modes {

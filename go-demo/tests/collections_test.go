@@ -148,6 +148,13 @@ func TestThePickerSearchesAndAForeignIdIsRefused(t *testing.T) {
 
 	placeTestimonials(t, client, map[string]any{"mode": "all"})
 	editor := panel.Page("cms/pages/{page}/edit", admintest.Params{"page": 1}).AssertOK()
+	// The picker in the editor carries its options, set on the cms's own field kind.
+	body := editor.Response().Body
+	for _, want := range []string{`"kind":"collection"`, `"label":"Reviews"`, `"collection":"reviews"`, `"searchEndpoint":"/admin/entry-search"`, `"cap":6`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the editor's picker lacks %s", want)
+		}
+	}
 	editor.Form("pageEditor").Fill(admintest.Bag{"block_t1_reviews": map[string]any{"mode": "manual", "ids": []any{"3"}}}).
 		Submit().AssertHasErrors("block_t1_reviews")
 	editor.Form("pageEditor").Fill(admintest.Bag{"block_t1_reviews": map[string]any{"mode": "manual", "ids": []any{"2", "1"}}}).

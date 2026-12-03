@@ -186,7 +186,8 @@ entries are edited on Content → Collections, a tab per collection after the
 built-in phones, emails and socials, which feed the site's contacts
 (`cms.settings['site.contacts.*']`, the JSON-LD identity, llms.txt). A block
 lists entries with `cms.CollectionPick(s, "reviews", "reviews")` (`.Single()`,
-`.Max(n)`, `.Modes(...)`): the editor picks all, the latest N, those related
+`.Max(n)`, `.Modes(...)`, chained with `.Label` and the other field setters in
+any order): the editor picks all, the latest N, those related
 to the page or by hand, and the site gets `[{id, ...fields}]` of the published
 ones. Code reads them with `rc.Collection("reviews")`.
 
