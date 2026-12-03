@@ -34,7 +34,7 @@ func TestANewPageIsCreatedUnderItsCategory(t *testing.T) {
 		return panel.Page("cms/pages").OpenAction("pageCreate").Fill(bag).CallAction("pageCreateSave")
 	}
 	create(admintest.Bag{"name": map[string]any{"en": "Loose"}, "slug": map[string]any{"en": "loose"}, "type": "article"}).
-		AssertHalted("Page type [article] requires a parent.")
+		AssertHalted("An article lives in a category — choose one.")
 
 	create(admintest.Bag{
 		"name": map[string]any{"en": "New post"}, "slug": map[string]any{"en": "new-post"}, "type": "article", "parent_id": "10",
@@ -123,8 +123,6 @@ func TestAStaleEditorFormIsRefused(t *testing.T) {
 
 func TestTheEditorChecksTheTreeAndTheSchedule(t *testing.T) {
 	client, panel := blogAdmin(t)
-	pageEditor(panel, 11).Form("pageEditor").Fill(admintest.Bag{"parent_id": nil}).Submit().
-		AssertNotified("Page type [article] requires a parent.", "error")
 	pageEditor(panel, 11).Form("pageEditor").Fill(admintest.Bag{
 		"status": "published", "published_at": "2026-05-02 10:00:00", "unpublish_at": "2026-05-01 10:00:00",
 	}).Submit().AssertNotified("Unpublish date must be after the publish date.", "error")
@@ -190,5 +188,43 @@ func TestAPageOfAnUnregisteredTypeIsNotDuplicated(t *testing.T) {
 		AssertNotified("Page type [legacy] is not registered.", "error")
 	if n, _ := db.Table("tbtop_pages").Count(client.Context()); n != before {
 		t.Errorf("pages = %d, want %d", n, before)
+	}
+}
+
+// The list reads as the tree: a child right after its parent, siblings oldest
+// first (PHP PageSortKey), not by id.
+func TestThePagesListSortsByTheTree(t *testing.T) {
+	_, panel := blogAdmin(t)
+	create := func(bag admintest.Bag) {
+		panel.Page("cms/pages").OpenAction("pageCreate").Fill(bag).CallAction("pageCreateSave").AssertNotified("Page created")
+	}
+	create(admintest.Bag{"name": map[string]any{"en": "News"}, "slug": map[string]any{"en": "news"}, "type": "category"})
+	create(admintest.Bag{
+		"name": map[string]any{"en": "Late post"}, "slug": map[string]any{"en": "late-post"}, "type": "article", "parent_id": "10",
+	})
+	panel.Page("cms/pages").Table("cms_pages").Fetch().AssertCanSeeRecordsInOrder(1, 10, 11, 12, 13, 14, 16, 15)
+}
+
+// A leaf's type follows its place (PHP PageLeafType): an article whose
+// category is taken away becomes a page, a page given a category an article.
+func TestALeafFollowsItsPlaceInTheTree(t *testing.T) {
+	client, panel := blogAdmin(t)
+	editor := pageEditor(panel, 11)
+	editor.AssertActionVisible("save").AssertActionVisible("saveLeafFlip")
+	editor.Form("pageEditor").Fill(admintest.Bag{"parent_id": nil}).Submit().AssertHasNoErrors()
+	if got := column(t, client, "tbtop_pages", "type", "id", 11); got != "page" {
+		t.Errorf("type = %v, want page", got)
+	}
+	if got := slugPath(t, client, 11, "en"); got != "first-post" {
+		t.Errorf("path = %v", got)
+	}
+
+	pageEditor(panel, 11).Form("pageEditor").Fill(admintest.Bag{"parent_id": "10"}).Submit().AssertHasNoErrors()
+	if got := column(t, client, "tbtop_pages", "type", "id", 11); got != "article" {
+		t.Errorf("type = %v, want article", got)
+	}
+	pageEditor(panel, 11).Form("pageEditor").Fill(admintest.Bag{"type": "page"}).Submit().AssertHasNoErrors()
+	if got := column(t, client, "tbtop_pages", "parent_id", "id", 11); got != nil {
+		t.Errorf("parent_id = %v, want none", got)
 	}
 }

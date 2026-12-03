@@ -28,12 +28,7 @@ func (c *CMS) pagesIndexPage() *admin.Page {
 			return []admin.Crumb{{Label: tr(ctx.Ctx, "nav.groups.content")}, {Label: tr(ctx.Ctx, "nav.items.pages")}}
 		},
 		HeaderActions: func(s *admin.S, ctx *admin.PageCtx) []admin.Node {
-			parents, err := c.parentChoices(ctx, 0)
-			if err != nil {
-				parents = nil
-			}
-
-			return []admin.Node{c.pageCreateAction(s, ctx.Ctx, parents)}
+			return []admin.Node{c.pageCreateAction(s, ctx.Ctx)}
 		},
 		View: c.pagesList,
 	}
@@ -123,6 +118,7 @@ func (c *CMS) pagesList(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 
 					return nil
 				}),
+			admin.Col(pageSortKeyColumn).Computed().Hidden().SortUsing(treeSort),
 		).
 		Tabs(tabs...).
 		Filters(
@@ -140,7 +136,7 @@ func (c *CMS) pagesList(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			).FilterUsing(c.pageStateFilter(func(p *PageRow) string { return seoState(p) })),
 		).
 		Searchable("name").
-		DefaultSort("id", admin.Asc).
+		DefaultSort(pageSortKeyColumn, admin.Asc).
 		Paginate(25).
 		EmptyState(t("pages.empty.title"), t("pages.empty.description"), "files").
 		RecordURL(func(row admin.Row) string {
@@ -329,60 +325,6 @@ func pageChoiceLabel(p *PageRow, locale string) string {
 	return "#" + strconv.FormatInt(p.ID, 10)
 }
 
-// parentChoices are the pages a page may sit under: live pages of a type
-// that takes children, without excluding and its subtree (0: none).
-func (c *CMS) parentChoices(ctx *admin.PageCtx, excluding int64) ([]admin.Choice, error) {
-	var containers []string
-	for _, typ := range c.typeOrder {
-		if allowed, _, _ := c.nesting(typ); len(allowed) > 0 {
-			containers = append(containers, typ)
-		}
-	}
-	if len(containers) == 0 {
-		return nil, nil
-	}
-	rows, err := pagesQuery().WhereIn("type", containers).OrderBy("sort_order").OrderBy("id").Get[PageRow](ctx)
-	if err != nil {
-		return nil, err
-	}
-	skip := map[int64]bool{}
-	if excluding != 0 {
-		skip[excluding] = true
-		under, err := c.store.descendantIDs(ctx, excluding)
-		if err != nil {
-			return nil, err
-		}
-		for _, id := range under {
-			skip[id] = true
-		}
-	}
-	def := ctx.DefaultLocale()
-	var out []admin.Choice
-	for i := range rows {
-		if !skip[rows[i].ID] {
-			out = append(out, admin.Opt(strconv.FormatInt(rows[i].ID, 10), pageChoiceLabel(&rows[i], def)))
-		}
-	}
-
-	return out, nil
-}
-
-// childTypes are the types some registered type takes as a child: the ones
-// the create form offers a parent for.
-func (c *CMS) childTypes() []any {
-	var out []any
-	for _, typ := range c.typeOrder {
-		allowed, _, _ := c.nesting(typ)
-		for _, child := range allowed {
-			if !slices.Contains(out, any(child)) {
-				out = append(out, child)
-			}
-		}
-	}
-
-	return out
-}
-
 // typeChoices are the registered page types for a select.
 func (c *CMS) typeChoices(ctx *admin.Ctx) []admin.Choice {
 	out := make([]admin.Choice, 0, len(c.typeOrder))
@@ -414,14 +356,16 @@ func optionalID(v any) *int64 {
 	return nil
 }
 
-func (c *CMS) pageCreateAction(s *admin.S, ctx *admin.Ctx, parents []admin.Choice) *admin.ActionBuilder {
+func (c *CMS) pageCreateAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
 	create := s.Action("pageCreateSave").Label(tr(ctx, "pages.actions.create")).Color(admin.ColorPrimary).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			t := func(key string, pairs ...string) string { return tr(actx.Ctx, key, pairs...) }
-			typ := asString(actx.Form["type"])
-			var parent *int64
-			if slices.Contains(c.childTypes(), any(typ)) {
-				parent = optionalID(actx.Form["parent_id"])
+			typ, parent, msg, err := c.leafPlace(actx, t, "", asString(actx.Form["type"]), optionalID(actx.Form["parent_id"]))
+			if err != nil {
+				return nil, err
+			}
+			if msg != "" {
+				return admin.NewEffects().HaltModal(msg), nil
 			}
 			id, msg, err := c.createPage(actx, t, newPage{
 				Name: asMap(actx.Form["name"]), Slugs: translatedSlugs(actx.Form["slug"]), Type: typ, ParentID: parent,
@@ -442,8 +386,7 @@ func (c *CMS) pageCreateAction(s *admin.S, ctx *admin.Ctx, parents []admin.Choic
 		).Title(tr(ctx, "pages.sections.content")),
 		s.Section(
 			s.Select("type").Label(tr(ctx, "pages.fields.type")).Required().Options(c.typeChoices(ctx)...).Default(BasicPage{}.Key()),
-			s.Select("parent_id").Label(tr(ctx, "pages.fields.category")).Options(parents...).
-				HiddenIf(admin.CondNotIn("type", c.childTypes()...)),
+			c.createParentPicker(s, ctx),
 		).Title(tr(ctx, "pages.sections.settings")),
 		modalFooter(s, ctx, "pageCreateCancel", create),
 	)

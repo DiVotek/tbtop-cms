@@ -75,7 +75,7 @@ func (c *CMS) pageEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	parents, err := c.parentChoices(ctx, id)
+	confirms, err := c.saveConfirms(ctx.Ctx, page)
 	if err != nil {
 		return nil, err
 	}
@@ -89,14 +89,12 @@ func (c *CMS) pageEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 		return nil, err
 	}
 	tabs := append([]*admin.TabSpec{c.generalTab(s, ctx.Ctx, page, ec), c.seoTab(s, ctx.Ctx, page)}, blockTabs...)
-	save := func(name string) *admin.ActionBuilder {
-		return s.Action(name).Label(tr(ctx.Ctx, "pages.actions.save")).Color(admin.ColorPrimary).Submit("pageEditor")
-	}
+	save := func(name string) []admin.Node { return c.saveActions(s, ctx.Ctx, name, confirms) }
 	var path *string
 	if row := findSlug(slugs, ctx.DefaultLocale()); row != nil {
 		path = &row.Path
 	}
-	footer := []admin.Node{s.Spacer(), s.Action("cancel").Label(tr(ctx.Ctx, "common.actions.cancel")).URL(ctx.URL("cms.pages")), save("save").Keybinding("mod+s")}
+	footer := append([]admin.Node{s.Spacer(), s.Action("cancel").Label(tr(ctx.Ctx, "common.actions.cancel")).URL(ctx.URL("cms.pages"))}, save("save")...)
 	if !page.IsSystem && !hasChildren {
 		footer = append([]admin.Node{c.pageDeleteAction(s, ctx.Ctx, page)}, footer...)
 	}
@@ -105,7 +103,7 @@ func (c *CMS) pageEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 		c.pageStatusBar(s, ctx, page, path, save("saveTop")),
 		s.Grid(admin.Breakpoints{SM: 1, LG: 3},
 			s.Stack(s.Tabs(tabs...)).ColSpan(admin.Breakpoints{SM: 1, LG: 2}),
-			c.pageSidebar(s, ctx.Ctx, page, parents),
+			c.pageSidebar(s, ctx.Ctx, page),
 		).Gap(6),
 		s.Flex(footer...).Justify("end").Gap(2),
 	).
@@ -119,7 +117,7 @@ func (c *CMS) pageEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 
 // pageStatusBar is the editor's top bar: state badge, schedule note, the
 // unsaved marker, the last update, View on site and Save.
-func (c *CMS) pageStatusBar(s *admin.S, ctx *admin.PageCtx, page *PageRow, path *string, save *admin.ActionBuilder) admin.Node {
+func (c *CMS) pageStatusBar(s *admin.S, ctx *admin.PageCtx, page *PageRow, path *string, save []admin.Node) admin.Node {
 	state := displayState(page, now(ctx))
 	label := tr(ctx.Ctx, "pages.status."+state)
 	colors := map[string]admin.Color{"draft": admin.ColorWarning, "scheduled": admin.ColorGray, "published": admin.ColorSuccess, "expired": admin.ColorGray}
@@ -145,20 +143,20 @@ func (c *CMS) pageStatusBar(s *admin.S, ctx *admin.PageCtx, page *PageRow, path 
 		nodes = append(nodes, s.Action("pageEditView").Label(tr(ctx.Ctx, "pages.actions.view_on_site")).Icon("external-link").
 			URL("/"+strings.TrimLeft(*path, "/")).OpenURLInNewTab())
 	}
-	nodes = append(nodes, save)
+	nodes = append(nodes, save...)
 
 	return s.Flex(nodes...).Align("center").Gap(3).Wrap().Card().Class("text-xs")
 }
 
 // pageSidebar: publication, structure, ordering and image cards.
-func (c *CMS) pageSidebar(s *admin.S, ctx *admin.Ctx, page *PageRow, parents []admin.Choice) admin.Node {
+func (c *CMS) pageSidebar(s *admin.S, ctx *admin.Ctx, page *PageRow) admin.Node {
 	unpublished := admin.CondNeq("status", "published")
 	card := func(title string, children ...admin.Node) admin.Node {
 		return s.Section(children...).Title(title).Variant("card")
 	}
 	structure := []admin.Node{
 		s.Select("type").Label(tr(ctx, "pages.fields.type")).Required().Options(c.typeChoices(ctx)...).Disabled(page.IsSystem),
-		s.Select("parent_id").Label(tr(ctx, "pages.fields.parent")).Options(parents...).Disabled(page.IsSystem),
+		c.parentPicker(s, ctx, page).Disabled(page.IsSystem),
 	}
 
 	return s.Stack(
@@ -384,6 +382,11 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]
 			ch.Type = page.Type
 		}
 		ch.ParentID = optionalID(form["parent_id"])
+		typ, parentID, msg, err := c.leafPlace(ctx, t, page.Type, ch.Type, ch.ParentID)
+		if msg != "" || err != nil {
+			return msg, err
+		}
+		ch.Type, ch.ParentID = typ, parentID
 		// Checked only when the page moves or retypes, as PHP's updating():
 		// a stored place the rules no longer allow does not block a text edit.
 		if p := (placement{
@@ -488,4 +491,51 @@ func pageFormChanges(form map[string]any, page *PageRow, content []any) pageChan
 	}
 
 	return ch
+}
+
+// saveConfirms are the conditions under which the editor's save asks first,
+// mutually exclusive: a leaf flip (PageLeafType), else a subtype pick that
+// strands referencing pages (none in the port: a pages field has no type filter).
+func (c *CMS) saveConfirms(ctx *admin.Ctx, page *PageRow) ([]saveConfirm, error) {
+	if page.IsSystem {
+		return nil, nil
+	}
+	flip, err := c.leafFlip(ctx, func(key string, pairs ...string) string { return tr(ctx, key, pairs...) }, page)
+	if err != nil || flip == nil {
+		return nil, err
+	}
+
+	return []saveConfirm{*flip}, nil
+}
+
+// saveActions are the save button: the plain one while nothing needs
+// confirming, else exactly one confirming twin, swapped by form conditions
+// (the admin's confirm text is fixed per action). The footer's twins all
+// carry mod+s: the client binds a shortcut only while its action is shown.
+func (c *CMS) saveActions(s *admin.S, ctx *admin.Ctx, name string, confirms []saveConfirm) []admin.Node {
+	action := func(name string) *admin.ActionBuilder {
+		a := s.Action(name).Label(tr(ctx, "pages.actions.save")).Color(admin.ColorPrimary).Submit("pageEditor")
+		if strings.HasPrefix(name, "save") && !strings.HasPrefix(name, "saveTop") {
+			a = a.Keybinding("mod+s")
+		}
+
+		return a
+	}
+	if len(confirms) == 0 {
+		return []admin.Node{action(name)}
+	}
+	whens := make([]admin.Cond, 0, len(confirms))
+	for _, cf := range confirms {
+		whens = append(whens, cf.when)
+	}
+	out := []admin.Node{action(name).HiddenIf(admin.CondAny(whens...))}
+	for i, cf := range confirms {
+		suffix := "LeafFlip"
+		if i > 0 {
+			suffix = "Subtype" + strconv.Itoa(i-1)
+		}
+		out = append(out, action(name+suffix).Confirm(cf.title, cf.description).HiddenIf(admin.CondNot(cf.when)))
+	}
+
+	return out
 }
