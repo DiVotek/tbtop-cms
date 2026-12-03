@@ -1,6 +1,7 @@
 package cms
 
 import (
+	"go.laravel.com/web"
 	"net/http"
 	"slices"
 	"strconv"
@@ -35,6 +36,9 @@ func (c *CMS) ExtendPanel(p *admin.Panel) error {
 		p.Home = dashboardPath
 	}
 	lookLikePHP(p)
+	if p.ContentLocalesFor == nil {
+		p.ContentLocalesFor = c.contentLocales
+	}
 	c.uiLocales, c.uiLocale = p.Locales, p.Locale
 	if len(c.uiLocales) == 0 {
 		c.uiLocales = []string{"en"}
@@ -206,6 +210,29 @@ func (c *CMS) editorContext(ctx *admin.Ctx) (*EditorContext, error) {
 	}
 
 	return ec, nil
+}
+
+// contentLocales are the panel's content locales on every request, PHP
+// SyncContentLocales: the admin-active languages and the default language
+// (the panel takes the first when the default is not admin-active). No
+// admin-active language keeps the host's Panel.ContentLocales.
+func (c *CMS) contentLocales(r *web.Request) ([]string, string, error) {
+	languages, err := c.store.languages(r.Context())
+	if err != nil {
+		return nil, "", err
+	}
+	var locales []string
+	def := ""
+	for _, l := range languages {
+		if l.IsAdminActive {
+			locales = append(locales, l.Locale)
+		}
+		if l.IsDefault {
+			def = l.Locale
+		}
+	}
+
+	return locales, def, nil
 }
 
 // lookLikePHP gives the panel PHP CmsPanel's shell (the "TableTop CMS" brand,

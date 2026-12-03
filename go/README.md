@@ -207,7 +207,14 @@ Settings → Languages adds a language from a catalog of 33 locales (the
 native name and og:locale come with it), edits, trashes, restores and
 deletes it, with PHP `LanguageObserver`'s rules: the default is active
 everywhere and is never deleted or unset, and a language off in the admin
-is off on the site. Settings → Site health is `cms:doctor` as a table.
+is off on the site. The panel's content locales follow it on every request,
+as PHP `SyncContentLocales`: the cms sets `Panel.ContentLocalesFor` (unless
+the host set its own) to the admin-active languages, the default language
+the default (else the first of them). A language turned on in the admin
+gets its fields in every editor, MCP included, without a restart; turned
+off, its fields go and a save keeps its stored translation. The host's
+`Panel.ContentLocales` only applies while no language is admin-active, so a
+host need not set it. Settings → Site health is `cms:doctor` as a table.
 Content → SEO report audits every live page in every site language (missing
 title, description, OG image or translation, duplicate titles and
 descriptions, noindex) and keeps a daily snapshot in

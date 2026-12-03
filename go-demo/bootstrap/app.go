@@ -57,7 +57,7 @@ func Panel(site *cms.CMS) *admin.Panel {
 		ID: "admin", Prefix: "/admin", Brand: "tbtop cms", LoginPath: "/admin/login",
 		User:    func(r *web.Request) any { return userOrNil(r) },
 		Logout:  auth.Logout,
-		Locales: []string{"en", "uk"}, Locale: "en", ContentLocales: []string{"en", "uk"},
+		Locales: []string{"en", "uk"}, Locale: "en",
 		Driver:   admin.SQLDriver{},
 		Packages: []admin.Package{site},
 	}
