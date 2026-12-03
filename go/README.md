@@ -105,6 +105,10 @@ panel := &admin.Panel{Prefix: "/admin", Driver: admin.SQLDriver{}, Packages: []a
 laravel.Options{Packages: []laravel.Package{site, admin.New(panel)}}
 ```
 
+Where the host leaves them unset, the cms gives the panel PHP's look: the
+"TableTop CMS" brand, `admin.NavTopbarSidebar`, compact density and full
+content width; the host's own `Brand`, `Navigation` and `Appearance` win.
+
 The host owns its users and the sign-in (`auth.Session`, `Panel.User`,
 `Panel.LoginPath`); the cms gate (`Panel.Gates`) lets in only users with a
 `tbtop_user_profiles` row and answers 403 to anyone else. `cms:admin:create EMAIL [--name] [--password]`,
