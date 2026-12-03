@@ -1,7 +1,7 @@
 filippo.io/edwards25519 v1.2.0 h1:crnVqOiS4jqYleHd9vaKZ+HKtHfllngJIiOpNpoJsjo=
 filippo.io/edwards25519 v1.2.0/go.mod h1:xzAOLCNug/yB62zG1bQ8uziwrIqIuxhctzJT18Q77mc=
-github.com/DiVotek/tbtop/packages/go v0.0.0-20261203085210-605554165c77 h1:pCNaVTUvzAemWKfWNm9hjFicoo4s/rxQu2LvAzuthUc=
-github.com/DiVotek/tbtop/packages/go v0.0.0-20261203085210-605554165c77/go.mod h1:zwhW52knQa7i+N9ZFlbbzHDj5B6yIev2M8sFJaD+S/M=
+github.com/DiVotek/tbtop/packages/go v0.0.0-20261203091728-d28874381feb h1:wf2/o8kI+bbNniAMNmwct28CWK8ZZZtH9NY7dbe6taE=
+github.com/DiVotek/tbtop/packages/go v0.0.0-20261203091728-d28874381feb/go.mod h1:zwhW52knQa7i+N9ZFlbbzHDj5B6yIev2M8sFJaD+S/M=
 github.com/HugoSmits86/nativewebp v1.3.0 h1:n1egtEzSV4KwFtealr7dzdYq1wI/uj/bOQ/QcTcIyVE=
 github.com/HugoSmits86/nativewebp v1.3.0/go.mod h1:YNQuWenlVmSUUASVNhTDwf4d7FwYQGbGhklC8p72Vr8=
 github.com/aymerick/douceur v0.2.0 h1:Mv+mAeH1Q+n9Fr+oyamOlAkUNPWPlA8PPGR0QAaYuPk=
