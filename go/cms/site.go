@@ -549,12 +549,33 @@ func (c *CMS) recordMiss(r *web.Request, miss notFoundHit) {
 		if err != nil {
 			return err
 		}
-		if settings["seo.not_found.enabled"] == false {
+		if v := settings["seo.not_found.enabled"]; v != nil && !phpTruthy(v) {
 			return nil
 		}
 
 		return c.store.recordNotFound(ctx, miss, now(ctx))
 	})
+}
+
+// phpTruthy is PHP's (bool) cast of a decoded JSON value: false, 0, "",
+// "0" and an empty list or object are false.
+func phpTruthy(v any) bool {
+	switch v := v.(type) {
+	case nil:
+		return false
+	case bool:
+		return v
+	case float64:
+		return v != 0
+	case string:
+		return v != "" && v != "0"
+	case []any:
+		return len(v) > 0
+	case map[string]any:
+		return len(v) > 0
+	}
+
+	return true
 }
 
 // isNotFoundNoise: an empty path, one longer than any route, or one holding

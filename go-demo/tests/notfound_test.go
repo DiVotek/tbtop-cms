@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -111,4 +112,53 @@ func TestInstallThenDoctor(t *testing.T) {
 			t.Errorf("doctor lacks %q:\n%s", want, res.Stdout)
 		}
 	}
+}
+
+// A setting PHP casts to false (0, "0", "") turns the log off; null keeps it
+// on, as an untouched toggle.
+func TestTheLogHonoursAFalsySwitch(t *testing.T) {
+	for _, value := range []string{"0", `"0"`, `""`} {
+		client := blogClient(t)
+		if err := db.Table("tbtop_settings").Insert(client.Context(), db.Values{"key": "seo.not_found.enabled", "value": value}); err != nil {
+			t.Fatal(err)
+		}
+		client.Get("/no-such-page").AssertStatus(404)
+		if n, _ := db.Table("tbtop_not_found_hits").Count(client.Context()); n != 0 {
+			t.Errorf("enabled=%s: recorded %d rows", value, n)
+		}
+	}
+	client := blogClient(t)
+	if err := db.Table("tbtop_settings").Insert(client.Context(), db.Values{"key": "seo.not_found.enabled", "value": "null"}); err != nil {
+		t.Fatal(err)
+	}
+	client.Get("/no-such-page").AssertStatus(404)
+	if n, _ := db.Table("tbtop_not_found_hits").Count(client.Context()); n != 1 {
+		t.Errorf("enabled=null: %d rows, want 1", n)
+	}
+}
+
+// A static public/robots.txt fails the doctor (it hides the dynamic one), a
+// static llms.txt only warns; a trashed page of an unregistered type warns.
+func TestDoctorStaticFilesAndTrashedTypes(t *testing.T) {
+	client := newClient(t)
+	client.Command("cms:install --skip-migrations").AssertSuccessful()
+	adminUser(t, client, "owner@example.com")
+	t.Chdir(t.TempDir())
+	if err := os.MkdirAll("public", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("public/llms.txt", []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	client.Command("cms:doctor").AssertSuccessful().AssertOutputContains("[WARN] Static llms.txt")
+
+	if err := os.WriteFile("public/robots.txt", []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	client.Command("cms:doctor").AssertFailed().AssertOutputContains("[FAIL] Static robots.txt")
+
+	if _, err := db.Table("tbtop_pages").WhereEq("system_key", "error_5xx").Update(client.Context(), db.Values{"type": "gone", "deleted_at": "2026-01-01 00:00:00"}); err != nil {
+		t.Fatal(err)
+	}
+	client.Command("cms:doctor").AssertOutputContains("gone")
 }
