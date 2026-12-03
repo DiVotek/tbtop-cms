@@ -6,7 +6,7 @@
 //
 //	site := cms.New(cms.Config{
 //		Blocks:    []cms.Block{blocks.Hero{}, Gallery{}},
-//		PageTypes: []cms.PageType{Landing{}},
+//		PageTypes: append(cms.DefaultPageTypes(), Landing{}),
 //		Layouts:   []cms.Layout{Promo{}},
 //	})
 //	panel := &admin.Panel{Prefix: "/admin", Packages: []admin.Package{site}}
@@ -41,7 +41,13 @@ type Config struct {
 	// FieldTypes are added to the built-in link, pages, richtext, media and
 	// collection.
 	FieldTypes []FieldType
-	// PageTypes are added after the built-in page, category and article.
+	// SchemaTypes are added to the stock schema.org types (WebPage, AboutPage,
+	// ContactPage, ItemPage, Article, NewsArticle, BlogPosting,
+	// CollectionPage); one with a stock key replaces it. A page type listing
+	// a key none registers fails the start.
+	SchemaTypes []SchemaType
+	// PageTypes are every page type the site has, in order: the cms registers
+	// none itself. Start from DefaultPageTypes (page, category, article).
 	PageTypes []PageType
 	// Layouts are what wraps a page. One keyed "shell" replaces DefaultShell.
 	Layouts []Layout
@@ -256,7 +262,9 @@ type CMS struct {
 	fieldTypes map[string]*fieldTypeEntry
 	pageTypes  map[string]*pageTypeEntry
 	typeOrder  []string
-	layouts    map[string]Layout
+	// schemaTypes are the stock schema types and the host's, by key.
+	schemaTypes map[string]SchemaType
+	layouts     map[string]Layout
 	// systemPages are the declared system pages, the built-ins first.
 	systemPages []systemPage
 	// layoutOrder is the shell first, then the host's layouts as registered.
@@ -374,12 +382,18 @@ func build(cfg Config) (*CMS, error) {
 			return nil, err
 		}
 	}
-	for _, t := range append(builtInPageTypes(), cfg.PageTypes...) {
+	if err := c.addSchemaTypes(cfg.SchemaTypes); err != nil {
+		return nil, err
+	}
+	for _, t := range cfg.PageTypes {
 		if err := c.addPageType(t); err != nil {
 			return nil, err
 		}
 	}
 	if err := c.checkSubtypes(); err != nil {
+		return nil, err
+	}
+	if err := c.checkSchemaKeys(); err != nil {
 		return nil, err
 	}
 	if err := c.addNotifications(cfg); err != nil {

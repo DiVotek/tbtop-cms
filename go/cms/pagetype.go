@@ -70,15 +70,34 @@ func (e *pageTypeEntry) label() string {
 	return e.key
 }
 
-func builtInPageTypes() []PageType { return []PageType{BasicPage{}, CategoryType{}, ArticleType{}} }
+// DefaultPageTypes are the stock page, category and article types, a recipe
+// the host lists in Config.PageTypes: the cms registers no page type itself.
+//
+//	PageTypes: append(cms.DefaultPageTypes(), Landing{}),
+//
+// To change a stock type (a field, a label, a template), embed it in your own
+// type with the same key and list that instead; the embedded type keeps its
+// tree rules, schema types and markdown:
+//
+//	type Page struct{ cms.BasicPage }
+//
+//	func (Page) Fields(s *admin.S) []admin.Node { return []admin.Node{s.Text("hero_label")} }
+//
+//	PageTypes: []cms.PageType{Page{}, cms.CategoryType{}, cms.ArticleType{}},
+//
+// Home and the error pages are pages of the "page" type, so a site lists one
+// keyed "page"; without it cms:doctor reports them as invalid system pages.
+func DefaultPageTypes() []PageType { return []PageType{BasicPage{}, CategoryType{}, ArticleType{}} }
 
-// BasicPage is the plain page type every site has.
+// BasicPage is the plain page type ("page"): home, the error pages and any
+// page outside a category. Part of [DefaultPageTypes].
 type BasicPage struct{}
 
 func (BasicPage) Key() string                  { return "page" }
 func (BasicPage) Fields(*admin.S) []admin.Node { return nil }
 
 // CategoryType is a section of articles (a blog, news), possibly nested.
+// Part of [DefaultPageTypes].
 type CategoryType struct{}
 
 func (CategoryType) Key() string                  { return "category" }
@@ -100,7 +119,7 @@ func (CategoryType) Markdown(mc *MarkdownContext) (string, bool) {
 	return mc.Heading(lang.T(mc.Locale(), "llms.markdown.children"), 2) + "\n\n" + mc.List(items), true
 }
 
-// ArticleType is a post under a category.
+// ArticleType is a post under a category. Part of [DefaultPageTypes].
 type ArticleType struct{}
 
 func (ArticleType) Key() string                  { return "article" }

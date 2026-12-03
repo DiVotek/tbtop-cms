@@ -40,7 +40,7 @@ func TestHostSystemPagesAreChecked(t *testing.T) {
 
 // A system page whose type needs a parent cannot be created: doctor names it.
 func TestASystemPageUnderAParentIsInvalid(t *testing.T) {
-	c, err := build(Config{SystemPages: []SystemPage{{Key: "news", Type: "article"}, {Key: "shop", Type: "store"}}})
+	c, err := build(Config{PageTypes: DefaultPageTypes(), SystemPages: []SystemPage{{Key: "news", Type: "article"}, {Key: "shop", Type: "store"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
