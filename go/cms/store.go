@@ -388,6 +388,16 @@ func (store) saveSettings(ctx context.Context, values map[string]any) error {
 	return err
 }
 
+// forgetSettings deletes keys, so they read as never saved.
+func (store) forgetSettings(ctx context.Context, keys []string) error {
+	if len(keys) == 0 {
+		return nil
+	}
+	_, err := db.Table(tableSettings).WhereIn("key", keys).Delete(ctx)
+
+	return err
+}
+
 func (store) media(ctx context.Context, ids []int64) ([]MediaRow, error) {
 	if len(ids) == 0 {
 		return nil, nil

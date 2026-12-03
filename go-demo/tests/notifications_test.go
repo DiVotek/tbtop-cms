@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
+	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
@@ -122,4 +123,41 @@ func TestARetryRunsAFailedHandlerAgain(t *testing.T) {
 	if n, _ := db.Table("tbtop_bell_notifications").Count(client.Context()); n != 0 {
 		t.Errorf("the team was told about a submission the block did not take")
 	}
+}
+
+// A saved bot token is kept when the field is left alone and removed by Clear.
+func TestTheBotTokenIsKeptOrCleared(t *testing.T) {
+	client, panel := blogAdmin(t)
+	stored := func() int {
+		n, _ := db.Table("tbtop_settings").WhereEq("key", "notifications.telegram.bot_token").Count(client.Context())
+
+		return n
+	}
+	saveNotificationSettings(panel, admintest.Bag{"telegram_bot_token": "123:secret"})
+	sealed := column(t, client, "tbtop_settings", "value", "key", "notifications.telegram.bot_token")
+
+	saveNotificationSettings(panel, admintest.Bag{"telegram_chat_ids": []any{"42"}})
+	if got := column(t, client, "tbtop_settings", "value", "key", "notifications.telegram.bot_token"); got != sealed {
+		t.Errorf("a save without the token changed it: %v", got)
+	}
+
+	saveNotificationSettings(panel, admintest.Bag{"telegram_bot_token": nil})
+	if n := stored(); n != 0 {
+		t.Errorf("Clear left the bot token saved")
+	}
+}
+
+// A host group's secret password is stored encrypted, like the bot token.
+func TestAGroupSecretIsStoredEncrypted(t *testing.T) {
+	client, panel := blogAdmin(t)
+	panel.Page("cms/settings/shop").Form("settingsGroup").Fill(admintest.Bag{"api_key": "sk_live_1"}).
+		Submit().AssertHasNoErrors()
+	sealed, _ := column(t, client, "tbtop_settings", "value", "key", "shop.api_key").(string)
+	if sealed == "" || strings.Contains(sealed, "sk_live_1") {
+		t.Fatalf("shop.api_key = %q, want it encrypted", sealed)
+	}
+	if plain, err := crypt.DecryptString(client.Context(), sealed); err != nil || plain != "sk_live_1" {
+		t.Errorf("decrypted = %q, %v", plain, err)
+	}
+	panel.Page("cms/settings/shop").AssertFieldValue("api_key", nil)
 }

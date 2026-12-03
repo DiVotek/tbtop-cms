@@ -137,5 +137,6 @@ func (Shop) Fields(s *admin.S) []admin.Node {
 	return []admin.Node{
 		s.Text("currency").Label("Currency").Default("EUR").Required(),
 		s.Text("banner").Label("Banner").Translatable(),
+		s.Password("api_key").Label("Payment API key").Secret().Clearable(),
 	}
 }
