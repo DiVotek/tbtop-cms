@@ -222,12 +222,13 @@ cd go && GOTOOLCHAIN=auto go test ./...        # unit tests
 `cms.Config{API: cms.APIConfig{Enabled: true}}` mounts the token API under
 `/api/cms/v1` (a port of PHP `Tbtop\Cms\Api`): `GET token`, `GET locales`,
 `GET/POST pages`, `GET/PATCH/DELETE pages/{id}`, `POST pages/{id}/publish`,
+`POST media` (a file imported from a public URL into the admin's media
+library, `admin.Panel.ImportMedia`),
 `GET types/{type}/fields`, and with their own abilities the 404 log
 (`not-found`) and redirects. `cms:api-token admin@example.com --parents=10`
 issues a token for a CMS admin; tokens are Sanctum rows in
 `personal_access_tokens`, so the PHP and Go cms share them. Each token is
 limited to its pages (`--pages`, `--trees`, `--parents` with `--types`), its
 actions (`--actions`), the field groups it may write (`--fields`) and its site
-abilities (`--site`). Not ported: media upload (`POST media`) and the audit
-log.
+abilities (`--site`). Not ported: the audit log.
 

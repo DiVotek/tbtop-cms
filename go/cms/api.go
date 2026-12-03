@@ -33,7 +33,8 @@ admin; created_by and updated_by name that user. Config.API.Enabled mounts
 the routes, limited to Config.API.PerMinute calls a minute per user.
 cms:api-token issues a token.
 
-Not ported: media upload (POST media) and the audit log. */
+POST media imports a file from a URL into the admin's media library. Not
+ported: the audit log. */
 
 // APIPrefix is the path every API route sits under.
 const APIPrefix = "/api/cms/v1"
@@ -74,6 +75,7 @@ func (c *CMS) apiRoutes(route *routing.Router) {
 		route.Patch("/pages/{page}", c.apiHandler((*apiCall).update)).Name("tbtop-cms.api.pages.update")
 		route.Delete("/pages/{page}", c.apiHandler((*apiCall).destroy)).Name("tbtop-cms.api.pages.destroy")
 		route.Post("/pages/{page}/publish", c.apiHandler((*apiCall).publish)).Name("tbtop-cms.api.pages.publish")
+		route.Post("/media", c.apiHandler((*apiCall).importMedia)).Name("tbtop-cms.api.media.store")
 		route.Get("/types/{type}/fields", c.apiHandler((*apiCall).typeFields)).Name("tbtop-cms.api.types.fields")
 		route.Get("/not-found", c.apiHandler((*apiCall).notFound)).Name("tbtop-cms.api.not-found.index")
 		route.Post("/not-found/{hit}/ignore", c.apiHandler((*apiCall).ignore)).Name("tbtop-cms.api.not-found.ignore")
@@ -107,6 +109,7 @@ var apiNeeds = map[string]struct {
 	"tbtop-cms.api.pages.update":       {action: ActionUpdate},
 	"tbtop-cms.api.pages.publish":      {action: ActionPublish},
 	"tbtop-cms.api.pages.destroy":      {action: ActionDelete},
+	"tbtop-cms.api.media.store":        {action: ActionMedia},
 	"tbtop-cms.api.not-found.index":    {site: NotFoundRead},
 	"tbtop-cms.api.not-found.ignore":   {site: NotFoundWrite},
 	"tbtop-cms.api.not-found.unignore": {site: NotFoundWrite},

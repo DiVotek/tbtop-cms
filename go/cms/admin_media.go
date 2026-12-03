@@ -26,6 +26,7 @@ var pickerAbilities = []string{AbilityMedia, AbilityPages, AbilitySettings, Abil
 // addMediaLibrary turns on Panel.Media (the host's own settings win) and adds
 // the library page unless the host lists one.
 func (c *CMS) addMediaLibrary(p *admin.Panel) {
+	c.panel = p
 	if p.Media == nil {
 		p.Media = &admin.Media{}
 	}

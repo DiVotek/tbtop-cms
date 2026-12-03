@@ -258,7 +258,10 @@ type CMS struct {
 	uiLocale  string
 	// bellStore is the panel's bell, where BellChannel writes.
 	bellStore admin.NotificationStore
-	store     store
+	// panel is the admin panel the cms extended; the API's POST media
+	// imports through its media library.
+	panel *admin.Panel
+	store store
 }
 
 // New returns the package for laravel.Options.Packages. It panics on a
