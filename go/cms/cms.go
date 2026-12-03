@@ -80,6 +80,21 @@ type Config struct {
 	// SecurityHeaders are set on every site response; nil takes
 	// DefaultSecurityHeaders, and a header with an empty value is left off.
 	SecurityHeaders map[string]string
+	// API configures the token pages API under /api/cms/v1.
+	API APIConfig
+}
+
+// APIConfig configures the pages API (see [APIPrefix]).
+type APIConfig struct {
+	// Enabled mounts the routes; off by default, as PHP's tbtop-cms.api.enabled.
+	Enabled bool
+	// PerMinute is the requests a token's user may make a minute (60); a
+	// negative value turns the limit off.
+	PerMinute int
+	// TokenableType is personal_access_tokens.tokenable_type for a token
+	// cms:api-token issues: the PHP host's user model when the two share a
+	// database (App\Models\User).
+	TokenableType string
 }
 
 // DefaultSecurityHeaders are the site's security headers when Config sets
@@ -191,6 +206,12 @@ func build(cfg Config) (*CMS, error) {
 	}
 	if cfg.UsersTable == "" {
 		cfg.UsersTable = "users"
+	}
+	if cfg.API.PerMinute == 0 {
+		cfg.API.PerMinute = 60
+	}
+	if cfg.API.TokenableType == "" {
+		cfg.API.TokenableType = `App\Models\User`
 	}
 	if cfg.NotFoundIgnore == nil {
 		cfg.NotFoundIgnore = defaultNotFoundIgnore
@@ -315,7 +336,10 @@ func (c *CMS) addPageType(t PageType) error {
 func (c *CMS) Register(app *laravel.Registrar) error {
 	app.Services(c)
 	app.Migrations(Migrations()...)
-	app.Commands(&adminCreateCommand{}, adminGrantCommand{}, adminRevokeCommand{})
+	app.Commands(&adminCreateCommand{}, adminGrantCommand{}, adminRevokeCommand{}, &apiTokenCommand{})
+	if c.cfg.API.Enabled {
+		app.Bare(func(route *routing.Router, _ *config.Config) { c.apiRoutes(route) })
+	}
 	app.Web(func(route *routing.Router, cfg *config.Config) {
 		c.appURL = strings.TrimRight(cfg.App.URL, "/")
 		c.appDebug = cfg.App.Debug

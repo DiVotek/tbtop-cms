@@ -1,0 +1,484 @@
+package cms
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"golang.org/x/net/html"
+
+	"github.com/DiVotek/tbtop-cms/go/cms/richtext"
+)
+
+/* The checks an API write body goes through, with Laravel's messages: the
+common fields (translations, the images), the type's own under fields, the
+restricted HTML of a richtext, and the keys the API does not take. A port of
+PHP StorePageRequest, UpdatePageRequest, CommonFields::rules,
+TypeFields::rules and RestrictedHtml. */
+
+// apiErrors are field errors by input path, in the order they were found.
+type apiErrors struct {
+	keys     []string
+	messages map[string][]string
+}
+
+func (e *apiErrors) add(key, message string) {
+	if e.messages == nil {
+		e.messages = map[string][]string{}
+	}
+	if _, ok := e.messages[key]; !ok {
+		e.keys = append(e.keys, key)
+	}
+	e.messages[key] = append(e.messages[key], message)
+}
+
+func (e *apiErrors) empty() bool { return len(e.keys) == 0 }
+
+// body is Laravel's 422 body: the first message (and how many more), then
+// every error.
+func (e *apiErrors) body() *Object {
+	errors := &Object{}
+	first, total := "", 0
+	for _, key := range e.keys {
+		errors.Set(key, e.messages[key])
+		for _, m := range e.messages[key] {
+			if total == 0 {
+				first = m
+			}
+			total++
+		}
+	}
+	message := first
+	switch more := total - 1; {
+	case more == 1:
+		message += " (and 1 more error)"
+	case more > 1:
+		message += fmt.Sprintf(" (and %d more errors)", more)
+	}
+
+	return Obj("message", message, "errors", errors)
+}
+
+// attribute is how Laravel names an attribute in a message: parent_id → parent id.
+func attribute(key string) string { return strings.ReplaceAll(key, "_", " ") }
+
+func msgRequired(key string) string { return fmt.Sprintf("The %s field is required.", attribute(key)) }
+func msgNotArray(key string) string {
+	return fmt.Sprintf("The %s field must be an array.", attribute(key))
+}
+func msgNotInteger(key string) string {
+	return fmt.Sprintf("The %s field must be an integer.", attribute(key))
+}
+func msgNotString(key string) string {
+	return fmt.Sprintf("The %s field must be a string.", attribute(key))
+}
+func msgInvalid(key string) string { return fmt.Sprintf("The selected %s is invalid.", attribute(key)) }
+func msgMax(key string, max int) string {
+	return fmt.Sprintf("The %s field must not be greater than %d characters.", attribute(key), max)
+}
+
+// isMissing is Laravel's required failing: absent, null, a blank string or
+// an empty list or object.
+func isMissing(value any, present bool) bool {
+	if !present {
+		return true
+	}
+	switch v := value.(type) {
+	case nil:
+		return true
+	case string:
+		return strings.TrimSpace(v) == ""
+	case []any:
+		return len(v) == 0
+	case map[string]any:
+		return len(v) == 0
+	}
+
+	return false
+}
+
+// asInteger is an integer, or a string of digits (the form a query string sends).
+func asInteger(value any) (int64, bool) {
+	switch v := value.(type) {
+	case float64:
+		if v == math.Trunc(v) && math.Abs(v) < 1<<53 {
+			return int64(v), true
+		}
+	case int64:
+		return v, true
+	case int:
+		return int64(v), true
+	case string:
+		n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64)
+
+		return n, err == nil
+	}
+
+	return 0, false
+}
+
+// isArrayOf is an object whose keys are all among allowed (Laravel's
+// array:a,b); a list counts as an array only when it is empty.
+func isArrayOf(value any, allowed []string) bool {
+	switch v := value.(type) {
+	case map[string]any:
+		for k := range v {
+			if !slices.Contains(allowed, k) {
+				return false
+			}
+		}
+
+		return true
+	case []any:
+		return len(v) == 0
+	}
+
+	return false
+}
+
+// isNullish is null or "" (Laravel's nullable passes both).
+func isNullish(value any) bool { return value == nil || value == "" }
+
+// unknownKeys: a body key the API does not write is a 422, not silently dropped.
+func unknownKeys(input map[string]any, accepted []string, errs *apiErrors) {
+	for _, key := range sortedKeys(input) {
+		if !slices.Contains(accepted, key) {
+			errs.add(key, "The API does not accept "+key+".")
+		}
+	}
+}
+
+// pageRules are what a page write is checked against.
+type pageRules struct {
+	locales    apiLocales
+	typeFields apiTypeFields
+	isCreate   bool
+	// isSystem: a system page keeps its fixed path, a slug is refused.
+	isSystem bool
+}
+
+func (r pageRules) check(input map[string]any, errs *apiErrors) {
+	r.translations(input, errs)
+	for _, key := range []string{"image", "og_image"} {
+		if v, ok := input[key]; ok && !isNullish(v) {
+			if _, ok := asInteger(v); !ok {
+				errs.add(key, msgNotInteger(key))
+			}
+		}
+	}
+	r.fields(input, errs)
+}
+
+func (r pageRules) translations(input map[string]any, errs *apiErrors) {
+	translations, present := input["translations"]
+	if r.isCreate && isMissing(translations, present) {
+		errs.add("translations", msgRequired("translations"))
+	} else if present && !isArrayOf(translations, r.locales.writable) {
+		errs.add("translations", msgNotArray("translations"))
+	}
+	byLocale := asMap(translations)
+	textKeys, seoKeys := translationKeys(), seoKeys()
+	for _, locale := range r.locales.writable {
+		base := "translations." + locale
+		texts, hasTexts := byLocale[locale]
+		if hasTexts && !isNullish(texts) && !isArrayOf(texts, textKeys) {
+			errs.add(base, msgNotArray(base))
+		}
+		textMap := asMap(texts)
+		if seo, ok := textMap["seo"]; ok && !isNullish(seo) && !isArrayOf(seo, seoKeys) {
+			errs.add(base+".seo", msgNotArray(base+".seo"))
+		}
+		for _, field := range commonFields {
+			if field.translatable {
+				r.translation(field, base, locale, textMap, errs)
+			}
+		}
+	}
+}
+
+func (r pageRules) translation(field commonField, base, locale string, texts map[string]any, errs *apiErrors) {
+	key := base + "." + field.key
+	var value any
+	var present bool
+	if group, inner, nested := strings.Cut(field.key, "."); nested {
+		value, present = asMap(texts[group])[inner]
+	} else {
+		value, present = texts[field.key]
+	}
+	isDefault := locale == r.locales.def
+	must := field.key == requiredText &&
+		((r.isCreate && isDefault) || (present && (isDefault || slices.Contains(r.locales.active, locale))))
+	if must && isMissing(value, present) {
+		errs.add(key, msgRequired(key))
+
+		return
+	}
+	if !present || isNullish(value) {
+		return
+	}
+	text, ok := value.(string)
+	if !ok {
+		errs.add(key, msgNotString(key))
+
+		return
+	}
+	if field.max > 0 && utf8.RuneCountInString(text) > field.max {
+		errs.add(key, msgMax(key, field.max))
+	}
+	if field.key == "seo.canonical" && !isWebURL(text) {
+		errs.add(key, fmt.Sprintf("The %s field must be a valid URL.", key))
+	}
+	if field.kind == "richtext" {
+		for _, m := range restrictedHTML(text) {
+			errs.add(key, m)
+		}
+	}
+	if field.key == "slug" && r.isSystem && strings.TrimSpace(text) != "" {
+		errs.add(key, "A system page keeps its fixed address; its slug cannot be changed.")
+	}
+}
+
+func (r pageRules) fields(input map[string]any, errs *apiErrors) {
+	fields, present := input["fields"]
+	known := r.typeFields.keys()
+	if present {
+		obj, isObj := fields.(map[string]any)
+		fits := isArrayOf(fields, known)
+		if isObj && len(known) == 0 {
+			fits = len(obj) == 0
+		}
+		if !fits {
+			message := msgNotArray("fields")
+			if len(known) == 0 && isObj {
+				message = "The fields field must contain 0 items."
+			}
+			errs.add("fields", message)
+		}
+	}
+	values := asMap(fields)
+	for _, f := range r.typeFields {
+		key := "fields." + f.key
+		value, has := values[f.key]
+		if f.required && (r.isCreate || has) && isMissing(value, has) {
+			errs.add(key, msgRequired(key))
+
+			continue
+		}
+		if has {
+			r.fieldValue(f, key, value, errs)
+		}
+	}
+}
+
+func (r pageRules) fieldValue(f apiField, key string, value any, errs *apiErrors) {
+	if !f.translatable {
+		shapeOf(f, key, value, errs)
+
+		return
+	}
+	if !isArrayOf(value, r.locales.writable) {
+		errs.add(key, msgNotArray(key))
+
+		return
+	}
+	m := asMap(value)
+	for _, locale := range sortedKeys(m) {
+		shapeOf(f, key+"."+locale, m[locale], errs)
+	}
+}
+
+// shapeOf checks the value's shape for its kind: strings, a select's
+// options, media ids, the restricted HTML of a richtext, a repeater's rows.
+func shapeOf(f apiField, key string, value any, errs *apiErrors) {
+	if value == nil {
+		return
+	}
+	each := func(check func(item any) string) {
+		list, ok := value.([]any)
+		if !ok {
+			errs.add(key, msgNotArray(key))
+
+			return
+		}
+		for i, item := range list {
+			if m := check(item); m != "" {
+				errs.add(fmt.Sprintf("%s.%d", key, i), m)
+			}
+		}
+	}
+	inOptions := func(v any) bool {
+		if f.options == nil {
+			return true
+		}
+		text, _ := PHPString(v)
+
+		return slices.ContainsFunc(f.options, func(o apiOption) bool { return o.value == text })
+	}
+	switch f.kind {
+	case "text", "textarea":
+		if _, ok := value.(string); !ok {
+			errs.add(key, msgNotString(key))
+		}
+	case "richtext":
+		text, ok := value.(string)
+		if !ok {
+			errs.add(key, msgNotString(key))
+
+			return
+		}
+		for _, m := range restrictedHTML(text) {
+			errs.add(key, m)
+		}
+	case "tags":
+		each(func(item any) string {
+			if _, ok := item.(string); !ok {
+				return msgNotString(key)
+			}
+
+			return ""
+		})
+	case "select":
+		if f.multiple {
+			each(func(item any) string {
+				if !inOptions(item) {
+					return msgInvalid(key)
+				}
+
+				return ""
+			})
+		} else if !inOptions(value) {
+			errs.add(key, msgInvalid(key))
+		}
+	case "media":
+		if f.multiple {
+			each(func(item any) string {
+				if _, ok := asInteger(item); !ok {
+					return msgNotInteger(key)
+				}
+
+				return ""
+			})
+		} else if _, ok := asInteger(value); !ok {
+			errs.add(key, msgNotInteger(key))
+		}
+	case "repeater":
+		rows, ok := value.([]any)
+		if !ok {
+			errs.add(key, msgNotArray(key))
+
+			return
+		}
+		names := make([]string, len(f.children))
+		for i, c := range f.children {
+			names[i] = c.key
+		}
+		for i, row := range rows {
+			rowKey := fmt.Sprintf("%s.%d", key, i)
+			if !isArrayOf(row, names) {
+				errs.add(rowKey, msgNotArray(rowKey))
+
+				continue
+			}
+			for _, child := range f.children {
+				if v, ok := asMap(row)[child.key]; ok {
+					shapeOf(child, rowKey+"."+child.key, v, errs)
+				}
+			}
+		}
+	}
+}
+
+// isWebURL is Laravel's url:http,https.
+func isWebURL(text string) bool {
+	scheme, rest, ok := strings.Cut(text, "://")
+	if !ok {
+		return false
+	}
+	host := rest
+	if i := strings.IndexAny(rest, "/?#"); i >= 0 {
+		host = rest[:i]
+	}
+	scheme = strings.ToLower(scheme)
+
+	return (scheme == "http" || scheme == "https") && host != "" && !strings.ContainsAny(text, " \t\r\n")
+}
+
+// HTMLTags are the tags a richtext value sent to the API may use.
+var HTMLTags = []string{"p", "h2", "h3", "h4", "ul", "ol", "li", "strong", "em", "a", "blockquote"}
+
+// restrictedHTML is what is wrong with a richtext value: tags outside
+// HTMLTags, any attribute but a link's href, a link off the allowed schemes,
+// head elements. Refused rather than dropped, so the caller learns its
+// markup would not survive.
+func restrictedHTML(text string) []string {
+	if strings.TrimSpace(text) == "" {
+		return nil
+	}
+	frag := richtext.Parse(text)
+	if frag.HasHead {
+		return []string{"The HTML must be body content only: no title, meta, style or other head elements."}
+	}
+	var tags, attributes, links []string
+	var walk func(nodes []*html.Node)
+	walk = func(nodes []*html.Node) {
+		for _, n := range nodes {
+			if n.Type != html.ElementNode {
+				continue
+			}
+			if !slices.Contains(HTMLTags, n.Data) {
+				tags = appendUnique(tags, n.Data)
+			}
+			href := ""
+			for _, a := range n.Attr {
+				if n.Data == "a" && a.Key == "href" {
+					href = a.Val
+
+					continue
+				}
+				attributes = appendUnique(attributes, n.Data+"["+a.Key+"]")
+			}
+			if n.Data == "a" && !allowedHref(href) {
+				links = appendUnique(links, href)
+			}
+			var kids []*html.Node
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				kids = append(kids, c)
+			}
+			walk(kids)
+		}
+	}
+	walk(frag.Body)
+	var out []string
+	if len(tags) > 0 {
+		out = append(out, fmt.Sprintf("The HTML may use only %s; found: %s.", strings.Join(HTMLTags, ", "), strings.Join(tags, ", ")))
+	}
+	if len(attributes) > 0 {
+		out = append(out, "The HTML may carry no attributes but a link's href; found: "+strings.Join(attributes, ", ")+".")
+	}
+	if len(links) > 0 {
+		out = append(out, "A link may point only to an http, https, mailto or tel URL or a path on the site; found: "+strings.Join(links, ", ")+".")
+	}
+
+	return out
+}
+
+// allowedHref is the renderer's scheme check plus no protocol-relative URL
+// (//host, /\host).
+func allowedHref(href string) bool {
+	normalized := strings.Map(func(r rune) rune {
+		if r == '\t' || r == '\r' || r == '\n' {
+			return -1
+		}
+
+		return r
+	}, href)
+	normalized = strings.TrimFunc(normalized, func(r rune) bool { return r <= ' ' })
+	if strings.HasPrefix(normalized, "//") || strings.HasPrefix(normalized, `/\`) || strings.HasPrefix(normalized, `\`) {
+		return false
+	}
+
+	return richtext.SafeURL(href)
+}

@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -27,9 +28,7 @@ import (
 const fixtures = "../../tests/Golden/fixtures"
 
 // pending are cases a later slice ports, by prefix.
-var pending = map[string]string{
-	"api-": "slice 6 (API)",
-}
+var pending = map[string]string{}
 
 // comparedHeaders are the response headers a case pins (cache-control is
 // Laravel's own default and not the cms's).
@@ -61,10 +60,15 @@ func TestGoldenBlog(t *testing.T)    { replay(t, "blog") }
 func TestGoldenLanding(t *testing.T) { replay(t, "landing") }
 
 func newClient(t *testing.T) *laraveltest.Client {
+	return newClientOn(t, "storage/testing.sqlite")
+}
+
+// newClientOn is a client on its own SQLite file, beside another open client.
+func newClientOn(t *testing.T, file string) *laraveltest.Client {
 	return laraveltest.New(t, bootstrap.Options(),
 		laraveltest.Env(map[string]string{
 			"APP_ENV":        "testing",
-			"DATABASE_URL":   "sqlite:storage/testing.sqlite",
+			"DATABASE_URL":   "sqlite:" + file,
 			"APP_URL":        "http://localhost",
 			"APP_DEBUG":      "false",
 			"CACHE_STORE":    "memory",
@@ -102,7 +106,15 @@ func replay(t *testing.T, scenario string) {
 			}
 			var c goldenCase
 			readJSON(t, file, &c)
-			check(t, client, c)
+			// PHP records each case on its own database: a write runs on a
+			// fresh copy so the reads after it see the scenario as given.
+			on := client
+			if c.Request.Method != "GET" {
+				on = newClientOn(t, filepath.Join(t.TempDir(), "case.sqlite"))
+				on.TravelTo(now)
+				seed(t, on, input)
+			}
+			check(t, on, c)
 		})
 	}
 }
@@ -141,9 +153,15 @@ func seed(t *testing.T, client *laraveltest.Client, input goldenInput) {
 		for _, row := range rows {
 			values := db.Values{}
 			for k, v := range row {
-				if known[k] {
-					values[k] = v
+				if !known[k] {
+					continue
 				}
+				// JSON numbers decode as float64; a whole one goes in as an
+				// integer, or a string column would read "1.0".
+				if f, ok := v.(float64); ok && f == float64(int64(f)) {
+					v = int64(f)
+				}
+				values[k] = v
 			}
 			if err := db.Table(table).Insert(ctx, values); err != nil {
 				t.Fatalf("seed %s: %v", table, err)
@@ -163,6 +181,11 @@ func check(t *testing.T, client *laraveltest.Client, c goldenCase) {
 	case "GET":
 		res = req.Get(c.Request.URI)
 	case "POST":
+		if strings.HasPrefix(c.Request.URI, "/api/") {
+			res = req.PostJSON(c.Request.URI, c.Request.Body)
+
+			break
+		}
 		form := url.Values{}
 		for k, v := range c.Request.Body {
 			form.Set(k, fmt.Sprint(v))
@@ -192,6 +215,17 @@ func check(t *testing.T, client *laraveltest.Client, c goldenCase) {
 
 		return
 	}
+	if strings.HasPrefix(c.Request.URI, "/api/") {
+		var got any
+		if err := json.Unmarshal([]byte(res.Body), &got); err != nil {
+			t.Fatalf("body is not JSON: %v\n%s", err, truncate(res.Body))
+		}
+		for _, d := range diff("body", got, apiBody(c.Response.Body)) {
+			t.Error(d)
+		}
+
+		return
+	}
 	var got map[string]any
 	if err := json.Unmarshal([]byte(res.Body), &got); err != nil {
 		t.Fatalf("body is not JSON: %v\n%s", err, truncate(res.Body))
@@ -206,6 +240,32 @@ func check(t *testing.T, client *laraveltest.Client, c goldenCase) {
 			t.Error(d)
 		}
 	}
+}
+
+// apiBody is PHP's API body without what the port does not send: the
+// signed draft previews (preview_url) are null, as the port has no draft
+// preview yet.
+func apiBody(body any) any {
+	nullPreviews := func(page any) {
+		if previews, ok := page.(map[string]any)["preview_url"].(map[string]any); ok {
+			for k := range previews {
+				previews[k] = nil
+			}
+		}
+	}
+	m, ok := body.(map[string]any)
+	if !ok {
+		return body
+	}
+	if pages, ok := m["data"].([]any); ok {
+		for _, p := range pages {
+			nullPreviews(p)
+		}
+	} else {
+		nullPreviews(m)
+	}
+
+	return body
 }
 
 // checkDB compares the rows a case pins with the database.
@@ -245,6 +305,12 @@ func dbValue(v any) any {
 		return x.UTC().Format(time.DateTime)
 	case int64:
 		return float64(x)
+	case string:
+		// The Go tables keep created_by/updated_by as strings (a host's ids
+		// may be uuids); PHP's are integers.
+		if n, err := strconv.ParseInt(x, 10, 64); err == nil && strconv.FormatInt(n, 10) == x {
+			return float64(n)
+		}
 	case bool:
 		if x {
 			return float64(1)

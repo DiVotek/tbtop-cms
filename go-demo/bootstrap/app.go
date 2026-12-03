@@ -25,6 +25,7 @@ import (
 // page type with its promo layout.
 func CMS() *cms.CMS {
 	return cms.New(cms.Config{
+		API: cms.APIConfig{Enabled: true},
 		Blocks: []cms.Block{
 			cms.WithResolve(blocks.Hero{}),
 			cms.WithResolve(blocks.ContactForm{}),
