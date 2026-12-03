@@ -3,7 +3,7 @@ module github.com/DiVotek/tbtop-cms/go
 go 1.27
 
 require (
-	github.com/DiVotek/tbtop/packages/go v0.0.0-20261203093005-5e1ea0b4ea46
+	github.com/DiVotek/tbtop/packages/go v0.0.0-20261203093201-45768c1ecddd
 	go.laravel.com v0.1.0
 	golang.org/x/net v0.63.0
 )

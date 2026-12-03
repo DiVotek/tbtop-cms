@@ -6,6 +6,8 @@ github.com/DiVotek/tbtop/packages/go v0.0.0-20261203092035-b59df0630c73 h1:CCfLe
 github.com/DiVotek/tbtop/packages/go v0.0.0-20261203092035-b59df0630c73/go.mod h1:zwhW52knQa7i+N9ZFlbbzHDj5B6yIev2M8sFJaD+S/M=
 github.com/DiVotek/tbtop/packages/go v0.0.0-20261203093005-5e1ea0b4ea46 h1:XJeTkBpU/yEfCGIXr0TObbUIRk4o/cAJlfr+JZGQ0Nw=
 github.com/DiVotek/tbtop/packages/go v0.0.0-20261203093005-5e1ea0b4ea46/go.mod h1:zwhW52knQa7i+N9ZFlbbzHDj5B6yIev2M8sFJaD+S/M=
+github.com/DiVotek/tbtop/packages/go v0.0.0-20261203093201-45768c1ecddd h1:Q8RypOWilIXFQlWtoMA9OPKU+7vRPjmHLdQEXXladc8=
+github.com/DiVotek/tbtop/packages/go v0.0.0-20261203093201-45768c1ecddd/go.mod h1:zwhW52knQa7i+N9ZFlbbzHDj5B6yIev2M8sFJaD+S/M=
 github.com/HugoSmits86/nativewebp v1.3.0 h1:n1egtEzSV4KwFtealr7dzdYq1wI/uj/bOQ/QcTcIyVE=
 github.com/HugoSmits86/nativewebp v1.3.0/go.mod h1:YNQuWenlVmSUUASVNhTDwf4d7FwYQGbGhklC8p72Vr8=
 github.com/aymerick/douceur v0.2.0 h1:Mv+mAeH1Q+n9Fr+oyamOlAkUNPWPlA8PPGR0QAaYuPk=
