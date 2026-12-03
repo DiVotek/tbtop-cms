@@ -3946,7 +3946,7 @@ dependencies = [
 [[package]]
 name = "tbtop-admin"
 version = "0.9.1"
-source = "git+https://github.com/DiVotek/tbtop?branch=rust#d3e826a62007556732837eb0e6bd2719963d1051"
+source = "git+https://github.com/DiVotek/tbtop?branch=rust#9f38e6a992f270e95edf1d5c72e811cf8ab6e945"
 dependencies = [
  "ammonia",
  "async-trait",
