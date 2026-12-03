@@ -21,7 +21,7 @@ observers write slugs after a save. */
 
 const (
 	apiPerPage = 50
-	// articleType is what v1 creates, and categoryType the parent that takes it.
+	// articleType is what v1 creates; categoryType is the built-in section type.
 	articleType  = "article"
 	categoryType = "category"
 )
@@ -256,8 +256,9 @@ func deref(a *apiAnswer) apiAnswer {
 	return *a
 }
 
-// create is POST /pages: a draft article under a category in reach. A
-// parent that is missing or takes no article is a 422 on parent_id; a
+// create is POST /pages: a draft article under a parent in reach whose type
+// allows articles (a category, or a host type whose AllowedChildren name
+// "article"). A parent that is missing or takes no article is a 422 on parent_id; a
 // parent out of reach a 403.
 func (a *apiCall) create() (apiAnswer, error) {
 	fields := a.c.apiFieldsOf(a.s(), articleType)
@@ -285,7 +286,7 @@ func (a *apiCall) create() (apiAnswer, error) {
 		}
 		if parent == nil {
 			errs.add("parent_id", fmt.Sprintf("Parent page [%d] is missing or trashed.", parentID))
-		} else if parent.Type != categoryType {
+		} else if allowed, _, _ := a.c.nesting(parent.Type); !slices.Contains(allowed, articleType) {
 			errs.add("parent_id", fmt.Sprintf("Page type [%s] cannot contain a [%s] child.", parent.Type, articleType))
 		}
 	}
