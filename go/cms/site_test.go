@@ -227,3 +227,50 @@ func TestAnEditorsNewFieldTakesItsPlaceAtAnyDepth(t *testing.T) {
 		}
 	}
 }
+
+type note struct {
+	Text string `json:"text"`
+}
+
+func (note) Rules() map[string][]string { return nil }
+
+type noteForm struct{ Accepts[note] }
+
+func (noteForm) Kind() string                              { return "noteForm" }
+func (noteForm) Form(s *admin.S) []admin.Node              { return []admin.Node{s.Text("text")} }
+func (noteForm) Handle(*SubmitContext, Input, *note) error { return nil }
+
+// wrongHandle takes the request by value: it would never be called.
+type wrongHandle struct{ Accepts[note] }
+
+func (wrongHandle) Kind() string                             { return "wrongHandle" }
+func (wrongHandle) Form(s *admin.S) []admin.Node             { return nil }
+func (wrongHandle) Handle(*SubmitContext, Input, note) error { return nil }
+
+type wrongCheck struct{ Accepts[note] }
+
+func (wrongCheck) Kind() string                             { return "wrongCheck" }
+func (wrongCheck) Form(s *admin.S) []admin.Node             { return nil }
+func (wrongCheck) Check(*SubmitContext, Input, *note) error { return nil }
+
+type handleWithoutRequest struct{}
+
+func (handleWithoutRequest) Kind() string                              { return "noRequest" }
+func (handleWithoutRequest) Form(s *admin.S) []admin.Node              { return nil }
+func (handleWithoutRequest) Handle(*SubmitContext, Input, *note) error { return nil }
+
+func TestAFormBlocksHooksAreCheckedAtStart(t *testing.T) {
+	if _, err := build(Config{Blocks: []Block{noteForm{}}}); err != nil {
+		t.Fatal(err)
+	}
+	for block, want := range map[Block]string{
+		wrongHandle{}:          "block [wrongHandle]: Handle is func(*cms.SubmitContext, cms.Input, cms.note) error, want func(*cms.SubmitContext, cms.Input, *cms.note) error",
+		wrongCheck{}:           "block [wrongCheck]: Check is func(*cms.SubmitContext, cms.Input, *cms.note) error, want func(*cms.SubmitContext, cms.Input, *cms.note) (validation.Errors, error)",
+		handleWithoutRequest{}: "block [noRequest]: Handle needs a request: embed cms.Accepts[YourRequest]",
+	} {
+		_, err := build(Config{Blocks: []Block{block}})
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%T: error %v, want %q", block, err, want)
+		}
+	}
+}

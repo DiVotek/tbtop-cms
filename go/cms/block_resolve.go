@@ -57,16 +57,23 @@ func validInput(t reflect.Type) bool {
 }
 
 // signature prints a method type without its receiver.
-func signature(t reflect.Type) string {
+func signature(t reflect.Type) string { return funcSignature(t, 1) }
+
+// funcSignature prints a func type from its in'th parameter on.
+func funcSignature(t reflect.Type, from int) string {
 	var in, out []string
-	for i := 1; i < t.NumIn(); i++ {
+	for i := from; i < t.NumIn(); i++ {
 		in = append(in, t.In(i).String())
 	}
 	for i := range t.NumOut() {
 		out = append(out, t.Out(i).String())
 	}
+	result := strings.Join(out, ", ")
+	if len(out) > 1 {
+		result = "(" + result + ")"
+	}
 
-	return "func(" + strings.Join(in, ", ") + ") (" + strings.Join(out, ", ") + ")"
+	return "func(" + strings.Join(in, ", ") + ") " + result
 }
 
 // checkFields reports an input field whose json name is not a form field.
