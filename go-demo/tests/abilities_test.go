@@ -59,7 +59,7 @@ func TestRolesLimitAnEditorToTheSectionsTheyMayUse(t *testing.T) {
 			t.Errorf("the nav or header still links %s", gone)
 		}
 	}
-	if dash := panel.Page("").AssertOK().Response().Body; strings.Contains(dash, "dashboardLatestSubmissions") {
+	if dash := panel.Page("dashboard").AssertOK().Response().Body; strings.Contains(dash, "dashboardLatestSubmissions") {
 		t.Error("the dashboard still lists the submissions")
 	}
 	for _, path := range []string{"cms/submissions", "cms/shared-blocks", "cms/redirects", "cms/site-settings", "cms/layouts"} {
@@ -85,7 +85,7 @@ func TestWithoutRolesEveryCmsAdminSeesEverySection(t *testing.T) {
 	for _, path := range []string{"cms/submissions", "cms/shared-blocks", "cms/redirects", "cms/site-settings"} {
 		panel.Page(path).AssertOK()
 	}
-	if !strings.Contains(panel.Page("").AssertOK().Response().Body, "dashboardLatestSubmissions") {
+	if !strings.Contains(panel.Page("dashboard").AssertOK().Response().Body, "dashboardLatestSubmissions") {
 		t.Error("the dashboard lacks the submissions")
 	}
 }
