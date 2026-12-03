@@ -211,11 +211,25 @@ admin or through the API starts with a copy (each block with a fresh id),
 unless it inherits a category's starter blocks, and a page whose content is
 null renders them.
 
+System pages are pages the site cannot work without, found by key instead
+of an id or slug: the built-in `home`, `error_4xx` and `error_5xx`, plus the
+host's `Config.SystemPages` (`cms.SystemPage{Key: "search", Name: "Search",
+Slug: "find", Layout: "search"}`, PHP `tbtop-cms.pages.system`). An entry
+with a built-in key replaces it. `cms:install` and `cms:system-pages` create
+the missing ones with their `Content` (or the type's template); the site
+reads their URLs from `cms.systemPages`, a block's resolve from
+`rc.SystemPageURL("search")`, the host from `site.SystemPage(ctx, key)`.
+
 Setup and upkeep commands: `cms:install` (runs `migrate --force` unless
 `--skip-migrations`, seeds `Config.Languages`, creates the home and error
 pages), `cms:system-pages` (the missing system pages), `cms:doctor` (health
-checks, exit 1 on an error), `cms:page-refs:rebuild` and `cms:not-found:prune` (schedule it daily: it
-keeps `seo.not_found.retention_days`, 90 by default). The site counts every
+checks, exit 1 on an error), `cms:page-refs:rebuild` and `cms:not-found:prune` (it
+keeps `seo.not_found.retention_days`, 90 by default). The cms puts the prune
+on the host's scheduler daily (`Config.NoNotFoundPrune` leaves it off) and a
+heartbeat every minute, which `cms:doctor` reads: run `schedule:run` from
+cron every minute. Doctor also probes the media disk, the enabled
+notification channels' settings, APP_URL in production and Shell block lists
+the Shell no longer declares. The site counts every
 404 past the redirects in the 404 log (Content → 404 log), except scanner
 noise (`Config.NotFoundIgnore`) and while `seo.not_found.enabled` is off.
 

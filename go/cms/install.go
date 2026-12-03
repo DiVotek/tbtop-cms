@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 
 	"go.laravel.com/console"
@@ -17,24 +18,8 @@ import (
 /* cms:install and cms:system-pages: seed the languages from Config.Languages
 and create the system pages that do not exist yet. A port of PHP
 InstallCommand, LanguageSeeder, SystemPages::sync and SyncSystemPagesCommand
-for the built-in home and error pages; host-declared system pages are not
-ported. Go has no vendor:publish: the config is the host's cms.Config, so
+(system pages: system_pages.go). Go has no vendor:publish: the config is the host's cms.Config, so
 install runs the migrations, seeds and prints the host wiring. */
-
-// systemPage is a page the cms keeps by key.
-type systemPage struct {
-	key, pageType, name string
-	// errorClass is 4xx or 5xx for an error page, which has no URL, is not
-	// indexed and carries a heading.
-	errorClass string
-}
-
-// systemPages are the declared system pages (PHP SystemPages::all()).
-var systemPages = []systemPage{
-	{key: "home", pageType: "page", name: "Home"},
-	{key: "error_4xx", pageType: "page", name: "Page not found", errorClass: "4xx"},
-	{key: "error_5xx", pageType: "page", name: "Something went wrong", errorClass: "5xx"},
-}
 
 // Installed is what [CMS.Install] created; empty on a re-run.
 type Installed struct {
@@ -63,13 +48,18 @@ func (c *CMS) Install(ctx context.Context) (Installed, error) {
 	return out, err
 }
 
-// InvalidSystemPages are the declared system pages whose type is not
-// registered, as "home → page".
+// InvalidSystemPages are the declared system pages sync would fail on, their
+// type unregistered or needing a parent, as "home → page".
 func (c *CMS) InvalidSystemPages() []string {
 	var out []string
-	for _, p := range systemPages {
-		if _, ok := c.pageTypes[p.pageType]; !ok {
-			out = append(out, p.key+" → "+p.pageType)
+	for _, p := range c.systemPages {
+		if _, ok := c.pageTypes[p.Type]; !ok {
+			out = append(out, p.Key+" → "+p.Type)
+
+			continue
+		}
+		if _, requiresParent, _ := c.nesting(p.Type); requiresParent {
+			out = append(out, p.Key+" → "+p.Type)
 		}
 	}
 
@@ -95,11 +85,12 @@ func (c *CMS) SyncSystemPages(ctx context.Context) ([]string, error) {
 		}
 	}
 	var created []string
-	for _, p := range systemPages {
-		if _, ok := c.pageTypes[p.pageType]; !ok {
+	invalid := c.InvalidSystemPages()
+	for _, p := range c.systemPages {
+		if slices.ContainsFunc(invalid, func(s string) bool { return strings.HasPrefix(s, p.Key+" → ") }) {
 			continue
 		}
-		n, err := db.Table(tablePages).WhereEq("system_key", p.key).Count(ctx)
+		n, err := db.Table(tablePages).WhereEq("system_key", p.Key).Count(ctx)
 		if err != nil {
 			return created, err
 		}
@@ -109,7 +100,7 @@ func (c *CMS) SyncSystemPages(ctx context.Context) ([]string, error) {
 		if err := c.createSystemPage(ctx, p, locale, frontend); err != nil {
 			return created, err
 		}
-		created = append(created, p.key)
+		created = append(created, p.Key)
 	}
 
 	return created, nil
@@ -117,16 +108,24 @@ func (c *CMS) SyncSystemPages(ctx context.Context) ([]string, error) {
 
 func (c *CMS) createSystemPage(ctx context.Context, p systemPage, locale string, frontend []string) error {
 	at := now(ctx)
-	name := jsonColumn(map[string]any{locale: p.name})
+	name := jsonColumn(map[string]any{locale: p.Name})
 	values := db.Values{
-		"type": p.pageType, "status": "published", "published_at": at, "is_system": true, "system_key": p.key,
-		"name": name, "title": name, "is_indexable": p.errorClass == "", "content": "[]",
+		"type": p.Type, "status": "published", "published_at": at, "is_system": true, "system_key": p.Key,
+		"name": name, "title": name, "is_indexable": !p.NoIndex,
 		"sort_order": 0, "lock_version": 0, "created_at": at, "updated_at": at,
 	}
 	if p.errorClass != "" {
 		values["error_class"] = p.errorClass
 		values["heading"] = jsonColumn(map[string]any{locale: tr0(locale, "errors."+p.errorClass+".heading")})
 	}
+	content := normalizeTemplate(p.Content, func(int) string { return newBlockID() })
+	if p.Content == nil {
+		content = c.templateContent(&PageRow{Type: p.Type})
+	}
+	if content == nil {
+		content = []any{}
+	}
+	values["content"] = jsonColumn(content)
 	id, err := db.Table(tablePages).InsertGetID(ctx, values)
 	if err != nil {
 		return err
@@ -138,8 +137,12 @@ func (c *CMS) createSystemPage(ctx context.Context, p systemPage, locale string,
 	if err != nil || page == nil {
 		return err
 	}
+	var slugs map[string]string
+	if p.Slug != "" {
+		slugs = map[string]string{locale: p.Slug}
+	}
 
-	return slugWriter{c: c, frontend: frontend, def: locale}.sync(ctx, page, nil)
+	return slugWriter{c: c, frontend: frontend, def: locale}.sync(ctx, page, slugs)
 }
 
 // tr0 is a cms string in locale (the bundled one nearest it).

@@ -546,7 +546,11 @@ func (c *CMS) shared(rc *ResolveContext, languages []LanguageRow, formPage *Page
 // has one, in the locale; [] when none has one, as PHP serializes an empty array.
 func (c *CMS) systemPageURLs(rc *ResolveContext) (any, error) {
 	urls := map[string]any{}
-	for _, key := range []string{"home"} {
+	for _, p := range c.systemPages {
+		if p.NoURL {
+			continue
+		}
+		key := p.Key
 		page, err := c.store.pageBySystemKey(rc, key)
 		if err != nil {
 			return nil, err

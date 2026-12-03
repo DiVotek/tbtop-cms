@@ -50,6 +50,10 @@ type Config struct {
 	// Collections are kinds of entries (reviews, team members), after the
 	// built-in phones, emails and socials.
 	Collections []Collection
+	// SystemPages are the host's system pages (cart, search), after the
+	// built-in home, error_4xx and error_5xx; one with a built-in key
+	// replaces it. See SystemPage.
+	SystemPages []SystemPage
 
 	// BaseURL is the site's absolute base URL without a trailing slash; ""
 	// takes the application's APP_URL.
@@ -77,6 +81,10 @@ type Config struct {
 	Channels []Channel
 	// NotFoundIgnore are path fragments the 404 log drops as scanner noise.
 	NotFoundIgnore []string
+	// NoNotFoundPrune leaves cms:not-found:prune off the scheduler, for a
+	// host that prunes the 404 log another way or keeps every row (PHP
+	// tbtop-cms.not_found.auto_prune false).
+	NoNotFoundPrune bool
 	// Languages are what cms:install seeds, in sort order.
 	Languages []LanguageRow
 	// UsersTable is the host's users table cms:admin:* reads and writes ("users").
@@ -236,6 +244,8 @@ type CMS struct {
 	pageTypes  map[string]*pageTypeEntry
 	typeOrder  []string
 	layouts    map[string]Layout
+	// systemPages are the declared system pages, the built-ins first.
+	systemPages []systemPage
 	// layoutOrder is the shell first, then the host's layouts as registered.
 	layoutOrder []string
 	groups      []SettingsGroup
@@ -341,6 +351,9 @@ func build(cfg Config) (*CMS, error) {
 		c.layouts[ShellKey] = DefaultShell{}
 	}
 	c.layoutOrder = append([]string{ShellKey}, slices.DeleteFunc(c.layoutOrder, func(k string) bool { return k == ShellKey })...)
+	if err := c.addSystemPages(cfg.SystemPages); err != nil {
+		return nil, err
+	}
 	for _, g := range cfg.SettingsGroups {
 		if err := c.addSettingsGroup(g); err != nil {
 			return nil, err
@@ -443,6 +456,7 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 	app.Services(c)
 	app.Migrations(c.Migrations()...)
 	app.Commands(&adminCreateCommand{}, adminGrantCommand{}, adminRevokeCommand{}, &apiTokenCommand{}, notFoundPruneCommand{}, pageRefsRebuildCommand{}, &installCommand{}, systemPagesCommand{}, doctorCommand{}, &blockTypesCommand{})
+	app.Schedule(c.schedule)
 	if c.cfg.API.Enabled {
 		app.Bare(func(route *routing.Router, _ *config.Config) { c.apiRoutes(route) })
 	}

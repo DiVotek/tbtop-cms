@@ -213,7 +213,10 @@ func (c *CMS) checkSubtypes() error {
 
 // pageLayout is the layout the page's types name, the subtype's winning; "" for the Shell alone.
 func (c *CMS) pageLayout(page *PageRow) string {
-	key := ""
+	key := c.systemPageLayout(page)
+	if key != "" {
+		return key
+	}
 	for _, e := range c.typesOf(page) {
 		if e.layout != "" {
 			key = e.layout

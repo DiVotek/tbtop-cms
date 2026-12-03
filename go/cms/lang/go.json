@@ -82,6 +82,22 @@
             "memory": "A memory session is lost on every restart and is not shared between instances, so admins are signed out at random. It is meant for tests: set SESSION_DRIVER to database, file or redis.",
             "cookie": "A cookie session is capped at roughly 4KB, so large page-editor forms lose their errors, and signing out does not end a copied cookie. Set SESSION_DRIVER to database, file or redis."
           }
+        },
+        "scheduler_heartbeat": {
+          "hints": {
+            "missing": "This is expected right after install — the heartbeat only appears once the scheduler has run at least once. If it's still missing after a few minutes, make sure your server's cron runs `<app> schedule:run` every minute (or `<app> schedule:work` in development).",
+            "stale": "The scheduler appears not to be running. Make sure your server's cron runs `<app> schedule:run` every minute (or `<app> schedule:work` in development)."
+          }
+        },
+        "media_disk_writable": {
+          "hints": {
+            "failed": "Check the \":disk\" disk in the application's storage config and the panel's Media.Disk — the media library and uploads will fail until this disk is writable."
+          }
+        },
+        "notifications_configured": {
+          "hints": {
+            "mail_no_from": "Mail notifications are enabled but no from-address is configured (MAIL_FROM_ADDRESS)."
+          }
         }
       },
       "console": {
@@ -264,6 +280,22 @@
           "hints": {
             "memory": "Сесія memory зникає при кожному перезапуску й не спільна між інстансами, тож адмінів випадково розлогінює. Цей драйвер для тестів — встановіть SESSION_DRIVER у database, file або redis.",
             "cookie": "Сесія в cookie обмежена приблизно 4КБ, тож великі форми редактора втрачають помилки, а вихід не завершує скопійовану cookie. Встановіть SESSION_DRIVER у database, file або redis."
+          }
+        },
+        "scheduler_heartbeat": {
+          "hints": {
+            "missing": "Це нормально одразу після встановлення — пульс з’являється лише після першого спрацювання планувальника. Якщо він відсутній ще через кілька хвилин, переконайтеся, що cron сервера щохвилини викликає `<app> schedule:run` (або `<app> schedule:work` під час розробки).",
+            "stale": "Схоже, планувальник не працює. Переконайтеся, що cron сервера щохвилини викликає `<app> schedule:run` (або `<app> schedule:work` під час розробки)."
+          }
+        },
+        "media_disk_writable": {
+          "hints": {
+            "failed": "Перевірте диск \":disk\" у конфігурації storage застосунку та Media.Disk панелі — медіатека й завантаження не працюватимуть, доки на цей диск не можна писати."
+          }
+        },
+        "notifications_configured": {
+          "hints": {
+            "mail_no_from": "Поштові сповіщення увімкнено, але адресу відправника не налаштовано (MAIL_FROM_ADDRESS)."
           }
         }
       },
