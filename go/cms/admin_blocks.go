@@ -296,7 +296,7 @@ func (e *blockEditor) change(ctx *admin.ActionCtx, content []any, ch *blockChang
 			return nil, "", reload, nil
 		}
 		kind := rowKind(row)
-		name := fmt.Sprintf("%s (%s)", e.c.kindLabel(kind), e.targetName(ctx.Ctx))
+		name := fmt.Sprintf("%s (%s)", e.c.kindLabel(ctx.Ctx, kind), e.targetName(ctx.Ctx))
 		id, err := e.c.store.insertSharedBlock(ctx, name, kind, asMap(row["data"]))
 		if err != nil {
 			return nil, "", nil, err
@@ -310,10 +310,10 @@ func (e *blockEditor) change(ctx *admin.ActionCtx, content []any, ch *blockChang
 	return content, "", nil, nil
 }
 
-// kindLabel is a block kind's label, else the kind.
-func (c *CMS) kindLabel(kind string) string {
+// kindLabel is a block kind's label in the admin's locale, else the kind.
+func (c *CMS) kindLabel(ctx *admin.Ctx, kind string) string {
 	if entry, ok := c.blocks[kind]; ok {
-		return entry.label()
+		return ctx.Text(entry.label())
 	}
 
 	return kind
@@ -376,9 +376,9 @@ func (e *blockEditor) tab(s *admin.S, ctx *admin.PageCtx, ec *EditorContext, row
 	ref, isRef := sharedRef(row)
 	source := e.shared[ref]
 	var body admin.Node
-	label := entry.label()
+	label := ctx.Text(entry.label())
 	if isRef {
-		label = entry.label() + " · " + source.Name
+		label += " · " + source.Name
 		edit := s.Action("editShared_" + id).Label(tr(ctx.Ctx, "shared-blocks.reference.edit_source")).Icon("pencil").
 			URL(ctx.URL("cms.shared-blocks.edit", source.ID))
 		actions := []*admin.ActionBuilder{e.detachAction(s, ctx.Ctx, id)}

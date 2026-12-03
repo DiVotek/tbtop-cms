@@ -304,6 +304,42 @@ own payload type, checked when the cms starts) and `cms.Channel`s in `Config`
 and calls `site.Notify(ctx, key, payload, recipients)`; a payload that is not
 the type's `P` is an error. Delivery runs after the response, not on a queue.
 
+**Your own strings.** laravel-go has no translator, so a host keeps its texts
+in Go maps, one per language, and writes keys where a text goes. A text that
+equals a key is shown translated; any other text is shown as written:
+
+```go
+package lang // the host's
+
+const CaseGridLabel = "blocks.case_grid.label"
+const PriceFrom = "site.price_from"
+
+var UK = cms.Lang{CaseGridLabel: "Сітка кейсів", PriceFrom: "від :sum"}
+var EN = cms.Lang{CaseGridLabel: "Case grid", PriceFrom: "from :sum"}
+
+cms.Config{Lang: map[string]cms.Lang{"uk": lang.UK, "en": lang.EN}}
+
+func (CaseGrid) Label() string { return lang.CaseGridLabel }
+s.Text("title").Label(lang.CaseGridTitle)  // in Form and Fields
+rc.T(lang.PriceFrom, "sum", price)         // in Resolve: "від 100"
+site.T(locale, lang.NewOrder)              // outside a request (a notification's Render)
+```
+
+The admin translates as it serializes a page, in the editor's language, else
+the panel's `Locale`: the `Label`, `Description` and `Category` of blocks, page
+types, layouts, collections, settings groups and schema types; a field's
+label, helper text and placeholder; section, tab and column titles; the
+labels of options written in code; field names in validation errors; the
+MCP and Pages API descriptions (the API in the panel's `Locale`). Blocks group
+by the `Category()` key, only its title is translated. A page type's own
+`Label()` wins over the cms's names for the stock types. Block props, field
+values and stored strings (page names, options from a query) are never
+translated, even when they equal a key. `rc.T` reads the page's language,
+else the site's default one. The start fails when the dictionaries' keys
+differ (it names the key and the language) or a key is one of the cms's own;
+a language added in the admin without a dictionary falls back. Plain
+tbtop/admin gets the same through `admin.Panel.Strings` and `ctx.Text`.
+
 Collections are kinds of entries that are not pages (reviews, team members):
 a `cms.Collection` (`Key`, `Label`, `Fields`; optional `SingularLabel`,
 `TitleField`, `RelatedField`, `ResolveEntry`) in `Config.Collections`. Their

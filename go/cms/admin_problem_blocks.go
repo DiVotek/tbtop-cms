@@ -76,7 +76,7 @@ func (e *blockEditor) problemRow(s *admin.S, ctx *admin.Ctx, prefix string, row 
 	why := tr(ctx, "pages.problem_blocks.reasons."+reason, "kind", rowKind(row), "id", strconv.FormatInt(ref, 10))
 
 	return s.Flex(
-		s.Flex(s.DisplayText(e.c.kindLabel(rowKind(row))).Variant("subheading"), s.Spacer(), remove).Align("center").Gap(2),
+		s.Flex(s.DisplayText(e.c.kindLabel(ctx, rowKind(row))).Variant("subheading"), s.Spacer(), remove).Align("center").Gap(2),
 		s.DisplayText(why).Variant("muted"),
 		s.DisplayHtml(problemDataHTML(asMap(row["data"]))).Trusted(),
 	).Direction("col").Gap(2).Card()

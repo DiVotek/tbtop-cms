@@ -47,11 +47,11 @@ func titleCase(name string) string {
 func areaSlot(layout, area string) string { return layout + "." + area }
 
 // wrappedTypes are the labels of the page types a layout wraps.
-func (c *CMS) wrappedTypes(key string) []string {
+func (c *CMS) wrappedTypes(ctx *admin.Ctx, key string) []string {
 	var out []string
 	for _, t := range c.typeOrder {
 		if entry := c.pageTypes[t]; entry.layout == key {
-			out = append(out, entry.label())
+			out = append(out, c.typeLabel(ctx, t))
 		}
 	}
 	for _, p := range c.systemPages {
@@ -69,7 +69,7 @@ func (c *CMS) usedBy(ctx *admin.Ctx, key string, list bool) string {
 	if key == ShellKey {
 		return tr(ctx, "layout.used_by_all")
 	}
-	types := c.wrappedTypes(key)
+	types := c.wrappedTypes(ctx, key)
 	switch {
 	case len(types) == 0:
 		return tr(ctx, "layout.port.no_page_type_uses_it")
@@ -108,7 +108,7 @@ func (c *CMS) layoutsPage() *admin.Page {
 			for i, key := range c.layoutOrder {
 				l := c.layouts[key]
 				row := admin.Row{
-					"id": i + 1, "layout_key": key, "label": l.Label(), "used_by": c.usedBy(ctx.Ctx, key, true),
+					"id": i + 1, "layout_key": key, "label": ctx.Text(l.Label()), "used_by": c.usedBy(ctx.Ctx, key, true),
 					"areas": len(areas(l)), "updated_at": nil,
 				}
 				if at := lastSave(stored, key); at != nil {
@@ -162,7 +162,7 @@ func (c *CMS) layoutEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	parts := []admin.Node{heading(s, layout.Label()), muted(s, c.usedBy(ctx.Ctx, key, false))}
+	parts := []admin.Node{heading(s, ctx.Text(layout.Label())), muted(s, c.usedBy(ctx.Ctx, key, false))}
 	var cards []admin.Node
 	for _, area := range areas(layout) {
 		count := 0
@@ -290,7 +290,7 @@ func (c *CMS) layoutAreaEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, erro
 	if err != nil {
 		return nil, err
 	}
-	label := fmt.Sprintf("%s · %s", layout.Label(), area.label)
+	label := fmt.Sprintf("%s · %s", ctx.Text(layout.Label()), ctx.Text(area.label))
 	editor := &blockEditor{c: c, target: blockTarget{slot: slot, label: label, content: content}, reload: ctx.URL("cms.layouts.area", key, name)}
 	tabs, err := editor.tabs(s, ctx, ec)
 	if err != nil {

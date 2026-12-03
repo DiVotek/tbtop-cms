@@ -60,9 +60,9 @@ func (c *CMS) seoSettingsPage() *admin.Page {
 			tabs := s.Tabs(
 				s.Tab(t("settings.seo.tabs.indexing")).Name("indexing").Children(seoIndexing(s, t)),
 				s.Tab(t("settings.port.titles")).Name("titles").Children(seoTitles(s, t)),
-				s.Tab(t("settings.port.page_types")).Name("types").Children(c.seoTypeTemplates(s, t)),
+				s.Tab(t("settings.port.page_types")).Name("types").Children(c.seoTypeTemplates(s, ctx.Ctx, t)),
 				s.Tab(t("settings.port.social")).Name("social").Children(seoSocial(s, t)),
-				s.Tab(t("settings.port.ai")).Name("ai").Children(c.seoAI(s, t)),
+				s.Tab(t("settings.port.ai")).Name("ai").Children(c.seoAI(s, ctx.Ctx, t)),
 				s.Tab(t("settings.seo.tabs.not_found")).Name("not_found").Children(seoNotFound(s, t)),
 			)
 
@@ -96,10 +96,10 @@ func seoTitles(s *admin.S, t func(string) string) admin.Node {
 
 // seoTypeTemplates are a title and a description template per page type;
 // blank falls back to the site-wide ones.
-func (c *CMS) seoTypeTemplates(s *admin.S, t func(string) string) admin.Node {
+func (c *CMS) seoTypeTemplates(s *admin.S, ctx *admin.Ctx, t func(string) string) admin.Node {
 	nodes := []admin.Node{muted(s, t("settings.port.left_empty_a_page_type"))}
 	for _, key := range c.typeOrder {
-		label := c.pageTypes[key].label()
+		label := c.typeLabel(ctx, key)
 		nodes = append(nodes,
 			s.Text(typeTemplateField(key, "title")).Label(t("settings.seo.fields.title_template")+": "+label).
 				Translatable().Rules("max:255"),
@@ -133,12 +133,12 @@ func seoNotFound(s *admin.S, t func(string) string) admin.Node {
 	)
 }
 
-func (c *CMS) seoAI(s *admin.S, t func(string) string) admin.Node {
+func (c *CMS) seoAI(s *admin.S, ctx *admin.Ctx, t func(string) string) admin.Node {
 	llmsOff := admin.CondNot(admin.CondTruthy("seo_llms_txt_enabled"))
 	signalsOff := admin.CondNot(admin.CondTruthy("seo_content_signals_enabled"))
 	var types []admin.Choice
 	for _, key := range c.typeOrder {
-		types = append(types, admin.Opt(key, c.pageTypes[key].label()))
+		types = append(types, admin.Opt(key, c.typeLabel(ctx, key)))
 	}
 
 	return s.Stack(

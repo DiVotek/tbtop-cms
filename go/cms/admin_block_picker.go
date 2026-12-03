@@ -12,6 +12,7 @@ func (c *CMS) blockPicker(s *admin.S, ctx *admin.Ctx, add func(kind string) *adm
 	var order []string
 	groups := map[string][]admin.Node{}
 	for _, kind := range c.blockOrder {
+		// grouped by the key, so every locale groups alike; only the title is translated.
 		category := ""
 		if b, ok := c.blocks[kind].block.(Categorized); ok {
 			category = b.Category()
@@ -32,7 +33,7 @@ func (c *CMS) blockPicker(s *admin.S, ctx *admin.Ctx, add func(kind string) *adm
 
 			continue
 		}
-		title := category
+		title := ctx.Text(category)
 		if title == "" {
 			title = tr(ctx, "blocks_showcase.uncategorized")
 		}
@@ -44,10 +45,10 @@ func (c *CMS) blockPicker(s *admin.S, ctx *admin.Ctx, add func(kind string) *adm
 
 func (c *CMS) pickerCard(s *admin.S, ctx *admin.Ctx, kind string, action *admin.ActionBuilder) admin.Node {
 	rows := []admin.Node{
-		s.Flex(s.DisplayText(c.kindLabel(kind)).Variant("subheading"), s.Spacer(), action.Label(tr(ctx, "pages.blocks.add"))).Align("center").Gap(2),
+		s.Flex(s.DisplayText(c.kindLabel(ctx, kind)).Variant("subheading"), s.Spacer(), action.Label(tr(ctx, "pages.blocks.add"))).Align("center").Gap(2),
 	}
 	if d, ok := c.blocks[kind].block.(Described); ok && d.Description() != "" {
-		rows = append(rows, muted(s, d.Description()))
+		rows = append(rows, muted(s, ctx.Text(d.Description())))
 	}
 
 	return s.Flex(rows...).Direction("col").Gap(2).Card()

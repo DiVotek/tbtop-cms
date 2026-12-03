@@ -114,7 +114,7 @@ func (c *CMS) settingsGroupPage(g SettingsGroup, index int) *admin.Page {
 			}
 			var children []admin.Node
 			if d, ok := g.(Described); ok && d.Description() != "" {
-				children = append(children, muted(s, d.Description()))
+				children = append(children, muted(s, ctx.Text(d.Description())))
 			}
 
 			return form.view(s, ctx, "settingsGroup", s.Stack(append(children, nodes...)...))

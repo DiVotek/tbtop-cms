@@ -3,6 +3,10 @@
 The demo host of the Go port: the stock blocks, the shop blocks and the
 golden replay tests (`go test ./...` from this folder).
 
+The FAQ block (`host/host.go`) writes its texts as keys of the demo's own
+dictionaries in `lang/lang.go` (`cms.Config.Lang`): switch your profile to
+Українська and the editor, the "Add block" window and its groups follow.
+
 ## Run it in a browser
 
 From the repo root, build the client (the tbtop admin and the cms site page)

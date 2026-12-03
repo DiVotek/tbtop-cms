@@ -29,7 +29,15 @@ const (
 func apiNoPage() apiAnswer     { return apiMessage(404, "No such page.") }
 func apiOutOfScope() apiAnswer { return apiMessage(403, "This token may not reach this page.") }
 
-func (a *apiCall) s() *admin.S { return admin.NewS(admin.NewCtx(a)) }
+// s builds in the panel's default UI locale: a token request has no admin
+// user's language, as PHP's API answers in app.locale.
+func (a *apiCall) s() *admin.S {
+	ctx := admin.NewCtx(a)
+	ctx.Locale = a.c.defaultUILocale()
+	ctx.Strings = a.c.cfg.Lang[ctx.Locale]
+
+	return admin.NewS(ctx)
+}
 
 func (a *apiCall) pageJSON(p *PageRow) (*Object, error) {
 	slugs, err := a.c.store.slugs(a, []int64{p.ID})

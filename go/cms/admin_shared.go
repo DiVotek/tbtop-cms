@@ -74,7 +74,7 @@ func (c *CMS) sharedCard(s *admin.S, ctx *admin.PageCtx, b SharedBlockRow, uses 
 	}
 
 	return s.Section(muted(s, choice(ctx.Ctx, "shared-blocks.usage_count", uses)), s.ActionsRow(actions...)).
-		Title(b.Name).Description(c.kindLabel(b.Kind))
+		Title(b.Name).Description(c.kindLabel(ctx.Ctx, b.Kind))
 }
 
 func (c *CMS) createSharedAction(s *admin.S, ctx *admin.PageCtx) *admin.ActionBuilder {
@@ -99,7 +99,7 @@ func (c *CMS) createSharedAction(s *admin.S, ctx *admin.PageCtx) *admin.ActionBu
 		Handle(func(*admin.ActionCtx) (admin.Outcome, error) { return admin.NewEffects().CloseModal(), nil })
 	var kinds []admin.Choice
 	for _, kind := range c.blockOrder {
-		kinds = append(kinds, admin.Opt(kind, c.kindLabel(kind)))
+		kinds = append(kinds, admin.Opt(kind, c.kindLabel(ctx.Ctx, kind)))
 	}
 	slices.SortStableFunc(kinds, func(a, b admin.Choice) int { return cmp.Compare(a.Label, b.Label) })
 	body := s.Form("sharedBlockCreate",
@@ -206,7 +206,7 @@ func (c *CMS) sharedBlockEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, err
 		return admin.NewEffects().Notify(tr(actx.Ctx, "common.port.saved")).Redirect(reload), nil
 	})
 
-	return s.Stack(heading(s, block.Name+" · "+c.kindLabel(block.Kind)), form, c.sharedUsage(s, ctx, placements, id)), nil
+	return s.Stack(heading(s, block.Name+" · "+c.kindLabel(ctx.Ctx, block.Kind)), form, c.sharedUsage(s, ctx, placements, id)), nil
 }
 
 func truncateRunes(s string, n int) string {
@@ -268,7 +268,7 @@ func (c *CMS) sharedUsage(s *admin.S, ctx *admin.PageCtx, placements []sharedPla
 		}
 		name := key
 		if l, ok := c.layouts[key]; ok {
-			name = l.Label()
+			name = ctx.Text(l.Label())
 		}
 		label := fmt.Sprintf("%s %s · %s", tr(ctx.Ctx, "shared-blocks.containers.layout"), name, area)
 		items = append(items, s.ActionsRow(s.Action("usageLayout_"+key+"_"+area).Label(label).Link().

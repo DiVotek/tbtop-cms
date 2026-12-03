@@ -31,7 +31,7 @@ func (c *CMS) starterTab(s *admin.S, ctx *admin.Ctx, page *PageRow, typ string) 
 	var rows []admin.Node
 	for i, el := range elements {
 		id := asString(el["id"])
-		row := []admin.Node{s.DisplayText(c.kindLabel(asString(el["kind"]))), s.Spacer()}
+		row := []admin.Node{s.DisplayText(c.kindLabel(ctx, asString(el["kind"]))), s.Spacer()}
 		if i > 0 {
 			row = append(row, c.starterMove(s, ctx, page, typ, id, -1))
 		}

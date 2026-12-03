@@ -329,7 +329,7 @@ func (c *CMS) registryFile(componentsDir string) (string, error) {
 		}
 		description := ""
 		if d, ok := c.blocks[kind].block.(Described); ok && d.Description() != "" {
-			raw, _ := json.Marshal(d.Description())
+			raw, _ := json.Marshal(c.adminText(d.Description()))
 			description = ", description: " + string(raw)
 		}
 		catalog = append(catalog, "    "+key+": { props: blockProps"+access+description+" },")

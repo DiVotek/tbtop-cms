@@ -17,6 +17,7 @@ import (
 	"demo/database"
 	"demo/handlers"
 	"demo/host"
+	"demo/lang"
 	"demo/models"
 	"demo/resources"
 )
@@ -48,6 +49,7 @@ func Config() cms.Config {
 		Layouts:        []cms.Layout{host.Promo{}},
 		SettingsGroups: []cms.SettingsGroup{host.Shop{}},
 		Collections:    []cms.Collection{host.Reviews{}},
+		Lang:           map[string]cms.Lang{"en": lang.EN, "uk": lang.UK},
 	}
 }
 

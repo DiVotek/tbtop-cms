@@ -187,7 +187,7 @@ func collectionLabel(ctx *admin.Ctx, col Collection, singular bool) string {
 		return tr(ctx, key)
 	}
 
-	return fallback
+	return ctx.Text(fallback)
 }
 
 func isBuiltInCollection(key string) bool {

@@ -40,6 +40,7 @@ func (c *CMS) ExtendPanel(p *admin.Panel) error {
 		p.ContentLocalesFor = c.contentLocales
 	}
 	c.uiLocales, c.uiLocale = p.Locales, p.Locale
+	p.Strings = c.panelStrings(p.Strings)
 	if len(c.uiLocales) == 0 {
 		c.uiLocales = []string{"en"}
 	}

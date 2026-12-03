@@ -82,6 +82,28 @@ type apiField struct {
 
 type apiOption struct{ value, label string }
 
+// translated is f with its own and its options' and children's labels
+// through the host's strings.
+func (f apiField) translated(ctx *admin.Ctx) apiField {
+	f.label = ctx.Text(f.label)
+	if f.options != nil {
+		options := make([]apiOption, len(f.options))
+		for i, o := range f.options {
+			options[i] = apiOption{o.value, ctx.Text(o.label)}
+		}
+		f.options = options
+	}
+	if f.children != nil {
+		children := make([]apiField, len(f.children))
+		for i, child := range f.children {
+			children[i] = child.translated(ctx)
+		}
+		f.children = children
+	}
+
+	return f
+}
+
 func (f apiField) describe() *Object {
 	out := Obj("key", f.key, "label", f.label, "kind", f.kind, "required", f.required, "translatable", f.translatable)
 	if f.multiple {
@@ -120,7 +142,7 @@ func (c *CMS) apiFieldsOf(s *admin.S, key string) apiTypeFields {
 	var out apiTypeFields
 	for _, field := range formFields(entry.pageType.Fields(s)) {
 		if f, ok := toAPIField(field); ok {
-			out = append(out, f)
+			out = append(out, f.translated(s.Ctx()))
 		}
 	}
 

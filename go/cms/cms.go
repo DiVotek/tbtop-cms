@@ -56,6 +56,12 @@ type Config struct {
 	// Collections are kinds of entries (reviews, team members), after the
 	// built-in phones, emails and socials.
 	Collections []Collection
+	// Lang are the host's own strings by language ("uk": lang.UK): a block,
+	// field, page type, layout, collection, settings group or schema type
+	// text that equals a key is shown translated in the admin's language,
+	// and rc.T reads them on the site. Every language must have the same
+	// keys. See Lang.
+	Lang map[string]Lang
 	// SystemPages are the host's system pages (cart, search), after the
 	// built-in home, error_4xx and error_5xx; one with a built-in key
 	// replaces it. See SystemPage.
@@ -339,6 +345,9 @@ func build(cfg Config) (*CMS, error) {
 	}
 	if cfg.Preview.LinkTTL <= 0 {
 		cfg.Preview.LinkTTL = 72 * time.Hour
+	}
+	if err := checkLang(cfg.Lang); err != nil {
+		return nil, err
 	}
 	c := &CMS{
 		cfg:         cfg,

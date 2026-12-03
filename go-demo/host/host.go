@@ -8,6 +8,8 @@ import (
 	"github.com/DiVotek/tbtop/packages/go/admin"
 
 	"github.com/DiVotek/tbtop-cms/go/cms"
+
+	"demo/lang"
 )
 
 // Landing is a page type in the promo layout.
@@ -44,19 +46,19 @@ type FaqItem struct {
 	Answer   string `json:"answer"`
 }
 
-func (Faq) Kind() string     { return "faq" }
-func (Faq) Label() string    { return "FAQ" }
-func (Faq) Category() string { return "content" }
-func (Faq) Description() string {
-	return "A list of questions and answers; publishes a FAQPage schema.org node."
-}
+func (Faq) Kind() string { return "faq" }
+
+// Its texts are keys of the demo's dictionaries (lang.EN, lang.UK).
+func (Faq) Label() string       { return lang.FaqLabel }
+func (Faq) Category() string    { return lang.CategoryContent }
+func (Faq) Description() string { return lang.FaqDescription }
 
 func (Faq) Form(s *admin.S) []admin.Node {
 	return []admin.Node{
-		s.Text("heading").Label("Heading").Translatable(),
-		s.Repeater("items").Label("Questions").Fields(
-			s.Text("question").Label("Question").Translatable(),
-			s.Textarea("answer").Label("Answer").Translatable(),
+		s.Text("heading").Label(lang.FaqHeading).Translatable(),
+		s.Repeater("items").Label(lang.FaqQuestions).Fields(
+			s.Text("question").Label(lang.FaqQuestion).Translatable(),
+			s.Textarea("answer").Label(lang.FaqAnswer).Translatable(),
 		),
 	}
 }

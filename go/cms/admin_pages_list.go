@@ -173,17 +173,19 @@ func (c *CMS) pagesList(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	return s.Stack(table), nil
 }
 
-// typeLabel is a page type's name for people: the bundled translation, else
-// the type's own label, else its key.
+// typeLabel is a page type's name for people: its own label (through the
+// host's dictionary), else the bundled translation, else its key.
 func (c *CMS) typeLabel(ctx *admin.Ctx, key string) string {
 	if key == "" {
 		return ""
 	}
+	if e, ok := c.pageTypes[key]; ok {
+		if l, ok := e.pageType.(Labeled); ok && l.Label() != "" {
+			return ctx.Text(l.Label())
+		}
+	}
 	if label := tr(ctx, "pages.types."+key); label != "pages.types."+key {
 		return label
-	}
-	if e, ok := c.pageTypes[key]; ok {
-		return e.label()
 	}
 
 	return key
