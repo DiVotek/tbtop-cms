@@ -71,6 +71,7 @@ func (e *blockEditor) problemRow(s *admin.S, ctx *admin.Ctx, prefix string, row 
 	remove := s.Action(prefix+"ProblemDelete_"+id).Label(tr(ctx, "pages.problem_blocks.delete")).
 		Color(admin.ColorDanger).
 		Confirm(tr(ctx, "pages.problem_blocks.delete_title"), tr(ctx, "pages.problem_blocks.delete_confirm")).
+		WithoutValidation(e.skipsGate()).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) { return e.deleteProblemRow(actx, id) }, admin.NeedForm)
 	why := tr(ctx, "pages.problem_blocks.reasons."+reason, "kind", rowKind(row), "id", strconv.FormatInt(ref, 10))
 
@@ -86,7 +87,7 @@ func (e *blockEditor) problemRow(s *admin.S, ctx *admin.Ctx, prefix string, row 
 func (e *blockEditor) deleteProblemRow(ctx *admin.ActionCtx, id string) (admin.Outcome, error) {
 	content := withoutRow(e.c.applyBlocks(blockRows(e.target.content), ctx.Form), id)
 	if e.target.page != nil {
-		msg, err := e.c.savePageForm(ctx, e.target.page, ctx.Form, content)
+		msg, err := e.c.savePageForm(ctx, e.target.page, e.structuralForm(ctx.Form), content)
 		if errors.Is(err, errPageConflict) {
 			return admin.NewEffects().HaltModal(tr(ctx.Ctx, "pages.conflict.message")), nil
 		}

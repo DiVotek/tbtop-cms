@@ -104,7 +104,7 @@ func (c *CMS) seoTab(s *admin.S, ctx *admin.Ctx, page *PageRow) (*admin.TabSpec,
 			s.Text("og_title").Label(tr(ctx, "pages.fields.og_title")).Translatable().Placeholder(placeholders["ogTitle"]),
 			s.Textarea("og_description").Label(tr(ctx, "pages.fields.og_description")).Translatable().
 				Placeholder(placeholders["ogDescription"]),
-			s.Media("og_image").Label(tr(ctx, "pages.fields.og_image")).Accept("image/*"),
+			s.Media("og_image").Label(tr(ctx, "pages.fields.og_image")).Variant("preview"),
 		).Title(tr(ctx, "pages.sections.social")),
 		canonical,
 	}

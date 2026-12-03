@@ -16,7 +16,7 @@ import (
 /* The pages list: a tab per type a page has and one for the trash, filters
 by parent, status and SEO state, a New modal and the row actions (view on
 site, duplicate, restore, delete for good). A port of PHP PagesPage and
-PagesRowActions; rows are in id order, not PHP's tree order. */
+PagesRowActions; rows are in PHP's tree order (admin_pages_order.go). */
 
 // pagesTable is the pages list table's name.
 const pagesTable = "cms_pages"

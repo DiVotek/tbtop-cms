@@ -194,10 +194,13 @@ func mergeStarter(blocks, starter []map[string]any) []any {
 		}
 		at := 0
 		if after != "" {
+			// The first block of that element, PHP indexOfTplId.
 			at = len(merged) - 1
 			for i, b := range merged {
 				if asString(b["tpl_id"]) == after {
 					at = i
+
+					break
 				}
 			}
 			at++

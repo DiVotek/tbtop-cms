@@ -195,6 +195,9 @@ func (e *blockEditor) save(ctx *admin.ActionCtx, form map[string]any, change *bl
 		}
 	}
 	if e.target.page != nil {
+		if change != nil {
+			form = e.structuralForm(form)
+		}
 		msg, err := e.c.savePageForm(ctx, e.target.page, form, content)
 		// A stale form reloads with the latest version, as PHP's answer: the
 		// message says the edits were dropped and Revisions has the rest.
@@ -213,6 +216,24 @@ func (e *blockEditor) save(ctx *admin.ActionCtx, form map[string]any, change *bl
 	}
 
 	return admin.NewEffects().Notify(message).Redirect(e.reload), nil
+}
+
+// skipsGate: a structural action (add, remove, detach, share, a problem
+// row's delete) saves the form outside Save, so on a published page the
+// form's rules run first; a draft cannot leak, so there they do not block
+// (PHP PageEditBlockTabs::skipsGate). A layout always runs them.
+func (e *blockEditor) skipsGate() bool {
+	return e.target.page != nil && e.target.page.Status != "published"
+}
+
+// structuralForm is the form a structural action saves: the stored status,
+// so it never publishes or unpublishes (the gate above reads that status);
+// a pending status change waits for the validated Save.
+func (e *blockEditor) structuralForm(form map[string]any) map[string]any {
+	out := cloneMap(form)
+	out["status"] = e.target.page.Status
+
+	return out
 }
 
 func findRow(content []any, id string) map[string]any {
@@ -320,7 +341,7 @@ func (e *blockEditor) tabs(s *admin.S, ctx *admin.PageCtx, ec *EditorContext) ([
 	if len(shared) > 0 {
 		var actions []*admin.ActionBuilder
 		for _, b := range shared {
-			actions = append(actions, s.Action(fmt.Sprintf("addShared_%d", b.ID)).Label(b.Name).Icon("copy").
+			actions = append(actions, s.Action(fmt.Sprintf("addShared_%d", b.ID)).Label(b.Name).Icon("copy").WithoutValidation(e.skipsGate()).
 				Handle(e.handler(&blockChange{op: "addShared", shared: b.ID}), admin.NeedForm))
 		}
 		add = append(add, muted(s, tr(ctx.Ctx, "pages.port.or_place_a_shared_block")), s.ActionsRow(actions...))
@@ -333,7 +354,7 @@ func (e *blockEditor) tabs(s *admin.S, ctx *admin.PageCtx, ec *EditorContext) ([
 func (e *blockEditor) addActions(s *admin.S) []*admin.ActionBuilder {
 	var out []*admin.ActionBuilder
 	for _, kind := range e.c.blockOrder {
-		out = append(out, s.Action("addBlock_"+kind).Label(e.c.kindLabel(kind)).Icon("plus").
+		out = append(out, s.Action("addBlock_"+kind).Label(e.c.kindLabel(kind)).Icon("plus").WithoutValidation(e.skipsGate()).
 			Handle(e.handler(&blockChange{op: "add", kind: kind}), admin.NeedForm))
 	}
 
@@ -402,6 +423,7 @@ func (c *CMS) renamedForm(nodes []admin.Node, rename func(string) string, ec *Ed
 func (e *blockEditor) detachAction(s *admin.S, ctx *admin.Ctx, id string) *admin.ActionBuilder {
 	return s.Action("detachShared_"+id).Label(tr(ctx, "shared-blocks.reference.detach")).
 		Confirm(tr(ctx, "pages.port.detach_this_block"), tr(ctx, "pages.port.this_place_gets_its_own")).
+		WithoutValidation(e.skipsGate()).
 		Handle(e.handler(&blockChange{op: "detach", id: id}), admin.NeedForm)
 }
 
@@ -409,11 +431,13 @@ func (e *blockEditor) shareAction(s *admin.S, ctx *admin.Ctx, id string) *admin.
 	return s.Action("shareBlock_"+id).Label(tr(ctx, "shared-blocks.share.action")).Icon("copy").
 		Color(admin.ColorPrimary).Outlined().
 		Confirm(tr(ctx, "shared-blocks.share.title"), tr(ctx, "pages.port.its_content_moves_to_a")).
+		WithoutValidation(e.skipsGate()).
 		Handle(e.handler(&blockChange{op: "share", id: id}), admin.NeedForm)
 }
 
 func (e *blockEditor) removeAction(s *admin.S, ctx *admin.Ctx, id string) *admin.ActionBuilder {
 	return s.Action("removeBlock_"+id).Label(tr(ctx, "pages.blocks.remove")).Color(admin.ColorDanger).
 		Confirm(tr(ctx, "pages.port.remove_this_block"), tr(ctx, "pages.port.unsaved_changes_here_are_saved")).
+		WithoutValidation(e.skipsGate()).
 		Handle(e.handler(&blockChange{op: "remove", id: id}), admin.NeedForm)
 }

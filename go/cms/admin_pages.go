@@ -156,7 +156,7 @@ func (c *CMS) pageSidebar(s *admin.S, ctx *admin.Ctx, page *PageRow) admin.Node 
 		),
 		card(tr(ctx, "pages.sections.structure"), structure...),
 		card(tr(ctx, "pages.sections.ordering"), s.Number("sort_order").Label(tr(ctx, "pages.fields.sort_order"))),
-		card(tr(ctx, "pages.sections.image"), s.Media("image").Label(tr(ctx, "pages.fields.image")).Accept("image/*")),
+		card(tr(ctx, "pages.sections.image"), s.Media("image").Label(tr(ctx, "pages.fields.image")).Variant("preview")),
 	).Gap(4)
 }
 
