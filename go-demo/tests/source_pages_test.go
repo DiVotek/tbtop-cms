@@ -297,3 +297,42 @@ func TestTheAdminLeavesSourcePagesToTheirSource(t *testing.T) {
 	landing := panel.Page("cms/pages/{page}/edit", admintest.Params{"page": 1})
 	landing.Form("pageEditor").Fill(admintest.Bag{"type": "item"}).Submit().AssertHasErrors("type")
 }
+
+// A live page of an object wins over a trashed one of the same object (a
+// second page written by a racing sync or by hand): Ensure moves the live
+// page and leaves the trashed one where it is.
+func TestFindPrefersTheLivePageOfAnObject(t *testing.T) {
+	client, site := itemsClient(t)
+	pages := site.SourcePages()
+	ctx := client.Context()
+
+	old := ensure(t, client, site, phoneA("published"))
+	if _, err := pages.Trash(ctx, old.Page); err != nil {
+		t.Fatal(err)
+	}
+	live := ensure(t, client, site, cms.EnsureSourcePage{Type: "item", SourceID: "1", Status: "published",
+		Names: func() map[string]string { return map[string]string{"en": "Phone A"} }})
+	if !live.Restored {
+		t.Fatalf("the trashed page comes back: %+v", live)
+	}
+	at := "2026-01-01 00:00:00"
+	exec(t, client, func() error {
+		_, err := db.Table("tbtop_pages").WhereEq("id", old.Page.ID).Update(ctx, db.Values{"deleted_at": at})
+
+		return err
+	})
+	exec(t, client, func() error {
+		return db.Table("tbtop_pages").Insert(ctx, db.Values{
+			"type": "item", "source_id": "1", "status": "draft", "is_indexable": true, "is_system": false,
+			"sort_order": 0, "lock_version": 0, "name": `{"en":"Phone A"}`, "created_at": at, "updated_at": at,
+		})
+	})
+	found, err := pages.Find(ctx, "item", "1")
+	if err != nil || found == nil || found.DeletedAt != nil {
+		t.Fatalf("Find = %+v, %v", found, err)
+	}
+	got := ensure(t, client, site, phoneA("published"))
+	if got.Restored || got.Page.ID != found.ID {
+		t.Errorf("Ensure restored the trashed page instead of publishing the live one: %+v", got)
+	}
+}
