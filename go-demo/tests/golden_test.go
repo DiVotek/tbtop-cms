@@ -359,7 +359,16 @@ func dbValue(v any) any {
 
 // diff lists where got and want part, by JSON path; {} and [] differ; ids
 // PHP generated compare as aliases.
+// emptyObjectPaths end the paths where Go sends {} for PHP's empty array,
+// on purpose: the generated CmsProp types them as objects keyed by name.
+var emptyObjectPaths = []string{".cms.systemPages"}
+
 func diff(path string, got, want any, ids *aliases) []string {
+	if w, ok := want.([]any); ok && len(w) == 0 && slices.ContainsFunc(emptyObjectPaths, func(p string) bool { return strings.HasSuffix(path, p) }) {
+		if g, ok := got.(map[string]any); ok && len(g) == 0 {
+			return nil
+		}
+	}
 	switch w := want.(type) {
 	case map[string]any:
 		g, ok := got.(map[string]any)

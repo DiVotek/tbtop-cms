@@ -26,8 +26,8 @@ var pageCommon = []string{
 	"summary: z.string().nullable()",
 	"body: z.string()",
 	"image: z.string().nullable()",
-	// null for a type without a layout; its data is the layout's resolve output, untyped here.
-	"layout: z.object({ key: z.string(), data: z.record(z.string(), z.unknown()) }).nullable()",
+	// null for a page without a layout; a system page may name its own, so any layout.
+	"layout: cmsLayout.nullable()",
 }
 
 // pageShape is one page variant.
@@ -76,7 +76,7 @@ func (g *zodGen) pagesFile() string {
 	}
 
 	var b strings.Builder
-	b.WriteString(generatedHeader + "\nimport { z } from \"zod\";\n\nconst pageCommon = {\n")
+	b.WriteString(generatedHeader + "\nimport { z } from \"zod\";\nimport { cmsLayout } from \"./cms.generated\";\n\nconst pageCommon = {\n")
 	for _, f := range pageCommon {
 		b.WriteString("    " + f + ",\n")
 	}
@@ -120,7 +120,7 @@ func (g *zodGen) pagePart(e *pageTypeEntry) pagePart {
 		p.zod[name] = zod
 	}
 	if e.fields == nil {
-		for _, line := range g.formFields(e.key, "", formFields(e.pageType.Fields(admin.NewS(nil))), 1) {
+		for _, line := range g.formFields("Page type ["+e.key+"]", "", formFields(e.pageType.Fields(admin.NewS(nil))), 1) {
 			add(line)
 		}
 

@@ -63,7 +63,21 @@ and subtype (`cmsPage`, `pageProps`, `PageOf<K>`), its `fields` from the
 type's form, or from the struct a typed `ResolveFields(rc, in YourFields)
 (YourPageFields, error)` returns (found and checked at start like a block's
 `Resolve`; a map result leaves them open, `z.looseObject`). Its output is
-byte for byte PHP's for the same types (a test holds the two together).
+PHP's for the same types (a test holds the two together), but for
+`page.layout`, typed by the generated layouts.
+
+The third file, `cms.generated.ts`, types the rest of what the site gets,
+each from its Go definition the same way, so a renamed field breaks the
+frontend build rather than a page: a layout's data (`page.layout.data`,
+`cms.shell.data`; `LayoutData`, `cmsLayout` narrowed by key) from the struct
+its typed `ResolveData(rc, in YourFields) (YourData, error)` returns, else its
+fields, a block list field as a `renderSpec`; a collection's entry
+(`ReviewsEntry`) from its typed `ResolveEntry` the same way, else its fields;
+a public settings group (`ShopSettings`) from its fields, Secret() ones left
+out; and the `cms` prop itself (`CmsProp`: `settings` with `site.*`, the
+contacts and each public group, `shell`, `locale`, `languages`,
+`systemPages` by `SystemPageKey`). `withCmsLayouts<LayoutData>(Page, {shell,
+layouts})` then types each layout component's `data`.
 
 A block or field type that reads records goes through a source, so a page
 reads each table once however many blocks and repeater rows ask:

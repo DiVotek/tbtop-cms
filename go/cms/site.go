@@ -565,15 +565,15 @@ func (c *CMS) shared(rc *ResolveContext, languages []LanguageRow, formPage *Page
 }
 
 // systemPageURLs is cms.systemPages: the URL of each live system page that
-// has one, in the locale; [] when none has one, as PHP serializes an empty
-// array. Cached per locale until the content or the live set changes (PHP
+// has one, in the locale; {} when none has one (PHP serialized [], which
+// the generated CmsProp type could not index by key). Cached per locale until the content or the live set changes (PHP
 // SystemPages::urls).
 func (c *CMS) systemPageURLs(rc *ResolveContext) (any, error) {
 	urls, err := rememberLive(rc, c.store.content, "system-pages:"+rc.Locale(), func(context.Context) (map[string]any, error) {
 		return c.liveSystemPageURLs(rc)
 	})
-	if err != nil || len(urls) == 0 {
-		return []any{}, err
+	if err != nil || urls == nil {
+		return map[string]any{}, err
 	}
 
 	return urls, nil

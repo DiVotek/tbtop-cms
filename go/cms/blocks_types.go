@@ -41,7 +41,8 @@ func (c *CMS) BlockTypes(path string) (files []GeneratedFile, warnings []string,
 	g := &zodGen{c: c}
 	types := g.blocksFile()
 	files = append(files, GeneratedFile{Path: path, Contents: types},
-		GeneratedFile{Path: filepath.Join(filepath.Dir(path), "pages.generated.ts"), Contents: g.pagesFile()})
+		GeneratedFile{Path: filepath.Join(filepath.Dir(path), "pages.generated.ts"), Contents: g.pagesFile()},
+		GeneratedFile{Path: filepath.Join(filepath.Dir(path), "cms.generated.ts"), Contents: g.siteFile()})
 	componentsDir := filepath.Join(filepath.Dir(path), "blocks")
 	if info, statErr := os.Stat(componentsDir); statErr == nil && info.IsDir() {
 		registry, err := c.registryFile(componentsDir)
@@ -91,7 +92,7 @@ func (g *zodGen) blockProps(entry *blockEntry) string {
 	var fields []string
 	switch {
 	case entry.resolver == nil:
-		fields = g.formFields(entry.kind, "", formFields(entry.fields(admin.NewS(nil))), 1)
+		fields = g.formFields("Block ["+entry.kind+"]", "", formFields(entry.fields(admin.NewS(nil))), 1)
 	default:
 		out := entry.resolver.Out
 		for out.Kind() == reflect.Pointer {
@@ -136,7 +137,8 @@ func object(fields []string, depth int) string {
 	return "z.object({\n" + pad + strings.Join(fields, ",\n"+pad) + ",\n" + strings.Repeat("    ", depth) + "})"
 }
 
-// formFields are a form's fields as the cms resolves them (PHP FormResolver::phpType).
+// formFields are a form's fields as the cms resolves them (PHP
+// FormResolver::phpType); kind names the owner in warnings ("Block [hero]").
 func (g *zodGen) formFields(kind, prefix string, fields []admin.Field, depth int) []string {
 	var out []string
 	for _, f := range fields {
@@ -165,7 +167,7 @@ func (g *zodGen) formField(kind, prefix string, info fieldInfo, depth int) strin
 			value = typed.PropType(info.field)
 		}
 		if value.Kind() == reflect.Interface {
-			g.warnings = append(g.warnings, fmt.Sprintf("Block [%s]: field [%s%s] is a %s whose Resolve returns %s, so its props are typed as unknown.", kind, prefix, info.name, info.resolver, value))
+			g.warnings = append(g.warnings, fmt.Sprintf("%s: field [%s%s] is a %s whose Resolve returns %s, so its props are typed as unknown.", kind, prefix, info.name, info.resolver, value))
 
 			return "z.unknown()"
 		}
@@ -173,7 +175,7 @@ func (g *zodGen) formField(kind, prefix string, info fieldInfo, depth int) strin
 		return g.goType(value, depth) + nullableOnFailure(value)
 	}
 	if len(info.children) > 0 {
-		g.warnings = append(g.warnings, fmt.Sprintf("Block [%s]: field [%s%s] is a %s with sub-fields, so its props are typed as unknown.", kind, prefix, info.name, info.kind))
+		g.warnings = append(g.warnings, fmt.Sprintf("%s: field [%s%s] is a %s with sub-fields, so its props are typed as unknown.", kind, prefix, info.name, info.kind))
 
 		return "z.unknown()"
 	}
@@ -208,14 +210,13 @@ func nullableOnFailure(t reflect.Type) string {
 	return ".nullable()"
 }
 
-// collectionField is {id, ...fields} of the picked collection's entries.
+// collectionField is the picked collection's entries.
 func (g *zodGen) collectionField(info fieldInfo, depth int) string {
-	col, ok := g.c.collections[collectionKeyOf(info.field)]
-	if !ok {
+	key := collectionKeyOf(info.field)
+	if _, ok := g.c.collections[key]; !ok {
 		return "z.unknown()"
 	}
-	fields := append([]string{"id: z.number()"}, g.formFields(col.Key(), "", formFields(col.Fields(admin.NewS(nil))), depth+1)...)
-	entry := object(fields, depth)
+	entry := g.entryObject(key, depth)
 	if isSingleField(info.field) {
 		return entry + ".nullable()"
 	}

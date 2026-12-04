@@ -92,8 +92,16 @@ func withoutHeader(s string) string {
 	return rest
 }
 
+// goOnly undoes what the Go generator adds over PHP's: page.layout typed by
+// the generated layouts (cms.generated.ts) instead of a loose record.
+var goOnly = strings.NewReplacer(
+	"import { cmsLayout } from \"./cms.generated\";\n", "",
+	"layout: cmsLayout.nullable(),", "layout: z.object({ key: z.string(), data: z.record(z.string(), z.unknown()) }).nullable(),",
+)
+
 func samePHP(t *testing.T, got, phpFile string) {
 	t.Helper()
+	got = goOnly.Replace(got)
 	want, err := os.ReadFile(phpFile)
 	if err != nil {
 		t.Fatal(err)
