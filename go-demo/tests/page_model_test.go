@@ -63,7 +63,9 @@ func TestCmsRowsDispatchModelEvents(t *testing.T) {
 	if _, err := site.SaveRedirect(ctx, cms.RedirectInput{From: "/old", To: "/new", Status: 301}, 0); err != nil {
 		t.Fatal(err)
 	}
-	heard.AssertDispatched(func(e model.Created[cms.RedirectRow]) bool { return e.Model.ID > 0 && e.Model.StatusCode == 301 && !e.Model.IsAuto })
+	heard.AssertDispatched(func(e model.Created[cms.RedirectRow]) bool {
+		return e.Model.ID > 0 && e.Model.StatusCode == 301 && !e.Model.IsAuto
+	})
 
 	editor := adminUser(t, client, "editor@example.com")
 	id := asJSON(editor.ID)
