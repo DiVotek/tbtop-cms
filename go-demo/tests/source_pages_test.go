@@ -34,11 +34,11 @@ func (item) Template(*cms.PageRow) []map[string]any {
 }
 
 // Source is the page's product; an archived or deleted one is gone.
-func (item) Source(ctx context.Context, page *cms.PageRow) (any, bool, error) {
+func (item) Source(rc *cms.ResolveContext, page *cms.PageRow) (any, bool, error) {
 	if page.SourceID == nil {
 		return nil, false, nil
 	}
-	p, err := model.Query[models.Product]().WhereEq("id", *page.SourceID).First(ctx)
+	p, err := model.Query[models.Product]().WhereEq("id", *page.SourceID).First(rc)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, nil
 	}

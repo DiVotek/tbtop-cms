@@ -465,7 +465,7 @@ admin or through the API starts with a copy (each block with a fresh id),
 unless it inherits a category's starter blocks, and a page whose content is
 null renders them.
 
-A page type with `Source(ctx, page) (source any, ok bool, err error)`
+A page type with `Source(rc, page) (source any, ok bool, err error)`
 (`cms.SourceBacked`, PHP `isSourceBacked()`/`source()`) has one page per
 object the host owns in its own tables (a product, a listing), keyed by
 `page.SourceID` (unique per type, so syncs racing through `Ensure` end on one

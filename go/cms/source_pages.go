@@ -27,7 +27,9 @@ writes a host sync does. */
 // the editor hides the block tabs (the page renders its type's
 // [PageTemplate] while its content is null) and shows a Source card.
 //
-// Source loads the page's object by page.SourceID; ok false when it is gone,
+// Source loads the page's object by page.SourceID with the request's resolve
+// context (its locale, rc.Load, rc.Setting), as a block's Resolve does; the
+// editor's Source card gets one in the default language. ok false when it is gone,
 // and the site answers 404 for the page, as for an unpublished one. The
 // object reaches every block of the page as [ResolveContext.Source], the
 // schema as SchemaContext.Source and the markdown twin as
@@ -35,14 +37,14 @@ writes a host sync does. */
 // the editor's Source card. Optional on a base [PageType]; a subtype's is
 // never read.
 //
-//	func (Listing) Source(ctx context.Context, page *cms.PageRow) (any, bool, error) {
+//	func (Listing) Source(rc *cms.ResolveContext, page *cms.PageRow) (any, bool, error) {
 //		if page.SourceID == nil {
 //			return nil, false, nil
 //		}
-//		return listings.Find(ctx, *page.SourceID)
+//		return listings.Find(rc, *page.SourceID)
 //	}
 type SourceBacked interface {
-	Source(ctx context.Context, page *PageRow) (source any, ok bool, err error)
+	Source(rc *ResolveContext, page *PageRow) (source any, ok bool, err error)
 }
 
 // sourceBacked is the source-backed base type typ; false for a content-only
@@ -77,13 +79,13 @@ func (c *CMS) sourceBackedKeys() []string {
 
 // pageSource is the page's source object; ok true and nil for a page whose
 // type is not source-backed, ok false when its source is gone.
-func (c *CMS) pageSource(ctx context.Context, page *PageRow) (any, bool, error) {
+func (c *CMS) pageSource(rc *ResolveContext, page *PageRow) (any, bool, error) {
 	s, isBacked := c.sourceBacked(page.Type)
 	if !isBacked {
 		return nil, true, nil
 	}
 
-	return s.Source(ctx, page)
+	return s.Source(rc.forPage(page), page)
 }
 
 // Source is the object the page stands for when its type is [SourceBacked];
@@ -450,7 +452,7 @@ func (c *CMS) sourceCard(s *admin.S, ctx *admin.PageCtx, page *PageRow) admin.No
 		admin.KV(tr(ctx.Ctx, "pages.fields.type"), c.typeLabel(ctx.Ctx, page.Type)),
 		admin.KV(tr(ctx.Ctx, "pages.fields.source_id"), sourceID),
 	}
-	source, ok, err := c.pageSource(ctx, page)
+	source, ok, err := c.editorSource(ctx, page)
 	if err != nil {
 		warnSource(ctx, page, err)
 	}
@@ -459,4 +461,17 @@ func (c *CMS) sourceCard(s *admin.S, ctx *admin.PageCtx, page *PageRow) admin.No
 	}
 
 	return s.Section(s.DisplayKeyValue(entries...)).Title(tr(ctx.Ctx, "pages.sections.source")).Variant("card")
+}
+
+// editorSource is page's source read for the editor, in the default
+// language, as the site would read it.
+func (c *CMS) editorSource(ctx *admin.PageCtx, page *PageRow) (any, bool, error) {
+	languages, err := c.store.languages(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	def := defaultLocale(languages)
+	rc := c.newResolveContext(ctx, Locales{Locale: def, Fallback: def, All: localeList(languages)}, now(ctx))
+
+	return c.pageSource(rc, page)
 }

@@ -203,7 +203,7 @@ func (c *CMS) answer(ctx context.Context, req siteRequest, at time.Time) (*answe
 	if page != nil {
 		// A source-backed page whose object is gone renders nothing: the same
 		// answer as an unpublished page, for the gap until host code retires it.
-		source, ok, err := c.pageSource(ctx, page)
+		source, ok, err := c.pageSource(rc, page)
 		if err != nil {
 			return nil, err
 		}
