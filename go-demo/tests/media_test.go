@@ -18,6 +18,9 @@ func TestTheMediaLibraryIsPartOfTheCmsAdmin(t *testing.T) {
 			t.Errorf("table %s missing (%v)", table, err)
 		}
 	}
+	if ok, err := schema.HasColumn(client.Context(), "tbtop_media", "source_key"); err != nil || !ok {
+		t.Errorf("tbtop_media.source_key missing (%v): Panel.AddMedia's Key needs it", err)
+	}
 	body := panel.Page("media-library").AssertOK().Response().Body
 	if !strings.Contains(body, "mediaLibrary") || !strings.Contains(body, "Media library") {
 		t.Errorf("the library page lacks the library or its title")

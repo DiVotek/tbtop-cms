@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/db"
 	"go.laravel.com/schema"
 
@@ -46,6 +47,8 @@ func (c *CMS) Migrations() []db.Migration {
 		{Name: "2026_12_03_000040_create_tbtop_seo_audit_snapshots_table", Run: createSeoSnapshots},
 		{Name: "2026_12_03_000050_allow_negative_sort_order_and_exact_paths", Run: allowNegativeSortOrderAndExactPaths},
 		{Name: "2026_12_04_000001_unique_source_page_per_object", Run: uniqueSourcePagePerObject},
+		// tbtop/admin's media key column, which Panel.AddMedia's Key lives in.
+		{Name: "2026_12_04_000002_add_source_key_to_tbtop_media", Run: admin.MediaKeyMigration.Run},
 	}
 }
 
