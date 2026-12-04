@@ -23,6 +23,10 @@ func (visitCard) Resolve(rc *cms.ResolveContext, _ cms.Input) (map[string]any, e
 		"kind":       rc.Query("kind"),
 		"hasRequest": rc.Request() != nil,
 		"identity":   rc.Identity(),
+		"currency":   rc.Setting("shop.currency"),
+		"banner":     rc.Setting("shop.banner"),
+		"apiKey":     rc.Setting("shop.api_key"),
+		"siteName":   rc.Setting("site.name"),
 	}, nil
 }
 
@@ -125,5 +129,28 @@ func TestABlockReadsTheSiteIdentityInThePageLocale(t *testing.T) {
 	row := hours[0].(map[string]any)
 	if days := row["days"].([]any); len(days) != 2 || days[0] != "Monday" || days[1] != "Saturday" || row["opens"] != "09:00" {
 		t.Fatalf("hours row = %v", row)
+	}
+}
+
+// A block reads a setting for the request: a host group's default until it is
+// saved, a translatable one in the page's locale, never a sealed secret.
+func TestABlockReadsASettingForTheRequest(t *testing.T) {
+	client := visitCardClient(t)
+	if props := visitCardProps(t, client, "/about-us"); props["currency"] != "EUR" || props["banner"] != nil {
+		t.Fatalf("unsaved: currency = %v, banner = %v; want the default EUR and nil", props["currency"], props["banner"])
+	}
+
+	setSetting(t, client, "shop.currency", `"UAH"`)
+	setSetting(t, client, "shop.banner", `{"en":"Free shipping","uk":"Безкоштовна доставка"}`)
+	setSetting(t, client, "shop.api_key", `"sealed"`)
+	setSetting(t, client, "site.name", `"Acme"`)
+	staleContent(t, client)
+
+	props := visitCardProps(t, client, "/about-us")
+	if props["currency"] != "UAH" || props["banner"] != "Free shipping" || props["apiKey"] != nil || props["siteName"] != "Acme" {
+		t.Fatalf("saved: currency = %v, banner = %v, apiKey = %v, siteName = %v", props["currency"], props["banner"], props["apiKey"], props["siteName"])
+	}
+	if props := visitCardProps(t, client, "/uk/pro-nas"); props["banner"] != "Безкоштовна доставка" {
+		t.Errorf("uk banner = %v", props["banner"])
 	}
 }

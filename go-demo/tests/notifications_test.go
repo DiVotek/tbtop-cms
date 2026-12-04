@@ -2,6 +2,7 @@ package tests
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -202,5 +203,49 @@ func TestAGroupSecretIsStoredEncrypted(t *testing.T) {
 	}
 	if plain, err := cms.Secret(client.Context(), "shop.missing"); err != nil || plain != "" {
 		t.Errorf("cms.Secret of an unset key = %q, %v", plain, err)
+	}
+}
+
+// A host notification reaches the same team as a submission: every admin's
+// bell in their own language, the staff addresses and the Telegram chats in
+// the panel's; AdminURL is the absolute link into the panel.
+func TestStaffRecipientsAreTheSubmissionsTeam(t *testing.T) {
+	client, _ := blogAdmin(t)
+	editor := adminUser(t, client, "editor@example.com")
+	ctx := client.Context()
+	if _, err := db.Table("tbtop_user_profiles").WhereEq("user_id", editor.ID).Update(ctx, db.Values{"locale": "uk"}); err != nil {
+		t.Fatal(err)
+	}
+	setSetting(t, client, "notifications.mail.recipients", `"ops@example.test, not an address"`)
+	setSetting(t, client, "notifications.telegram.bot_token", `"sealed"`)
+	setSetting(t, client, "notifications.telegram.chat_ids", `"-100123"`)
+	staleContent(t, client)
+
+	site := cms.From(ctx)
+	staff, err := site.StaffRecipients(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range staff {
+		if r.Audience != cms.AudienceStaff {
+			t.Errorf("%+v is not staff", r)
+		}
+		switch {
+		case r.Bell == strconv.FormatInt(editor.ID, 10):
+			got = append(got, "bell:editor:"+r.Locale)
+		case r.Bell != "":
+			got = append(got, "bell:"+r.Locale)
+		case r.Email != "":
+			got = append(got, "mail:"+r.Email+":"+r.Locale)
+		case r.ChatID != "":
+			got = append(got, "telegram:"+r.ChatID+":"+r.Locale)
+		}
+	}
+	if want := "bell:en,bell:en,bell:editor:uk,mail:ops@example.test:en,telegram:-100123:en"; strings.Join(got, ",") != want {
+		t.Errorf("StaffRecipients = %s, want %s", strings.Join(got, ","), want)
+	}
+	if got := site.AdminURL("/shop/orders/42"); got != "http://localhost/admin/shop/orders/42" {
+		t.Errorf("AdminURL = %s", got)
 	}
 }

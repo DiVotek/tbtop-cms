@@ -97,6 +97,11 @@ block, a field type or a type's `ResolveFields` reads:
   `?page=2`), "" when missing. `rc.Request()` is the `*web.Request` itself;
   both are empty when the cms resolves outside a site request (the SEO
   report, the sitemap, llms.txt).
+- `rc.Setting("shop.currency")`: a setting for the request: the stored
+  value, else its field's default in a registered group, a translatable one
+  in the locale. It reads private groups too (a schema type reaches it as
+  `sc.Context().Setting(…)`); a `Secret()` field is nil here, read it with
+  `cms.Secret`.
 - `rc.PageText("heading")`: a translatable text of the rendered page (name,
   title, heading, summary) in the locale, else the default locale; false
   when blank or on a layout. `rc.PageBodyHTML()` is its Body as HTML, with
@@ -328,7 +333,10 @@ A host adds its own `cms.NotificationType`s (`Key`, `Label` and a
 `Render(p P, format cms.Format, locale string) (*cms.Rendered, error)` on its
 own payload type, checked when the cms starts) and `cms.Channel`s in `Config`
 and calls `site.Notify(ctx, key, payload, recipients)`; a payload that is not
-the type's `P` is an error. Delivery runs after the response, not on a queue.
+the type's `P` is an error. `site.StaffRecipients(ctx)` is the team a
+submission reaches (every admin's bell, the staff addresses, the Telegram
+chats), and `site.AdminURL("/shop/orders/42")` the absolute link into the
+panel for a notification's action. Delivery runs after the response, not on a queue.
 
 **Your own strings.** laravel-go has no translator, so a host keeps its texts
 in Go maps, one per language, and writes keys where a text goes. A text that
@@ -483,7 +491,8 @@ urls, err := pages.URLs(ctx, "listing", ids, rc.Locale()) // live pages only
 slug in each of those locales, null content), takes it out of the trash and
 moves its status; slug, texts, SEO, parent and layout belong to the editors
 once it exists. `Find` sees a trashed page, `SourceIDs` lists the types'
-pages out of the trash for a sync that retires the ones whose object is gone.
+pages out of the trash for a sync that retires the ones whose object is gone,
+and `Children(ctx, parentID, typ)` the pages under one (`""`: any type).
 `Move` puts a page under another parent (nil: the top level) with its
 slugs kept and its subtree's paths rewritten; `Trash` refuses a page with
 live children, so a sync retiring a parent object moves them out first.
