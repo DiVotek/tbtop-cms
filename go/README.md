@@ -465,7 +465,8 @@ null renders them.
 A page type with `Source(ctx, page) (source any, ok bool, err error)`
 (`cms.SourceBacked`, PHP `isSourceBacked()`/`source()`) has one page per
 object the host owns in its own tables (a product, a listing), keyed by
-`page.SourceID`. Host code writes these pages through `site.SourcePages()`;
+`page.SourceID` (unique per type, so syncs racing through `Ensure` end on one
+page). Host code writes these pages through `site.SourcePages()`;
 the admin never makes one: the create form and the type select leave the type
 out, duplicate is hidden and refused, and the editor shows a Source card (the
 type, the source id, the source's `String()` when it is a `fmt.Stringer`)

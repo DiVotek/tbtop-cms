@@ -147,12 +147,11 @@ type EnsuredSourcePage struct {
 }
 
 // Find is the page of typ for sourceID, a trashed one included (DeletedAt
-// set); nil when there is none. A page out of the trash wins over a
-// trashed one, so a second page of the object (written by hand or by two
-// syncs racing) is never restored next to the live one.
+// set); nil when there is none. (type, source_id) is unique: an object has
+// one page at most.
 func (sp SourcePages) Find(ctx context.Context, typ, sourceID string) (*PageRow, error) {
 	rows, err := db.Table(tablePages).Select(pageColumns...).WhereEq("type", typ).WhereEq("source_id", sourceID).
-		OrderByRaw("case when deleted_at is null then 0 else 1 end").OrderBy("id").Limit(1).Get[PageRow](ctx)
+		Limit(1).Get[PageRow](ctx)
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
@@ -199,7 +198,15 @@ func (sp SourcePages) Ensure(ctx context.Context, in EnsureSourcePage) (EnsuredS
 		return EnsuredSourcePage{}, err
 	}
 	if page == nil {
-		return sp.create(ctx, in)
+		created, err := sp.create(ctx, in)
+		if !errors.Is(err, errSourcePageTaken) {
+			return created, err
+		}
+		// Another Ensure wrote the object's page between Find and insert
+		// (unique type, source_id): carry on with that one.
+		if page, err = sp.Find(ctx, in.Type, in.SourceID); err != nil || page == nil {
+			return EnsuredSourcePage{}, errors.Join(err, fmt.Errorf("cms: the %s page of %q is taken but not found", in.Type, in.SourceID))
+		}
 	}
 	out := EnsuredSourcePage{Page: page}
 	if page.DeletedAt != nil {
@@ -235,6 +242,9 @@ func (sp SourcePages) Ensure(ctx context.Context, in EnsureSourcePage) (EnsuredS
 func (SourcePages) t(key string, pairs ...string) string {
 	return lang.With(lang.Fallback, key, pairs...)
 }
+
+// errSourcePageTaken is create losing the race for an object's page.
+var errSourcePageTaken = errors.New("cms: the source object already has a page")
 
 func (sp SourcePages) create(ctx context.Context, in EnsureSourcePage) (EnsuredSourcePage, error) {
 	c := sp.c
@@ -279,6 +289,9 @@ func (sp SourcePages) create(ctx context.Context, in EnsureSourcePage) (EnsuredS
 		"is_indexable": true, "is_system": false, "sort_order": sort, "lock_version": 0,
 		"created_by": nil, "updated_by": nil, "created_at": at, "updated_at": at,
 	})
+	if db.IsUniqueViolation(err) {
+		return EnsuredSourcePage{}, errSourcePageTaken
+	}
 	if err = c.store.bumped(ctx, err); err != nil {
 		return EnsuredSourcePage{}, err
 	}

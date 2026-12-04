@@ -280,7 +280,7 @@ func (store) redirectLocales(ctx context.Context) ([]string, error) {
 // nil. A trashed page keeps its path but 404s, so a redirect may take it.
 func (store) slugPathTaken(ctx context.Context, locale *string, path string) (bool, error) {
 	q := db.Table(tableSlugs).WhereEq("path", path).WhereExists(db.Table(tablePages).
-		WhereColumn(tablePages+".id", "=", tableSlugs+".page_id").WhereNull(tablePages+".deleted_at"))
+		WhereColumn(tablePages+".id", "=", tableSlugs+".page_id").WhereNull(tablePages + ".deleted_at"))
 	if locale != nil {
 		q = q.WhereEq("locale", *locale)
 	}

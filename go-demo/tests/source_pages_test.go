@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/schema"
 
 	"demo/bootstrap"
 	"demo/models"
@@ -306,42 +308,47 @@ func TestTheAdminLeavesSourcePagesToTheirSource(t *testing.T) {
 	landing.Form("pageEditor").Fill(admintest.Bag{"type": "item"}).Submit().AssertHasErrors("type")
 }
 
-// A live page of an object wins over a trashed one of the same object (a
-// second page written by a racing sync or by hand): Ensure moves the live
-// page and leaves the trashed one where it is.
-func TestFindPrefersTheLivePageOfAnObject(t *testing.T) {
+// An object has one page: (type, source_id) is unique, a trashed page
+// included, and Ensures racing for a missing page all end on the one that
+// won the insert.
+func TestAnObjectHasOnePage(t *testing.T) {
 	client, site := itemsClient(t)
-	pages := site.SourcePages()
 	ctx := client.Context()
 
-	old := ensure(t, client, site, phoneA("published"))
-	if _, err := pages.Trash(ctx, old.Page); err != nil {
+	const racers = 8
+	results := make([]cms.EnsuredSourcePage, racers)
+	errs := make([]error, racers)
+	var wg sync.WaitGroup
+	for i := range racers {
+		wg.Go(func() { results[i], errs[i] = site.SourcePages().Ensure(ctx, phoneA("published")) })
+	}
+	wg.Wait()
+	created := 0
+	for i := range racers {
+		if errs[i] != nil {
+			t.Fatalf("Ensure %d: %v", i, errs[i])
+		}
+		if results[i].Page.ID != results[0].Page.ID {
+			t.Errorf("Ensure %d wrote page %d beside %d", i, results[i].Page.ID, results[0].Page.ID)
+		}
+		if results[i].Created {
+			created++
+		}
+	}
+	if created != 1 {
+		t.Errorf("%d Ensures say they created the page", created)
+	}
+
+	if _, err := site.SourcePages().Trash(ctx, results[0].Page); err != nil {
 		t.Fatal(err)
 	}
-	live := ensure(t, client, site, cms.EnsureSourcePage{Type: "item", SourceID: "1", Status: "published",
-		Names: func() map[string]string { return map[string]string{"en": "Phone A"} }})
-	if !live.Restored {
-		t.Fatalf("the trashed page comes back: %+v", live)
-	}
 	at := "2026-01-01 00:00:00"
-	exec(t, client, func() error {
-		_, err := db.Table("tbtop_pages").WhereEq("id", old.Page.ID).Update(ctx, db.Values{"deleted_at": at})
-
-		return err
+	err := db.Table("tbtop_pages").Insert(ctx, db.Values{
+		"type": "item", "source_id": "1", "status": "draft", "is_indexable": true, "is_system": false,
+		"sort_order": 0, "lock_version": 0, "name": `{"en":"Phone A"}`, "created_at": at, "updated_at": at,
 	})
-	exec(t, client, func() error {
-		return db.Table("tbtop_pages").Insert(ctx, db.Values{
-			"type": "item", "source_id": "1", "status": "draft", "is_indexable": true, "is_system": false,
-			"sort_order": 0, "lock_version": 0, "name": `{"en":"Phone A"}`, "created_at": at, "updated_at": at,
-		})
-	})
-	found, err := pages.Find(ctx, "item", "1")
-	if err != nil || found == nil || found.DeletedAt != nil {
-		t.Fatalf("Find = %+v, %v", found, err)
-	}
-	got := ensure(t, client, site, phoneA("published"))
-	if got.Restored || got.Page.ID != found.ID {
-		t.Errorf("Ensure restored the trashed page instead of publishing the live one: %+v", got)
+	if !db.IsUniqueViolation(err) {
+		t.Errorf("a second page of a trashed object must be refused: %v", err)
 	}
 }
 
@@ -400,5 +407,51 @@ func TestMoveTakesASourcePageAndItsPathsOutOfItsParent(t *testing.T) {
 	moved, _ := pages.Find(ctx, "shelf", "2")
 	if err := pages.Move(ctx, moved, &landing); !errors.As(err, &refused) {
 		t.Errorf("a parent that takes no such child: %v", err)
+	}
+}
+
+// A database that already holds two pages of one object (from before the
+// unique index) stops the migration with their ids instead of picking one.
+func TestTheUniqueSourceIndexNamesTheDuplicatesItFinds(t *testing.T) {
+	client, site := itemsClient(t)
+	ctx := client.Context()
+	var migrate func(context.Context) error
+	for _, m := range site.Migrations() {
+		if m.Name == "2026_12_04_000001_unique_source_page_per_object" {
+			migrate = m.Run
+		}
+	}
+	if migrate == nil {
+		t.Fatal("the migration is not listed")
+	}
+	exec(t, client, func() error {
+		return schema.Alter(ctx, "tbtop_pages", func(b *schema.Blueprint) { b.DropUnique("tbtop_pages_type_source_id_unique") })
+	})
+	at := "2026-01-01 00:00:00"
+	for range 2 {
+		exec(t, client, func() error {
+			return db.Table("tbtop_pages").Insert(ctx, db.Values{
+				"type": "item", "source_id": "1", "status": "draft", "is_indexable": true, "is_system": false,
+				"sort_order": 0, "lock_version": 0, "name": `{"en":"Phone A"}`, "created_at": at, "updated_at": at,
+			})
+		})
+	}
+	if err := migrate(ctx); err == nil || !strings.Contains(err.Error(), `item "1": pages [`) {
+		t.Errorf("migrate = %v", err)
+	}
+	exec(t, client, func() error {
+		ids, err := db.Table("tbtop_pages").WhereEq("source_id", "1").OrderBy("id").Pluck[int64](ctx, "id")
+		if err != nil {
+			return err
+		}
+		_, err = db.Table("tbtop_pages").WhereEq("id", ids[len(ids)-1]).Update(ctx, db.Values{"source_id": nil})
+
+		return err
+	})
+	if err := migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := schema.HasUnique(ctx, "tbtop_pages", "type", "source_id"); !ok {
+		t.Error("the unique index is missing")
 	}
 }

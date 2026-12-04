@@ -2,6 +2,8 @@ package cms
 
 import (
 	"context"
+	"fmt"
+	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/schema"
@@ -43,6 +45,7 @@ func (c *CMS) Migrations() []db.Migration {
 		}},
 		{Name: "2026_12_03_000040_create_tbtop_seo_audit_snapshots_table", Run: createSeoSnapshots},
 		{Name: "2026_12_03_000050_allow_negative_sort_order_and_exact_paths", Run: allowNegativeSortOrderAndExactPaths},
+		{Name: "2026_12_04_000001_unique_source_page_per_object", Run: uniqueSourcePagePerObject},
 	}
 }
 
@@ -73,6 +76,54 @@ func allowNegativeSortOrderAndExactPaths(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// uniqueSourcePagePerObject makes (type, source_id) unique, so two syncs
+// racing through SourcePages.Ensure cannot write two pages of one object:
+// the second insert fails and Ensure takes the page the first one wrote.
+// Content pages (source_id null) are not constrained. A database that
+// already holds two pages of one object (a trashed one included) stops the
+// migration with their ids: which one stays is the host's call, so it
+// force-deletes the others or clears their source_id and migrates again.
+func uniqueSourcePagePerObject(ctx context.Context) error {
+	if done, err := schema.HasUnique(ctx, tablePages, "type", "source_id"); err != nil || done {
+		return err
+	}
+	dupes, err := db.Table(tablePages).Select("type", "source_id").WhereNotNull("source_id").
+		GroupBy("type", "source_id").HavingRaw("count(*) > 1").OrderBy("type").OrderBy("source_id").
+		Get[struct {
+		Type     string `db:"type"`
+		SourceID string `db:"source_id"`
+	}](ctx)
+	if err != nil {
+		return err
+	}
+	if len(dupes) > 0 {
+		list := make([]string, 0, len(dupes))
+		for _, d := range dupes {
+			ids, err := db.Table(tablePages).WhereEq("type", d.Type).WhereEq("source_id", d.SourceID).OrderBy("id").Pluck[int64](ctx, "id")
+			if err != nil {
+				return err
+			}
+			list = append(list, fmt.Sprintf("%s %q: pages %v", d.Type, d.SourceID, ids))
+		}
+
+		return fmt.Errorf("cms: %s holds more than one page per source object; keep one of each (force-delete the others or clear their source_id) and migrate again: %s",
+			tablePages, strings.Join(list, "; "))
+	}
+	indexes, err := schema.Indexes(ctx, tablePages)
+	if err != nil {
+		return err
+	}
+
+	return schema.Alter(ctx, tablePages, func(t *schema.Blueprint) {
+		for _, ix := range indexes {
+			if !ix.Unique && !ix.Primary && len(ix.Columns) == 2 && ix.Columns[0] == "type" && ix.Columns[1] == "source_id" {
+				t.DropIndex(ix.Name)
+			}
+		}
+		t.Unique("type", "source_id")
+	})
 }
 
 // createIfMissing creates table unless it is there already.
