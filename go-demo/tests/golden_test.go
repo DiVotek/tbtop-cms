@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -24,6 +25,8 @@ import (
 	"go.laravel.com/webtest"
 
 	"demo/bootstrap"
+
+	"github.com/DiVotek/tbtop-cms/go/cms"
 )
 
 const fixtures = "../../tests/Golden/fixtures"
@@ -57,16 +60,28 @@ type goldenCase struct {
 	DB map[string][]map[string]any `json:"db"`
 }
 
-func TestGoldenBlog(t *testing.T)    { replay(t, "blog") }
-func TestGoldenLanding(t *testing.T) { replay(t, "landing") }
+func TestGoldenBlog(t *testing.T)    { replay(t, "blog", nil) }
+func TestGoldenLanding(t *testing.T) { replay(t, "landing", nil) }
 
-func newClient(t *testing.T) *laraveltest.Client {
-	return newClientOn(t, "storage/testing.sqlite")
+// The system-pages host declares tests/Golden/Host SearchPage and CartPage.
+func TestGoldenSystemPages(t *testing.T) {
+	replay(t, "system-pages", func(c *cms.Config) {
+		c.SystemPages = append(c.SystemPages,
+			cms.SystemPage{Key: "search", Name: "Search", Slug: "find", Layout: "promo",
+				Content: []map[string]any{{"kind": "faq", "data": map[string]any{"heading": map[string]any{"en": "Search tips"}}}}},
+			cms.SystemPage{Key: "cart", Name: "Shopping cart", Type: "landing", NoIndex: true},
+		)
+	})
 }
 
-// newClientOn is a client on its own SQLite file, beside another open client.
-func newClientOn(t *testing.T, file string) *laraveltest.Client {
-	return laraveltest.New(t, bootstrap.Options(),
+func newClient(t *testing.T) *laraveltest.Client {
+	return newClientOn(t, "storage/testing.sqlite", nil)
+}
+
+// newClientOn is a client on its own SQLite file, beside another open client;
+// withCMS changes the host's cms config (nil keeps the demo's).
+func newClientOn(t *testing.T, file string, withCMS func(*cms.Config)) *laraveltest.Client {
+	return laraveltest.New(t, bootstrap.OptionsWith(withCMS, nil),
 		laraveltest.Env(map[string]string{
 			"APP_ENV":        "testing",
 			"DATABASE_URL":   "sqlite:" + file,
@@ -79,7 +94,7 @@ func newClientOn(t *testing.T, file string) *laraveltest.Client {
 	)
 }
 
-func replay(t *testing.T, scenario string) {
+func replay(t *testing.T, scenario string, withCMS func(*cms.Config)) {
 	dir := filepath.Join(fixtures, scenario)
 	var input goldenInput
 	readJSON(t, filepath.Join(dir, "input.json"), &input)
@@ -88,17 +103,38 @@ func replay(t *testing.T, scenario string) {
 		t.Fatal(err)
 	}
 
-	client := newClient(t)
+	client := newClientOn(t, "storage/testing.sqlite", withCMS)
 	client.TravelTo(now)
 	seed(t, client, input)
+	ids := newAliases(input)
 
 	files, _ := filepath.Glob(filepath.Join(dir, "*.json"))
 	sort.Strings(files)
+	// A command case is setup the reads see: it runs first, on the
+	// scenario's database.
+	var cases []string
 	for _, file := range files {
 		name := strings.TrimSuffix(filepath.Base(file), ".json")
 		if name == "input" {
 			continue
 		}
+		var c goldenCase
+		readJSON(t, file, &c)
+		if c.Request.Method != "COMMAND" {
+			cases = append(cases, file)
+
+			continue
+		}
+		t.Run(name, func(t *testing.T) {
+			res := client.Command(c.Request.URI)
+			if res.Code != c.Response.Status {
+				t.Errorf("exit %d, want %d\n%s%s", res.Code, c.Response.Status, res.Stdout, res.Stderr)
+			}
+			checkDB(t, client, c.DB, ids)
+		})
+	}
+	for _, file := range cases {
+		name := strings.TrimSuffix(filepath.Base(file), ".json")
 		t.Run(name, func(t *testing.T) {
 			for prefix, slice := range pending {
 				if strings.HasPrefix(name, prefix) {
@@ -111,11 +147,11 @@ func replay(t *testing.T, scenario string) {
 			// fresh copy so the reads after it see the scenario as given.
 			on := client
 			if c.Request.Method != "GET" {
-				on = newClientOn(t, filepath.Join(t.TempDir(), "case.sqlite"))
+				on = newClientOn(t, filepath.Join(t.TempDir(), "case.sqlite"), withCMS)
 				on.TravelTo(now)
 				seed(t, on, input)
 			}
-			check(t, on, c)
+			check(t, on, c, ids)
 		})
 	}
 }
@@ -180,7 +216,7 @@ func seed(t *testing.T, client *laraveltest.Client, input goldenInput) {
 	}
 }
 
-func check(t *testing.T, client *laraveltest.Client, c goldenCase) {
+func check(t *testing.T, client *laraveltest.Client, c goldenCase, ids *aliases) {
 	t.Helper()
 	req := client.WithoutRedirects()
 	for k, v := range c.Request.Headers {
@@ -204,7 +240,7 @@ func check(t *testing.T, client *laraveltest.Client, c goldenCase) {
 	default:
 		t.Skipf("method %s is not replayed yet", c.Request.Method)
 	}
-	defer checkDB(t, client, c.DB)
+	defer checkDB(t, client, c.DB, ids)
 	if res.Status != c.Response.Status {
 		t.Errorf("status %d, want %d\n%s", res.Status, c.Response.Status, truncate(res.Body))
 	}
@@ -230,7 +266,7 @@ func check(t *testing.T, client *laraveltest.Client, c goldenCase) {
 		if err := json.Unmarshal([]byte(res.Body), &got); err != nil {
 			t.Fatalf("body is not JSON: %v\n%s", err, truncate(res.Body))
 		}
-		for _, d := range diff("body", unsigned(got), unsigned(c.Response.Body)) {
+		for _, d := range diff("body", unsigned(got), unsigned(c.Response.Body), ids) {
 			t.Error(d)
 		}
 
@@ -246,14 +282,14 @@ func check(t *testing.T, client *laraveltest.Client, c goldenCase) {
 		delete(props, "head")
 	}
 	for _, key := range []string{"component", "url", "props"} {
-		for _, d := range diff(key, got[key], want[key]) {
+		for _, d := range diff(key, got[key], want[key], ids) {
 			t.Error(d)
 		}
 	}
 }
 
 // checkDB compares the rows a case pins with the database.
-func checkDB(t *testing.T, client *laraveltest.Client, tables map[string][]map[string]any) {
+func checkDB(t *testing.T, client *laraveltest.Client, tables map[string][]map[string]any, ids *aliases) {
 	t.Helper()
 	ctx := client.Context()
 	for table, rows := range tables {
@@ -272,9 +308,24 @@ func checkDB(t *testing.T, client *laraveltest.Client, tables map[string][]map[s
 
 					continue
 				}
-				if g := dbValue(got); !reflect.DeepEqual(g, value) {
-					t.Errorf("%s #%v.%s = %#v, want %#v", table, want["id"], col, g, value)
+				g := dbValue(got)
+				if reflect.DeepEqual(g, value) {
+					continue
 				}
+				// A JSON column compares by value (key order, aliases).
+				if gs, ok := g.(string); ok {
+					if ws, ok := value.(string); ok {
+						var gj, wj any
+						if json.Unmarshal([]byte(gs), &gj) == nil && json.Unmarshal([]byte(ws), &wj) == nil && gj != nil {
+							for _, d := range diff(fmt.Sprintf("%s #%v.%s", table, want["id"], col), gj, wj, ids) {
+								t.Error(d)
+							}
+
+							continue
+						}
+					}
+				}
+				t.Errorf("%s #%v.%s = %#v, want %#v", table, want["id"], col, g, value)
 			}
 		}
 	}
@@ -306,14 +357,16 @@ func dbValue(v any) any {
 	return v
 }
 
-// diff lists where got and want part, by JSON path; {} and [] differ.
-func diff(path string, got, want any) []string {
+// diff lists where got and want part, by JSON path; {} and [] differ; ids
+// PHP generated compare as aliases.
+func diff(path string, got, want any, ids *aliases) []string {
 	switch w := want.(type) {
 	case map[string]any:
 		g, ok := got.(map[string]any)
 		if !ok {
 			return []string{fmt.Sprintf("%s: got %s, want %s", path, short(got), short(want))}
 		}
+		g = ids.renameKeys(g, w)
 		var out []string
 		keys := map[string]bool{}
 		for k := range w {
@@ -336,7 +389,7 @@ func diff(path string, got, want any) []string {
 			case !wok:
 				out = append(out, fmt.Sprintf("%s.%s: unexpected %s", path, k, short(gv)))
 			default:
-				out = append(out, diff(path+"."+k, gv, wv)...)
+				out = append(out, diff(path+"."+k, gv, wv, ids)...)
 			}
 		}
 
@@ -348,16 +401,100 @@ func diff(path string, got, want any) []string {
 		}
 		var out []string
 		for i := range w {
-			out = append(out, diff(fmt.Sprintf("%s[%d]", path, i), g[i], w[i])...)
+			out = append(out, diff(fmt.Sprintf("%s[%d]", path, i), g[i], w[i], ids)...)
 		}
 
 		return out
+	}
+	if w, ok := want.(string); ok {
+		if g, ok := got.(string); ok && ids.match(w, g) {
+			return nil
+		}
 	}
 	if !reflect.DeepEqual(got, want) {
 		return []string{fmt.Sprintf("%s: got %s, want %s", path, short(got), short(want))}
 	}
 
 	return nil
+}
+
+// aliases pair the ULIDs PHP generated during a scenario (block ids of the
+// pages a command created) with the ones the port generated in the same
+// place: the first sighting names the pair, every later one must agree. Ids
+// from input.json compare exactly.
+type aliases struct {
+	given map[string]bool
+	to    map[string]string
+}
+
+var generatedULID = regexp.MustCompile(`^01[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{24}$`)
+
+func newAliases(input goldenInput) *aliases {
+	a := &aliases{given: map[string]bool{}, to: map[string]string{}}
+	var walk func(v any)
+	walk = func(v any) {
+		switch x := v.(type) {
+		case string:
+			if generatedULID.MatchString(x) {
+				a.given[x] = true
+			} else if strings.HasPrefix(x, "[") || strings.HasPrefix(x, "{") {
+				var inner any
+				if json.Unmarshal([]byte(x), &inner) == nil {
+					walk(inner)
+				}
+			}
+		case []any:
+			for _, e := range x {
+				walk(e)
+			}
+		case map[string]any:
+			for _, e := range x {
+				walk(e)
+			}
+		}
+	}
+	for _, rows := range input.Tables {
+		for _, row := range rows {
+			walk(row)
+		}
+	}
+
+	return a
+}
+
+// renameKeys is got with each key that stands for a generated key of want
+// (an element keyed by block id) renamed to it.
+func (a *aliases) renameKeys(got, want map[string]any) map[string]any {
+	if a == nil {
+		return got
+	}
+	out := got
+	for k := range want {
+		port, ok := a.to[k]
+		if _, own := got[k]; own || !ok {
+			continue
+		}
+		if v, has := got[port]; has {
+			out = maps.Clone(out)
+			delete(out, port)
+			out[k] = v
+		}
+	}
+
+	return out
+}
+
+// match reports whether got stands where PHP had want.
+func (a *aliases) match(want, got string) bool {
+	if a == nil || a.given[want] || !generatedULID.MatchString(want) {
+		return want == got
+	}
+	if port, ok := a.to[want]; ok {
+		return port == got
+	}
+	a.to[want] = got
+
+	return true
 }
 
 func short(v any) string {

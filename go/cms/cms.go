@@ -405,6 +405,9 @@ func build(cfg Config) (*CMS, error) {
 	if err := c.checkSubtypes(); err != nil {
 		return nil, err
 	}
+	if err := c.checkHostSystemPages(); err != nil {
+		return nil, err
+	}
 	if err := c.checkSchemaKeys(); err != nil {
 		return nil, err
 	}

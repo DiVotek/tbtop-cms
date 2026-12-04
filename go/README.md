@@ -508,6 +508,10 @@ with a built-in key replaces it. `cms:install` and `cms:system-pages` create
 the missing ones with their `Content` (or the type's template); the site
 reads their URLs from `cms.systemPages`, a block's resolve from
 `rc.SystemPageURL("search")`, the host from `site.SystemPage(ctx, key)`.
+A host entry whose type is not registered or needs a parent refuses the
+start, as does a duplicate key. A package adds its own pages the way it adds
+blocks: its `Into(cms.Config)` appends to `SystemPages`, skipping a key the
+host already declares.
 
 Setup and upkeep commands: `cms:install` (runs `migrate --force` unless
 `--skip-migrations`, seeds `Config.Languages`, creates the home and error
