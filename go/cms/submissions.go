@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
 
@@ -42,7 +43,13 @@ const (
 // LeadStatuses are the lead statuses in workflow order.
 var LeadStatuses = []LeadStatus{LeadNew, LeadRead, LeadProcessed, LeadDiscarded}
 
-// SubmissionRow is a tbtop_form_submissions row.
+// SubmissionRow is a tbtop_form_submissions row, and the model a stored
+// submission is created through: a host hears a new one with
+//
+//	laravel.Listen(func(ctx context.Context, e model.Created[cms.SubmissionRow]) error {
+//		fields := e.Model.Payload() // Kind, Locale, PageID and BlockID beside it
+//		...
+//	})
 type SubmissionRow struct {
 	ID           int64            `db:"id"`
 	PageID       *int64           `db:"page_id"`
@@ -58,6 +65,9 @@ type SubmissionRow struct {
 	CreatedAt    *time.Time       `db:"created_at"`
 	UpdatedAt    *time.Time       `db:"updated_at"`
 }
+
+// TableName is the model's table.
+func (SubmissionRow) TableName() string { return tableSubmissions }
 
 // Payload is the submitted fields in the order they were sent.
 func (r SubmissionRow) Payload() *Object {
@@ -162,12 +172,19 @@ func (store) insertSubmission(sc *SubmitContext, v any) (int64, error) {
 	orderJSON, _ := marshal(order)
 	at := now(sc)
 
-	return db.Table(tableSubmissions).InsertGetID(sc, db.Values{
-		"page_id": sc.Page.ID, "block_id": sc.blockID, "kind": sc.kind, "locale": sc.Locale,
-		"payload": string(raw), "payload_order": string(orderJSON),
-		"status": SubmissionPending, "lead_status": LeadNew,
-		"created_at": at, "updated_at": at,
-	})
+	pageID, payloadOrder := sc.Page.ID, string(orderJSON)
+	row := SubmissionRow{
+		PageID: &pageID, BlockID: sc.blockID, Kind: sc.kind, Locale: sc.Locale,
+		RawPayload: string(raw), PayloadOrder: &payloadOrder,
+		Status: SubmissionPending, LeadStatus: LeadNew,
+		CreatedAt: &at, UpdatedAt: &at,
+	}
+	// Through the model, so a host hears model.Created[cms.SubmissionRow].
+	if err := model.Create(sc, &row); err != nil {
+		return 0, err
+	}
+
+	return row.ID, nil
 }
 
 // objectKeys are a JSON object's keys in order.

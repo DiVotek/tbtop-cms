@@ -6,8 +6,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/DiVotek/tbtop-cms/go/cms"
 	"go.laravel.com/db"
+	"go.laravel.com/eventtest"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 )
 
@@ -101,6 +104,19 @@ func TestAHandlerSavesAndMarksItsSubmission(t *testing.T) {
 	if got := column(t, client, "tbtop_form_submissions", "status", "block_id", "cb1"); got != "handled" {
 		t.Errorf("status = %v, want handled", got)
 	}
+}
+
+// A stored submission is created through the model, so a host can listen.
+func TestAStoredSubmissionDispatchesModelCreated(t *testing.T) {
+	client := formClient(t)
+	heard := eventtest.New(client, eventtest.Only(model.Created[cms.SubmissionRow]{}))
+	post(client, "cb1", url.Values{"phone": {"123"}}).AssertRedirect("http://localhost/blog/first-post")
+	heard.AssertDispatched(func(e model.Created[cms.SubmissionRow]) bool {
+		phone, _ := e.Model.Payload().Get("phone")
+
+		return e.Model.ID > 0 && e.Model.BlockID == "cb1" && e.Model.Kind == "callback" &&
+			e.Model.Locale == "en" && e.Model.PageID != nil && *e.Model.PageID == 1 && phone == "123"
+	})
 }
 
 // A failure after the save is the visitor's success and the row's failure.

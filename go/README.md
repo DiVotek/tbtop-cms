@@ -320,7 +320,10 @@ block's own checks, `FieldLabels` names the fields, a request field tagged
 of a form built at runtime. These methods are checked against R when the cms
 starts: a `Handle` that takes `R` instead of `*R`, or a `Handle` on a block
 without `Accepts`, is a start error naming the block and the signature it
-needs.
+needs. A stored submission is created through the `cms.SubmissionRow` model, so
+the host hears it as `model.Created[cms.SubmissionRow]` (`laravel.Listen` runs
+after the commit; the row carries `Kind`, `Locale`, `PageID`, `BlockID` and
+`Payload()`).
 
 A form that a page type's or a layout's template draws, with no block an
 editor places (a service order form at the end of every service page), is a
