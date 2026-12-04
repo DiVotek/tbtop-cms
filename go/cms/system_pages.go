@@ -29,6 +29,7 @@ type SystemPage struct {
 	// locale.
 	Name string
 	// Type is a registered page type that needs no parent; "" is "page".
+	// Another refuses the start (PHP: only cms:doctor names it).
 	Type string
 	// Slug is the slug the page is created with; "" derives it from Name.
 	Slug string
@@ -50,6 +51,9 @@ type SystemPage struct {
 type systemPage struct {
 	SystemPage
 	errorClass string
+	// host marks an entry of Config.SystemPages: its type is checked at
+	// start ([CMS.checkHostSystemPages]).
+	host bool
 }
 
 var systemPageKey = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
@@ -89,10 +93,11 @@ func (c *CMS) addSystemPages(pages []SystemPage) error {
 				p.NoIndex, p.NoURL = true, true
 			}
 			c.systemPages[i].SystemPage = p
+			c.systemPages[i].host = true
 
 			continue
 		}
-		c.systemPages = append(c.systemPages, systemPage{SystemPage: p})
+		c.systemPages = append(c.systemPages, systemPage{SystemPage: p, host: true})
 	}
 	for i, p := range c.systemPages {
 		if p.Type == "" {
@@ -100,6 +105,27 @@ func (c *CMS) addSystemPages(pages []SystemPage) error {
 		}
 		if p.errorClass != "" {
 			c.systemPages[i].NoIndex, c.systemPages[i].NoURL = true, true
+		}
+	}
+
+	return nil
+}
+
+// checkHostSystemPages refuses to start on a host system page whose type is
+// not registered or needs a parent: cms:system-pages could never create it.
+// PHP only reports it in doctor, as its boot runs on every request; Go starts
+// once. A built-in page keeps the PHP way (doctor), so a host without the
+// "page" type still starts.
+func (c *CMS) checkHostSystemPages() error {
+	for _, p := range c.systemPages {
+		if !p.host {
+			continue
+		}
+		if _, ok := c.pageTypes[p.Type]; !ok {
+			return fmt.Errorf("System page [%s] names page type [%s], which is not registered", p.Key, p.Type)
+		}
+		if _, requiresParent, _ := c.nesting(p.Type); requiresParent {
+			return fmt.Errorf("System page [%s] names page type [%s], which needs a parent", p.Key, p.Type)
 		}
 	}
 

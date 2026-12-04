@@ -1,0 +1,60 @@
+{
+    "format": 1,
+    "now": "2026-01-15T10:00:00+00:00",
+    "tables": {
+        "tbtop_languages": [
+            {
+                "id": 1,
+                "name": "English",
+                "locale": "en",
+                "is_default": 1,
+                "is_admin_active": 1,
+                "is_frontend_active": 1,
+                "sort_order": 0,
+                "created_at": "2026-01-15 10:00:00",
+                "updated_at": "2026-01-15 10:00:00",
+                "deleted_at": null,
+                "og_locale": "en_US"
+            },
+            {
+                "id": 2,
+                "name": "Українська",
+                "locale": "uk",
+                "is_default": 0,
+                "is_admin_active": 1,
+                "is_frontend_active": 1,
+                "sort_order": 1,
+                "created_at": "2026-01-15 10:00:00",
+                "updated_at": "2026-01-15 10:00:00",
+                "deleted_at": null,
+                "og_locale": "uk_UA"
+            }
+        ],
+        "tbtop_layouts": [
+            {
+                "id": 1,
+                "slot": "promo",
+                "content": null,
+                "created_at": "2026-01-15 10:00:00",
+                "updated_at": "2026-01-15 10:00:00",
+                "data": "{\"tagline\":{\"en\":\"Built to last\",\"uk\":\"\\u0421\\u0442\\u0432\\u043e\\u0440\\u0435\\u043d\\u043e \\u043d\\u0430\\u0434\\u043e\\u0432\\u0433\\u043e\"}}"
+            }
+        ],
+        "tbtop_settings": [
+            {
+                "id": 2,
+                "key": "site.name",
+                "value": "\"Acme\"",
+                "created_at": "2026-01-15 10:00:00",
+                "updated_at": "2026-01-15 10:00:00"
+            },
+            {
+                "id": 3,
+                "key": "seo.markdown.enabled",
+                "value": "true",
+                "created_at": "2026-01-15 10:00:00",
+                "updated_at": "2026-01-15 10:00:00"
+            }
+        ]
+    }
+}

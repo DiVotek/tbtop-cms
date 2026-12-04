@@ -22,7 +22,7 @@ func TestHostSystemPagesAreChecked(t *testing.T) {
 		}
 	}
 
-	c, err := build(Config{SystemPages: []SystemPage{{Key: "cart", Name: "Cart"}, {Key: "error_4xx", Name: "Lost"}}})
+	c, err := build(Config{PageTypes: DefaultPageTypes(), SystemPages: []SystemPage{{Key: "cart", Name: "Cart"}, {Key: "error_4xx", Name: "Lost"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,13 +38,29 @@ func TestHostSystemPagesAreChecked(t *testing.T) {
 	}
 }
 
-// A system page whose type needs a parent cannot be created: doctor names it.
-func TestASystemPageUnderAParentIsInvalid(t *testing.T) {
-	c, err := build(Config{PageTypes: DefaultPageTypes(), SystemPages: []SystemPage{{Key: "news", Type: "article"}, {Key: "shop", Type: "store"}}})
+// A host system page that cms:system-pages could never create refuses the
+// start: its type is not registered or needs a parent.
+func TestAHostSystemPageNeedsACreatableType(t *testing.T) {
+	for name, c := range map[string]struct {
+		page SystemPage
+		want string
+	}{
+		"an unknown type":       {SystemPage{Key: "shop", Type: "store"}, "[shop] names page type [store], which is not registered"},
+		"a type under a parent": {SystemPage{Key: "news", Type: "article"}, "[news] names page type [article], which needs a parent"},
+	} {
+		if _, err := build(Config{PageTypes: DefaultPageTypes(), SystemPages: []SystemPage{c.page}}); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: err = %v, want %q", name, err, c.want)
+		}
+	}
+}
+
+// A built-in page whose type is missing still starts: doctor names it, as PHP.
+func TestABuiltInSystemPageWithoutItsTypeIsInvalid(t *testing.T) {
+	c, err := build(Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(c.InvalidSystemPages(), "; "); got != "news → article; shop → store" {
+	if got := strings.Join(c.InvalidSystemPages(), "; "); got != "home → page; error_4xx → page; error_5xx → page" {
 		t.Errorf("invalid = %q", got)
 	}
 }

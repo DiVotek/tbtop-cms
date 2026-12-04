@@ -1,0 +1,207 @@
+{
+    "format": 1,
+    "request": {
+        "method": "GET",
+        "uri": "/find",
+        "headers": {
+            "X-Inertia": "true"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "link": "<http://localhost/find.md>; rel=\"alternate\"; type=\"text/markdown\"",
+            "cache-control": "no-cache, private"
+        },
+        "body": {
+            "component": "Cms/Page",
+            "props": {
+                "cms": {
+                    "settings": {
+                        "site.name": "Acme",
+                        "seo.markdown.enabled": true,
+                        "site.contacts.phones": [],
+                        "site.contacts.emails": [],
+                        "site.contacts.socials": []
+                    },
+                    "locale": "en",
+                    "defaultLocale": "en",
+                    "languages": [
+                        {
+                            "locale": "en",
+                            "name": "English",
+                            "is_default": true
+                        },
+                        {
+                            "locale": "uk",
+                            "name": "Українська",
+                            "is_default": false
+                        }
+                    ],
+                    "shell": {
+                        "key": "shell",
+                        "data": {
+                            "header_links": [],
+                            "footer_links": [],
+                            "copyright": null
+                        }
+                    },
+                    "layout": [],
+                    "systemPages": {
+                        "home": "/",
+                        "search": "/find",
+                        "cart": "/shopping-cart"
+                    },
+                    "debug": false,
+                    "strings": {
+                        "previewBanner": "Draft preview — this page is not published."
+                    }
+                },
+                "errors": {},
+                "page": {
+                    "id": 4,
+                    "type": "page",
+                    "subtype": null,
+                    "status": "published",
+                    "name": "Search",
+                    "title": "Search",
+                    "heading": null,
+                    "summary": null,
+                    "body": "",
+                    "image": null,
+                    "fields": {},
+                    "layout": {
+                        "key": "promo",
+                        "data": {
+                            "tagline": "Built to last",
+                            "banner": {
+                                "root": "$root",
+                                "elements": {
+                                    "$root": {
+                                        "type": "Fragment",
+                                        "props": {},
+                                        "children": []
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "render": {
+                    "root": "$root",
+                    "elements": {
+                        "01JGSYS0000000000000000001": {
+                            "type": "faq",
+                            "props": {
+                                "heading": "Search tips",
+                                "items": []
+                            }
+                        },
+                        "$root": {
+                            "type": "Fragment",
+                            "props": {},
+                            "children": [
+                                "01JGSYS0000000000000000001"
+                            ]
+                        }
+                    }
+                },
+                "seo": {
+                    "title": "Search",
+                    "description": "",
+                    "canonical": "http://localhost/find",
+                    "ogImage": null,
+                    "ogImageAlt": null,
+                    "ogImageType": null,
+                    "ogImageWidth": null,
+                    "ogImageHeight": null,
+                    "ogTitle": "Search",
+                    "ogDescription": "",
+                    "noindex": false,
+                    "siteName": "Acme",
+                    "ogType": "website",
+                    "ogUrl": "http://localhost/find",
+                    "ogLocale": "en_US",
+                    "ogLocaleAlternates": [
+                        "uk_UA"
+                    ],
+                    "articlePublishedTime": null,
+                    "articleModifiedTime": null,
+                    "articleAuthor": null,
+                    "twitterCard": "summary",
+                    "alternates": [
+                        {
+                            "locale": "en",
+                            "url": "http://localhost/find"
+                        },
+                        {
+                            "locale": "uk",
+                            "url": "http://localhost/uk/search"
+                        }
+                    ],
+                    "xDefault": "http://localhost/find",
+                    "ownTitle": "Search",
+                    "ownDescription": "",
+                    "favicon": null,
+                    "verificationGoogle": null,
+                    "verificationBing": null,
+                    "jsonLd": [
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "WebSite",
+                            "name": "Acme",
+                            "url": "http://localhost"
+                        },
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "BreadcrumbList",
+                            "itemListElement": [
+                                {
+                                    "@type": "ListItem",
+                                    "position": 1,
+                                    "name": "Home",
+                                    "item": "http://localhost"
+                                },
+                                {
+                                    "@type": "ListItem",
+                                    "position": 2,
+                                    "name": "Search",
+                                    "item": "http://localhost/find"
+                                }
+                            ]
+                        },
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "WebPage",
+                            "name": "Search",
+                            "url": "http://localhost/find",
+                            "datePublished": "2026-01-15T10:00:00+00:00",
+                            "dateModified": "2026-01-15T10:00:00+00:00"
+                        }
+                    ]
+                },
+                "breadcrumbs": [
+                    {
+                        "label": "Home",
+                        "path": "",
+                        "url": "/"
+                    },
+                    {
+                        "label": "Search",
+                        "path": "find",
+                        "url": "/find"
+                    }
+                ],
+                "path": "find",
+                "isPreview": false
+            },
+            "url": "/find",
+            "version": "",
+            "sharedProps": [
+                "cms",
+                "errors"
+            ]
+        }
+    }
+}
