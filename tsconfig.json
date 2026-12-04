@@ -13,5 +13,5 @@
         },
         "types": ["vite/client", "bun"]
     },
-    "include": ["workbench/resources/js", "resources/js"]
+    "include": ["workbench/resources/js", "resources/js", "go-demo/resources/js"]
 }

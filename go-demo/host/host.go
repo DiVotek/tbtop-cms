@@ -32,6 +32,26 @@ func (Promo) Fields(s *admin.S) []admin.Node {
 	}
 }
 
+// PromoFields are the promo layout's stored values, in the page's locale.
+type PromoFields struct {
+	Tagline *string `json:"tagline"`
+}
+
+// PromoData is what the site gets as page.layout.data (cms:blocks:types
+// types it, with the banner block list as a render spec).
+type PromoData struct {
+	// Tagline is null when the editor left it empty.
+	Tagline *string `json:"tagline"`
+}
+
+func (Promo) ResolveData(_ *cms.ResolveContext, in PromoFields) (PromoData, error) {
+	if in.Tagline != nil && strings.TrimSpace(*in.Tagline) == "" {
+		in.Tagline = nil
+	}
+
+	return PromoData(in), nil
+}
+
 // Faq is a list of questions and answers; it publishes a FAQPage node.
 type Faq struct{}
 

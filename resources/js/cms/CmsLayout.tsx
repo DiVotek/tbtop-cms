@@ -7,18 +7,21 @@ import { CmsRenderer } from "./CmsRenderer";
 import { registry } from "./registry";
 
 /** `cms.shell` and `page.layout`: a Layout's resolve() output, its blocks fields as render specs. */
-export interface LayoutProp {
+export interface LayoutProp<D = Record<string, unknown>> {
     key: string;
-    data: Record<string, unknown>;
+    data: D;
 }
 
-export type LayoutComponent = ComponentType<{ data: Record<string, unknown>; children: ReactNode }>;
+export type LayoutComponent<D = Record<string, unknown>> = ComponentType<{ data: D; children: ReactNode }>;
 
-export interface CmsLayouts {
+/** Layout data by layout key: the generated `LayoutData` (cms.generated.ts), else untyped. */
+type LayoutDataMap = Record<string, unknown>;
+
+export interface CmsLayouts<M extends LayoutDataMap = Record<string, Record<string, unknown>>> {
     /** Wraps every page; gets `cms.shell.data`. */
-    shell?: LayoutComponent;
+    shell?: LayoutComponent<M extends { shell: infer S } ? S : Record<string, unknown>>;
     /** By Layout key; gets `page.layout.data`. A key with no component renders the Shell alone. */
-    layouts?: Record<string, LayoutComponent>;
+    layouts?: { [K in Exclude<keyof M, "shell">]?: LayoutComponent<M[K]> };
     /** What <CmsBlocks> draws with; default the package's own. Pass the host's generated ones. */
     catalog?: CatalogLike;
     registry?: Registry;
@@ -59,12 +62,16 @@ export function CmsBlocks({ spec }: { spec: unknown }) {
 /**
  * Gives a page component an Inertia persistent layout: the Shell around the
  * page type's Layout around the page. A component keeps its state across
- * visits while the page keeps the same Layout key.
+ * visits while the page keeps the same Layout key. Pass the generated
+ * `LayoutData` as M to type each component's `data` by its layout key.
  */
-export function withCmsLayouts<P extends object>(Page: ComponentType<P>, layouts: CmsLayouts): ComponentType<P> & { layout: (page: ReactNode) => ReactNode } {
+export function withCmsLayouts<P extends object, M extends LayoutDataMap = Record<string, Record<string, unknown>>>(
+    Page: ComponentType<P>,
+    layouts: CmsLayouts<M>,
+): ComponentType<P> & { layout: (page: ReactNode) => ReactNode } {
     const Wrapped = (props: P) => <Page {...props} />;
     Wrapped.displayName = `withCmsLayouts(${Page.displayName ?? Page.name ?? "Page"})`;
-    Wrapped.layout = (page: ReactNode) => <CmsLayoutFrame layouts={layouts}>{page}</CmsLayoutFrame>;
+    Wrapped.layout = (page: ReactNode) => <CmsLayoutFrame layouts={layouts as CmsLayouts}>{page}</CmsLayoutFrame>;
 
     return Wrapped;
 }
@@ -72,7 +79,7 @@ export function withCmsLayouts<P extends object>(Page: ComponentType<P>, layouts
 function CmsLayoutFrame({ layouts, children }: { layouts: CmsLayouts; children: ReactNode }) {
     const { page, cms } = usePage<LayoutPageProps>().props;
     const layout = page?.layout ?? null;
-    const Layout = layout ? layouts.layouts?.[layout.key] : undefined;
+    const Layout = layout ? (layouts.layouts as Record<string, LayoutComponent | undefined> | undefined)?.[layout.key] : undefined;
     const Shell = layouts.shell;
 
     const inner = Layout && layout ? <Layout data={layout.data}>{children}</Layout> : children;
