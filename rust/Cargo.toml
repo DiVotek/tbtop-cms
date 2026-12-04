@@ -1,0 +1,22 @@
+[workspace]
+resolver = "3"
+members = ["crates/tbtop-cms", "crates/tbtop-cms-macros"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+repository = "https://github.com/DiVotek/tbtop-cms"
+
+[workspace.dependencies]
+laravel = { package = "laravel-rust", version = "0.2", default-features = false }
+tbtop-admin = { git = "https://github.com/DiVotek/tbtop", branch = "rust" }
+tbtop-cms = { path = "crates/tbtop-cms" }
+tbtop-cms-macros = { path = "crates/tbtop-cms-macros", version = "0.0.1" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+indexmap = { version = "2", features = ["serde"] }
+inventory = "0.3"
+futures = "0.3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

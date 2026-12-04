@@ -1,0 +1,3 @@
+# Share the build with the `rust/` workspace.
+[build]
+target-dir = "../rust/target"

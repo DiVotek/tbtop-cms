@@ -1,0 +1,1808 @@
+{
+    "api": {
+        "errors": {
+            "not_found": "Такої сторінки немає.",
+            "out_of_scope": "Цей токен не має доступу до цієї сторінки.",
+            "not_admin": "Користувач токена не має доступу до CMS.",
+            "type_unknown": "Такого типу сторінки немає.",
+            "already_published": "Сторінку вже опубліковано.",
+            "delete_published": "Через API можна видалити лише чернетку. Спершу зніміть сторінку з публікації в адмінці.",
+            "name_missing": "Сторінка не має назви мовою «:locale», яку показує сайт.",
+            "field_denied": "Цей токен не може записувати ці поля.",
+            "no_ability": "У цього ключа немає права, потрібного для цього запиту.",
+            "not_own_redirect": "Редирект, створений в адмінці, іншим ключем або автоматично, не можна видалити цим ключем."
+        },
+        "validation": {
+            "html_tags": "У HTML можна використовувати лише :allowed; знайдено: :tags.",
+            "html_attributes": "HTML не може мати атрибутів, крім href у посилання; знайдено: :attributes.",
+            "html_links": "Посилання може вести лише на URL http, https, mailto чи tel або на шлях сайту; знайдено: :links.",
+            "html_head": "HTML має містити лише вміст body: без title, meta, style та інших елементів head.",
+            "unknown_key": "API не приймає :key.",
+            "system_slug": "Системна сторінка зберігає свою адресу; її slug не можна змінити.",
+            "redirect_target": "Ціллю має бути шлях опублікованої сторінки цього сайту з адресою в цій мові."
+        },
+        "command": {
+            "no_sanctum": "API сторінок потребує laravel/sanctum: виконайте composer require laravel/sanctum і опублікуйте його міграцію.",
+            "no_user": "Користувача :user не знайдено.",
+            "not_admin": ":user не має доступу до адмінки CMS. Спершу надайте його через php artisan cms:admin:grant.",
+            "no_tokens": ":model не може мати API-токенів. Додайте до нього трейт Laravel\\Sanctum\\HasApiTokens.",
+            "unknown_parents": "Ці id не є категоріями: :ids.",
+            "disabled": "API сторінок вимкнено. Встановіть TBTOP_CMS_API=true (tbtop-cms.api.enabled), щоб токен працював.",
+            "no_scope": "Вкажіть, до яких сторінок ключ має доступ: --pages, --trees або --parents.",
+            "issued": "Ключ для :user: :scope",
+            "shown_once": "Його показано лише один раз:",
+            "unknown_ids": "Ці id в --:option не є допустимими сторінками: :ids.",
+            "unknown_values": "Невідоме значення в --:option: :values. Допустимі: :allowed.",
+            "create_needs_text": "Створення потребує поля text (назва сторінки).",
+            "create_needs_type": "Створення потребує групи полів type: у статті є обов'язкові поля.",
+            "system_destructive": "Сторінки :ids системні: публікацію чи видалення буде відхилено з кодом 409.",
+            "scope_pages": "сторінки :value",
+            "scope_trees": "дерева :value",
+            "scope_parents": "категорії :value",
+            "scope_types": "типи :value",
+            "scope_actions": "дії :value",
+            "scope_fields": "поля :value",
+            "scope_site": "сайт: :value",
+            "site_has_no_actions": "--actions потребує сторінок: додайте --pages, --trees або --parents, або приберіть --actions.",
+            "all_fields": "всі"
+        }
+    },
+    "audit": {
+        "title": "Журнал аудиту",
+        "subtitle": "Адміністративні зміни сутностей CMS.",
+        "system": "Система",
+        "yes": "Так",
+        "no": "Ні",
+        "columns": {
+            "time": "Час",
+            "author": "Автор",
+            "event": "Дія",
+            "type": "Тип сутності",
+            "subject": "Сутність",
+            "changes": "Змінені поля"
+        },
+        "filters": {
+            "type": "Тип сутності",
+            "subject_id": "ID сутності",
+            "event": "Дія",
+            "author": "Автор",
+            "period": "Період"
+        },
+        "empty": {
+            "title": "Записів аудиту немає",
+            "description": "Адміністративні зміни з’являться тут."
+        },
+        "detail": {
+            "summary": "Зведення",
+            "before": "До",
+            "after": "Після",
+            "context": "Контекст",
+            "none": "Значень немає."
+        },
+        "types": {
+            "page": "Сторінка",
+            "redirect": "Перенаправлення",
+            "language": "Мова",
+            "layout": "Макет",
+            "shared_block": "Спільний блок",
+            "setting": "Налаштування",
+            "submission": "Заявка форми",
+            "not_found": "Запис 404",
+            "user": "Користувач"
+        },
+        "events": {
+            "created": "Створено",
+            "updated": "Оновлено",
+            "deleted": "Видалено",
+            "restored": "Відновлено",
+            "force_deleted": "Видалено назавжди",
+            "published": "Опубліковано",
+            "unpublished": "Знято з публікації",
+            "duplicated": "Продубльовано",
+            "revision_restored": "Ревізію відновлено",
+            "starter_blocks_applied": "Стартові блоки застосовано",
+            "default_changed": "Типове значення змінено",
+            "status_changed": "Статус змінено",
+            "delivery_retried": "Доставку повторено",
+            "comment_added": "Коментар додано",
+            "password_changed": "Пароль змінено",
+            "access_granted": "Доступ надано",
+            "access_revoked": "Доступ відкликано",
+            "profile_updated": "Профіль оновлено",
+            "ignored": "Проігноровано",
+            "unignored": "Повернуто до обробки"
+        }
+    },
+    "blocks_showcase": {
+        "title": "Блоки",
+        "subtitle": "Контентні блоки, доступні на цьому сайті. Блоки розміщуються та редагуються всередині контенту сторінки — тут лише огляд того, що пропонує кожен із них.",
+        "empty": {
+            "title": "Блоки не зареєстровані",
+            "description": "Додайте класи блоків у конфіг tbtop-cms.blocks.types, щоб побачити їх тут."
+        },
+        "uncategorized": "Без категорії",
+        "usage_count": "Використано на :count сторінці|Використано на :count сторінках|Використано на :count сторінках",
+        "usage_empty": "Ще не використовується на жодній сторінці.",
+        "actions": {
+            "details": "Деталі"
+        },
+        "section": {
+            "fields": "Поля",
+            "usage": "Використовується на сторінках"
+        },
+        "meta": {
+            "kind": "Тип",
+            "category": "Категорія",
+            "fields": "Поля"
+        },
+        "table": {
+            "field": "Поле",
+            "type": "Тип",
+            "attributes": "Атрибути",
+            "page": "Сторінка"
+        },
+        "field": {
+            "required": "обовʼязкове",
+            "translatable": "перекладне"
+        }
+    },
+    "chrome": {
+        "view_site": {
+            "label": "Переглянути сайт",
+            "tooltip": "Відкрити сайт"
+        },
+        "inbox": {
+            "label": "Вхідні",
+            "tooltip": "Заявки з форм"
+        }
+    },
+    "collections": {
+        "title": "Колекції",
+        "columns": {
+            "title": "Назва",
+            "status": "Статус",
+            "updated_at": "Оновлено"
+        },
+        "status": {
+            "draft": "Чернетка",
+            "published": "Опубліковано"
+        },
+        "fields": {
+            "status": "Статус"
+        },
+        "empty": {
+            "title": "Записів ще немає",
+            "description": "Додайте перший; блоки показують опубліковані записи."
+        },
+        "actions": {
+            "new": "Додати: :name",
+            "create": "Створити",
+            "edit": "Редагувати",
+            "save": "Зберегти",
+            "saved": "Збережено",
+            "delete": "Видалити",
+            "delete_title": "Видалити запис?",
+            "delete_confirm": "Блоки перестануть його показувати; це не можна скасувати.",
+            "deleted": "Видалено"
+        },
+        "edit_title": ":collection: :name",
+        "conflict": "Хтось інший змінив цей запис, поки ви редагували, тож ваші незбережені зміни не застосовано — форма показує останню версію.",
+        "field": {
+            "invalid": "Цей вибір некоректний.",
+            "modes": {
+                "all": "Усі",
+                "latest": "Останні",
+                "related": "Пов’язані зі сторінкою",
+                "manual": "Вибрати вручну"
+            },
+            "limit": "Скільки",
+            "search": "Пошук…",
+            "empty": "Нічого не знайдено.",
+            "add": "Додати",
+            "remove": "Прибрати"
+        },
+        "phones": {
+            "label": "Телефони",
+            "singular": "телефон",
+            "fields": {
+                "number": "Номер"
+            }
+        },
+        "emails": {
+            "label": "Email",
+            "singular": "email",
+            "fields": {
+                "address": "Адреса"
+            }
+        },
+        "socials": {
+            "label": "Соцмережі",
+            "singular": "соцмережу",
+            "fields": {
+                "label": "Коротка мітка",
+                "name": "Назва",
+                "href": "Посилання"
+            }
+        }
+    },
+    "common": {
+        "actions": {
+            "cancel": "Скасувати"
+        }
+    },
+    "dashboard": {
+        "title": "Панель керування",
+        "welcome": "Ласкаво просимо до TableTop CMS.",
+        "actions": {
+            "refresh": "Оновити",
+            "view_site": "Переглянути сайт",
+            "new_page": "Нова сторінка"
+        },
+        "stats": {
+            "pages": "Сторінки",
+            "pages_description": ":published опубліковано · :draft чернетки",
+            "submissions_new": "Нові звернення",
+            "submissions_needs_review": "потребують перевірки",
+            "media": "Медіа",
+            "media_description": ":size на диску",
+            "layouts": "Макети",
+            "layouts_description": ":layouts макетів"
+        },
+        "charts": {
+            "leads_by_status": "Заявки за статусом",
+            "submissions_daily": "Звернення в часі",
+            "period": "Період",
+            "period_7": "Останні 7 днів",
+            "period_30": "Останні 30 днів",
+            "period_90": "Останні 90 днів",
+            "series_submissions": "Звернення"
+        },
+        "lead_status": {
+            "new": "Нове",
+            "read": "Прочитано",
+            "processed": "Опрацьовано",
+            "discarded": "Відхилено"
+        },
+        "recent": {
+            "pages_title": "Нещодавно оновлені сторінки",
+            "submissions_title": "Останні звернення",
+            "open_pages": "Відкрити сторінки",
+            "open_submissions": "Відкрити звернення"
+        },
+        "system": {
+            "title": "Система",
+            "versions_title": "Версії",
+            "infrastructure_title": "Інфраструктура",
+            "php_version": "Версія PHP",
+            "laravel_version": "Версія Laravel",
+            "admin_version": "Версія tbtop/admin",
+            "cms_version": "Версія tbtop/cms",
+            "db_driver": "Драйвер бази даних",
+            "db_size": "Розмір бази даних",
+            "cache_driver": "Драйвер кешу",
+            "queue_driver": "Драйвер черги",
+            "not_available": "н/д",
+            "cpu_title": "Навантаження CPU",
+            "cpu_description": "Середнє за 1 хвилину",
+            "memory_title": "Пам'ять",
+            "memory_description": "використано :percent%",
+            "memory_description_php_process": "Процес PHP · :percent% від ліміту",
+            "disk_title": "Диск",
+            "disk_description": "зайнято місця"
+        }
+    },
+    "errors": {
+        "4xx": {
+            "heading": "Сторінку не знайдено"
+        },
+        "5xx": {
+            "heading": "Щось пішло не так"
+        }
+    },
+    "form-submissions": {
+        "title": "Заявки з форм",
+        "subtitle": "Заявки з форм сайту.",
+        "columns": {
+            "status": "Статус",
+            "lead": "Заявник",
+            "delivery": "Доставка",
+            "form": "Форма",
+            "page": "Сторінка",
+            "locale": "Мова",
+            "submitted": "Надіслано"
+        },
+        "tabs": {
+            "all": "Усі"
+        },
+        "date_format": "d.m.Y H:i",
+        "statuses": {
+            "new": "Нова",
+            "read": "Переглянута",
+            "processed": "Оброблена",
+            "discarded": "Відхилена"
+        },
+        "delivery": {
+            "pending": "Очікує",
+            "processing": "Надсилається",
+            "handled": "Доставлено",
+            "failed": "Помилка"
+        },
+        "fields": {
+            "payload": "Дані заявки",
+            "error": "Помилка доставки"
+        },
+        "values": {
+            "page_deleted": "(сторінку видалено)",
+            "page_number": "Сторінка №:id",
+            "lead_unknown": "—",
+            "no_error": "—",
+            "empty_payload": "(порожні дані)"
+        },
+        "errors": {
+            "retry_unfinished": "Повторну спробу не завершено.",
+            "page_missing": "Сторінки більше не існує.",
+            "block_missing": "Блоку форми більше немає на сторінці."
+        },
+        "actions": {
+            "close": "До списку заявок",
+            "retry": "Повторити",
+            "retried": "Заявку успішно повторно надіслано",
+            "already_retrying": "Цю заявку вже повторно надсилають або повтор більше не потрібен",
+            "mark_processed": "Позначити обробленою",
+            "marked_processed": "Позначено обробленою",
+            "mark_processed_bulk_title": "Позначити обрані заявки обробленими?",
+            "mark_processed_bulk_confirm": "Обрані заявки буде позначено як оброблені.",
+            "discard": "Відхилити",
+            "discarded": "Заявку відхилено",
+            "discard_title": "Відхилити цю заявку?",
+            "discard_confirm": "Її буде позначено як відхилену. Це не видаляє заявку.",
+            "discard_bulk_title": "Відхилити обрані заявки?",
+            "discard_bulk_confirm": "Обрані заявки буде позначено як відхилені. Це не видаляє їх.",
+            "delete": "Видалити",
+            "deleted": "Заявку видалено",
+            "delete_title": "Видалити цю заявку остаточно?",
+            "delete_confirm": "Цю дію неможливо скасувати.",
+            "delete_bulk_title": "Видалити обрані заявки остаточно?",
+            "delete_bulk_confirm": "Цю дію неможливо скасувати."
+        },
+        "status_section": {
+            "title": "Статус",
+            "set_to": "Позначити як :status",
+            "updated": "Статус змінено на :status"
+        },
+        "comments": {
+            "title": "Коментарі",
+            "label": "Коментар",
+            "placeholder": "Додайте нотатку для команди…",
+            "submit": "Додати коментар",
+            "added": "Коментар додано",
+            "empty": "Коментарів поки немає.",
+            "unknown_author": "Користувач №:id"
+        },
+        "empty": {
+            "title": "Поки немає заявок",
+            "description": "Заявки з форм сайту з’являться тут."
+        }
+    },
+    "forms": {
+        "submit_failed": "Вибачте, не вдалося обробити вашу заявку. Спробуйте ще раз.",
+        "contact": {
+            "heading": "Зв’яжіться з нами",
+            "submit": "Надіслати",
+            "success": "Дякуємо, ми з вами зв’яжемося.",
+            "fields": {
+                "name": "Ім’я",
+                "email": "Електронна пошта",
+                "message": "Повідомлення"
+            }
+        }
+    },
+    "health": {
+        "title": "Стан сайту",
+        "subtitle": "Діагностика типових помилок встановлення та налаштування.",
+        "columns": {
+            "status": "Статус",
+            "check": "Перевірка",
+            "message": "Повідомлення",
+            "hint": "Підказка"
+        },
+        "statuses": {
+            "ok": "Гаразд",
+            "warning": "Попередження",
+            "error": "Помилка"
+        },
+        "runner": {
+            "threw": "Перевірка неочікувано впала: :error",
+            "threw_hint": "Це помилка в самій перевірці, а не у ваших налаштуваннях. Будь ласка, повідомте про неї."
+        },
+        "console": {
+            "ok": "Гаразд",
+            "warning": "Попередження",
+            "error": "Помилка",
+            "summary": ":ok гаразд, попереджень: :warnings, помилок: :errors."
+        },
+        "page": {
+            "sqlite_missing": "Для табличного вигляду потрібне PHP-розширення sqlite (pdo_sqlite), якого немає на цьому сервері — показано простий звіт. Встановіть pdo_sqlite для повної таблиці або скористайтеся `php artisan cms:doctor`."
+        },
+        "checks": {
+            "activity_log_table": {
+                "label": "Таблиця журналу аудиту",
+                "ok": "Таблиця \":table\" має потрібну схему журналу аудиту.",
+                "missing": "Таблиця \":table\" або потрібні стовпці відсутні.",
+                "hint": "Виконайте php artisan migrate (або php artisan cms:install), щоб створити таблицю журналу аудиту."
+            },
+            "routes_registered": {
+                "label": "Маршрути панелі та фронтенду",
+                "ok": "Адмінпанель і фронтенд cms доступні за маршрутами.",
+                "missing": "Одного чи кількох очікуваних маршрутів немає.",
+                "hints": {
+                    "admin_missing": "Маршрут адмінпанелі не зареєстровано. Перевірте, що tbtop-cms.admin.autoregister має значення true і що CmsPanel вказано в tbtop-admin.panels.",
+                    "frontend_missing": "Маршрути фронтенду cms не зареєстровано. Викличте Tbtop\\Cms\\Facades\\Cms::frontendRoutes() у файлі маршрутів з web middleware, наприклад routes/web.php.",
+                    "both_missing": "Не зареєстровано ні маршрут адмінпанелі, ні маршрути фронтенду cms. Перевірте tbtop-cms.admin.autoregister і викличте Tbtop\\Cms\\Facades\\Cms::frontendRoutes() у routes/web.php."
+                }
+            },
+            "inertia_root_view": {
+                "label": "Кореневий вигляд Inertia",
+                "ok": "Кореневий вигляд існує і містить partial з head для cms.",
+                "missing_view": "Налаштований кореневий вигляд \":view\" не існує.",
+                "missing_include": "У кореневому вигляді :path немає include для head cms.",
+                "include_after_head": "Include для head cms у :path розташовано після директиви head від Inertia.",
+                "unreadable": "Кореневий вигляд за шляхом :path існує, але його не вдалося прочитати.",
+                "hints": {
+                    "missing_view": "Створіть resources/views/:view.blade.php (стандартний scaffold-вигляд Laravel/Inertia) або вкажіть у tbtop-cms.render.root_view існуючий вигляд.",
+                    "missing_include": "Додайте @include('tbtop-cms::head') у кореневий Blade-вигляд, над тегом head від Inertia — <x-inertia::head> в Inertia 3, @inertiaHead в Inertia 2.",
+                    "unreadable": "Перевірте, що :path — звичайний файл, який користувач вебсервера може прочитати; до цього кожен рендер сторінки завершується помилкою."
+                }
+            },
+            "js_wiring": {
+                "label": "Підключення JS-точки входу та стилів",
+                "ok": "Компонент admin-сторінки, імпорт блоків і рядок @source Tailwind знайдено.",
+                "warning": "Деякі клієнтські підключення не вдалося підтвердити за файлами.",
+                "hints": {
+                    "combined": ":details",
+                    "entry_not_found": "JS-точку входу не знайдено (шукали: :candidates).",
+                    "unreadable": "Файл :path існує, але його не вдалося прочитати (перевірте права доступу).",
+                    "blocks_import_missing": "У JS-точці входу :path немає імпорту '@cms/admin/blocks' — власні admin-блоки рендеритимуться як заглушки невідомого типу.",
+                    "admin_page_not_found": "Компонент admin-сторінки не знайдено (шукали: :candidates).",
+                    "admin_page_import_missing": "Компонент admin-сторінки :path не імпортує з '@tbtop/inertia-admin' — Inertia не зможе розпізнати компонент admin/page.",
+                    "css_not_found": "CSS-точку входу не знайдено (шукали: :candidates).",
+                    "source_missing": "У стилях :path немає рядка @source для vendor/tbtop/cms — класи admin DSL можуть не потрапити до збірки й рендеритися без стилів.",
+                    "raw_renderer": "Блоки рендеряться «сирим» Renderer з '@json-render/react' у :paths — замість нього імпортуйте CmsRenderer з '@cms/CmsRenderer', щоб компонент блоку, який кидає виняток, не рендерив нічого замість того, щоб обривати весь серверний рендер, а прев'ю та debug називали зламаний блок у консолі."
+                }
+            },
+            "package_versions_match": {
+                "label": "Версії PHP/JS пакета tbtop/admin",
+                "ok": "PHP і JS пакети повідомляють однакову версію :version.",
+                "mismatch": "PHP повідомляє :php, а JS — :js.",
+                "unknown": "PHP повідомляє :php, а JS — :js.",
+                "unknown_value": "невідомо",
+                "hints": {
+                    "mismatch": "Оновіть composer.json (tbtop/admin) і package.json (@tbtop/inertia-admin) до одного релізу, потім перевстановіть залежності.",
+                    "unknown": "Виконайте composer show tbtop/admin і перевірте node_modules/@tbtop/inertia-admin/package.json, щоб переконатися, що обидва пакети встановлено."
+                }
+            },
+            "robots_txt": {
+                "label": "Статичний robots.txt",
+                "ok": "Статичний public/robots.txt відсутній, динамічний маршрут не перекрито.",
+                "present": "Файл public/robots.txt існує і перекриває динамічний маршрут /robots.txt.",
+                "hints": {
+                    "present": "Видаліть public/robots.txt — Laravel віддає статичні файли з public/ до будь-якого маршруту, тому цей файл непомітно вимикає перемикач індексації та посилання на карту сайту з SEO-налаштувань."
+                }
+            },
+            "llms_txt": {
+                "label": "Статичний llms.txt",
+                "ok": "Статичний public/llms.txt відсутній, динамічний маршрут не перекрито.",
+                "present": "Файл public/llms.txt існує і перекриває динамічний маршрут /llms.txt.",
+                "hints": {
+                    "present": "Видаліть public/llms.txt, щоб файл будувала вкладка «Для ШІ» SEO-налаштувань, або залиште його, якщо він ведеться вручну навмисно."
+                }
+            },
+            "media_disk_writable": {
+                "label": "Диск медіа доступний для запису",
+                "ok": "Диск \":disk\" прийняв пробний файл (запис і видалення).",
+                "failed": "Запис на диск \":disk\" не вдався: :error",
+                "delete_failed": "Диск \":disk\" прийняв пробний запис, але видалити пробний файл не вдалося (залишився у :path).",
+                "write_verified_false": "файл записано, але після цього його не знайдено",
+                "hints": {
+                    "delete_failed": "Обліковий доступ до диска \":disk\" дозволяє запис, але не видалення — заміна та видалення медіа залишатимуть файли. Надайте право на видалення і приберіть залишені пробні файли в tbtop-cms-health-check/.",
+                    "failed": "Перевірте налаштування диска \":disk\" у config/filesystems.php та параметр tbtop-admin.media.disk — медіатека та завантаження файлів не працюватимуть, поки цей диск недоступний для запису."
+                }
+            },
+            "notifications_configured": {
+                "label": "Налаштування сповіщень",
+                "ok": "Увімкнені канали сповіщень мають усі потрібні налаштування.",
+                "warning": "Увімкненому каналу сповіщень бракує обов’язкових налаштувань.",
+                "hints": {
+                    "combined": ":details",
+                    "mail_no_recipients": "Email-сповіщення увімкнено, але отримувачів не вказано — додайте хоча б одного на сторінці налаштувань сповіщень.",
+                    "mail_no_from": "Email-сповіщення увімкнено, але адресу відправника не налаштовано (ні на сторінці налаштувань сповіщень, ні в config/mail.php).",
+                    "telegram_no_token": "Telegram-сповіщення увімкнено, але токен бота не вказано — додайте його на сторінці налаштувань сповіщень.",
+                    "telegram_no_chat_ids": "Telegram-сповіщення увімкнено, але ідентифікатори чатів не вказано — додайте хоча б один на сторінці налаштувань сповіщень."
+                }
+            },
+            "scheduler_heartbeat": {
+                "label": "Пульс планувальника",
+                "ok": "Планувальник спрацьовував протягом останніх 5 хвилин.",
+                "missing": "Пульс планувальника ще жодного разу не зафіксовано.",
+                "stale": "Останній пульс планувальника був :minutes хв тому.",
+                "hints": {
+                    "missing": "Це нормально одразу після встановлення — пульс з’являється лише після першого спрацювання планувальника. Якщо він відсутній ще через кілька хвилин, переконайтеся, що cron сервера щохвилини викликає `php artisan schedule:run` (або `php artisan schedule:work` під час розробки).",
+                    "stale": "Схоже, планувальник не працює. Переконайтеся, що cron сервера щохвилини викликає `php artisan schedule:run` (або `php artisan schedule:work` під час розробки)."
+                }
+            },
+            "app_url": {
+                "label": "Коректність APP_URL",
+                "ok": "APP_URL встановлено як :url.",
+                "not_production": "Пропущено поза production-середовищем (зараз \":environment\").",
+                "suspicious": "APP_URL встановлено як \":url\" — схоже на локальну адресу для розробки.",
+                "malformed": "APP_URL має значення \":url\" — це не абсолютний http(s) URL з хостом.",
+                "hints": {
+                    "malformed": "Вкажіть у .env повний production-URL (https://example.com) — з APP_URL будується кожен абсолютний URL сайту (canonical, sitemap, Open Graph), і зараз вони некоректні.",
+                    "suspicious": "Встановіть у .env реальний production URL в APP_URL — він використовується в canonical-тегах, карті сайту та посиланнях Open Graph."
+                }
+            },
+            "owner_and_default_language": {
+                "label": "Власник і мова за замовчуванням",
+                "ok": "Існує обліковий запис власника та активна мова фронтенду за замовчуванням.",
+                "missing": "Відсутній обов’язковий інваріант адмінки.",
+                "hints": {
+                    "owner_missing": "Жоден користувач не має is_owner у своєму записі cms_user_profiles. Виконайте php artisan cms:admin:create, щоб створити такого, або призначте власника наявному адміну в базі даних.",
+                    "language_missing": "Немає активної мови фронтенду за замовчуванням. Створіть або активуйте її на сторінці \"Мови\" в адмінці.",
+                    "both_missing": "Немає ні власника, ні активної мови фронтенду за замовчуванням. Виконайте php artisan cms:install та php artisan cms:admin:create, щоб налаштувати обидва."
+                }
+            },
+            "pages_api": {
+                "label": "API сторінок",
+                "off": "API сторінок вимкнено (tbtop-cms.api.enabled).",
+                "ok": "API сторінок увімкнено за адресою /api/cms/v1.",
+                "no_sanctum": "API сторінок увімкнено, але laravel/sanctum не встановлено, тож його маршрути не зареєстровано.",
+                "no_tokens": "API сторінок увімкнено, але :model не може мати API-токенів.",
+                "hints": {
+                    "no_sanctum": "Виконайте composer require laravel/sanctum, опублікуйте й застосуйте його міграцію (php artisan vendor:publish --tag=sanctum-migrations && php artisan migrate) і додайте Laravel\\Sanctum\\HasApiTokens до моделі користувача.",
+                    "no_tokens": "Додайте трейт Laravel\\Sanctum\\HasApiTokens до :model."
+                }
+            },
+            "session_driver": {
+                "label": "Драйвер сесій",
+                "ok": "Драйвер сесій — \":driver\".",
+                "cookie": "Драйвер сесій — \"cookie\", який зберігає всю сесію в одній cookie браузера.",
+                "array": "Драйвер сесій — \"array\", який відкидає сесію наприкінці кожного запиту.",
+                "hints": {
+                    "cookie": "Сесія в cookie обмежена приблизно 4КБ. Великі форми редактора сторінок передають більше помилок валідації та old input, ніж уміщається, і надлишок мовчки відкидається — форма скидається без жодних помилок. Встановіть SESSION_DRIVER у file, database або redis.",
+                    "array": "Сесія array не переживає редирект, тому вхід у панель і всі flash-повідомлення мовчки не спрацьовують. Цей драйвер призначений для тестів — встановіть SESSION_DRIVER у file, database або redis."
+                }
+            },
+            "agent_docs_pointer": {
+                "label": "Вказівник на гайд для агента",
+                "ok": "AGENTS.md або CLAUDE.md хоста вказує агенту на гайд для збірки хоста.",
+                "missing": "Ані AGENTS.md, ані CLAUDE.md не вказує агенту на гайд для збірки хоста.",
+                "hints": {
+                    "missing": "Додайте цей рядок у ваш AGENTS.md або CLAUDE.md (перевірено: :candidates), щоб агент знайшов гайд: \"Building on tbtop/cms → read vendor/tbtop/cms/docs/host/ai/README.md first.\""
+                }
+            },
+            "untyped_blocks": {
+                "label": "Типізовані props блоків",
+                "ok": "Кожен зареєстрований блок має типізований @return array{...} у resolve().",
+                "warning": "Деякі зареєстровані блоки не мають типізованого @return array{...} у resolve(): :kinds.",
+                "hints": {
+                    "warning": "Додайте докблок @return array{...} з формою до resolve() кожного перерахованого блоку, щоб `php artisan cms:blocks:types` міг згенерувати реальні props замість поблажливого фолбеку z.record()."
+                }
+            },
+            "block_discovery": {
+                "label": "Пошук блоків",
+                "ok": "Кожен запис tbtop-cms.blocks.discover реєструє щонайменше один блок.",
+                "empty": "Ці записи discover не реєструють жодного блоку: :empty.",
+                "malformed": "Ці записи discover мають неправильний формат: :malformed.",
+                "both": "Ці записи discover не реєструють жодного блоку: :empty. Ці мають неправильний формат: :malformed.",
+                "hints": {
+                    "warning": "tbtop-cms.blocks.discover — це мапа PSR-4 простір імен => наявна тека, напр. ['App\\\\Cms\\\\Blocks' => app_path('Cms/Blocks')]. Перевірте, що простір імен відповідає класам у теці і що тека існує."
+                }
+            },
+            "broken_shared_references": {
+                "label": "Посилання на спільні блоки",
+                "ok": "Кожен рядок сторінки чи макета, розміщений за посиланням, вказує на спільний блок свого типу.",
+                "warning": "Рядки, що вказують на відсутній спільний блок або блок іншого типу, за контейнерами: :containers.",
+                "hints": {
+                    "warning": "Сайт пропускає кожен такий рядок. Відкрийте сторінку чи слот макета: редактор показує рядок у «Проблемних блоках», де його можна видалити."
+                }
+            },
+            "unregistered_block_rows": {
+                "label": "Блоки, яких немає в коді",
+                "ok": "Кожен рядок сторінки чи макета має зареєстрований тип блоку.",
+                "warning": "Рядки, тип блоку яких більше не зареєстровано, за контейнерами: :containers.",
+                "hints": {
+                    "warning": "Сайт пропускає кожен такий рядок і зберігає його дані. Зареєструйте клас блоку знову або відкрийте сторінку чи слот макета й видаліть рядок у «Проблемних блоках»."
+                }
+            },
+            "page_type_pairs": {
+                "label": "Типи й підтипи сторінок",
+                "ok": "Кожна сторінка зберігає базовий тип у `type` і, якщо є, один із його зареєстрованих підтипів у `subtype`.",
+                "warning": "Сторінки, у яких тип є ключем підтипу або підтип не є зареєстрованим підтипом їхнього типу: :pairs.",
+                "hints": {
+                    "warning": "Така сторінка й далі відображається, але будь-який запис, що змінює її тип чи підтип, буде відхилено, доки пара не стане коректною. Збережіть базу в `type`, а ключ підтипу в `subtype`, або знову зареєструйте відсутній підтип."
+                }
+            },
+            "system_pages": {
+                "label": "Системні сторінки",
+                "ok": "Усі оголошені системні сторінки існують.",
+                "missing": "Для цих системних сторінок ще немає сторінки: :pages.",
+                "invalid": "Ці системні сторінки називають тип, який не зареєстровано або який потребує батьківської сторінки (ключ → тип): :pages.",
+                "hints": {
+                    "missing": "Запустіть `php artisan cms:system-pages`, щоб їх створити.",
+                    "invalid": "type() має повертати зареєстрований тип сторінки, що може бути на верхньому рівні."
+                }
+            },
+            "orphaned_shell_blocks": {
+                "label": "Блоки Shell",
+                "ok": "Shell показує всі збережені списки блоків.",
+                "warning": "Ці списки блоків Shell містять блоки, які Shell більше не показує: :fields.",
+                "hints": {
+                    "warning": "Оголосіть ці поля blocks у своєму Shell, щоб вони знову показувались; див. \"Upgrading from slots\" у docs/host/ai/layouts.md."
+                }
+            },
+            "page_subtype_bases": {
+                "label": "Бази підтипів",
+                "ok": "base() кожного підтипу сторінки вказує на зареєстрований тип верхнього рівня.",
+                "warning": "Ці підтипи вказують на базу, яку не зареєстровано або яка сама є підтипом (підтип → база): :subtypes.",
+                "hints": {
+                    "warning": "Жодна сторінка не може мати такий підтип. Нехай base() повертає ключ зареєстрованого типу, чий власний base() — його ключ, або зареєструйте цей тип."
+                }
+            },
+            "unknown_schema_types": {
+                "label": "Ключі схем типів сторінок",
+                "ok": "schemaTypes() кожного типу сторінки називає лише зареєстровані типи схем.",
+                "warning": "Ці типи сторінок містять ключі схем, яких не реєструє жоден тип схеми (тип: ключі): :types.",
+                "hints": {
+                    "warning": "Такий ключ пропускається: сторінка публікує наступний ключ зі списку або WebPage, якщо інших не лишилося. Виправте ключ або зареєструйте його клас у tbtop-cms.seo.schema_types."
+                }
+            }
+        }
+    },
+    "languages": {
+        "title": "Мови",
+        "subtitle": "Мови, доступні в адмін-панелі та на сайті.",
+        "tabs": {
+            "all": "Усі",
+            "deleted": "Видалені"
+        },
+        "tabs_deleted_description": "Мови в кошику — відновіть їх або видаліть остаточно.",
+        "columns": {
+            "name": "Назва",
+            "locale": "Локаль",
+            "default": "За замовчуванням",
+            "admin": "Адмінка",
+            "frontend": "Сайт",
+            "order": "Порядок",
+            "deleted_at": "Видалено"
+        },
+        "empty": {
+            "title": "Поки немає мов",
+            "description": "Додайте першу мову."
+        },
+        "fields": {
+            "name": "Назва",
+            "locale": "Локаль",
+            "language": "Мова",
+            "og_locale": "Локаль для соцмереж (og:locale)",
+            "is_default": "Мова за замовчуванням",
+            "is_admin_active": "Активна в адмінці",
+            "is_frontend_active": "Активна на сайті",
+            "sort_order": "Порядок сортування"
+        },
+        "helpers": {
+            "locale": "Локаль не можна змінити після створення.",
+            "og_locale": "Мова й територія для превʼю в соцмережах, напр. uk_UA або en_GB. Порожнє — og:locale не виводиться.",
+            "is_admin_active": "Вимкнення також прибирає мову з сайту (опцію «Активна на сайті» буде вимкнено разом із цією).",
+            "is_frontend_active": "Вимкнення прибирає мову з сайту: її URL перестануть відповідати, але переклади зберігаються і повернуться, коли ви ввімкнете її знову."
+        },
+        "create_title": "Нова мова",
+        "edit_title": "Редагувати мову",
+        "actions": {
+            "new": "Нова",
+            "create": "Створити",
+            "created": "Мову створено",
+            "saved": "Мову збережено",
+            "edit": "Редагувати",
+            "delete": "Видалити",
+            "deleted": "Мову видалено",
+            "delete_title": "Видалити мову?",
+            "delete_confirm": "Мову буде переміщено до розділу «Видалені», і її URL перестануть відповідати на сайті. Переклади зберігаються і повернуться, якщо ви її відновите.",
+            "restore": "Відновити",
+            "restored": "Мову відновлено",
+            "force_delete": "Видалити остаточно",
+            "force_delete_title": "Видалити остаточно?",
+            "force_delete_confirm": "Цю дію неможливо скасувати.",
+            "force_deleted": "Мову остаточно видалено"
+        },
+        "errors": {
+            "default_not_deletable": "Мову за замовчуванням «:locale» не можна видалити. Спершу призначте іншу мову за замовчуванням.",
+            "frontend_requires_admin": "Мова «:locale» не може бути активною на сайті, якщо вона не активна в адмінці.",
+            "only_default": "Мова «:locale» — єдина мова за замовчуванням, її не можна зняти. Спершу призначте іншу мову за замовчуванням."
+        },
+        "validation": {
+            "locale_taken": "Мова з такою локаллю вже існує.",
+            "locale_unknown": "Невідома локаль — оберіть мову зі списку.",
+            "og_locale_format": "Формат мова_ТЕРИТОРІЯ, напр. uk_UA."
+        }
+    },
+    "layout": {
+        "shell": "Оболонка",
+        "title": "Макети",
+        "subtitle": "Оболонка навколо кожної сторінки та макети, у яких рендеряться типи сторінок.",
+        "shell_fields": {
+            "header": "Шапка",
+            "footer": "Підвал",
+            "header_links": "Навігація",
+            "footer_links": "Посилання в підвалі",
+            "link": "Посилання",
+            "copyright": "Рядок копірайту"
+        },
+        "columns": {
+            "layout": "Макет",
+            "description": "Опис",
+            "used_by": "Використовують",
+            "areas": "Блокові зони",
+            "updated": "Оновлено"
+        },
+        "used_by_all": "Усі сторінки",
+        "areas_title": "Блоки",
+        "blocks": {
+            "inactive_badge": "Вимк."
+        },
+        "blocks_count": ":count блок|:count блоки|:count блоків",
+        "updated_at": "Оновлено :time",
+        "empty": "Ще немає блоків",
+        "actions": {
+            "edit": "Редагувати",
+            "save": "Зберегти",
+            "saved": "Макет збережено"
+        },
+        "edit_title": "Редагування макета: :slot"
+    },
+    "link": {
+        "invalid": "Це посилання некоректне.",
+        "types": {
+            "page": "Сторінка",
+            "external": "Посилання",
+            "email": "Email",
+            "phone": "Телефон"
+        },
+        "anchor": "Якір",
+        "anchor_placeholder": "section-id",
+        "page_placeholder": "Пошук сторінок…",
+        "page_search": "Пошук сторінок",
+        "page_empty": "Сторінок не знайдено.",
+        "placeholders": {
+            "external": "https://example.com",
+            "email": "name@example.com",
+            "phone": "+380 44 123 45 67"
+        },
+        "text": "Текст",
+        "errors": {
+            "external": "Введіть http(s) посилання або viber:/tg:/whatsapp:/skype:/sms:.",
+            "email": "Введіть коректну email-адресу.",
+            "phone": "Введіть від 6 до 20 цифр, за потреби з + на початку.",
+            "anchor": "Лише літери, цифри, дефіси й підкреслення — без #.",
+            "label": "Текст посилання має бути коротшим за 255 символів.",
+            "page": "Виберіть сторінку."
+        }
+    },
+    "llms": {
+        "sections": {
+            "page": "Сторінки",
+            "category": "Категорії",
+            "article": "Статті"
+        },
+        "contacts": {
+            "phone": "Телефон",
+            "email": "Email",
+            "address": "Адреса",
+            "hours": "Графік роботи"
+        },
+        "optional": {
+            "sitemap": "Карта сайту",
+            "sitemap_notes": "Усі індексовані URL сайту",
+            "language_notes": "Цей файл іншою мовою"
+        },
+        "markdown": {
+            "children": "У цьому розділі",
+            "about": "Про :site",
+            "form": "На цій сторінці є форма зворотного зв'язку."
+        }
+    },
+    "login": {
+        "title": "Вхід",
+        "subtitle": "Вхід до панелі керування",
+        "fields": {
+            "email": "Email",
+            "password": "Пароль",
+            "remember": "Запам'ятати мене"
+        },
+        "actions": {
+            "sign_in": "Увійти"
+        },
+        "errors": {
+            "failed": "Ці облікові дані не збігаються з нашими записами.",
+            "throttle": "Забагато спроб входу. Спробуйте ще раз через :seconds секунд."
+        },
+        "links": {
+            "site": "Перейти на сайт"
+        }
+    },
+    "nav": {
+        "groups": {
+            "content": "Контент",
+            "design": "Дизайн",
+            "settings": "Налаштування"
+        },
+        "items": {
+            "pages": "Сторінки",
+            "collections": "Колекції",
+            "shared_blocks": "Спільні блоки",
+            "redirects": "Перенаправлення",
+            "not_found": "Журнал 404",
+            "seo_report": "SEO-звіт",
+            "media_library": "Медіатека",
+            "layout": "Макети",
+            "blocks": "Блоки",
+            "languages": "Мови",
+            "site_settings": "Налаштування сайту",
+            "seo_settings": "SEO-налаштування",
+            "notification_settings": "Сповіщення",
+            "users": "Користувачі",
+            "audit_log": "Журнал аудиту",
+            "site_health": "Стан сайту"
+        }
+    },
+    "not-found": {
+        "title": "Журнал 404",
+        "subtitle": "Шляхи, які запитували відвідувачі, але вони нічого не знайшли — ні сторінки, ні перенаправлення.",
+        "columns": {
+            "path": "Шлях",
+            "locale": "Локаль",
+            "hits": "Звернень",
+            "last_seen_at": "Востаннє",
+            "last_referer": "Останній referer",
+            "last_user_agent": "Останній user agent",
+            "has_redirect": "Є редирект",
+            "is_ignored": "Ігнорується"
+        },
+        "tabs": {
+            "active": "Активні",
+            "ignored": "Ігноровані"
+        },
+        "empty": {
+            "title": "Записів 404 немає",
+            "description": "Втрачені шляхи з’являться тут, коли відвідувачі на них потраплятимуть."
+        },
+        "actions": {
+            "create_redirect": "Створити перенаправлення",
+            "create_redirect_title": "Створити перенаправлення",
+            "create_redirect_saved": "Перенаправлення створено, запис позначено як опрацьований",
+            "cancel": "Скасувати",
+            "ignore": "Ігнорувати",
+            "unignore": "Скасувати ігнорування",
+            "ignored": "Позначено як ігнороване",
+            "unignored": "Позначено як активне",
+            "delete": "Видалити",
+            "deleted": "Видалено",
+            "delete_title": "Видалити цей запис?",
+            "delete_confirm": "Цю дію неможливо скасувати.",
+            "bulk_ignore": "Ігнорувати вибрані",
+            "bulk_ignore_done": "Вибрані записи позначено як ігноровані"
+        },
+        "fields": {
+            "to_path": "Цільова URL або шлях",
+            "status_code": "Статус"
+        }
+    },
+    "notifications": {
+        "mail": {
+            "subject": "Нова заявка з форми",
+            "fields": {
+                "page": "Сторінка",
+                "locale": "Мова",
+                "submitted_at": "Надіслано"
+            },
+            "view_submission": "Переглянути заявку",
+            "test_subject": "Тестовий лист від :site",
+            "test_body": "Це тестовий лист із поштових налаштувань :site."
+        },
+        "bell": {
+            "title": "Нова заявка з форми",
+            "view": "Переглянути заявку",
+            "open": "Відкрити"
+        },
+        "telegram": {
+            "message_title": "Нова заявка з форми",
+            "test_message": "Це тестове повідомлення від Telegram-сповіщень вашої CMS."
+        },
+        "channels": {
+            "mail": "Email",
+            "telegram": "Telegram",
+            "bell": "Дзвіночок"
+        },
+        "errors": {
+            "bell": "Не вдалося надіслати сповіщення дзвіночком: :error",
+            "mail": "Не вдалося надіслати лист: :error",
+            "channel": "Не вдалося надіслати сповіщення :channel: :error",
+            "render": "Не вдалося сформувати сповіщення :channel: :error",
+            "mail_no_recipients": "Поштові сповіщення увімкнено, але отримувачів не налаштовано.",
+            "telegram": "Не вдалося надіслати повідомлення в Telegram: :error",
+            "telegram_not_configured": "Telegram-сповіщення увімкнено, але токен бота або ID чатів не налаштовано."
+        }
+    },
+    "pages": {
+        "trashed": "У кошику",
+        "title": "Сторінки",
+        "tab_description": ":tab — категорії групують контент, сторінки самостійні, статті живуть у категорії.",
+        "tabs": {
+            "all": "Усі",
+            "deleted": "Видалені"
+        },
+        "tabs_deleted_description": "Сторінки в кошику — відновіть їх або видаліть остаточно.",
+        "columns": {
+            "title": "Назва",
+            "type": "Тип",
+            "subtype": "Підтип",
+            "parent": "Батьківська",
+            "status": "Статус",
+            "seo": "SEO",
+            "updated": "Оновлено",
+            "updated_by": "Оновив(-ла)",
+            "deleted_at": "Видалено",
+            "path": "Шлях",
+            "source_backed": "З джерела"
+        },
+        "status": {
+            "published": "Опубліковано",
+            "draft": "Чернетка",
+            "scheduled": "Заплановано",
+            "expired": "Термін минув"
+        },
+        "seo_state": {
+            "fail": "Відсутнє",
+            "warn": "Потребує уваги",
+            "pass": "Добре"
+        },
+        "seo_state_reasons": {
+            "title": "Немає назви та заголовка",
+            "summary": "Немає короткого опису",
+            "not_indexable": "Виключено з індексації"
+        },
+        "types": {
+            "page": "Сторінка",
+            "category": "Категорія",
+            "article": "Стаття"
+        },
+        "date_format": "d.m.Y",
+        "empty": {
+            "title": "Тут поки порожньо",
+            "description": "Створіть свою першу сторінку, щоб почати."
+        },
+        "tabs_edit": {
+            "general": "Основне",
+            "seo": "SEO",
+            "add_block": "+ Додати блок"
+        },
+        "sections": {
+            "content": "Контент",
+            "settings": "Налаштування",
+            "publication": "Публікація",
+            "structure": "Структура",
+            "ordering": "Сортування",
+            "social": "Соцмережі",
+            "image": "Зображення",
+            "schema": "Структуровані дані",
+            "source": "Джерело"
+        },
+        "fields": {
+            "name": "Назва",
+            "name_hint": "Коротка назва для списків і дерева адмінки; на сайті — підпис у хлібних крихтах і посиланнях.",
+            "slug": "Слаг",
+            "slug_edit_hint": "Зміна slug змінює URL сторінки; зі старої адреси буде створено автоматичне перенаправлення.",
+            "heading": "Заголовок (H1)",
+            "heading_hint": "H1, показаний на самій сторінці.",
+            "summary": "Опис",
+            "body": "Контент",
+            "type": "Тип",
+            "subtype": "Підтип",
+            "subtype_none": "— без підтипу —",
+            "source_id": "ID джерела",
+            "source_label": "Джерело",
+            "parent": "Батьківська",
+            "category": "Категорія",
+            "status": "Статус",
+            "published_at": "Опублікувати",
+            "published_at_hint": "Залиште порожнім, щоб опублікувати одразу.",
+            "unpublish_at": "Зняти з публікації",
+            "unpublish_at_hint": "Залиште порожнім, щоб сторінка залишалась опублікованою безстроково.",
+            "sort_order": "Порядок сортування",
+            "is_indexable": "Індексувати в пошуку",
+            "seo_title": "SEO-заголовок",
+            "seo_title_hint": "Клікабельний заголовок у результатах пошуку.",
+            "seo_description": "SEO-опис",
+            "seo_description_hint": "Фрагмент під заголовком у результатах пошуку.",
+            "seo_focus_keyword": "Фокусне ключове слово",
+            "seo_focus_keyword_hint": "Запит, на який має відповідати сторінка. На сайті не виводиться.",
+            "og_title": "OG заголовок",
+            "og_description": "OG опис",
+            "og_image": "OG зображення",
+            "seo_canonical": "Перевизначення canonical URL",
+            "seo_canonical_hint": "Лише для досвідчених.",
+            "image": "Зображення",
+            "schema_type": "Тип структурованих даних"
+        },
+        "schema_type": {
+            "WebPage": "Звичайна сторінка",
+            "AboutPage": "Про нас",
+            "ContactPage": "Контакти",
+            "ItemPage": "Сторінка об’єкта",
+            "Article": "Стаття",
+            "NewsArticle": "Новина",
+            "BlogPosting": "Допис у блозі",
+            "CollectionPage": "Сторінка списку"
+        },
+        "actions": {
+            "new": "Нова",
+            "view_on_site": "Переглянути на сайті",
+            "preview_link": "Посилання попереднього перегляду",
+            "preview_link_title": "Посилання попереднього перегляду чернетки",
+            "create": "Створити",
+            "create_title": "Нова сторінка",
+            "created": "Сторінку створено",
+            "save": "Зберегти",
+            "saved": "Сторінку збережено",
+            "delete": "Видалити",
+            "delete_title": "Видалити сторінку?",
+            "delete_confirm": "Сторінку буде переміщено до розділу «Видалені», звідки її можна відновити.",
+            "deleted": "Сторінку видалено",
+            "restore": "Відновити",
+            "restored": "Сторінку відновлено",
+            "force_delete": "Видалити остаточно",
+            "force_delete_title": "Видалити остаточно?",
+            "force_delete_confirm": "Цю дію неможливо скасувати.",
+            "force_deleted": "Сторінку остаточно видалено",
+            "duplicate": "Дублювати"
+        },
+        "duplicate": {
+            "name_suffix": "(копія)",
+            "notify": "Сторінку дубльовано"
+        },
+        "blocks": {
+            "section_title": "Блоки",
+            "type": "Тип блоку",
+            "active": "Активний",
+            "sort": "Порядок",
+            "add": "Додати",
+            "added": "Блок додано (неактивний) і збережено. Налаштуйте та активуйте його, коли будете готові.",
+            "remove": "Видалити блок",
+            "remove_title": "Видалити блок?",
+            "remove_confirm": "Цю дію неможливо скасувати.",
+            "removed": "Блок видалено"
+        },
+        "problem_blocks": {
+            "action": "Проблемні блоки (:count)",
+            "title": "Проблемні блоки",
+            "description": "Ці блоки не показуються на сайті. Їхні збережені дані залишаються як є, доки ви не видалите рядок.",
+            "reasons": {
+                "unregistered": "Блоку [:kind] більше немає в коді.",
+                "shared_missing": "Спільного блоку #:id більше не існує.",
+                "shared_kind_mismatch": "Спільний блок #:id іншого типу."
+            },
+            "delete": "Видалити рядок",
+            "delete_title": "Видалити цей рядок?",
+            "delete_confirm": "Рядок і його збережені дані буде видалено. Цю дію неможливо скасувати.",
+            "deleted": "Рядок видалено"
+        },
+        "starter_blocks": {
+            "section_title": "Заготовки блоків",
+            "section_hint": "Структура блоків, з якої починаються нові сторінки під цією категорією — які типи блоків і в якому порядку. Лише структура: кожен блок стартує порожнім і заповнюється вже на самій сторінці. Нові статті та нові підкатегорії мають кожна свою заготовку — власна заготовка підкатегорії перекриває цю для всього, що під нею.",
+            "tabs": {
+                "article": "Нові статті",
+                "category": "Нові підкатегорії"
+            },
+            "empty": "Поки немає блоків.",
+            "move_up": "Перемістити вище",
+            "move_down": "Перемістити нижче",
+            "reordered": "Порядок блоків заготовки збережено",
+            "added": "Блок додано до заготовки",
+            "apply": {
+                "article": "Застосувати до наявних статей",
+                "category": "Застосувати до наявних підкатегорій",
+                "title": "Застосувати заготовку зараз?",
+                "confirm_zero": "Ще немає жодної наявної сторінки, що належить цій заготовці — оновлювати нічого.",
+                "confirm": "Це змінить структуру блоків на :count наявній сторінці|Це змінить структуру блоків на :count наявних сторінках|Це змінить структуру блоків на :count наявних сторінках, що належать цій заготовці: блоки, які заготовка ще визначає, залишаться точно такими, як є — їхній вміст на цих сторінках не зачіпається. Видалення блоку із заготовки видалить його (разом із вмістом) із цих сторінок — це єдина руйнівна частина. Нові блоки заготовки додаються вимкненими, готовими до заповнення. Цю дію неможливо скасувати.",
+                "applied": "Заготовку застосовано до :count сторінки|Заготовку застосовано до :count сторінок|Заготовку застосовано до :count сторінок",
+                "empty": "Додайте хоча б один блок до цієї заготовки, перш ніж застосовувати її."
+            }
+        },
+        "status_bar": {
+            "updated": "Оновлено",
+            "created": "Створено",
+            "scheduled_for": "Заплановано на :datetime",
+            "expired_at": "Термін минув :datetime"
+        },
+        "preview": {
+            "banner": "Попередній перегляд чернетки — сторінку не опубліковано.",
+            "field_label": "Посилання",
+            "helper": "Посилання дійсне протягом :hours год.",
+            "copy": "Копіювати",
+            "close": "Закрити",
+            "no_slug": "Збережіть URL-слаг, щоб отримати посилання на попередній перегляд."
+        },
+        "revisions": {
+            "title": "Версії",
+            "empty": "Поки що немає версій.",
+            "current": "Поточна",
+            "author_unknown": "—",
+            "kinds": {
+                "create": "Створено",
+                "save": "Збережено",
+                "restore": "Відновлено"
+            },
+            "restore": "Відновити",
+            "restore_title": "Відновити цю версію?",
+            "restore_confirm": "Незбережені зміни у формі буде втрачено. Сторінку буде повернуто до вмісту цієї версії.",
+            "restored": "Сторінку відновлено до обраної версії"
+        },
+        "conflict": {
+            "message": "Цю сторінку змінив хтось інший, поки ви її редагували, тож ваші незбережені правки не застосовано — форма показує останню версію. Будь-яку попередню версію можна відновити в розділі «Версії»."
+        },
+        "leaf_flip": {
+            "to_article_title": "Зробити сторінку статтею?",
+            "to_article": "У неї тепер є категорія, тож вона стане статтею: тип schema.org і поля типу зміняться на статейні, сторінка перейде на вкладку «Стаття». Контент і SEO-тексти лишаються; до адреси додасться сегмент категорії (буде створено редирект).",
+            "to_page_title": "Зробити статтю сторінкою?",
+            "to_page": "Без категорії вона стане самостійною сторінкою: категорію буде знято, тип schema.org і поля типу зміняться на сторінкові, вона перейде на вкладку «Сторінка». Контент і SEO-тексти лишаються; з адреси зникне сегмент категорії (буде створено редирект)."
+        },
+        "subtype_change": {
+            "title": "Змінити підтип?",
+            "description": "Сторінки, що посилаються на цю через поле, яке не приймає новий підтип (:count): :pages. Посилання в них лишається, і сайт і далі його показує, але пошук поля більше не пропонуватиме цю сторінку.",
+            "more": "і ще :count"
+        },
+        "validation": {
+            "article_needs_category": "Стаття живе в категорії — оберіть її.",
+            "type_change_subtype": "У сторінки підтип :subtype, якого немає в нового типу — спершу приберіть підтип.",
+            "parent_cycle": "Сторінку не можна розмістити під собою або своїми нащадками.",
+            "type_unregistered": "Тип сторінки [:type] не зареєстровано.",
+            "children_disallowed": "Тип сторінки [:type] не може містити наявну дочірню сторінку типу [:child].",
+            "parent_required": "Тип сторінки [:type] потребує батьківської сторінки.",
+            "parent_missing": "Батьківська сторінка [:id] відсутня або в кошику.",
+            "parent_disallows_child": "Тип сторінки [:parent] не може містити дочірню сторінку типу [:type].",
+            "depth_exceeded": "Глибина вкладеності :depth перевищує максимум :max для типу [:type].",
+            "subtype_invalid": ":subtype не є підтипом :type.",
+            "type_is_subtype": ":type є підтипом :base: у типі зберігається :base, а :type — у підтипі.",
+            "type_source_backed": "Сторінки типу :type створюються їхнім джерелом, а не вручну.",
+            "status_invalid": "Статус [:status] не є допустимим статусом сторінки.",
+            "delete_has_children": "У цієї сторінки є дочірні сторінки — спершу перемістіть або видаліть їх.",
+            "delete_system": "Системні сторінки не можна видаляти.",
+            "status_change_system": "Статус системної сторінки не можна змінити.",
+            "system_key_immutable": "Ключ системної сторінки не можна змінити.",
+            "error_class_immutable": "Клас сторінки-помилки (4xx/5xx) не можна змінити після створення.",
+            "restore_parent_trashed": "Спершу відновіть батьківську сторінку.",
+            "unpublish_before_published": "Дата зняття з публікації має бути пізнішою за дату публікації."
+        },
+        "serp_preview": {
+            "section_title": "Попередній перегляд у пошуку",
+            "summary": ":width/:widthLimit px · :length/:lengthLimit",
+            "expand": "Показати сніпет",
+            "collapse": "Сховати сніпет",
+            "empty_title": "Заголовка ще немає",
+            "empty_description": "Опису ще немає — пошукові системи візьмуть власний текст зі сторінки.",
+            "device": {
+                "desktop": "Комп’ютер",
+                "mobile": "Телефон"
+            },
+            "meter": {
+                "title_width": "Заголовок: :width / :limit px · :length символів",
+                "description_length": "Опис: :length / :limit символів",
+                "truncated": "Буде обрізано"
+            }
+        },
+        "og_preview": {
+            "section_title": "Попередній перегляд у соцмережах",
+            "empty_title": "Заголовка ще немає",
+            "empty_description": "Опису ще немає.",
+            "no_image_hint": "Зображення не визначено — вкажіть його тут, на зображенні сторінки або як значення за замовчуванням для сайту."
+        },
+        "seo_checklist": {
+            "section_title": "SEO-чекліст",
+            "groups": {
+                "required": "Обов’язкове",
+                "optional": "Варто зробити"
+            },
+            "status": {
+                "pass": "Гаразд",
+                "warn": "Перевірте",
+                "fail": "Відсутнє"
+            },
+            "labels": {
+                "title": "Мета-заголовок",
+                "description": "Мета-опис",
+                "og_image": "OG-зображення",
+                "indexable": "Індексованість",
+                "canonical": "Канонічний URL",
+                "hreflang": "Покриття hreflang",
+                "focus_keyword": "Фокусне ключове слово",
+                "focus_keyword_in_title": "Ключове слово в заголовку",
+                "focus_keyword_in_description": "Ключове слово в описі",
+                "focus_keyword_in_heading": "Ключове слово в заголовку (H1)",
+                "focus_keyword_in_slug": "Ключове слово в слазі",
+                "duplicate_title": "Унікальність заголовка",
+                "duplicate_description": "Унікальність опису"
+            },
+            "title": {
+                "fail": "Мета-заголовок порожній.",
+                "pass": "Задано."
+            },
+            "description": {
+                "fail": "Мета-опис порожній.",
+                "pass": "Задано."
+            },
+            "og_image": {
+                "warn": "OG-зображення не визначено — вкажіть його тут, на зображенні сторінки або як значення за замовчуванням для сайту.",
+                "pass": "OG-зображення встановлено."
+            },
+            "indexable": {
+                "warn": "Ця опублікована сторінка позначена як noindex — переконайтеся, що це навмисно.",
+                "pass": "Сторінка індексується."
+            },
+            "canonical": {
+                "warn": "Перевизначений канонічний URL вказує на інший хост (:host), ніж цей сайт.",
+                "pass": "Канонічний URL вказує на цей сайт."
+            },
+            "hreflang": {
+                "warn": "Присутня в :present, але відсутня в :missing — відвідувачі цих локалей не побачать альтернативу.",
+                "pass": "Присутня в кожній активній локалі (або навмисно локаль-специфічна)."
+            },
+            "focus_keyword": {
+                "empty": "Фокусне ключове слово не задано — перевірки нижче пропущено."
+            },
+            "focus_keyword_in_title": {
+                "pass": "Знайдено в мета-заголовку.",
+                "fail": "Не знайдено в мета-заголовку."
+            },
+            "focus_keyword_in_description": {
+                "pass": "Знайдено в мета-описі.",
+                "fail": "Не знайдено в мета-описі."
+            },
+            "focus_keyword_in_heading": {
+                "pass": "Знайдено в заголовку (H1).",
+                "fail": "Не знайдено в заголовку (H1)."
+            },
+            "focus_keyword_in_slug": {
+                "pass": "Знайдено в слазі.",
+                "fail": "Не знайдено в слазі."
+            },
+            "duplicate_title": {
+                "warn": "Інша сторінка має такий самий мета-заголовок у цій локалі.",
+                "pass": "Жодна інша сторінка не має такого самого мета-заголовка в цій локалі."
+            },
+            "duplicate_description": {
+                "warn": "Інша сторінка має такий самий мета-опис у цій локалі.",
+                "pass": "Жодна інша сторінка не має такого самого мета-опису в цій локалі."
+            }
+        },
+        "refs": {
+            "invalid": "На цю сторінку тут не можна посилатися.",
+            "create_needs_parent": "Спершу створіть першу сторінку цього типу в розділі «Сторінки»: нові з’являтимуться під тим самим батьком."
+        }
+    },
+    "profile": {
+        "title": "Профіль",
+        "subtitle": "Ваші особисті дані та мова панелі керування.",
+        "sections": {
+            "personal": "Особиста інформація",
+            "password": "Зміна пароля",
+            "preferences": "Налаштування"
+        },
+        "fields": {
+            "display_name": "Ім'я для відображення",
+            "email": "Електронна пошта",
+            "locale": "Мова",
+            "current_password": "Поточний пароль",
+            "new_password": "Новий пароль",
+            "confirm_password": "Підтвердьте новий пароль",
+            "theme": "Тема"
+        },
+        "theme": {
+            "system": "Системна",
+            "light": "Світла",
+            "dark": "Темна"
+        },
+        "actions": {
+            "save": "Зберегти",
+            "saved": "Збережено",
+            "update_password": "Оновити пароль",
+            "password_updated": "Пароль оновлено."
+        }
+    },
+    "redirects": {
+        "title": "Перенаправлення",
+        "subtitle": "Перенаправлення зі старих URL на нові — створюються автоматично при зміні слага або додаються вручну.",
+        "columns": {
+            "from": "Звідки",
+            "to": "Куди",
+            "locale": "Мова",
+            "status": "Статус",
+            "auto": "Авто",
+            "updated_by": "Оновив(-ла)"
+        },
+        "locale_all": "Всі мови",
+        "statuses": {
+            "301": "301 Постійне",
+            "302": "302 Тимчасове"
+        },
+        "fields": {
+            "from_path": "Шлях звідки",
+            "to_path": "URL або шлях куди",
+            "locale": "Мова",
+            "status_code": "Статус"
+        },
+        "helpers": {
+            "from_path": "Шлях без префікса мови, наприклад old-page.",
+            "to_path": "Локальний шлях або повний зовнішній URL."
+        },
+        "actions": {
+            "new": "Новий",
+            "create": "Створити",
+            "create_title": "Нове перенаправлення",
+            "created": "Перенаправлення створено",
+            "edit": "Редагувати",
+            "edit_title": "Редагувати перенаправлення",
+            "save": "Зберегти",
+            "saved": "Перенаправлення збережено",
+            "delete": "Видалити",
+            "deleted": "Перенаправлення видалено",
+            "delete_title": "Видалити перенаправлення?",
+            "delete_confirm": "Цю дію не можна скасувати."
+        },
+        "empty": {
+            "title": "Поки немає перенаправлень",
+            "description": "Створіть перше перенаправлення."
+        },
+        "validation": {
+            "paths_required": "Поля \"звідки\" і \"куди\" обов'язкові.",
+            "from_not_external": "Шлях \"звідки\" має бути локальним, а не зовнішнім URL.",
+            "to_invalid_url": "Зовнішня ціль перенаправлення має бути коректним http(s) URL з хостом.",
+            "to_host_not_allowlisted": "Хост зовнішнього перенаправлення не в дозволеному списку. Додайте його в tbtop-cms.redirects.allowed_external_hosts, щоб дозволити.",
+            "status_invalid": "Код статусу має бути 301 або 302.",
+            "from_taken": "Перенаправлення для цього шляху та мови вже існує.",
+            "from_shadows_page": "За цим шляхом вже існує сторінка.",
+            "loop": "Це перенаправлення створить цикл.",
+            "chain_too_long": "Ланцюжок перенаправлень задовгий."
+        }
+    },
+    "seo_report": {
+        "title": "SEO-звіт",
+        "subtitle": "SEO-проблеми по всьому сайту — усі опубліковані сторінки й активні мови.",
+        "tabs": {
+            "overview": "Огляд",
+            "details": "Деталі"
+        },
+        "severities": {
+            "warn": "Попередження",
+            "fail": "Помилка"
+        },
+        "stats": {
+            "pages_scanned": "Проскановано сторінок",
+            "pages_with_issues": "Сторінок із проблемами"
+        },
+        "charts": {
+            "by_severity": "Проблеми за рівнем",
+            "by_issue_type": "Проблеми за типом",
+            "history": "Історія проблем",
+            "history_caption": "Історія накопичується з моменту першого відкриття цього звіту, а також завдяки запланованим запускам cms:seo:snapshot.",
+            "issue_count": "Кількість"
+        },
+        "page_group": {
+            "fail_count": ":count помилка|:count помилки|:count помилок",
+            "warn_count": ":count попередження|:count попередження|:count попереджень"
+        },
+        "empty": {
+            "title": "Проблем не знайдено",
+            "description": "Усі опубліковані сторінки пройшли всі перевірки."
+        },
+        "summary": {
+            "clean": "SEO-проблем на опублікованих сторінках не знайдено.",
+            "problems": ":count проблем(и) на :pages сторінці(ах)."
+        },
+        "untitled_page": "Сторінка без назви №:id",
+        "issues": {
+            "missing_title": {
+                "label": "Немає заголовка",
+                "detail": "Для цієї мови не задано ні SEO-заголовок, ні власний заголовок/назву сторінки."
+            },
+            "missing_description": {
+                "label": "Немає опису",
+                "detail": "Для цієї мови не задано ні SEO-опис, ні власний короткий опис сторінки."
+            },
+            "duplicate_title": {
+                "label": "Дублікат заголовка",
+                "detail": "Такий самий заголовок, як у: :pages."
+            },
+            "duplicate_description": {
+                "label": "Дублікат опису",
+                "detail": "Такий самий опис, як у: :pages."
+            },
+            "missing_og_image": {
+                "label": "Немає OG-зображення",
+                "detail": "Для цієї сторінки не визначено OG-зображення — ні на сторінці, ні як загальносайтове значення за замовчуванням."
+            },
+            "noindex": {
+                "label": "Noindex",
+                "detail": "Ця опублікована сторінка позначена як noindex. Показано для видимості — можливо, це навмисно."
+            },
+            "missing_translation": {
+                "label": "Немає перекладу",
+                "detail": "Для цієї мови не задано ні заголовок, ні назву — прогалина в hreflang для пошукових роботів."
+            }
+        }
+    },
+    "settings": {
+        "common": {
+            "save": "Зберегти",
+            "saved": "Збережено",
+            "secret_set": "Значення збережено. Введіть нове, щоб замінити його, або залиште порожнім, щоб зберегти поточне.",
+            "secret_clear": "Видалити збережене значення"
+        },
+        "site": {
+            "title": "Налаштування сайту",
+            "subtitle": "Загальна ідентифікація сайту: назва, логотип і фавікон.",
+            "tabs": {
+                "branding": "Брендинг",
+                "contacts": "Контакти"
+            },
+            "helpers": {
+                "contacts": "Телефони, пошта й соцмережі для шапки, підвалу та контактних блоків тепер ведуться на сторінці «Колекції». Перший телефон і пошта та всі соцмережі також потрапляють у SEO-розмітку."
+            },
+            "fields": {
+                "site_name": "Назва сайту",
+                "logo": "Логотип",
+                "favicon": "Фавікон",
+                "phones": "Телефони",
+                "phone_number": "Номер",
+                "emails": "Пошта",
+                "email_address": "Адреса",
+                "socials": "Соцмережі",
+                "social_label": "Коротка мітка",
+                "social_name": "Повна назва",
+                "social_href": "Посилання"
+            }
+        },
+        "seo": {
+            "title": "SEO-налаштування",
+            "subtitle": "Метадані за замовчуванням для всього сайту, якщо сторінка їх не перевизначає.",
+            "tabs": {
+                "indexing": "Індексація",
+                "titles": "Заголовки та описи",
+                "type_templates": "За типами сторінок",
+                "social": "Соцмережі",
+                "identity": "Ідентичність",
+                "integrations": "Інтеграції",
+                "not_found": "Журнал 404",
+                "ai": "Для ШІ"
+            },
+            "fields": {
+                "title_suffix": "Суфікс заголовка",
+                "title_template": "Шаблон заголовка",
+                "title_separator": "Роздільник заголовка",
+                "description_template": "Шаблон опису",
+                "default_description": "Запасний опис",
+                "default_og_image": "OG-зображення за замовчуванням",
+                "indexing_enabled": "Дозволити пошуковим системам індексувати сайт",
+                "sitemap_per_chunk": "URL на один файл карти сайту",
+                "robots_extra": "Додаткові правила robots.txt",
+                "indexnow_enabled": "Повідомляти пошукові системи про зміни (IndexNow)",
+                "twitter_card": "Тип Twitter-картки",
+                "gtm_container_id": "ID контейнера",
+                "verification_google": "Верифікація Google",
+                "verification_bing": "Верифікація Bing",
+                "identity_type": "Тип ідентичності",
+                "identity_legal_name": "Юридична назва",
+                "identity_street": "Вулиця та будинок",
+                "identity_locality": "Місто",
+                "identity_region": "Область",
+                "identity_postal_code": "Поштовий індекс",
+                "identity_country": "Код країни",
+                "identity_subtype": "Тип бізнесу",
+                "identity_subtype_custom": "Власний тип бізнесу",
+                "identity_opening_hours": "Години роботи",
+                "identity_days": "Дні",
+                "identity_opens": "Відкривається",
+                "identity_closes": "Закривається",
+                "identity_latitude": "Широта",
+                "identity_longitude": "Довгота",
+                "not_found_enabled": "Записувати втрачені шляхи",
+                "not_found_retention_days": "Зберігати (днів)",
+                "llms_txt_enabled": "Публікувати llms.txt",
+                "markdown_enabled": "Віддавати сторінки як markdown",
+                "llms_txt_summary": "Опис сайту для ШІ",
+                "llms_txt_intro": "Нотатки для ШІ",
+                "llms_txt_types": "Типи сторінок у списку",
+                "llms_txt_per_type": "Сторінок на тип",
+                "content_signals_enabled": "Додати Content-Signal у robots.txt",
+                "content_signals_search": "Дозволити пошукову індексацію",
+                "content_signals_ai_input": "Дозволити використання як вхідні дані ШІ (відповіді, grounding)",
+                "content_signals_ai_train": "Дозволити навчання ШІ",
+                "type_title_template": "Заголовок: :type",
+                "type_description_template": "Опис: :type"
+            },
+            "placeholders": {
+                "title_suffix": " — Назва сайту",
+                "title_template": "{title} {sep} {site_name}",
+                "description_template": "{description} {sep} {site_name}",
+                "robots_extra": "Crawl-delay: 10\nClean-param: utm_source&utm_medium"
+            },
+            "validation": {
+                "robots_owned": "Рядок «:line» задає директиву, яку сайт пише сам. Приберіть його — User-agent, Allow, Disallow і Sitemap залежать від перемикача індексації та налаштування карти сайту, Content-Signal — від вкладки «Для ШІ».",
+                "verification_unrecognized": "Це не схоже на токен верифікації або відповідний meta-тег. Вставте значення, яке показує пошукова консоль саме для цього методу — тег іншої пошукової системи тут не спрацює."
+            },
+            "helpers": {
+                "title_template": "Плейсхолдери: {title}, {site_name}, {sep}, {parent}, {date}. Залиште порожнім, щоб зберегти попередню поведінку суфікса.",
+                "title_separator": "Підставляється замість {sep} у шаблонах заголовка та опису.",
+                "description_template": "Плейсхолдери: {description}, {site_name}, {sep}, {parent}, {date}. Застосовується до мета-опису кожної сторінки — зокрема й до запасного опису нижче, коли сторінка не має власного; залиште порожнім, щоб використовувати описи як є.",
+                "type_templates": "Шаблон для типу перекриває загальний шаблон вище. Порожнє поле означає «як на сайті», а не порожній заголовок. {parent} — назва батьківської категорії, {date} — дата публікації; якщо їх немає, зайвий роздільник прибирається сам.",
+                "default_description": "Показується на сторінках без власного опису; шаблон опису застосовується і до нього.",
+                "default_og_image": "Показується, коли сторінка, якою поділилися, не має власного OG-зображення та зображення сторінки.",
+                "twitter_card": "Як виглядають посилання на сайт, коли ними діляться в X (Twitter).",
+                "indexing_enabled": "Коли вимкнено: robots.txt забороняє сканування, sitemap вимикається, і кожна сторінка отримує метатег noindex.",
+                "sitemap_per_chunk": "sitemap.xml посилається на пронумеровані файли, у кожному стільки URL. Зменшіть, якщо один файл будується задовго — сторінка рахується окремо в кожній мові, тож 1000 URL — це 500 сторінок на двомовному сайті.",
+                "robots_extra": "Додається до robots.txt під правилами, які сайт пише сам. User-agent, Allow, Disallow, Sitemap і Content-Signal тут не приймаються — вони залежать від перемикача індексації вище.",
+                "indexnow_enabled": "Коли опубліковану сторінку, відкриту для індексації, публікують, змінюють, знімають з публікації або видаляють, її адреси надсилаються в IndexNow, а звідти — у Bing, Yandex та інші пошукові системи-учасники, щоб вони швидко її переобійшли. Google в IndexNow не бере участі. Поки індексацію вимкнено, нічого не надсилається.",
+                "indexnow_key_file": "Файл ключа: :url",
+                "gtm_container_id": "Вставте ID контейнера (GTM-XXXXXXX) або повний код встановлення з Google Tag Manager — підійде будь-який варіант. Обидві частини коду GTM вставляються на кожну сторінку сайту за правилами Google; залиште порожнім — нічого не вставляється. Сайт — це SPA, тож перехід між сторінками всередині нього не перезавантажує сторінку: щоб теги перегляду сторінок рахували переходи SPA, налаштуйте їх у GTM з тригером History Change.",
+                "verification_google": "Вставте токен верифікації або повний тег <meta name=\"google-site-verification\" …> з Google Search Console — підійде будь-який варіант. Можна залишити порожнім, якщо сайт підтверджено іншим способом (DNS-запис, Google Tag Manager, Analytics).",
+                "verification_bing": "Вставте токен верифікації або повний тег <meta name=\"msvalidate.01\" …> з Bing Webmaster Tools — підійде будь-який варіант. Можна залишити порожнім, якщо сайт підтверджено іншим способом (DNS-запис, Google Tag Manager, Analytics).",
+                "identity_type": "Додає структуровані дані організації, інтернет-магазину, локального бізнесу або особи на кожну сторінку — пошукові системи можуть використати їх для панелі знань і локальної видачі.",
+                "identity_contacts": "Телефон, пошта й посилання на профілі беруться зі сторінки «Колекції»: перший телефон і пошта та всі соцмережі.",
+                "identity_address": "Адреса. Обовʼязкова для локального бізнесу; для інших типів публікується, лише коли вказано вулицю або місто. Мова без перекладу використовує адресу мови за замовчуванням.",
+                "identity_country": "Дволітерний код ISO 3166-1, напр. UA або US.",
+                "identity_subtype": "Тип schema.org, який найкраще описує бізнес. Оберіть «Інше», щоб ввести тип, якого немає у списку.",
+                "identity_subtype_custom": "Назва типу LocalBusiness зі schema.org, напр. Bakery — лише латинські літери, з великої літери.",
+                "identity_opening_hours": "Один рядок на групу днів з однаковими годинами. Цілодобово — 00:00–23:59; вихідний день просто не додавайте.",
+                "identity_geo": "Необовʼязкові координати бізнесу; публікуються, лише коли вказано і широту, і довготу.",
+                "not_found_enabled": "Коли вимкнено, запити, що не знайшли сторінки, усе одно повертають 404 — просто перестають записуватись у журнал 404.",
+                "not_found_retention_days": "Записи, які не оновлювались протягом цієї кількості днів, видаляє команда cms:not-found:prune. Хост має самостійно її планувати — автоматично вона не запускається.",
+                "llms_txt_enabled": "Віддає /llms.txt: markdown-карту сайту для ШІ-агентів з описом, нотатками, контактами та опублікованими індексованими сторінками. Не віддається, поки індексацію вимкнено.",
+                "markdown_enabled": "Віддає кожну опубліковану сторінку ШІ-агентам як markdown за її адресою з .md (/about.md, /index.md для головної) та на запити, що просять text/markdown: frontmatter, текст, блоки й мікророзмітку сторінки. Не віддається, поки індексацію вимкнено.",
+                "llms_txt_summary": "Одне-два речення про сайт. Якщо порожньо, береться типовий мета-опис.",
+                "llms_txt_intro": "Довільний текст для ШІ: чим займається бізнес, для кого, як замовити. Іде після опису в llms.txt і в кінець markdown-версії кожної сторінки. Заголовки не зберігаються.",
+                "llms_txt_types": "Нічого не позначено — у списку всі типи сторінок. Статті йдуть від найновіших, інші сторінки — за деревом.",
+                "content_signals_enabled": "Вказує в robots.txt, як можна використовувати контент (contentsignals.org). Це сигнал, а не обмеження доступу: краулер сам вирішує, чи його дотримуватись."
+            },
+            "twitter_card": {
+                "auto": "Авто (summary з зображенням, інакше звичайний summary)",
+                "summary": "Summary",
+                "summary_large_image": "Summary з великим зображенням"
+            },
+            "identity_type": {
+                "none": "Немає",
+                "organization": "Організація",
+                "person": "Особа",
+                "online_store": "Інтернет-магазин",
+                "local_business": "Локальний бізнес"
+            },
+            "identity_subtype_other": "Інше…",
+            "sections": {
+                "identity_organization": "Дані організації",
+                "identity_local_business": "Локальний бізнес"
+            },
+            "days": {
+                "monday": "Понеділок",
+                "tuesday": "Вівторок",
+                "wednesday": "Середа",
+                "thursday": "Четвер",
+                "friday": "Пʼятниця",
+                "saturday": "Субота",
+                "sunday": "Неділя"
+            }
+        },
+        "notifications": {
+            "title": "Сповіщення",
+            "subtitle": "Канали та Blade-шаблони для кожного типу сповіщень, а також поштовий транспорт і доставка через Telegram.",
+            "sections": {
+                "mail_transport": "Поштовий транспорт",
+                "telegram": "Telegram"
+            },
+            "tabs": {
+                "channels": "Канали"
+            },
+            "groups": {
+                "forms": "Форми",
+                "orders": "Замовлення",
+                "inventory": "Склад",
+                "other": "Інше"
+            },
+            "formats": {
+                "html": "HTML-лист",
+                "text": "Звичайний текст",
+                "short": "Коротке повідомлення"
+            },
+            "fields": {
+                "recipients": "Отримувачі",
+                "mail_host": "Хост SMTP",
+                "mail_port": "Порт SMTP",
+                "mail_username": "Користувач SMTP",
+                "mail_password": "Пароль SMTP",
+                "mail_encryption": "Шифрування",
+                "mail_from_address": "Адреса відправника",
+                "mail_from_name": "Ім’я відправника",
+                "telegram_bot_token": "Токен бота",
+                "telegram_chat_ids": "ID чатів",
+                "channels": "Канали доставки",
+                "subject": "Тема",
+                "body": "Текст"
+            },
+            "helpers": {
+                "recipients": "Введіть адресу та натисніть Enter, щоб додати її.",
+                "mail_password": "Пароль облікового запису SMTP.",
+                "telegram_bot_token": "Токен від @BotFather.",
+                "telegram_chat_ids": "Введіть ID чату та натисніть Enter, щоб додати його; підпис після # («123456789 # Дмитро») зберігається. «Створити запрошення» нижче додає чат разом з іменем автоматично.",
+                "template": "Джерело Blade-шаблону. Залиште порожнім, щоб використати вбудований шаблон. Доступні змінні: :variables"
+            },
+            "encryption": {
+                "none": "Немає",
+                "tls": "TLS",
+                "ssl": "SSL"
+            },
+            "actions": {
+                "send_test_email": "Надіслати тестовий лист",
+                "test_email_sent": "Тестовий лист надіслано.",
+                "test_email_no_recipients": "Додайте хоча б одного отримувача перед надсиланням тестового листа.",
+                "test_email_failed": "Не вдалося надіслати тестовий лист: :error",
+                "send_test_telegram": "Надіслати тестове повідомлення Telegram",
+                "test_telegram_sent": "Тестове повідомлення Telegram надіслано.",
+                "test_telegram_failed": "Не вдалося надіслати тестове повідомлення Telegram: :error",
+                "telegram_no_token": "Збережіть токен бота перед використанням сповіщень Telegram.",
+                "telegram_no_chat_ids": "Додайте хоча б один ID чату перед надсиланням тестового повідомлення.",
+                "create_telegram_invite": "Створити запрошення",
+                "telegram_invite_created": "Запрошення створено. Відкрийте це посилання в Telegram і натисніть Start: :link",
+                "telegram_invite_failed": "Не вдалося створити запрошення: :error",
+                "check_telegram_invite": "Перевірити запрошення",
+                "telegram_invite_expired": "Немає активного запрошення, або його термін дії минув. Створіть нове.",
+                "telegram_invite_pending": "Повідомлення від цього запрошення ще не надійшло. Відкрийте посилання в Telegram, натисніть Start, потім перевірте ще раз.",
+                "telegram_invite_check_failed": "Не вдалося перевірити запрошення: :error",
+                "telegram_invite_claimed": "Чат «:chat» (:id) додано до списку отримувачів.",
+                "reset_template": "Скинути до вбудованого",
+                "reset_template_confirm": "Це видалить ваш власний шаблон і поверне вбудований. Скасувати цю дію неможливо.",
+                "template_reset": "Шаблон скинуто до вбудованої версії."
+            },
+            "errors": {
+                "template_invalid": "Не вдалося відрендерити цей шаблон: :error",
+                "owner_only": "Редагувати шаблони сповіщень може лише власник сайту."
+            }
+        }
+    },
+    "shared-blocks": {
+        "title": "Спільні блоки",
+        "subtitle": "Блок, який редагують один раз і розміщують на будь-якій кількості сторінок.",
+        "edit_title": "Редагувати спільний блок: :name",
+        "fields": {
+            "name": "Назва",
+            "kind": "Тип блоку"
+        },
+        "columns": {
+            "name": "Назва",
+            "kind": "Тип",
+            "usage": "Використання",
+            "container": "Де"
+        },
+        "containers": {
+            "page": "Сторінка",
+            "layout": "Макет"
+        },
+        "usage": {
+            "open": "Відкрити",
+            "gone": "Це розміщення вже не посилається на блок."
+        },
+        "usage_count": "{0} Ніде не розміщено|{1} Розміщено в :count місці|[2,*] Розміщено в :count місцях",
+        "usage_title": "Де розміщено",
+        "tabs": {
+            "all": "Усі"
+        },
+        "choice": {
+            "title": "Додати «:label»",
+            "description": "Для цього типу є спільні блоки. Розмістіть один з них за посиланням — він редагується в одному місці для всіх сторінок — або додайте новий блок із власним вмістом.",
+            "add_inline": "Додати новий"
+        },
+        "empty": {
+            "title": "Спільних блоків ще немає",
+            "description": "Створіть блок, заповніть його, а потім розмістіть на сторінках із вкладки «Додати блок»."
+        },
+        "actions": {
+            "new": "Новий спільний блок",
+            "create": "Створити",
+            "create_title": "Новий спільний блок",
+            "edit": "Редагувати",
+            "save": "Зберегти",
+            "saved": "Спільний блок збережено",
+            "delete": "Видалити",
+            "delete_title": "Видалити спільний блок?",
+            "delete_confirm": "Блок не розміщений на жодній сторінці; дію не можна скасувати.",
+            "delete_in_use": "{1} Ще розміщений у :count місці — спочатку приберіть його там.|[2,*] Ще розміщений у :count місцях — спочатку приберіть його там.",
+            "deleted": "Спільний блок видалено"
+        },
+        "conflict": {
+            "message": "Цей спільний блок змінив хтось інший, поки ви його редагували, тож ваші незбережені правки не застосовано — форма показує останню версію."
+        },
+        "share": {
+            "action": "Зробити спільним",
+            "title": "Зробити цей блок спільним?",
+            "confirm": "Його поточний вміст стане спільним блоком із назвою за цією сторінкою; ця вкладка стане посиланням, яке можна розмістити на інших сторінках. Перейменуйте його на сторінці спільного блоку.",
+            "done": "Створено спільний блок «:name» — цей блок тепер посилається на нього",
+            "missing": "Блоку вже немає на цій сторінці."
+        },
+        "reference": {
+            "info": "Цей блок показує спільний блок «:name». Редагуйте вміст там — зміниться кожна сторінка, де він розміщений.",
+            "edit_source": "Редагувати спільний блок",
+            "detach": "Відв’язати",
+            "detach_title": "Відв’язати від спільного блоку?",
+            "detach_confirm": "Поточний вміст «:name» буде скопійовано в цю сторінку. Подальші правки спільного блоку сюди вже не потраплять.",
+            "detached": "Блок відв’язано — тепер у нього власний вміст"
+        }
+    },
+    "users": {
+        "title": "Користувачі",
+        "subtitle": "Створюйте, редагуйте, надавайте та відкликайте доступ до CMS для користувачів.",
+        "columns": {
+            "name": "Імʼя",
+            "email": "Email",
+            "access": "Доступ до CMS"
+        },
+        "access": {
+            "granted": "Має доступ",
+            "owner": "Власник",
+            "none": "Немає доступу",
+            "managed": "Керується застосунком"
+        },
+        "fields": {
+            "name": "Імʼя",
+            "email": "Email",
+            "password": "Пароль"
+        },
+        "helpers": {
+            "name_defaults_to_email": "Залиште порожнім, щоб використати email як імʼя.",
+            "password_blank_keeps": "Залиште порожнім, щоб зберегти поточний пароль."
+        },
+        "actions": {
+            "grant": "Надати доступ",
+            "grant_title": "Надати доступ до CMS?",
+            "grant_confirm": "Цей користувач зможе входити до адмінки CMS.",
+            "granted": "Доступ надано",
+            "revoke": "Відкликати доступ",
+            "revoke_title": "Відкликати доступ до CMS?",
+            "revoke_confirm": "Цей користувач втратить доступ до адмінки CMS. Цю дію не можна скасувати звідси.",
+            "revoked": "Доступ відкликано",
+            "new": "Новий користувач",
+            "create": "Створити користувача",
+            "create_title": "Створення користувача",
+            "created": "Користувача створено",
+            "edit": "Редагувати",
+            "edit_title": "Редагування користувача",
+            "save": "Зберегти",
+            "saved": "Користувача оновлено"
+        },
+        "empty": {
+            "title": "Користувачів не знайдено",
+            "description": "У цій таблиці показані користувачі вашого хост-застосунку. Коли вони зʼявляться, надайте доступ до CMS, щоб дозволити їм увійти в адмінку."
+        },
+        "validation": {
+            "cannot_manage_self": "Ви не можете змінити власний доступ.",
+            "access_managed_by_application": "Доступ до CMS керується застосунком.",
+            "already_has_access": "Цей користувач вже має доступ до CMS.",
+            "no_access": "У цього користувача немає доступу до CMS для відкликання.",
+            "cannot_revoke_owner": "Власника не можна відкликати.",
+            "cannot_edit_owner": "Лише власник може редагувати свій обліковий запис.",
+            "name_required": "Введіть імʼя.",
+            "email_invalid": "Введіть коректну email-адресу.",
+            "email_exists": "Користувач із таким email вже існує. Скористайтеся дією «Надати доступ».",
+            "email_taken": "Цей email вже використовує інший користувач.",
+            "password_too_short": "Пароль має містити щонайменше 8 символів."
+        },
+        "errors": {
+            "not_allowed": "Ви не можете редагувати цього користувача.",
+            "revoke_not_allowed": "Ви не можете змінювати доступ цього користувача."
+        }
+    }
+}
