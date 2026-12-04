@@ -377,6 +377,9 @@ func TestMoveTakesASourcePageAndItsPathsOutOfItsParent(t *testing.T) {
 	if _, err := pages.Trash(ctx, parent.Page); err == nil {
 		t.Fatal("a page with a live child is not trashed")
 	}
+	if kids, err := pages.Children(ctx, parent.Page.ID, "shelf"); err != nil || len(kids) != 1 || kids[0].ID != child.Page.ID {
+		t.Fatalf("Children before the move = %+v, %v", kids, err)
+	}
 
 	if err := pages.Move(ctx, child.Page, nil); err != nil {
 		t.Fatal(err)
@@ -385,6 +388,9 @@ func TestMoveTakesASourcePageAndItsPathsOutOfItsParent(t *testing.T) {
 		t.Fatalf("moved URL = %v", urls)
 	}
 	client.WithoutRedirects().Get("/phones/cheap").AssertRedirect("http://localhost/cheap")
+	if kids, err := pages.Children(ctx, parent.Page.ID, ""); err != nil || len(kids) != 0 {
+		t.Fatalf("Children after the move = %+v, %v", kids, err)
+	}
 	if trashed, err := pages.Trash(ctx, parent.Page); err != nil || !trashed {
 		t.Fatalf("Trash after the move = %v, %v", trashed, err)
 	}

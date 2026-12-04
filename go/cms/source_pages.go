@@ -167,6 +167,18 @@ func (sp SourcePages) SourceIDs(ctx context.Context, typ string) ([]string, erro
 		OrderBy("id").Pluck[string](ctx, "source_id")
 }
 
+// Children are the pages of typ directly under the page parentID, out of
+// the trash, by id: what a sync moves or retires with their parent (a
+// collection's subcollections, a product's variant pages). "" is every type.
+func (sp SourcePages) Children(ctx context.Context, parentID int64, typ string) ([]PageRow, error) {
+	q := db.Table(tablePages).Select(pageColumns...).WhereEq("parent_id", parentID).WhereNull("deleted_at")
+	if typ != "" {
+		q = q.WhereEq("type", typ)
+	}
+
+	return q.OrderBy("id").Get[PageRow](ctx)
+}
+
 // Ensure creates the page when it is missing, restores it from the trash and
 // moves it to in.Status. A page the tree rules refuse is a [SourcePageError].
 func (sp SourcePages) Ensure(ctx context.Context, in EnsureSourcePage) (EnsuredSourcePage, error) {

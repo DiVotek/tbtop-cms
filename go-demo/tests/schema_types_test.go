@@ -147,6 +147,13 @@ func TestAServicePublishesItsPriceAsAnOffer(t *testing.T) {
 	if service["@type"] != "Service" || asJSON(service["offers"]) != `{"@type":"Offer","price":"100","priceCurrency":"EUR","url":"http://localhost/blog/first-post"}` {
 		t.Errorf("service node = %s", asJSON(service))
 	}
+
+	// The currency is the shop setting, read for the request.
+	setSetting(t, client, "shop.currency", `"UAH"`)
+	staleContent(t, client)
+	if got := asJSON(jsonLdOf(t, client, "/blog/first-post")[2]["offers"]); !strings.Contains(got, `"priceCurrency":"UAH"`) {
+		t.Errorf("offers after the setting changed = %s", got)
+	}
 }
 
 // A link in the markdown twin is absolute, as PHP Markdown::url makes it: the

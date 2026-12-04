@@ -110,6 +110,46 @@ func submissionShort(p FormSubmissionPayload, locale string) string {
 // channels, and an error for each enabled channel with nobody to send to.
 // The bell goes to every cms admin in their own UI locale; a mail address or
 // a chat belongs to no admin and reads the panel's default locale.
+// StaffRecipients are the site's team, as the cms reaches it for a form
+// submission: every cms admin's bell in their own UI locale, the staff mail
+// addresses (notifications.mail.recipients) and, with a bot token, the
+// Telegram chats (notifications.telegram.chat_ids), both in the panel's
+// default locale. [CMS.Notify] then keeps the channels the type has enabled.
+//
+//	staff, err := site.StaffRecipients(ctx)
+//	_, err = site.Notify(ctx, "shop.order_placed", payload, staff)
+//
+// A host whose admins are its own (Config.IsAdmin) gets bell entries only
+// for the users its admin check lets in.
+func (c *CMS) StaffRecipients(ctx context.Context) ([]Recipient, error) {
+	settings, err := c.store.settingsMap(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list, _, err := c.submissionRecipients(ctx, []string{"bell", "mail", "telegram"}, settings)
+
+	return list, err
+}
+
+// AdminURL is the absolute URL of path in the admin panel, for a link in a
+// notification: site.AdminURL("/shop/orders/42") is
+// "https://example.com/admin/shop/orders/42".
+func (c *CMS) AdminURL(path string) string {
+	return c.baseURL() + c.cfg.AdminPath + "/" + strings.TrimLeft(path, "/")
+}
+
+// staffEmails are the valid notifications.mail.recipients addresses.
+func staffEmails(settings map[string]any) []string {
+	var emails []string
+	for _, e := range listSetting(settings["notifications.mail.recipients"]) {
+		if a, err := mail.ParseAddress(e); err == nil && a.Address == e {
+			emails = append(emails, e)
+		}
+	}
+
+	return emails
+}
+
 func (c *CMS) submissionRecipients(ctx context.Context, enabled []string, settings map[string]any) ([]Recipient, []string, error) {
 	staff := func() Recipient { return Recipient{Audience: AudienceStaff, Locale: c.uiDefault()} }
 	var list []Recipient
@@ -124,12 +164,7 @@ func (c *CMS) submissionRecipients(ctx context.Context, enabled []string, settin
 		}
 	}
 	if slices.Contains(enabled, "mail") {
-		var emails []string
-		for _, e := range listSetting(settings["notifications.mail.recipients"]) {
-			if a, err := mail.ParseAddress(e); err == nil && a.Address == e {
-				emails = append(emails, e)
-			}
-		}
+		emails := staffEmails(settings)
 		if len(emails) == 0 {
 			errs = append(errs, "Mail notifications are enabled but no recipients are configured.")
 		}
@@ -355,7 +390,7 @@ func (c *CMS) submissionPayload(ctx context.Context, row *SubmissionRow, locale 
 	p := FormSubmissionPayload{
 		LeadIdentity: LeadLabel(payload), LeadName: LeadName(payload), LeadContact: LeadContact(payload),
 		PageName: pageName, Locale: row.Locale,
-		ActionURL:   c.baseURL() + c.cfg.AdminPath + "/cms/submissions/" + strconv.FormatInt(row.ID, 10),
+		ActionURL:   c.AdminURL("/cms/submissions/" + strconv.FormatInt(row.ID, 10)),
 		ActionLabel: lang.T(locale, "notifications.bell.view"),
 	}
 	if p.LeadIdentity == "" {

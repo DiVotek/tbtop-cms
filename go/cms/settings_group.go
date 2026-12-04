@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/crypt"
@@ -164,4 +165,54 @@ func Secret(ctx context.Context, key string) (string, error) {
 	}
 
 	return plain, nil
+}
+
+// Setting is the setting key ("shop.currency") for the request: its stored
+// value, else its field's default in a registered group; a translatable one
+// in the locale being rendered. nil when it is unset or the read fails. It
+// reads private groups too, so a block or schema type may use what the site
+// props never carry; a Secret() field is nil here, read it with [Secret].
+//
+//	node.Set("priceCurrency", sc.Context().Setting("shop.currency"))
+func (rc *ResolveContext) Setting(key string) any {
+	stored, err := rc.site.store.settingsMap(rc)
+	if err != nil {
+		return nil
+	}
+	for _, g := range rc.site.groups {
+		name, ok := strings.CutPrefix(key, g.Key()+".")
+		if !ok {
+			continue
+		}
+		nodes := g.Fields(admin.NewS(nil))
+		values := groupValues(g, dataFields(formFields(nodes)), stored)
+		if v, ok := values[name]; ok {
+			return rc.Locales.Flatten(map[string]any{name: v}, translatablePaths(nodes))[name]
+		}
+	}
+	if isSealed(rc.site, key) {
+		return nil
+	}
+	if m, ok := stored[key].(map[string]any); ok && len(m) > 0 && rc.Locales.isLocaleMap(m, false) {
+		return rc.Locales.Pick(m)
+	}
+
+	return stored[key]
+}
+
+// isSealed is key a Secret() field of a registered group.
+func isSealed(c *CMS, key string) bool {
+	for _, g := range c.groups {
+		name, ok := strings.CutPrefix(key, g.Key()+".")
+		if !ok {
+			continue
+		}
+		for _, f := range formFields(g.Fields(admin.NewS(nil))) {
+			if f.FieldName() == name && isSecretField(f) {
+				return true
+			}
+		}
+	}
+
+	return false
 }
