@@ -475,7 +475,7 @@ got, err := pages.Ensure(ctx, cms.EnsureSourcePage{
 	Slug: handle, ParentID: &sectionID, // on create only
 })
 err = pages.Move(ctx, child, nil)                          // to the top level, paths rewritten
-_, err = pages.Trash(ctx, got.Page)                        // slugs go; Ensure restores it
+_, err = pages.Trash(ctx, got.Page)                        // 404s, keeps its path; Ensure restores it
 urls, err := pages.URLs(ctx, "listing", ids, rc.Locale()) // live pages only
 ```
 
