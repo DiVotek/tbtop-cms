@@ -85,13 +85,9 @@ func (s store) savePage(ctx context.Context, id int64, ch pageChanges) (bool, er
 	if ch.FirstPublish {
 		values["published_at"] = at
 	}
-	q := db.Table(tablePages).WhereEq("id", id)
-	if ch.ExpectedLock >= 0 {
-		q = q.WhereEq("lock_version", ch.ExpectedLock)
-	}
-	n, err := q.Update(ctx, values)
+	written, err := s.updatePageAt(ctx, id, values, ch.ExpectedLock)
 
-	return n > 0, s.bumped(ctx, err)
+	return written, s.bumped(ctx, err)
 }
 
 func orEmptyMap(m map[string]any) map[string]any {

@@ -162,7 +162,7 @@ func (c *CMS) applyStarterTo(ctx context.Context, category *PageRow, pages []Pag
 			values["updated_by"] = userKeyValue(userID)
 		}
 		err := c.store.bumped(ctx, audited(ctx, auditPage, before.ID, "starter_blocks_applied", auditContext, func() error {
-			_, err := db.Table(tablePages).WhereEq("id", before.ID).Update(ctx, values)
+			_, err := c.store.updatePageRow(ctx, before.ID, values)
 
 			return err
 		}))
@@ -247,7 +247,7 @@ func (c *CMS) saveStarter(ctx context.Context, page *PageRow, typ string, elemen
 	if err != nil {
 		return err
 	}
-	_, err = db.Table(tablePages).WhereEq("id", page.ID).Update(ctx, db.Values{"starter_blocks": string(raw)})
+	_, err = c.store.updatePageRow(ctx, page.ID, db.Values{"starter_blocks": string(raw)})
 
 	return err
 }

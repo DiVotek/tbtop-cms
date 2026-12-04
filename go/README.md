@@ -572,6 +572,14 @@ cd go-demo && GOTOOLCHAIN=auto go test ./...   # golden replay, site and admin t
 cd go && GOTOOLCHAIN=auto go test ./...        # unit tests
 ```
 
+**Listening to writes.** The cms writes its rows through laravel-go models,
+so a host hears `model.Created`, `model.Updated` and `model.Deleted` of them
+with `laravel.Listen` (after the commit), as a Laravel host hears eloquent
+events. A publish is an `Updated[cms.PageRow]` whose `Changed("status")` moves
+to `published`; a trash or a restore is one whose `Changed("deleted_at")`.
+Models: `cms.PageRow`, `cms.SubmissionRow`. Bulk writes (a batch lead status,
+slugs, page references, counters) fire none, as a Laravel mass update.
+
 ## Pages API
 
 `cms.Config{API: cms.APIConfig{Enabled: true}}` mounts the token API under

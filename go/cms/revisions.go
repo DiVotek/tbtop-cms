@@ -177,7 +177,7 @@ func (c *CMS) restoreRevision(ctx context.Context, pageID, id int64, userID stri
 		values["updated_by"] = userKeyValue(userID)
 	}
 	err = c.store.bumped(ctx, audited(ctx, auditPage, pageID, "revision_restored", map[string]any{"revision_id": id}, func() error {
-		_, err := db.Table(tablePages).WhereEq("id", pageID).Update(ctx, values)
+		_, err := c.store.updatePageRow(ctx, pageID, values)
 
 		return err
 	}))

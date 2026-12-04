@@ -51,8 +51,10 @@ type PageRow struct {
 	IsIndexable bool       `db:"is_indexable"`
 	// IsSystem marks home and the error pages: never reached through a parent
 	// or a tree, never deleted.
-	IsSystem    bool    `db:"is_system"`
-	SystemKey   *string `db:"system_key"`
+	IsSystem  bool    `db:"is_system"`
+	SystemKey *string `db:"system_key"`
+	// ErrorClass is an error page's HTTP class (404, 5xx).
+	ErrorClass  *string `db:"error_class"`
 	SortOrder   int64   `db:"sort_order"`
 	LockVersion int64   `db:"lock_version"`
 	Image       *string `db:"image"`

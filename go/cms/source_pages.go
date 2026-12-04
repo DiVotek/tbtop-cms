@@ -283,7 +283,7 @@ func (sp SourcePages) create(ctx context.Context, in EnsureSourcePage) (EnsuredS
 	if status == "published" {
 		publishedAt = at
 	}
-	id, err := db.Table(tablePages).InsertGetID(ctx, db.Values{
+	id, err := c.store.createPage(ctx, db.Values{
 		"type": in.Type, "subtype": nil, "source_id": in.SourceID, "parent_id": in.ParentID,
 		"status": status, "published_at": publishedAt, "unpublish_at": nil,
 		// Null renders the type's template.
@@ -327,7 +327,7 @@ func (sp SourcePages) setStatus(ctx context.Context, page *PageRow, status strin
 	}
 
 	return sp.c.store.bumped(ctx, audited(ctx, auditPage, page.ID, statusEvent(page.Status, status), nil, func() error {
-		_, err := db.Table(tablePages).WhereEq("id", page.ID).Update(ctx, values)
+		_, err := sp.c.store.updatePageRow(ctx, page.ID, values)
 
 		return err
 	}))
@@ -384,7 +384,7 @@ func (sp SourcePages) Move(ctx context.Context, page *PageRow, parentID *int64) 
 	}
 	values := db.Values{"parent_id": parentID, "updated_at": now(ctx), "updated_by": nil, "lock_version": db.Raw("lock_version + 1")}
 	if err := c.store.bumped(ctx, audited(ctx, auditPage, page.ID, "", nil, func() error {
-		_, err := db.Table(tablePages).WhereEq("id", page.ID).Update(ctx, values)
+		_, err := c.store.updatePageRow(ctx, page.ID, values)
 
 		return err
 	})); err != nil {

@@ -669,7 +669,7 @@ func (s store) insertPage(ctx context.Context, w *pageWrite, userID string) (int
 		values[k] = v
 	}
 
-	id, err := db.Table(tablePages).InsertGetID(ctx, values)
+	id, err := s.createPage(ctx, values)
 
 	return id, s.bumped(ctx, err)
 }
@@ -678,7 +678,7 @@ func (s store) updatePage(ctx context.Context, id int64, values db.Values, userI
 	values["updated_by"] = userKeyValue(userID)
 	values["updated_at"] = now(ctx)
 	values["lock_version"] = db.Raw("lock_version + 1")
-	_, err := db.Table(tablePages).WhereEq("id", id).Update(ctx, values)
+	_, err := s.updatePageRow(ctx, id, values)
 
 	return s.bumped(ctx, err)
 }
@@ -688,7 +688,7 @@ func (s store) updatePage(ctx context.Context, id int64, values db.Values, userI
 // restore brings the same URLs back. Only a force delete frees them.
 func (s store) trashPage(ctx context.Context, id int64, userID string) error {
 	at := now(ctx)
-	_, err := db.Table(tablePages).WhereEq("id", id).Update(ctx, db.Values{"deleted_at": at, "updated_at": at, "updated_by": userKeyValue(userID)})
+	_, err := s.updatePageRow(ctx, id, db.Values{"deleted_at": at, "updated_at": at, "updated_by": userKeyValue(userID)})
 
 	return s.bumped(ctx, err)
 }

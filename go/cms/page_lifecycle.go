@@ -63,7 +63,7 @@ func (c *CMS) createPage(ctx context.Context, t translate, in newPage, userID st
 	if err != nil {
 		return 0, "", err
 	}
-	if _, err := db.Table(tablePages).WhereEq("id", id).Update(ctx, db.Values{"sort_order": sort}); err != nil {
+	if _, err := c.store.updatePageRow(ctx, id, db.Values{"sort_order": sort}); err != nil {
 		return 0, "", err
 	}
 	page, err := c.store.page(ctx, id)
@@ -113,7 +113,7 @@ func (c *CMS) duplicatePage(ctx context.Context, t translate, id int64, userID s
 		return 0, "", err
 	}
 	at := now(ctx)
-	copyID, err := db.Table(tablePages).InsertGetID(ctx, db.Values{
+	copyID, err := c.store.createPage(ctx, db.Values{
 		"type": src.Type, "subtype": src.Subtype, "source_id": extra[0].SourceID, "parent_id": src.ParentID,
 		"status": "draft", "published_at": nil, "unpublish_at": nil,
 		"content": src.RawContent, "starter_blocks": extra[0].StarterBlocks, "fields": src.RawFields,
@@ -207,7 +207,7 @@ func (c *CMS) restorePage(ctx context.Context, t translate, page *PageRow) (stri
 		return msg, err
 	}
 	err = c.store.bumped(ctx, audited(ctx, auditPage, page.ID, "restored", nil, func() error {
-		_, err := db.Table(tablePages).WhereEq("id", page.ID).Update(ctx, db.Values{"deleted_at": nil, "updated_at": now(ctx)})
+		_, err := c.store.updatePageRow(ctx, page.ID, db.Values{"deleted_at": nil, "updated_at": now(ctx)})
 
 		return err
 	}))
@@ -257,8 +257,6 @@ func (c *CMS) forceDeletePage(ctx context.Context, t translate, page *PageRow) (
 				return err
 			}
 		}
-		_, err := db.Table(tablePages).WhereEq("id", page.ID).Delete(ctx)
-
-		return err
+		return c.store.deletePageRow(ctx, page.ID)
 	}))
 }

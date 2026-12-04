@@ -126,7 +126,7 @@ func (c *CMS) createSystemPage(ctx context.Context, p systemPage, locale string,
 		content = []any{}
 	}
 	values["content"] = jsonColumn(content)
-	id, err := db.Table(tablePages).InsertGetID(ctx, values)
+	id, err := c.store.createPage(ctx, values)
 	if err := c.store.bumped(ctx, err); err != nil {
 		return err
 	}
