@@ -9,9 +9,10 @@ Needs Go 1.27 (`GOTOOLCHAIN=auto` fetches it).
 
 ```go
 cms.New(cms.Config{
-	Blocks:    []cms.Block{blocks.Hero{}, blocks.ContactForm{}, Spotlight{}, Faq{}},
-	PageTypes: append(cms.DefaultPageTypes(), Landing{}),
-	Layouts:   []cms.Layout{Promo{}},
+	Blocks:      []cms.Block{blocks.Hero{}, blocks.ContactForm{}, Spotlight{}, Faq{}},
+	PageTypes:   append(cms.DefaultPageTypes(), Landing{}),
+	SchemaTypes: cms.DefaultSchemaTypes(),
+	Layouts:     []cms.Layout{Promo{}},
 })
 ```
 
@@ -410,11 +411,13 @@ keyed "page"; without it `cms:doctor` reports them as invalid system pages.
 Category and article are optional: a site with no blog leaves them out.
 
 A page type's `SchemaTypes() []string` are the schema.org types its pages
-may publish (the first by default, the editor picks another in SEO). The
-stock ones are WebPage, AboutPage, ContactPage, ItemPage, Article,
-NewsArticle, BlogPosting and CollectionPage; a host adds its own in
-`Config.SchemaTypes` (PHP `tbtop-cms.seo.schema_types`), and one with a stock
-key replaces it. A `cms.SchemaType` is `Key()` and `Build(sc cms.SchemaContext)
+may publish (the first by default, the editor picks another in SEO).
+`Config.SchemaTypes` are every schema type the site has (PHP
+`tbtop-cms.seo.schema_types`), and the cms registers none itself: start from
+`cms.DefaultSchemaTypes()` (WebPage, AboutPage, ContactPage, ItemPage,
+Article, NewsArticle, BlogPosting, CollectionPage), which the stock page
+types list. A key listed twice fails `cms.New`; to change a stock type, list
+yours in its place (`cms.ReplaceSchemaType(cms.DefaultSchemaTypes(), mine)`). A `cms.SchemaType` is `Key()` and `Build(sc cms.SchemaContext)
 []any`, the page's nodes in order; `sc` carries the page, its name,
 description, image, dates, the identity as author and publisher, the resolved
 `page.fields` and blocks, and `sc.BaseNode(type)`. Embed a stock type to add
@@ -427,7 +430,7 @@ func (a FaqArticle) Build(sc cms.SchemaContext) []any {
 	return append(a.ArticleSchema.Build(sc), faqPage(sc.Fields["faq"]))
 }
 
-cms.Config{SchemaTypes: []cms.SchemaType{FaqArticle{"Article"}}}
+cms.Config{SchemaTypes: cms.ReplaceSchemaType(cms.DefaultSchemaTypes(), FaqArticle{"Article"})}
 ```
 
 Optional: `Label()` for the editor's select, `OpenGraph(sc) cms.OpenGraph` for

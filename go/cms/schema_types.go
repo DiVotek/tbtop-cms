@@ -10,12 +10,13 @@ import (
 )
 
 /* The schema.org types a page may publish in its JSON-LD, a port of PHP
-SchemaTypeRegistry: the stock ones (WebPage, AboutPage, ContactPage, ItemPage,
-Article, NewsArticle, BlogPosting, CollectionPage) plus Config.SchemaTypes. A
-page type lists the keys it may be ([SchemaTyped]); the page's pick in
-seo.schema.type, else the first, builds the page's node(s). Unlike PHP, which
-skips an unknown key and names it in doctor, a page type listing a key no
-schema type registers fails the start. */
+SchemaTypeRegistry: Config.SchemaTypes, every one the site has, starting from
+the stock DefaultSchemaTypes (WebPage, AboutPage, ContactPage, ItemPage,
+Article, NewsArticle, BlogPosting, CollectionPage). A page type lists the keys
+it may be ([SchemaTyped]); the page's pick in seo.schema.type, else the first,
+builds the page's node(s). Unlike PHP, which skips an unknown key and names it
+in doctor, a page type listing a key no schema type registers fails the start,
+and so does a key registered twice. */
 
 // SchemaType is a schema.org type a page publishes. Key names it in a page
 // type's SchemaTypes and in seo.schema.type; Build is the page's node(s), in
@@ -26,7 +27,7 @@ schema type registers fails the start. */
 // stock translation, else the key as a headline) and [SchemaOpenGraph].
 //
 // To change a stock type, embed it in your own type and list that in
-// Config.SchemaTypes; a host type with a stock key replaces the stock one:
+// Config.SchemaTypes in place of the stock one (a key twice fails the start):
 //
 //	type FaqArticle struct{ cms.ArticleSchema }
 //
@@ -38,7 +39,7 @@ schema type registers fails the start. */
 //		return nodes
 //	}
 //
-//	SchemaTypes: []cms.SchemaType{FaqArticle{"Article"}},
+//	SchemaTypes: cms.ReplaceSchemaType(cms.DefaultSchemaTypes(), FaqArticle{"Article"}),
 type SchemaType interface {
 	Key() string
 	Build(sc SchemaContext) []any
@@ -115,7 +116,11 @@ func (CollectionPageSchema) Build(sc SchemaContext) []any {
 	return []any{node}
 }
 
-func builtInSchemaTypes() []SchemaType {
+// DefaultSchemaTypes are the stock schema.org types, a recipe for
+// Config.SchemaTypes: the stock page types list them.
+//
+//	SchemaTypes: append(cms.DefaultSchemaTypes(), ServiceSchema{}),
+func DefaultSchemaTypes() []SchemaType {
 	return []SchemaType{
 		WebPageSchema("WebPage"), WebPageSchema("AboutPage"), WebPageSchema("ContactPage"), WebPageSchema("ItemPage"),
 		ArticleSchema("Article"), ArticleSchema("NewsArticle"), ArticleSchema("BlogPosting"),
@@ -123,29 +128,54 @@ func builtInSchemaTypes() []SchemaType {
 	}
 }
 
-// fallbackSchemaKey is what a page of an unregistered type publishes.
+// ReplaceSchemaType is types with the one of t's key swapped for t, or t
+// added when none has it: how a host changes a stock type.
+func ReplaceSchemaType(types []SchemaType, t SchemaType) []SchemaType {
+	out := make([]SchemaType, 0, len(types)+1)
+	replaced := false
+	for _, own := range types {
+		if own.Key() == t.Key() {
+			out = append(out, t)
+			replaced = true
+
+			continue
+		}
+		out = append(out, own)
+	}
+	if !replaced {
+		out = append(out, t)
+	}
+
+	return out
+}
+
+// fallbackSchemaKey is what a page of an unregistered type publishes: the
+// registered WebPage, else the stock one.
 const fallbackSchemaKey = "WebPage"
 
-// addSchemaTypes registers the stock types, then the host's: a host type
-// with a stock key replaces it, a key twice among the host's is refused.
-func (c *CMS) addSchemaTypes(host []SchemaType) error {
+// addSchemaTypes registers the site's schema types: a key twice is refused.
+func (c *CMS) addSchemaTypes(types []SchemaType) error {
 	c.schemaTypes = map[string]SchemaType{}
-	for _, t := range builtInSchemaTypes() {
-		c.schemaTypes[t.Key()] = t
-	}
-	seen := map[string]bool{}
-	for _, t := range host {
+	for _, t := range types {
 		if err := checkKey("Schema type", t.Key()); err != nil {
 			return err
 		}
-		if seen[t.Key()] {
-			return fmt.Errorf("Schema type [%s] is already registered", t.Key())
+		if _, dup := c.schemaTypes[t.Key()]; dup {
+			return fmt.Errorf("Schema type [%s] is registered twice: list one type per key in Config.SchemaTypes (cms.ReplaceSchemaType swaps a stock one)", t.Key())
 		}
-		seen[t.Key()] = true
 		c.schemaTypes[t.Key()] = t
 	}
 
 	return nil
+}
+
+// fallbackSchema is what a page of an unregistered type publishes.
+func (c *CMS) fallbackSchema() SchemaType {
+	if t, ok := c.schemaTypes[fallbackSchemaKey]; ok {
+		return t
+	}
+
+	return WebPageSchema(fallbackSchemaKey)
 }
 
 // checkSchemaKeys refuses a page type listing a schema type no one
@@ -160,7 +190,7 @@ func (c *CMS) checkSchemaKeys() error {
 			}
 		}
 		if len(unknown) > 0 {
-			return fmt.Errorf("Page type [%s] lists schema type [%s], which is not registered: add it to Config.SchemaTypes", key, strings.Join(unknown, ", "))
+			return fmt.Errorf("Page type [%s] lists schema type [%s], which is not registered: add it to Config.SchemaTypes (the stock ones are cms.DefaultSchemaTypes())", key, strings.Join(unknown, ", "))
 		}
 	}
 
@@ -172,7 +202,7 @@ func (c *CMS) checkSchemaKeys() error {
 func (c *CMS) pageSchema(page *PageRow) SchemaType {
 	t, ok := c.mostSpecific(page)
 	if !ok {
-		return c.schemaTypes[fallbackSchemaKey]
+		return c.fallbackSchema()
 	}
 	allowed := slices.DeleteFunc(slices.Clone(t.schemaTypes()), func(k string) bool {
 		_, known := c.schemaTypes[k]
@@ -187,7 +217,7 @@ func (c *CMS) pageSchema(page *PageRow) SchemaType {
 		return c.schemaTypes[allowed[0]]
 	}
 
-	return c.schemaTypes[fallbackSchemaKey]
+	return c.fallbackSchema()
 }
 
 // schemaLabel is the schema type's name in the editor's select.

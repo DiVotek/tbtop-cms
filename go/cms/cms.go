@@ -6,8 +6,9 @@
 //
 //	site := cms.New(cms.Config{
 //		Blocks:    []cms.Block{blocks.Hero{}, Gallery{}},
-//		PageTypes: append(cms.DefaultPageTypes(), Landing{}),
-//		Layouts:   []cms.Layout{Promo{}},
+//		PageTypes:   append(cms.DefaultPageTypes(), Landing{}),
+//		SchemaTypes: cms.DefaultSchemaTypes(),
+//		Layouts:     []cms.Layout{Promo{}},
 //	})
 //	panel := &admin.Panel{Prefix: "/admin", Packages: []admin.Package{site}}
 //	Packages: []laravel.Package{site, admin.New(panel)}
@@ -41,10 +42,11 @@ type Config struct {
 	// FieldTypes are added to the built-in link, pages, richtext, media and
 	// collection.
 	FieldTypes []FieldType
-	// SchemaTypes are added to the stock schema.org types (WebPage, AboutPage,
-	// ContactPage, ItemPage, Article, NewsArticle, BlogPosting,
-	// CollectionPage); one with a stock key replaces it. A page type listing
-	// a key none registers fails the start.
+	// SchemaTypes are every schema.org type the site's pages may publish:
+	// the cms registers none itself. Start from DefaultSchemaTypes (WebPage,
+	// AboutPage, ContactPage, ItemPage, Article, NewsArticle, BlogPosting,
+	// CollectionPage); ReplaceSchemaType swaps a stock one. A key twice, or a
+	// page type listing a key none registers, fails the start.
 	SchemaTypes []SchemaType
 	// PageTypes are every page type the site has, in order: the cms registers
 	// none itself. Start from DefaultPageTypes (page, category, article).

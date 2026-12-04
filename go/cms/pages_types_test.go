@@ -104,13 +104,13 @@ func samePHP(t *testing.T, got, phpFile string) {
 }
 
 func TestThePageTypesFileIsPHPs(t *testing.T) {
-	site, err := build(Config{PageTypes: DefaultPageTypes()})
+	site, err := build(Config{PageTypes: DefaultPageTypes(), SchemaTypes: DefaultSchemaTypes()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	samePHP(t, (&zodGen{c: site}).pagesFile(), "../../resources/js/cms/pages.generated.ts")
 
-	site, err = build(Config{PageTypes: append(DefaultPageTypes(), eventType{}, concertType{}, festivalType{}, gigType{}, specialistType{}, legalServiceType{})})
+	site, err = build(Config{PageTypes: append(DefaultPageTypes(), eventType{}, concertType{}, festivalType{}, gigType{}, specialistType{}, legalServiceType{}), SchemaTypes: DefaultSchemaTypes()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -51,7 +51,7 @@ func hostTypesClient(t *testing.T) *laraveltest.Client {
 	client := laraveltest.New(t,
 		bootstrap.OptionsWith(func(c *cms.Config) {
 			c.PageTypes = []cms.PageType{heroPage{}, cms.CategoryType{}, faqArticleType{}}
-			c.SchemaTypes = append(c.SchemaTypes, faqArticle{"Article"})
+			c.SchemaTypes = cms.ReplaceSchemaType(c.SchemaTypes, faqArticle{"Article"})
 		}, nil),
 		laraveltest.Env(map[string]string{
 			"APP_ENV": "testing", "DATABASE_URL": "sqlite:storage/testing.sqlite", "APP_URL": "http://localhost",

@@ -45,7 +45,7 @@ func Config() cms.Config {
 		},
 		FieldTypes:     []cms.FieldType{host.ProductPick{}},
 		PageTypes:      append(cms.DefaultPageTypes(), host.Landing{}, host.Service{}, host.Services{}, host.Topic{}),
-		SchemaTypes:    []cms.SchemaType{host.ServiceSchema{}},
+		SchemaTypes:    append(cms.DefaultSchemaTypes(), host.ServiceSchema{}),
 		Layouts:        []cms.Layout{host.Promo{}},
 		SettingsGroups: []cms.SettingsGroup{host.Shop{}},
 		Collections:    []cms.Collection{host.Reviews{}},
