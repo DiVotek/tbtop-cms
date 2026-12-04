@@ -43,7 +43,7 @@ func (c *CMS) resolvePage(rc *ResolveContext, page *PageRow, languages []Languag
 	if err != nil {
 		return nil, err
 	}
-	if empty {
+	if empty || rc.paging.noIndexed() {
 		seo["noindex"] = true
 	}
 	if err := rc.paging.pagedSeo(seo); err != nil {

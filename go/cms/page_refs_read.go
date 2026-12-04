@@ -74,6 +74,8 @@ type paging struct {
 	listed   bool
 	page     int
 	pages    int
+	// noindex: a block asked to keep the rendered page out of the index.
+	noindex bool
 }
 
 func (p *paging) setRendered(id int64) {
@@ -89,6 +91,19 @@ func (p *paging) renderedID() int64 {
 	defer p.mu.Unlock()
 
 	return p.rendered
+}
+
+func (p *paging) markNoIndex() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.noindex = true
+}
+
+func (p *paging) noIndexed() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	return p.noindex
 }
 
 func (p *paging) record(page, pages int) {
@@ -456,4 +471,16 @@ func (rc *ResolveContext) Paginate(page, pages int) {
 		return
 	}
 	rc.paging.record(page, max(1, pages))
+}
+
+// NoIndex keeps the rendered page out of search indexes for this request
+// (robots noindex), its canonical left as it is: a block that narrows its
+// list by the query (a filter) calls it, so each filtered variant of the
+// page is not indexed beside the page itself. A block resolving on another
+// page (a layout, a shared block) changes nothing.
+func (rc *ResolveContext) NoIndex() {
+	if rc.Page == nil || rc.paging.renderedID() != rc.Page.ID {
+		return
+	}
+	rc.paging.markNoIndex()
 }

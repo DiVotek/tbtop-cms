@@ -112,6 +112,9 @@ block, a field type or a type's `ResolveFields` reads:
   positive integer, else 1, and the page of how many the rendered page
   shows, so page 2 and on get their `?page=N` canonical and a number past
   the last answers 404, as `rc.ChildrenPaged` does.
+- `rc.NoIndex()` marks the rendered page noindex for this request, its
+  canonical unchanged: for a block that filters its list by the query
+  (`?color=red`), so the filtered views stay out of the index.
 - `rc.Identity()`: who runs the site (Settings → SEO → Identity) in the
   rendered locale, as the JSON-LD claims it: `Kind`, `SchemaType`, `Name`
   (else the site name), and for an organisation `LegalName`, `Logo` and

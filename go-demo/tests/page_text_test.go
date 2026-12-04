@@ -24,6 +24,9 @@ func (pageCard) Resolve(rc *cms.ResolveContext, _ cms.Input) (map[string]any, er
 	name, _ := rc.PageText("name")
 	page := rc.RequestedPage()
 	rc.Paginate(page, 3)
+	if rc.Query("filter") != "" {
+		rc.NoIndex()
+	}
 
 	return map[string]any{"heading": heading, "hasHeading": hasHeading, "name": name, "body": rc.PageBodyHTML(), "page": page}, nil
 }
@@ -96,4 +99,18 @@ func TestABlockPagingItsOwnListMovesTheCanonicalAndAnswers404PastTheEnd(t *testi
 		t.Fatalf("canonical = %v", seo["canonical"])
 	}
 	client.WithHeader("X-Inertia", "true").Get("/about-us?page=4").AssertStatus(404)
+}
+
+// A block that filters its list by the query keeps that view out of the
+// index; the canonical stays the page's.
+func TestABlockFilteringByTheQueryMarksThePageNoindex(t *testing.T) {
+	client := pageCardClient(t)
+
+	if seo := inertiaProps(t, client, "/about-us")["seo"].(map[string]any); seo["noindex"] == true {
+		t.Fatalf("plain page noindex: %v", seo)
+	}
+	seo := inertiaProps(t, client, "/about-us?filter=red")["seo"].(map[string]any)
+	if seo["noindex"] != true || seo["canonical"] != "http://localhost/about-us" {
+		t.Fatalf("filtered seo = noindex %v, canonical %v", seo["noindex"], seo["canonical"])
+	}
 }
