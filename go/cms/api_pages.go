@@ -683,14 +683,12 @@ func (s store) updatePage(ctx context.Context, id int64, values db.Values, userI
 	return s.bumped(ctx, err)
 }
 
-// trashPage soft-deletes a page, as the admin's delete does; its slugs go
-// with it, so its paths 404 and are free again (PHP PageObserver::deleting).
+// trashPage soft-deletes a page, as the admin's delete does. Its slugs stay:
+// its paths 404 (the page is not live) but no other page takes them, and a
+// restore brings the same URLs back. Only a force delete frees them.
 func (s store) trashPage(ctx context.Context, id int64, userID string) error {
 	at := now(ctx)
-	if _, err := db.Table(tablePages).WhereEq("id", id).Update(ctx, db.Values{"deleted_at": at, "updated_at": at, "updated_by": userKeyValue(userID)}); err != nil {
-		return err
-	}
-	_, err := db.Table(tableSlugs).WhereEq("page_id", id).Delete(ctx)
+	_, err := db.Table(tablePages).WhereEq("id", id).Update(ctx, db.Values{"deleted_at": at, "updated_at": at, "updated_by": userKeyValue(userID)})
 
 	return s.bumped(ctx, err)
 }

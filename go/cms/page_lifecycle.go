@@ -169,7 +169,7 @@ func maxOf(list []int64) int64 {
 }
 
 // trashPageChecked moves a page to the trash: never a system page or one
-// with live children. Its slugs go, so its paths are free again.
+// with live children. It keeps its slugs, so its paths stay taken.
 // The message is why it is refused, "" when it is done.
 func (c *CMS) trashPageChecked(ctx context.Context, t translate, page *PageRow, userID string) (string, error) {
 	if page.IsSystem {
@@ -197,8 +197,9 @@ func (store) trashedPage(ctx context.Context, id int64) (*PageRow, error) {
 }
 
 // restorePage takes a page out of the trash: refused while its parent is
-// there, and checked against the tree as it is now. Its slugs come back
-// from its name.
+// there, and checked against the tree as it is now. It kept its slugs: sync
+// puts them under the parent's current path and adds locales opened since,
+// and a redirect someone saved on its paths meanwhile goes.
 func (c *CMS) restorePage(ctx context.Context, t translate, page *PageRow) (string, error) {
 	if page.ParentID != nil {
 		parentTrashed, err := db.Table(tablePages).WhereEq("id", *page.ParentID).WhereNotNull("deleted_at").Exists(ctx)
@@ -222,8 +223,27 @@ func (c *CMS) restorePage(ctx context.Context, t translate, page *PageRow) (stri
 		return "", err
 	}
 	page.DeletedAt = nil
+	if err := c.syncSlugs(ctx, page, nil); err != nil {
+		return "", err
+	}
 
-	return "", c.syncSlugs(ctx, page, nil)
+	return "", c.clearRedirectsAtPage(ctx, page.ID)
+}
+
+// clearRedirectsAtPage drops the redirects from the page's paths: sync clears
+// only the rows it writes, and a restore leaves the kept ones as they are.
+func (c *CMS) clearRedirectsAtPage(ctx context.Context, id int64) error {
+	rows, err := c.store.slugs(ctx, []int64{id})
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		if err := c.store.clearRedirectAt(ctx, row.Locale, row.Path); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // forceDeletePage removes a trashed page for good: never a system page or

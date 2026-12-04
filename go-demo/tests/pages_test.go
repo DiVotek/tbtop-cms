@@ -64,17 +64,41 @@ func TestDuplicateMakesADraftCopy(t *testing.T) {
 	}
 }
 
-func TestATrashedPageLosesItsPathAndComesBack(t *testing.T) {
+// A trashed page keeps its path: it 404s, no other page takes it, a
+// redirect may; a restore brings the same URL back and drops that redirect.
+// Only a force delete frees the path.
+func TestATrashedPageKeepsItsPathAndComesBack(t *testing.T) {
 	client, panel := blogAdmin(t)
 	pageEditor(panel, 13).CallAction("pageEditDelete").AssertNotified("Page deleted").AssertRedirect("/admin/cms/pages")
-	if n, _ := db.Table("tbtop_page_slugs").WhereEq("page_id", 13).Count(client.Context()); n != 0 {
-		t.Errorf("a trashed page keeps %d slugs", n)
+	if got := slugPath(t, client, 13, "en"); got != "blog/draft-post" {
+		t.Errorf("a trashed page keeps its path, got %v", got)
 	}
 	panel.Page("cms/pages").Table("cms_pages").Tab("deleted").Fetch().AssertCanSeeRecords(13).AssertCountRecords(1)
+
+	create := func(name, slug string) {
+		panel.Page("cms/pages").OpenAction("pageCreate").Fill(admintest.Bag{
+			"name": map[string]any{"en": name}, "slug": map[string]any{"en": slug}, "type": "article", "parent_id": "10",
+		}).CallAction("pageCreateSave").AssertNotified("Page created")
+	}
+	create("Draft post", "draft-post")
+	if got := slugPath(t, client, 15, "en"); got != "blog/draft-post-2" {
+		t.Errorf("a new page takes no trashed path, got %v", got)
+	}
+
+	redirect := func(from string) *admintest.Result {
+		return panel.Page("cms/redirects").OpenAction("redirectCreate").
+			Fill(admintest.Bag{"from_path": from, "to_path": "/blog", "locale": "en", "status_code": "301"}).
+			CallAction("redirectCreateSave")
+	}
+	redirect("blog/draft-post").AssertNotified("Redirect created")
+	client.Get("/blog/draft-post").AssertStatus(301)
 
 	panel.Page("cms/pages").Table("cms_pages").Tab("deleted").CallRowAction("pageRestore", 13).AssertNotified("Page restored")
 	if got := slugPath(t, client, 13, "en"); got != "blog/draft-post" {
 		t.Errorf("restored path = %v", got)
+	}
+	if n, _ := db.Table("tbtop_redirects").WhereEq("from_path", "blog/draft-post").Count(client.Context()); n != 0 {
+		t.Errorf("the restored page's path keeps %d redirects", n)
 	}
 
 	pageEditor(panel, 13).CallAction("pageEditDelete")
@@ -82,6 +106,25 @@ func TestATrashedPageLosesItsPathAndComesBack(t *testing.T) {
 		AssertNotified("Page deleted permanently")
 	if n, _ := db.Table("tbtop_pages").WhereEq("id", 13).Count(client.Context()); n != 0 {
 		t.Error("the page must be gone")
+	}
+	if n, _ := db.Table("tbtop_page_slugs").WhereEq("page_id", 13).Count(client.Context()); n != 0 {
+		t.Errorf("a deleted page keeps %d slugs", n)
+	}
+	create("Draft post", "draft-post")
+	if got := slugPath(t, client, 16, "en"); got != "blog/draft-post" {
+		t.Errorf("a force delete frees the path, got %v", got)
+	}
+}
+
+// A child trashed under a parent that moves comes back under the parent's
+// current path.
+func TestARestoredPageFollowsItsParentsNewPath(t *testing.T) {
+	client, panel := blogAdmin(t)
+	pageEditor(panel, 13).CallAction("pageEditDelete").AssertNotified("Page deleted")
+	pageEditor(panel, 10).Form("pageEditor").Fill(admintest.Bag{"slug": map[string]any{"en": "news"}}).Submit().AssertHasNoErrors()
+	panel.Page("cms/pages").Table("cms_pages").Tab("deleted").CallRowAction("pageRestore", 13).AssertNotified("Page restored")
+	if got := slugPath(t, client, 13, "en"); got != "news/draft-post" {
+		t.Errorf("restored path = %v", got)
 	}
 }
 

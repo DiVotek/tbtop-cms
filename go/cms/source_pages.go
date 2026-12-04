@@ -306,8 +306,8 @@ func (sp SourcePages) setStatus(ctx context.Context, page *PageRow, status strin
 	}))
 }
 
-// Trash moves page to the trash: its slugs go, so its paths 404 and are free
-// again, and Ensure brings it back with its texts. False when it already was
+// Trash moves page to the trash: its paths 404 but stay its own, and Ensure
+// brings it back with its texts and URLs. False when it already was
 // there. A page with children out of the trash is a [SourcePageError]: trash
 // them first.
 func (sp SourcePages) Trash(ctx context.Context, page *PageRow) (bool, error) {
