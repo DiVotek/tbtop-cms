@@ -2,7 +2,7 @@ import type { ContactFormProps } from "../blocks.generated";
 import { useCmsForm } from "../useCmsForm";
 
 export function ContactForm({ props }: { props: ContactFormProps }) {
-    const form = useCmsForm(props, Object.fromEntries(props.fields.map((field) => [field.name, ""])));
+    const form = useCmsForm(props, Object.fromEntries(props.fields.map((field) => [field.name, field.type === "checkbox" ? false : ""])));
 
     if (form.isSent) {
         return (
@@ -30,6 +30,8 @@ export function ContactForm({ props }: { props: ContactFormProps }) {
                     <span>{field.label}</span>
                     {field.type === "textarea" ? (
                         <textarea required={field.required} {...form.field(field.name)} />
+                    ) : field.type === "checkbox" ? (
+                        <input required={field.required} {...form.checkbox(field.name)} />
                     ) : (
                         <input type={field.type} required={field.required} {...form.field(field.name)} />
                     )}
