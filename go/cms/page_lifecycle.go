@@ -143,7 +143,8 @@ func (c *CMS) duplicatePage(ctx context.Context, t translate, id int64, userID s
 }
 
 // nextSortOrder is one past the largest sort_order of the live pages under
-// parent, 0 for the first.
+// parent, 0 for the first: one aggregate, not every sibling's order, so a
+// sync creating thousands of top-level pages stays linear.
 func (store) nextSortOrder(ctx context.Context, parent *int64) (int64, error) {
 	q := db.Table(tablePages).WhereNull("deleted_at")
 	if parent == nil {
@@ -151,21 +152,12 @@ func (store) nextSortOrder(ctx context.Context, parent *int64) (int64, error) {
 	} else {
 		q = q.WhereEq("parent_id", *parent)
 	}
-	orders, err := q.Pluck[int64](ctx, "sort_order")
-	if err != nil || len(orders) == 0 {
+	top, err := q.Max[*int64](ctx, "sort_order")
+	if err != nil || top == nil {
 		return 0, err
 	}
 
-	return maxOf(orders) + 1, nil
-}
-
-func maxOf(list []int64) int64 {
-	m := list[0]
-	for _, v := range list[1:] {
-		m = max(m, v)
-	}
-
-	return m
+	return *top + 1, nil
 }
 
 // trashPageChecked moves a page to the trash: never a system page or one
