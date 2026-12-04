@@ -4,8 +4,8 @@ go 1.27
 
 require (
 	github.com/DiVotek/tbtop-cms/go v0.0.0
-	github.com/DiVotek/tbtop/packages/go v0.0.0-20261203133058-eaa5acf68f11
-	go.laravel.com v0.1.0
+	github.com/DiVotek/tbtop/packages/go v0.0.0-20261204082917-b1947ea1195a
+	go.laravel.com v0.2.0
 )
 
 require (
@@ -16,6 +16,7 @@ require (
 	github.com/dlclark/regexp2 v1.12.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
+	github.com/gertd/go-pluralize v0.2.1 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect

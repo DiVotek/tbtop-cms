@@ -50,10 +50,10 @@ func (cc contentCache) ttl() time.Duration {
 // store is the configured store, memoized for the request.
 func (cc contentCache) store(ctx context.Context) *cache.Cache {
 	if cc.cfg.Store != "" {
-		return cache.Named(ctx, cc.cfg.Store).Memo()
+		return cache.Use(cc.cfg.Store).Memo()
 	}
 
-	return cache.Memo(ctx)
+	return cache.Memo()
 }
 
 // version is the current content version; a missing counter reads as 0, as
