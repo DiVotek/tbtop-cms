@@ -276,9 +276,11 @@ func (store) redirectLocales(ctx context.Context) ([]string, error) {
 	return db.Table(tableRedirects).WhereNotNull("locale").Distinct().OrderBy("locale").Pluck[string](ctx, "locale")
 }
 
-// slugPathTaken reports a page slug at path in locale, any locale for nil.
+// slugPathTaken reports a live page's slug at path in locale, any locale for
+// nil. A trashed page keeps its path but 404s, so a redirect may take it.
 func (store) slugPathTaken(ctx context.Context, locale *string, path string) (bool, error) {
-	q := db.Table(tableSlugs).WhereEq("path", path)
+	q := db.Table(tableSlugs).WhereEq("path", path).WhereExists(db.Table(tablePages).
+		WhereColumn(tablePages+".id", "=", tableSlugs+".page_id").WhereNull(tablePages+".deleted_at"))
 	if locale != nil {
 		q = q.WhereEq("locale", *locale)
 	}
