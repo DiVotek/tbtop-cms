@@ -2,7 +2,10 @@ package cms
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
+	"reflect"
+	"time"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 )
@@ -13,7 +16,16 @@ const ShellKey = "shell"
 // Layout is what wraps a page, filled once for every page that uses it.
 // cms.Blocks("banner") among its fields adds a block list.
 //
-// Optional: [LayoutResolver], [LayoutCaching].
+// Optional: [LayoutCaching], and a ResolveData method found by reflection
+// when the cms starts:
+//
+//	func (Header) ResolveData(rc *cms.ResolveContext, in HeaderFields) (HeaderData, error)
+//
+// in is a struct of the layout's fields (or cms.Input), out the data the
+// site gets: a struct, or a map with string keys. cms:blocks:types types
+// page.layout.data and cms.shell.data from it, so a renamed field breaks the
+// frontend build. Without it every field resolves by its kind. A block list
+// field is added to the data after ResolveData, as a render spec.
 type Layout interface {
 	Key() string
 	Label() string
@@ -26,10 +38,40 @@ type Layout interface {
 // cache on for anything the same for every visitor.
 type LayoutCaching interface{ Cache() bool }
 
-// LayoutResolver computes the site's data from the stored values (in the
-// page's locale, block lists already resolved). Default: every field by its kind.
-type LayoutResolver interface {
-	ResolveData(rc *ResolveContext, in Input) (map[string]any, error)
+const resolveDataSignature = "func(rc *cms.ResolveContext, in YourFields) (YourData, error), YourFields a struct or cms.Input, YourData a struct or a map with string keys"
+
+// findLayoutResolver is the layout's ResolveData, checked: its input fields
+// are the layout's, its output a struct or a string-keyed map.
+func findLayoutResolver(l Layout) (*blockResolver, error) {
+	label := "layout [" + l.Key() + "]"
+	r, err := findTypedMethod(l, "ResolveData", label, resolveDataSignature)
+	if err != nil || r == nil {
+		return r, err
+	}
+	if !objectType(r.Out) {
+		return nil, fmt.Errorf("%s: ResolveData returns %s, want %s", label, r.Out, resolveDataSignature)
+	}
+	if err := r.checkFields(fieldNamesOf(l.Fields(admin.NewS(nil)))); err != nil {
+		return nil, fmt.Errorf("%s: %w", label, err)
+	}
+
+	return r, nil
+}
+
+// objectType is a type encoding/json writes as an object: a struct (not a
+// time) or a map with string keys, through pointers.
+func objectType(t reflect.Type) bool {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	switch t.Kind() {
+	case reflect.Struct:
+		return t != reflect.TypeFor[time.Time]()
+	case reflect.Map:
+		return t.Key().Kind() == reflect.String
+	}
+
+	return false
 }
 
 // DefaultShell has header and footer links and a copyright line. A host
@@ -171,15 +213,13 @@ func (c *CMS) computeLayout(rc *ResolveContext, key string, layout Layout, rows 
 	}
 	ctx := rc.forPage(nil)
 	var data map[string]any
-	if r, ok := layout.(LayoutResolver); ok {
-		resolved, err := r.ResolveData(ctx, Input(input))
-		if err != nil || resolved == nil {
-			if err != nil {
-				slog.WarnContext(rc, "layout.resolve_failed", "layout", key, "error", err)
-			}
-			resolved = map[string]any{}
+	if r := c.layoutResolvers[key]; r != nil {
+		resolved, err := r.call(ctx, Input(input))
+		if err != nil {
+			slog.WarnContext(rc, "layout.resolve_failed", "layout", key, "error", err)
+		} else if value, err := toJSONValue(resolved); err == nil {
+			data, _ = value.(map[string]any)
 		}
-		data = resolved
 	} else {
 		var own []admin.Field
 		for _, f := range fields {

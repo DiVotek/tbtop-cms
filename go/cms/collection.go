@@ -36,8 +36,15 @@ entry events and the audit log. */
 //
 // In a block's form: cms.CollectionPick(s, "reviews", "reviews").Max(6).
 //
-// Optional: [SingularLabeled], [TitleFielded], [RelatedFielded],
-// [EntryResolver].
+// Optional: [SingularLabeled], [TitleFielded], [RelatedFielded], and a
+// ResolveEntry method found by reflection when the cms starts:
+//
+//	func (Reviews) ResolveEntry(rc *cms.ResolveContext, in ReviewFields) (Review, error)
+//
+// in is a struct of the entry's fields (or cms.Input), out one entry as the
+// site gets it (the cms adds its id): a struct, or a map with string keys.
+// Default: every field by its kind. cms:blocks:types types the entries from
+// it, or from the fields.
 type Collection interface {
 	// Key is stored in each entry's collection column and used in admin
 	// URLs: [a-z][a-z0-9_-]*, at most 64 characters.
@@ -60,10 +67,24 @@ type TitleFielded interface{ TitleField() string }
 // filters on (the first pages field by default; "" for none).
 type RelatedFielded interface{ RelatedField() string }
 
-// EntryResolver is one entry as the site gets it, from its values already in
-// the locale. Default: every field by its kind.
-type EntryResolver interface {
-	ResolveEntry(rc *ResolveContext, in Input) (map[string]any, error)
+const resolveEntrySignature = "func(rc *cms.ResolveContext, in YourFields) (YourEntry, error), YourFields a struct or cms.Input, YourEntry a struct or a map with string keys"
+
+// findEntryResolver is the collection's ResolveEntry, checked as a layout's
+// ResolveData.
+func findEntryResolver(col Collection) (*blockResolver, error) {
+	label := "collection [" + col.Key() + "]"
+	r, err := findTypedMethod(col, "ResolveEntry", label, resolveEntrySignature)
+	if err != nil || r == nil {
+		return r, err
+	}
+	if !objectType(r.Out) {
+		return nil, fmt.Errorf("%s: ResolveEntry returns %s, want %s", label, r.Out, resolveEntrySignature)
+	}
+	if err := r.checkFields(fieldNamesOf(col.Fields(admin.NewS(nil)))); err != nil {
+		return nil, fmt.Errorf("%s: %w", label, err)
+	}
+
+	return r, nil
 }
 
 // reservedFields are the field names the entry form keeps for itself.
@@ -89,6 +110,13 @@ func (c *CMS) addCollection(col Collection) error {
 	}
 	if err := checkEntryFields(col); err != nil {
 		return err
+	}
+	resolver, err := findEntryResolver(col)
+	if err != nil {
+		return err
+	}
+	if resolver != nil {
+		c.entryResolvers[key] = resolver
 	}
 	c.collections[key] = col
 	c.collectionKeys = append(c.collectionKeys, key)
@@ -354,8 +382,15 @@ func (rc *ResolveContext) loadCollection(col Collection) ([]map[string]any, erro
 	for _, row := range rows {
 		in := Input(rc.Locales.Flatten(row.Data(), paths))
 		var fields map[string]any
-		if r, ok := col.(EntryResolver); ok {
-			if fields, err = r.ResolveEntry(rc, in); err != nil {
+		if r := rc.site.entryResolvers[key]; r != nil {
+			resolved, err := r.call(rc, in)
+			if err == nil {
+				var value any
+				if value, err = toJSONValue(resolved); err == nil {
+					fields, _ = value.(map[string]any)
+				}
+			}
+			if err != nil {
 				slog.WarnContext(rc, "collection.entry_failed", "collection", key, "entry", row.ID, "error", err)
 
 				continue

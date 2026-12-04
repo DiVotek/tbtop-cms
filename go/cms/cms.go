@@ -276,13 +276,17 @@ type CMS struct {
 	// schemaTypes are the stock schema types and the host's, by key.
 	schemaTypes map[string]SchemaType
 	layouts     map[string]Layout
+	// layoutResolvers are the layouts' ResolveData methods, by key.
+	layoutResolvers map[string]*blockResolver
 	// systemPages are the declared system pages, the built-ins first.
 	systemPages []systemPage
 	// layoutOrder is the shell first, then the host's layouts as registered.
 	layoutOrder []string
 	groups      []SettingsGroup
 	// collections are by key, with their keys in order, the built-ins first.
-	collections    map[string]Collection
+	collections map[string]Collection
+	// entryResolvers are the collections' ResolveEntry methods, by key.
+	entryResolvers map[string]*blockResolver
 	collectionKeys []string
 	// notificationTypes and channels are by key, with their keys in order.
 	notificationTypes map[string]*notificationEntry
@@ -355,14 +359,16 @@ func build(cfg Config) (*CMS, error) {
 		return nil, err
 	}
 	c := &CMS{
-		cfg:         cfg,
-		blocks:      map[string]*blockEntry{},
-		namedForms:  map[string]*blockEntry{},
-		fieldTypes:  map[string]*fieldTypeEntry{},
-		pageTypes:   map[string]*pageTypeEntry{},
-		layouts:     map[string]Layout{},
-		collections: map[string]Collection{},
-		store:       store{content: contentCache{cfg.Cache}},
+		cfg:             cfg,
+		blocks:          map[string]*blockEntry{},
+		namedForms:      map[string]*blockEntry{},
+		fieldTypes:      map[string]*fieldTypeEntry{},
+		pageTypes:       map[string]*pageTypeEntry{},
+		layouts:         map[string]Layout{},
+		layoutResolvers: map[string]*blockResolver{},
+		entryResolvers:  map[string]*blockResolver{},
+		collections:     map[string]Collection{},
+		store:           store{content: contentCache{cfg.Cache}},
 	}
 	for _, col := range append(builtInCollections(), cfg.Collections...) {
 		if err := c.addCollection(col); err != nil {
@@ -386,6 +392,15 @@ func build(cfg Config) (*CMS, error) {
 	}
 	if _, ok := c.layouts[ShellKey]; !ok {
 		c.layouts[ShellKey] = DefaultShell{}
+	}
+	for key, l := range c.layouts {
+		r, err := findLayoutResolver(l)
+		if err != nil {
+			return nil, err
+		}
+		if r != nil {
+			c.layoutResolvers[key] = r
+		}
 	}
 	c.layoutOrder = append([]string{ShellKey}, slices.DeleteFunc(c.layoutOrder, func(k string) bool { return k == ShellKey })...)
 	if err := c.addSystemPages(cfg.SystemPages); err != nil {
