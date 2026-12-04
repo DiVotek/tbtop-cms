@@ -5,7 +5,7 @@ with the Go admin from `github.com/DiVotek/tbtop/packages/go`. The PHP package
 stays the spec: `go-demo/tests` replays the golden fixtures of
 `tests/Golden/fixtures` and must answer what PHP answered.
 
-Needs Go 1.27 (`GOTOOLCHAIN=auto` fetches it).
+Needs Go 1.27 (`GOTOOLCHAIN=auto` fetches it). Targets Linux (hosts) and macOS (development); Windows is not supported.
 
 ```go
 cms.New(cms.Config{
