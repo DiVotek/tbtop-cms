@@ -10,7 +10,7 @@ license = "MIT"
 repository = "https://github.com/DiVotek/tbtop-cms"
 
 [workspace.dependencies]
-laravel = { package = "laravel-rust", version = "0.1", default-features = false }
+laravel = { package = "laravel-rust", version = "0.2", default-features = false }
 tbtop-admin = { git = "https://github.com/DiVotek/tbtop", branch = "rust" }
 tbtop-cms = { path = "crates/tbtop-cms" }
 tbtop-cms-macros = { path = "crates/tbtop-cms-macros", version = "0.0.1" }

@@ -11,6 +11,8 @@ use crate::registry::{Discover, Registries};
 use crate::site::{Site, SiteConfig};
 use crate::store::{ContentStore, SqlStore};
 
+laravel::db::migrations!(fn migrations = "database/migrations");
+
 pub struct CmsServiceProvider {
     site: Site,
 }
@@ -39,7 +41,7 @@ impl CmsServiceProvider {
 
 impl ServiceProvider for CmsServiceProvider {
     fn register(&self, app: &mut Registrar) {
-        app.migrations().add(laravel::db::migrations!("database/migrations"));
+        app.migrations().add(migrations());
         app.commands().add::<crate::api::api_token>();
         app.commands().add::<crate::not_found::prune_not_found>();
         app.commands().add::<crate::health::doctor>();

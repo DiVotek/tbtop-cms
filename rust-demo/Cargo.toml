@@ -10,7 +10,7 @@ publish = false
 name = "app"
 
 [dependencies]
-laravel = { package = "laravel-rust", version = "0.1", features = ["database-sqlite"] }
+laravel = { package = "laravel-rust", version = "0.2", features = ["database-sqlite"] }
 tbtop-cms = { path = "../rust/crates/tbtop-cms" }
 tbtop-admin = { git = "https://github.com/DiVotek/tbtop", branch = "rust", features = ["database-sqlite"] }
 serde = { version = "1", features = ["derive"] }

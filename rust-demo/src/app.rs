@@ -6,11 +6,13 @@ use tbtop_cms::{CmsServiceProvider, SiteConfig};
 
 use crate::models::User;
 
+laravel::db::migrations!(fn migrations = "database/migrations");
+
 /// The application: the host's users and session guard, the cms and its admin panel, and
 /// the site's routes.
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
-        .with_migrations(laravel::db::migrations!("database/migrations"))
+        .with_migrations(migrations())
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
         })

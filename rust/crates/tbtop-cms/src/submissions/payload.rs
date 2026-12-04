@@ -30,8 +30,8 @@ impl Payload {
 }
 
 impl Project for Payload {
-    fn project<'a>(&'a self, raw: Option<&'a InputValue>, path: &str, ctx: &ProjectContext) -> Decoded<'a> {
-        self.0.project(raw, path, ctx)
+    fn project<'a>(&'a self, raw: Option<&'a InputValue>, ctx: &ProjectContext) -> Decoded<'a> {
+        self.0.project(raw, ctx)
     }
 }
 
