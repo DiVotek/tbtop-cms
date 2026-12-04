@@ -129,11 +129,11 @@ func asMap(v any) map[string]any {
 type Shop struct{}
 
 func (Shop) Key() string         { return "shop" }
-func (Shop) Label() string       { return "Shop" }
+func (Shop) Label() string       { return lang.ShopLabel }
 func (Shop) Description() string { return "What the checkout shows." }
 func (Shop) Fields(s *admin.S) []admin.Node {
 	return []admin.Node{
-		s.Text("currency").Label("Currency").Default("EUR").Required(),
+		s.Text("currency").Label(lang.ShopCurrency).Default("EUR").Required(),
 		s.Text("banner").Label("Banner").Translatable(),
 		s.Password("api_key").Label("Payment API key").Secret().Clearable(),
 	}

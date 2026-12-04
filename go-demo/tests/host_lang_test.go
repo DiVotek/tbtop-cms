@@ -75,3 +75,19 @@ func TestPageTabsFollowTheAdminLanguage(t *testing.T) {
 		t.Errorf("uk: a tab shows a key or the English label: %s", tabs)
 	}
 }
+
+// A host settings group written with keys reads the admin's language: its
+// page title, its nav entry and its fields.
+func TestASettingsGroupFollowsTheAdminLanguage(t *testing.T) {
+	_, panel := landingAdmin(t)
+	body := panel.Page("cms/settings/shop").AssertOK().Response().Body
+	if !strings.Contains(body, `"Shop"`) || !strings.Contains(body, `"Currency"`) || strings.Contains(body, "shop.settings.") {
+		t.Errorf("en: the shop settings page shows a key or lacks its texts")
+	}
+
+	panel.Page("profile").Form("preferences").Fill(admintest.Bag{"locale": "uk", "theme": "light"}).Submit().AssertHasNoErrors()
+	body = panel.Page("cms/settings/shop").AssertOK().Response().Body
+	if strings.Count(body, `"Магазин"`) < 2 || !strings.Contains(body, `"Валюта"`) || strings.Contains(body, "shop.settings.") {
+		t.Errorf("uk: want the title and nav entry Магазин and the field Валюта")
+	}
+}

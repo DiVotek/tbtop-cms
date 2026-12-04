@@ -18,6 +18,10 @@ const (
 	// LandingLabel is the landing page type's Label: its tab, column and
 	// type option in the pages list.
 	LandingLabel = "page_types.landing"
+	// ShopLabel and ShopCurrency are the shop settings group's title (its
+	// page and nav entry) and a field label.
+	ShopLabel    = "shop.settings.label"
+	ShopCurrency = "shop.settings.currency"
 )
 
 // EN is the demo's English.
@@ -30,6 +34,8 @@ var EN = cms.Lang{
 	FaqAnswer:       "Answer",
 	CategoryContent: "content",
 	LandingLabel:    "Landing",
+	ShopLabel:       "Shop",
+	ShopCurrency:    "Currency",
 }
 
 // UK is the demo's Ukrainian.
@@ -42,4 +48,6 @@ var UK = cms.Lang{
 	FaqAnswer:       "Відповідь",
 	CategoryContent: "Вміст",
 	LandingLabel:    "Лендінг",
+	ShopLabel:       "Магазин",
+	ShopCurrency:    "Валюта",
 }
