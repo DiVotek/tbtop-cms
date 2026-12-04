@@ -146,6 +146,17 @@ func Choice(locale, key string, count int64, pairs ...string) string {
 	if !ok {
 		return key
 	}
+
+	return Pick(raw, locale, count, pairs...)
+}
+
+// Pick is trans_choice on a line of another package's own dictionary
+// ("one item|:count items|:count items"): the form for count in locale's
+// plural rule, or the first whose {n} / [a,b] condition matches, :count
+// filled in with the other pairs.
+//
+//	lang.Pick(shopLine, "uk", 3) // "3 товари"
+func Pick(raw, locale string, count int64, pairs ...string) string {
 	forms := strings.Split(raw, "|")
 	for i := range forms {
 		forms[i] = strings.TrimSpace(forms[i])

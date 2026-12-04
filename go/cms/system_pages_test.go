@@ -22,7 +22,7 @@ func TestHostSystemPagesAreChecked(t *testing.T) {
 		}
 	}
 
-	c, err := build(Config{PageTypes: DefaultPageTypes(), SystemPages: []SystemPage{{Key: "cart", Name: "Cart"}, {Key: "error_4xx", Name: "Lost"}}})
+	c, err := build(Config{PageTypes: DefaultPageTypes(), SchemaTypes: DefaultSchemaTypes(), SystemPages: []SystemPage{{Key: "cart", Name: "Cart"}, {Key: "error_4xx", Name: "Lost"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestAHostSystemPageNeedsACreatableType(t *testing.T) {
 		"an unknown type":       {SystemPage{Key: "shop", Type: "store"}, "[shop] names page type [store], which is not registered"},
 		"a type under a parent": {SystemPage{Key: "news", Type: "article"}, "[news] names page type [article], which needs a parent"},
 	} {
-		if _, err := build(Config{PageTypes: DefaultPageTypes(), SystemPages: []SystemPage{c.page}}); err == nil || !strings.Contains(err.Error(), c.want) {
+		if _, err := build(Config{PageTypes: DefaultPageTypes(), SchemaTypes: DefaultSchemaTypes(), SystemPages: []SystemPage{c.page}}); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: err = %v, want %q", name, err, c.want)
 		}
 	}

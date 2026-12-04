@@ -1,10 +1,9 @@
-//go:build unix
-
 package cms
 
 import "syscall"
 
-// diskGB is the used and total space of the disk the app runs from.
+// diskGB is the used and total space of the disk the app runs from. The
+// cms targets Linux (hosts) and macOS (development) only: no Windows build.
 func diskGB() (used, total float64) {
 	var st syscall.Statfs_t
 	if err := syscall.Statfs(".", &st); err != nil {
