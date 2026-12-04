@@ -291,9 +291,9 @@ func (a *apiCall) createRedirect() (apiAnswer, error) {
 	if err != nil {
 		return apiAnswer{}, err
 	}
-	if _, err := db.Table(tableRedirects).WhereEq("id", id).Update(a, db.Values{
+	if _, err := updateRow[RedirectRow](a, id, db.Values{
 		"created_via_token_id": a.token.row.ID, "created_by": userKeyValue(a.token.userID), "updated_by": userKeyValue(a.token.userID),
-	}); err != nil {
+	}, nil); err != nil {
 		return apiAnswer{}, err
 	}
 	saved, err := a.c.store.redirectByID(a, id)

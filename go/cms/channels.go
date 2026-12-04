@@ -138,7 +138,7 @@ func secret(ctx context.Context, settings map[string]any, key string) string {
 func (store) openNotificationLog(ctx context.Context, typeKey, channel string, to Recipient, address string) (int64, error) {
 	at := now(ctx)
 
-	return db.Table(tableNotifyLog).InsertGetID(ctx, db.Values{
+	return createRow[NotificationLogRow](ctx, db.Values{
 		"type": typeKey, "channel": channel, "audience": to.Audience, "recipient": address,
 		"locale": to.Locale, "status": "pending", "created_at": at, "updated_at": at,
 	})
@@ -151,7 +151,7 @@ func (store) closeNotificationLog(ctx context.Context, id int64, message string)
 	if message != "" {
 		values = db.Values{"status": "failed", "error": message, "updated_at": at}
 	}
-	_, err := db.Table(tableNotifyLog).WhereEq("id", id).Update(ctx, values)
+	_, err := updateRow[NotificationLogRow](ctx, id, values, nil)
 
 	return err
 }

@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
+	"go.laravel.com/model"
 	"go.laravel.com/session"
 )
 
@@ -251,19 +252,17 @@ func (store) profileDetails(ctx context.Context, usersTable, userID string) (pro
 func (store) updateProfile(ctx context.Context, userID string, values db.Values) error {
 	at := now(ctx)
 	values["updated_at"] = at
-	// Counted, not read off Update: MySQL reports an unchanged row as 0 affected.
-	n, err := db.Table(tableProfiles).WhereEq("user_id", userKeyValue(userID)).Count(ctx)
+	rows, err := model.Query[ProfileRow]().WhereEq("user_id", userKeyValue(userID)).Get(ctx)
 	if err != nil {
 		return err
 	}
-	if n > 0 {
-		_, err = db.Table(tableProfiles).WhereEq("user_id", userKeyValue(userID)).Update(ctx, values)
-
-		return err
+	if len(rows) > 0 {
+		return model.Update(ctx, &rows[0], values)
 	}
 	values["user_id"], values["is_owner"], values["created_at"] = userKeyValue(userID), false, at
+	_, err = createRow[ProfileRow](ctx, values)
 
-	return db.Table(tableProfiles).Insert(ctx, values)
+	return err
 }
 
 // nullable is NULL for an empty string.

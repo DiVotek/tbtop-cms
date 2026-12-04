@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
 
@@ -65,9 +66,11 @@ func (c *CMS) GrantAdmin(ctx context.Context, userID string) (granted, owner boo
 		at := now(ctx)
 		granted, owner = true, count == 0
 
-		return db.Table(tableProfiles).Insert(ctx, db.Values{
+		_, err = createRow[ProfileRow](ctx, db.Values{
 			"user_id": userKeyValue(userID), "is_owner": owner, "created_at": at, "updated_at": at,
 		})
+
+		return err
 	})
 	if granted {
 		slog.InfoContext(ctx, "tbtop-cms: admin access granted", "user_id", userID, "owner", owner)
@@ -100,8 +103,14 @@ func (c *CMS) RevokeAdmin(ctx context.Context, userID string) (Revoked, error) {
 	case p.IsOwner:
 		return RevokedOwner, nil
 	}
-	if _, err := db.Table(tableProfiles).WhereEq("user_id", userKeyValue(userID)).Delete(ctx); err != nil {
+	rows, err := model.Query[ProfileRow]().WhereEq("user_id", userKeyValue(userID)).Get(ctx)
+	if err != nil {
 		return 0, err
+	}
+	for i := range rows {
+		if err := model.Delete(ctx, &rows[i]); err != nil {
+			return 0, err
+		}
 	}
 	slog.InfoContext(ctx, "tbtop-cms: admin access revoked", "user_id", userID)
 

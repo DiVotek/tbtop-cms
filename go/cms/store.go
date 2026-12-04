@@ -12,6 +12,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/schema"
 )
 
@@ -191,10 +192,17 @@ type LanguageRow struct {
 	IsDefault bool `db:"is_default"`
 	// IsAdminActive: editable in the admin (a locale may be written before
 	// the site shows it).
-	IsAdminActive    bool  `db:"is_admin_active"`
-	IsFrontendActive bool  `db:"is_frontend_active"`
-	SortOrder        int64 `db:"sort_order"`
+	IsAdminActive    bool       `db:"is_admin_active"`
+	IsFrontendActive bool       `db:"is_frontend_active"`
+	SortOrder        int64      `db:"sort_order"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
+	// DeletedAt is set on a language in the trash.
+	DeletedAt *time.Time `db:"deleted_at"`
 }
+
+// TableName is the model's table.
+func (LanguageRow) TableName() string { return tableLanguages }
 
 // LayoutRow is a tbtop_layouts row: a layout's own values (data) or a blocks
 // area (content).
@@ -203,8 +211,12 @@ type LayoutRow struct {
 	Slot       string     `db:"slot"`
 	RawContent *string    `db:"content"`
 	RawData    *string    `db:"data"`
+	CreatedAt  *time.Time `db:"created_at"`
 	UpdatedAt  *time.Time `db:"updated_at"`
 }
+
+// TableName is the model's table.
+func (LayoutRow) TableName() string { return tableLayouts }
 
 // SlugRow is a tbtop_page_slugs row: the page's own segment and its full path.
 type SlugRow struct {
@@ -256,6 +268,12 @@ type SharedBlockRow struct {
 	CreatedAt   *time.Time `db:"created_at"`
 	UpdatedAt   *time.Time `db:"updated_at"`
 }
+
+// TableName is the model's table.
+func (SharedBlockRow) TableName() string { return tableSharedBlocks }
+
+// TableName is the model's table.
+func (RedirectRow) TableName() string { return tableRedirects }
 
 // Data is what a page row stores under a block's data.
 func (r SharedBlockRow) Data() map[string]any {
@@ -393,19 +411,26 @@ func (s store) settings(ctx context.Context) ([]settingRow, error) {
 
 // saveSettings upserts settings: key → value (JSON-encoded here).
 func (s store) saveSettings(ctx context.Context, values map[string]any) error {
-	at := now(ctx)
-	var rows []db.Values
-	for _, key := range sortedKeys(values) {
-		raw, err := json.Marshal(values[key])
-		if err != nil {
-			return err
-		}
-		rows = append(rows, db.Values{"key": key, "value": string(raw), "created_at": at, "updated_at": at})
-	}
-	if len(rows) == 0 {
+	if len(values) == 0 {
 		return nil
 	}
-	_, err := db.Table(tableSettings).Upsert(ctx, rows, []string{"key"}, []string{"value", "updated_at"})
+	at := now(ctx)
+	// One model write per key: a host hears model.Created or model.Updated of
+	// each key that changed.
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		for _, key := range sortedKeys(values) {
+			raw, err := json.Marshal(values[key])
+			if err != nil {
+				return err
+			}
+			if _, _, err := model.UpdateOrCreate[SettingRow](ctx, db.Values{"key": key},
+				db.Values{"value": string(raw), "updated_at": at}); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
 
 	return s.bumped(ctx, err)
 }
@@ -415,7 +440,14 @@ func (s store) forgetSettings(ctx context.Context, keys []string) error {
 	if len(keys) == 0 {
 		return nil
 	}
-	_, err := db.Table(tableSettings).WhereIn("key", keys).Delete(ctx)
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		rows, err := model.Query[SettingRow]().WhereIn("key", keys).Get(ctx)
+		for i := 0; err == nil && i < len(rows); i++ {
+			err = model.Delete(ctx, &rows[i])
+		}
+
+		return err
+	})
 
 	return s.bumped(ctx, err)
 }

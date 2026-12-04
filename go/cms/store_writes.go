@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 )
 
 // pageChanges are the columns the page editor writes.
@@ -112,9 +113,8 @@ func (s store) saveLayout(ctx context.Context, slot string, column layoutColumn,
 	encoded := jsonColumn(value)
 
 	return s.bumped(ctx, audited(ctx, auditLayout, slot, "", nil, func() error {
-		_, err := db.Table(tableLayouts).Upsert(ctx,
-			[]db.Values{{"slot": slot, string(column): encoded, "created_at": at, "updated_at": at}},
-			[]string{"slot"}, []string{string(column), "updated_at"})
+		_, _, err := model.UpdateOrCreate[LayoutRow](ctx, db.Values{"slot": slot},
+			db.Values{string(column): encoded, "updated_at": at})
 
 		return err
 	}))
@@ -131,7 +131,7 @@ func (store) sharedBlock(ctx context.Context, id int64) (*SharedBlockRow, error)
 
 func (s store) insertSharedBlock(ctx context.Context, name, kind string, data map[string]any) (int64, error) {
 	at := now(ctx)
-	id, err := db.Table(tableSharedBlocks).InsertGetID(ctx, db.Values{
+	id, err := createRow[SharedBlockRow](ctx, db.Values{
 		"name": name, "kind": kind, "data": jsonColumn(orEmptyMap(data)), "lock_version": 0,
 		"created_at": at, "updated_at": at,
 	})
@@ -145,22 +145,22 @@ func (s store) insertSharedBlock(ctx context.Context, name, kind string, data ma
 // updateSharedBlock saves name and data over the row at lockVersion; false
 // when someone else saved it in between.
 func (s store) updateSharedBlock(ctx context.Context, id, lockVersion int64, name string, data map[string]any) (bool, error) {
-	var changed int64
+	changed := false
 	err := audited(ctx, auditSharedBlock, id, "", nil, func() error {
 		var err error
-		changed, err = db.Table(tableSharedBlocks).WhereEq("id", id).WhereEq("lock_version", lockVersion).Update(ctx, db.Values{
+		changed, err = updateRow(ctx, id, db.Values{
 			"name": name, "data": jsonColumn(orEmptyMap(data)), "lock_version": lockVersion + 1, "updated_at": now(ctx),
-		})
+		}, func(b *SharedBlockRow) bool { return b.LockVersion == lockVersion })
 
 		return err
 	})
 
-	return changed > 0, s.bumped(ctx, err)
+	return changed, s.bumped(ctx, err)
 }
 
 func (s store) deleteSharedBlock(ctx context.Context, id int64) error {
 	return s.bumped(ctx, audited(ctx, auditSharedBlock, id, "", nil, func() error {
-		_, err := db.Table(tableSharedBlocks).WhereEq("id", id).Delete(ctx)
+		_, err := deleteRow[SharedBlockRow](ctx, id, nil)
 
 		return err
 	}))
@@ -244,7 +244,7 @@ func (store) saveRedirect(ctx context.Context, row RedirectRow) (int64, error) {
 	}
 	if row.ID == 0 {
 		values["created_at"] = at
-		id, err := db.Table(tableRedirects).InsertGetID(ctx, values)
+		id, err := createRow[RedirectRow](ctx, values)
 		if err != nil {
 			return 0, err
 		}
@@ -252,8 +252,8 @@ func (store) saveRedirect(ctx context.Context, row RedirectRow) (int64, error) {
 		return id, auditCreated(ctx, auditRedirect, id, "", nil)
 	}
 	err := audited(ctx, auditRedirect, row.ID, "", nil, func() error {
-		n, err := db.Table(tableRedirects).WhereEq("id", row.ID).Update(ctx, values)
-		if err == nil && n == 0 {
+		written, err := updateRow[RedirectRow](ctx, row.ID, values, nil)
+		if err == nil && !written {
 			// Deleted between the check and the write.
 			return ErrNotFound
 		}
@@ -286,7 +286,7 @@ func (store) slugPathTaken(ctx context.Context, locale *string, path string) (bo
 
 func (store) deleteRedirect(ctx context.Context, id int64) error {
 	return audited(ctx, auditRedirect, id, "", nil, func() error {
-		_, err := db.Table(tableRedirects).WhereEq("id", id).Delete(ctx)
+		_, err := deleteRow[RedirectRow](ctx, id, nil)
 
 		return err
 	})

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"regexp"
 	"strings"
-	"time"
 
 	"go.laravel.com/db"
 
@@ -86,10 +85,7 @@ type LanguageInput struct {
 }
 
 // languageRecord is a tbtop_languages row, trashed ones too.
-type languageRecord struct {
-	LanguageRow
-	DeletedAt *time.Time `db:"deleted_at"`
-}
+type languageRecord = LanguageRow
 
 func languageByID(ctx context.Context, id int64, trashed bool) (*languageRecord, error) {
 	q := db.Table(tableLanguages).WhereEq("id", id)
@@ -129,13 +125,13 @@ func (c *CMS) persistLanguage(ctx context.Context, in LanguageInput, id int64) (
 	if current == nil {
 		return 0, ErrNotFound
 	}
-	next := current.LanguageRow
+	next := *current
 	next.Name = in.Name
 	if next.OgLocale, err = guardOgLocale(in.OgLocale); err != nil {
 		return 0, err
 	}
 
-	return id, c.writeLanguage(ctx, current.LanguageRow, next, in)
+	return id, c.writeLanguage(ctx, *current, next, in)
 }
 
 func (c *CMS) createLanguage(ctx context.Context, in LanguageInput) (int64, error) {
@@ -153,7 +149,7 @@ func (c *CMS) createLanguage(ctx context.Context, in LanguageInput) (int64, erro
 	if len(rows) > 0 {
 		// Re-picking a deleted locale revives its row: the trashed row still
 		// holds the unique locale.
-		trashed := rows[0].LanguageRow
+		trashed := rows[0]
 		if err := c.restoreLanguageRow(ctx, trashed); err != nil {
 			return 0, err
 		}
@@ -168,7 +164,7 @@ func (c *CMS) createLanguage(ctx context.Context, in LanguageInput) (int64, erro
 		return 0, err
 	}
 	at := now(ctx)
-	newID, err := db.Table(tableLanguages).InsertGetID(ctx, db.Values{
+	newID, err := createRow[LanguageRow](ctx, db.Values{
 		"name": row.Name, "locale": row.Locale, "og_locale": row.OgLocale, "is_default": row.IsDefault,
 		"is_admin_active": row.IsAdminActive, "is_frontend_active": row.IsFrontendActive,
 		"sort_order": row.SortOrder, "created_at": at, "updated_at": at,
@@ -207,11 +203,11 @@ func (c *CMS) writeLanguage(ctx context.Context, before, next LanguageRow, in La
 	}
 
 	return audited(ctx, auditLanguage, before.ID, event, auditCtx, func() error {
-		_, err := db.Table(tableLanguages).WhereEq("id", before.ID).Update(ctx, db.Values{
+		_, err := updateRow[LanguageRow](ctx, before.ID, db.Values{
 			"name": next.Name, "locale": next.Locale, "og_locale": next.OgLocale, "is_default": next.IsDefault,
 			"is_admin_active": next.IsAdminActive, "is_frontend_active": next.IsFrontendActive,
 			"sort_order": next.SortOrder, "updated_at": now(ctx),
-		})
+		}, nil)
 		if err != nil {
 			return err
 		}
@@ -312,7 +308,7 @@ func (c *CMS) DeleteLanguage(ctx context.Context, id int64) error {
 
 	return c.store.bumped(ctx, audited(ctx, auditLanguage, id, "deleted", nil, func() error {
 		at := now(ctx)
-		_, err := db.Table(tableLanguages).WhereEq("id", id).Update(ctx, db.Values{"deleted_at": at, "updated_at": at})
+		_, err := updateRow[LanguageRow](ctx, id, db.Values{"deleted_at": at, "updated_at": at}, nil)
 
 		return err
 	}))
@@ -328,12 +324,12 @@ func (c *CMS) RestoreLanguage(ctx context.Context, id int64) error {
 		return ErrNotFound
 	}
 
-	return c.store.bumped(ctx, c.restoreLanguageRow(ctx, row.LanguageRow))
+	return c.store.bumped(ctx, c.restoreLanguageRow(ctx, *row))
 }
 
 func (c *CMS) restoreLanguageRow(ctx context.Context, row LanguageRow) error {
 	return audited(ctx, auditLanguage, row.ID, "restored", nil, func() error {
-		_, err := db.Table(tableLanguages).WhereEq("id", row.ID).Update(ctx, db.Values{"deleted_at": nil, "updated_at": now(ctx)})
+		_, err := updateRow[LanguageRow](ctx, row.ID, db.Values{"deleted_at": nil, "updated_at": now(ctx)}, nil)
 
 		return err
 	})
@@ -353,7 +349,7 @@ func (c *CMS) ForceDeleteLanguage(ctx context.Context, id int64) error {
 	}
 
 	return c.store.bumped(ctx, audited(ctx, auditLanguage, id, "force_deleted", nil, func() error {
-		_, err := db.Table(tableLanguages).WhereEq("id", id).Delete(ctx)
+		_, err := deleteRow[LanguageRow](ctx, id, nil)
 
 		return err
 	}))

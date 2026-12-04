@@ -43,3 +43,33 @@ func TestPageWritesDispatchModelEvents(t *testing.T) {
 		return e.Model.ID == id && trashed && e.Model.DeletedAt != nil
 	})
 }
+
+// The cms's other single rows are models too: a language, a redirect, an
+// admin's access granted and revoked.
+func TestCmsRowsDispatchModelEvents(t *testing.T) {
+	client, _ := landingAdmin(t)
+	ctx := client.Context()
+	site := cms.From(ctx)
+	heard := eventtest.New(client, eventtest.Only(
+		model.Created[cms.LanguageRow]{}, model.Created[cms.RedirectRow]{},
+		model.Created[cms.ProfileRow]{}, model.Deleted[cms.ProfileRow]{},
+	))
+
+	if _, err := site.SaveLanguage(ctx, cms.LanguageInput{Locale: "de", Name: "Deutsch", IsAdminActive: true}, 0); err != nil {
+		t.Fatal(err)
+	}
+	heard.AssertDispatched(func(e model.Created[cms.LanguageRow]) bool { return e.Model.Locale == "de" && e.Model.ID > 0 })
+
+	if _, err := site.SaveRedirect(ctx, cms.RedirectInput{From: "/old", To: "/new", Status: 301}, 0); err != nil {
+		t.Fatal(err)
+	}
+	heard.AssertDispatched(func(e model.Created[cms.RedirectRow]) bool { return e.Model.ID > 0 && e.Model.StatusCode == 301 && !e.Model.IsAuto })
+
+	editor := adminUser(t, client, "editor@example.com")
+	id := asJSON(editor.ID)
+	heard.AssertDispatched(func(e model.Created[cms.ProfileRow]) bool { return e.Model.UserID == id })
+	if _, err := site.RevokeAdmin(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	heard.AssertDispatched(func(e model.Deleted[cms.ProfileRow]) bool { return e.Model.UserID == id && !e.Model.IsOwner })
+}

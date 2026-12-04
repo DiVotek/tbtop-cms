@@ -159,7 +159,7 @@ func (s store) insertLanguage(ctx context.Context, l LanguageRow, sort int64) (b
 		l.OgLocale = defaultOgLocale(l.Locale)
 	}
 	at := now(ctx)
-	_, err = db.Table(tableLanguages).InsertGetID(ctx, db.Values{
+	_, err = createRow[LanguageRow](ctx, db.Values{
 		"name": l.Name, "locale": l.Locale, "og_locale": l.OgLocale, "is_default": l.IsDefault,
 		"is_admin_active": l.IsAdminActive, "is_frontend_active": l.IsFrontendActive, "sort_order": sort,
 		"created_at": at, "updated_at": at,

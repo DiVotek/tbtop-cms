@@ -240,6 +240,9 @@ const (
 	EntryDraft     = "draft"
 )
 
+// TableName is the model's table.
+func (EntryRow) TableName() string { return tableEntries }
+
 // Data are the entry's field values.
 func (r EntryRow) Data() map[string]any {
 	if m := asMap(decodeJSON(&r.RawData)); m != nil {
@@ -303,7 +306,7 @@ func (s store) insertEntry(ctx context.Context, key, title, status string, data 
 		next = rows[0].SortOrder + 1
 	}
 	at := now(ctx)
-	id, err := db.Table(tableEntries).InsertGetID(ctx, db.Values{
+	id, err := createRow[EntryRow](ctx, db.Values{
 		"collection": key, "data": jsonColumn(orEmptyMap(data)), "title": title, "status": status,
 		"sort_order": next, "lock_version": 0, "created_at": at, "updated_at": at,
 	})
@@ -317,30 +320,30 @@ func (s store) insertEntry(ctx context.Context, key, title, status string, data 
 // updateEntry saves over the row at lockVersion; false when someone else
 // saved it in between.
 func (s store) updateEntry(ctx context.Context, id, lockVersion int64, title, status string, data map[string]any) (bool, error) {
-	var n int64
+	written := false
 	err := audited(ctx, auditEntry, id, "", nil, func() error {
 		var err error
-		n, err = db.Table(tableEntries).WhereEq("id", id).WhereEq("lock_version", lockVersion).Update(ctx, db.Values{
+		written, err = updateRow(ctx, id, db.Values{
 			"data": jsonColumn(orEmptyMap(data)), "title": title, "status": status,
 			"lock_version": lockVersion + 1, "updated_at": now(ctx),
-		})
+		}, func(e *EntryRow) bool { return e.LockVersion == lockVersion })
 
 		return err
 	})
 
-	return n > 0, s.bumped(ctx, err)
+	return written, s.bumped(ctx, err)
 }
 
 func (s store) deleteEntry(ctx context.Context, key string, id int64) (bool, error) {
-	var n int64
+	deleted := false
 	err := audited(ctx, auditEntry, id, "", nil, func() error {
 		var err error
-		n, err = db.Table(tableEntries).WhereEq("collection", key).WhereEq("id", id).Delete(ctx)
+		deleted, err = deleteRow(ctx, id, func(e *EntryRow) bool { return e.Collection == key })
 
 		return err
 	})
 
-	return n > 0, s.bumped(ctx, err)
+	return deleted, s.bumped(ctx, err)
 }
 
 // Collection is the published entries of key, each {id, ...fields} in the
