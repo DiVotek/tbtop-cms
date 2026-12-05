@@ -251,7 +251,6 @@ func typeDefaultChannels(t NotificationType) []string {
 	return []string{"bell"}
 }
 
-
 // EnabledChannels are the channels typeKey goes out on.
 func (c *CMS) EnabledChannels(ctx context.Context, typeKey string) ([]string, error) {
 	settings, err := c.store.settingsMap(ctx)
