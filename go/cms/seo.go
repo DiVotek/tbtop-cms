@@ -98,66 +98,12 @@ func (c *CMS) resolveSeo(rc *ResolveContext, page *PageRow, in seoInput) (map[st
 	schema := c.pageSchema(page)
 	og := openGraphOf(schema, sc)
 
-	jsonLd := []any{}
-	if siteName != "" {
-		jsonLd = append(jsonLd, Obj("@context", "https://schema.org", "@type", "WebSite", "name", siteName, "url", c.baseURL()))
-	}
-	if list := c.breadcrumbList(in.trail, ogTitle, canonical); list != nil {
-		jsonLd = append(jsonLd, list)
-	}
-	for _, node := range schema.Build(sc) {
-		if o, isObj := node.(*Object); node != nil && (!isObj || o != nil) {
-			jsonLd = append(jsonLd, node)
-		}
-	}
-	for _, b := range in.blocks {
-		entry := c.blocks[b.Kind]
-		if entry == nil {
-			continue
-		}
-		if s, ok := entry.block.(SchemaBlock); ok {
-			if node := s.Schema(b.Props, sc); node != nil {
-				jsonLd = append(jsonLd, node)
-			}
-		}
-	}
-	if node := identity.node(locales); node != nil {
-		jsonLd = append(jsonLd, node)
-	}
+	jsonLd := c.jsonLd(siteName, in, schema, sc, ogTitle, identity.node(locales))
 
-	ogLocale := func(locale string) any {
-		for _, l := range in.languages {
-			if l.Locale == locale && l.OgLocale != nil {
-				return *l.OgLocale
-			}
-		}
-
-		return nil
-	}
-	ogAlternates := []any{}
-	list := []any{}
-	for _, a := range alternates {
-		list = append(list, map[string]any{"locale": a.locale, "url": a.url})
-		if a.locale == locales.Locale {
-			continue
-		}
-		if l := ogLocale(a.locale); l != nil {
-			ogAlternates = append(ogAlternates, l)
-		}
-	}
-	twitterCard := asString(settings["seo.twitter_card"])
-	if twitterCard != "summary" && twitterCard != "summary_large_image" {
-		twitterCard = "summary"
-		if hasImage {
-			twitterCard = "summary_large_image"
-		}
-	}
-	var favicon any
-	if id, ok := settings["site.favicon"].(string); ok && id != "" {
-		if url, ok := rc.MediaURL(id); ok {
-			favicon = url
-		}
-	}
+	ogLocale := func(locale string) any { return ogLocaleOf(in.languages, locale) }
+	list, ogAlternates := alternatesProps(alternates, in.languages, locales.Locale)
+	twitterCard := twitterCardOf(settings, hasImage)
+	favicon := faviconURL(rc, settings)
 
 	seo := map[string]any{
 		"title":                templates.title(page, ownTitle, parent),
@@ -198,6 +144,92 @@ func (c *CMS) resolveSeo(rc *ResolveContext, page *PageRow, in seoInput) (map[st
 	}
 
 	return seo, nil
+}
+
+// jsonLd is the page's JSON-LD: WebSite, BreadcrumbList, the schema type's
+// nodes, each SchemaBlock's node and the site identity's.
+func (c *CMS) jsonLd(siteName string, in seoInput, schema SchemaType, sc SchemaContext, ogTitle string, identity *Object) []any {
+	jsonLd := []any{}
+	if siteName != "" {
+		jsonLd = append(jsonLd, Obj("@context", "https://schema.org", "@type", "WebSite", "name", siteName, "url", c.baseURL()))
+	}
+	if list := c.breadcrumbList(in.trail, ogTitle, sc.URL); list != nil {
+		jsonLd = append(jsonLd, list)
+	}
+	for _, node := range schema.Build(sc) {
+		if o, isObj := node.(*Object); node != nil && (!isObj || o != nil) {
+			jsonLd = append(jsonLd, node)
+		}
+	}
+	for _, b := range in.blocks {
+		entry := c.blocks[b.Kind]
+		if entry == nil {
+			continue
+		}
+		if s, ok := entry.block.(SchemaBlock); ok {
+			if node := s.Schema(b.Props, sc); node != nil {
+				jsonLd = append(jsonLd, node)
+			}
+		}
+	}
+	if identity != nil {
+		jsonLd = append(jsonLd, identity)
+	}
+
+	return jsonLd
+}
+
+// ogLocaleOf is locale's og:locale from the languages table; nil without one.
+func ogLocaleOf(languages []LanguageRow, locale string) any {
+	for _, l := range languages {
+		if l.Locale == locale && l.OgLocale != nil {
+			return *l.OgLocale
+		}
+	}
+
+	return nil
+}
+
+// alternatesProps is the alternates prop and the og:locale of every
+// alternate but the current locale's.
+func alternatesProps(alternates []alternate, languages []LanguageRow, current string) (list, ogAlternates []any) {
+	ogAlternates, list = []any{}, []any{}
+	for _, a := range alternates {
+		list = append(list, map[string]any{"locale": a.locale, "url": a.url})
+		if a.locale == current {
+			continue
+		}
+		if l := ogLocaleOf(languages, a.locale); l != nil {
+			ogAlternates = append(ogAlternates, l)
+		}
+	}
+
+	return list, ogAlternates
+}
+
+// twitterCardOf is the seo.twitter_card setting, else summary_large_image
+// with an image and summary without.
+func twitterCardOf(settings map[string]any, hasImage bool) string {
+	card := asString(settings["seo.twitter_card"])
+	if card == "summary" || card == "summary_large_image" {
+		return card
+	}
+	if hasImage {
+		return "summary_large_image"
+	}
+
+	return "summary"
+}
+
+// faviconURL is the site.favicon media's URL; nil without one.
+func faviconURL(rc *ResolveContext, settings map[string]any) any {
+	if id, ok := settings["site.favicon"].(string); ok && id != "" {
+		if url, ok := rc.MediaURL(id); ok {
+			return url
+		}
+	}
+
+	return nil
 }
 
 type alternate struct{ locale, url string }
