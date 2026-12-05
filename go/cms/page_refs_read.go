@@ -380,11 +380,11 @@ func (rc *ResolveContext) linksOf(paged PagedPages) (PagedLinks, error) {
 // pageLinks are pages as {id, name, url} in this locale; a page with no name
 // or no slug here is left out (PHP PageRefList::items).
 func (rc *ResolveContext) pageLinks(pages []PageRow) ([]PageRef, error) {
-	keys := make([]pathKey, len(pages))
+	ids := make([]int64, len(pages))
 	for i, p := range pages {
-		keys[i] = pathKey{rc.Locales.Locale, p.ID}
+		ids[i] = p.ID
 	}
-	if _, err := rc.LoadMany(pathSource, keys); err != nil {
+	if _, err := rc.LoadMany(pathSource, ids); err != nil {
 		return nil, err
 	}
 	out := []PageRef{}

@@ -69,9 +69,9 @@ func TestTheCachedSitemapFollowsAScheduledPublish(t *testing.T) {
 	}
 }
 
-// A second visit to a page reads its languages, settings and layouts from
-// the cache: none of their tables is queried again.
-func TestASecondVisitReadsSharedContentFromTheCache(t *testing.T) {
+// queriesOf is a blog site whose visit answers the SQL one GET ran.
+func queriesOf(t *testing.T) func(uri string) []string {
+	t.Helper()
 	var mu sync.Mutex
 	var queries []string
 	options := bootstrap.OptionsWith(nil, nil)
@@ -82,19 +82,59 @@ func TestASecondVisitReadsSharedContentFromTheCache(t *testing.T) {
 	}
 	client := newTestClient(t, options, testEnv(t), laraveltest.RefreshDatabase)
 	seedScenario(t, client, "blog")
-	client.Get("/blog/first-post").AssertOK()
 
-	mu.Lock()
-	queries = nil
-	mu.Unlock()
-	client.Get("/blog/first-post").AssertOK()
-	mu.Lock()
-	defer mu.Unlock()
-	for _, q := range queries {
+	return func(uri string) []string {
+		mu.Lock()
+		queries = nil
+		mu.Unlock()
+		client.Get(uri)
+		mu.Lock()
+		defer mu.Unlock()
+
+		return append([]string(nil), queries...)
+	}
+}
+
+func queried(q, table string) bool {
+	return strings.Contains(q, `"`+table+`"`) || strings.Contains(q, "`"+table+"`")
+}
+
+// A second visit to a page reads its languages, settings and layouts from
+// the cache: none of their tables is queried again.
+func TestASecondVisitReadsSharedContentFromTheCache(t *testing.T) {
+	visit := queriesOf(t)
+	visit("/blog/first-post")
+	for _, q := range visit("/blog/first-post") {
 		for _, table := range []string{"tbtop_languages", "tbtop_settings", "tbtop_layouts"} {
-			if strings.Contains(q, `"`+table+`"`) || strings.Contains(q, "`"+table+"`") {
+			if queried(q, table) {
 				t.Errorf("the second visit queried %s: %s", table, q)
 			}
 		}
+	}
+}
+
+// A warm article is three queries: the page by its path, its parent and
+// home in one wave, and the paths of its trail in every locale (the
+// breadcrumbs and the hreflang alternates share them).
+func TestAWarmArticleIsThreeQueries(t *testing.T) {
+	visit := queriesOf(t)
+	visit("/blog/first-post")
+	if queries := visit("/blog/first-post"); len(queries) != 3 {
+		t.Errorf("%d queries, want 3:\n%s", len(queries), strings.Join(queries, "\n"))
+	}
+}
+
+// A missed path looks its redirect up once, the locale's own row and the
+// any-locale one together.
+func TestARedirectIsOneLookupPerHop(t *testing.T) {
+	visit := queriesOf(t)
+	n := 0
+	for _, q := range visit("/nothing-here") {
+		if queried(q, "tbtop_redirects") {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("%d redirect lookups, want 1", n)
 	}
 }

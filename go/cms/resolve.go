@@ -59,27 +59,19 @@ var (
 
 		return byID(rows, func(r *PageRow) int64 { return r.ID }), err
 	})
-	pathSource = NewSource(func(ctx context.Context, keys []pathKey) (map[pathKey]string, error) {
-		byLocale := map[string][]int64{}
-		var order []string
-		for _, k := range keys {
-			if _, seen := byLocale[k.locale]; !seen {
-				order = append(order, k.locale)
+	// pathSource is a page's path in every locale, by locale: the
+	// alternates, the breadcrumbs and a link read one query between them.
+	pathSource = NewSource(func(ctx context.Context, ids []int64) (map[int64]map[string]string, error) {
+		rows, err := store{}.slugs(ctx, ids)
+		out := map[int64]map[string]string{}
+		for _, r := range rows {
+			if out[r.PageID] == nil {
+				out[r.PageID] = map[string]string{}
 			}
-			byLocale[k.locale] = append(byLocale[k.locale], k.id)
-		}
-		out := map[pathKey]string{}
-		for _, locale := range order {
-			found, err := store{}.paths(ctx, locale, byLocale[locale])
-			if err != nil {
-				return nil, err
-			}
-			for id, p := range found {
-				out[pathKey{locale, id}] = p
-			}
+			out[r.PageID][r.Locale] = r.Path
 		}
 
-		return out, nil
+		return out, err
 	})
 	mediaSource = NewSource(func(ctx context.Context, ids []int64) (map[int64]*MediaRow, error) {
 		rows, err := store{}.media(ctx, ids)
@@ -97,11 +89,6 @@ var (
 		return out, err
 	})
 )
-
-type pathKey struct {
-	locale string
-	id     int64
-}
 
 func (c *CMS) newResolveContext(ctx context.Context, locales Locales, at time.Time) *ResolveContext {
 	batch, root := newBatcher(ctx)
@@ -205,12 +192,46 @@ func (rc *ResolveContext) prime(ids []int64) {
 
 // path is the page's path in locale; false without a slug there.
 func (rc *ResolveContext) path(id int64, locale string) (string, bool) {
-	p, ok, err := rc.Load(pathSource, pathKey{locale, id})
+	paths, _, err := rc.Load(pathSource, id)
 	if err != nil {
 		slog.WarnContext(rc, "cms.page_path_lookup_failed", "id", id, "error", err)
 	}
+	p, ok := paths[locale]
 
 	return p, ok
+}
+
+// primePaths reads the paths of the pages among ids not read yet, in one wave.
+func (rc *ResolveContext) primePaths(ids []int64) {
+	if _, err := rc.LoadMany(pathSource, ids); err != nil {
+		slog.WarnContext(rc, "cms.page_path_lookup_failed", "error", err)
+	}
+}
+
+// primeSystemPages reads the rows behind keys in one wave.
+func (rc *ResolveContext) primeSystemPages(keys ...string) {
+	var ids []int64
+	for _, key := range keys {
+		if id, ok, err := rc.site.store.systemPageID(rc, key); err == nil && ok {
+			ids = append(ids, id)
+		}
+	}
+	rc.prime(ids)
+}
+
+// systemPage is the row behind a system page key, live or not; nil before
+// it exists. The key's id is cached with the content, the row read with the
+// request's other pages.
+func (rc *ResolveContext) systemPage(key string) *PageRow {
+	id, ok, err := rc.site.store.systemPageID(rc, key)
+	if err != nil {
+		slog.WarnContext(rc, "cms.system_page_lookup_failed", "key", key, "error", err)
+	}
+	if !ok {
+		return nil
+	}
+
+	return rc.anyPage(id)
 }
 
 // PageURL is the page's site URL (/uk/pro-nas) in this locale; false

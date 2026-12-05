@@ -205,10 +205,9 @@ func pageText(page *PageRow, column string, locales Locales) (string, bool) {
 // fallback with a stock heading. A port of PHP ErrorResponse and
 // FallbackProps for client errors.
 func (c *CMS) notFound(rc *ResolveContext, req siteRequest, languages []LanguageRow) (*answer, error) {
-	page, err := c.store.pageBySystemKey(rc, "error_4xx")
-	if err != nil {
-		return nil, err
-	}
+	// home is the form page of the layout around the error page.
+	rc.primeSystemPages("error_4xx", "home")
+	page := rc.systemPage("error_4xx")
 	if page != nil && !page.IsLive(rc.now) {
 		page = nil
 	}
@@ -324,14 +323,23 @@ func (c *CMS) redirect(ctx context.Context, path string, locales Locales, query 
 	return &answer{kind: answerRedirect, location: withQuery(target, query), status: first.StatusCode}, nil
 }
 
-// matchRedirect: the locale's own row wins over an any-locale one.
+// matchRedirect: the locale's own row wins over an any-locale one; both
+// are read in one query.
 func (c *CMS) matchRedirect(ctx context.Context, from, locale string) (*RedirectRow, error) {
-	row, err := c.store.redirect(ctx, from, &locale)
-	if err != nil || row != nil {
-		return row, err
+	rows, err := c.store.redirects(ctx, from, locale)
+	if err != nil {
+		return nil, err
+	}
+	var anyLocale *RedirectRow
+	for i := range rows {
+		if rows[i].Locale == nil {
+			anyLocale = &rows[i]
+		} else if *rows[i].Locale == locale {
+			return &rows[i], nil
+		}
 	}
 
-	return c.store.redirect(ctx, from, nil)
+	return anyLocale, nil
 }
 
 // isExternal: browsers fold \ into /, so \\evil.example is as external as //evil.example.
@@ -362,6 +370,19 @@ func withQuery(url, query string) string {
 // breadcrumbs are the page's trail: home, live ancestors, the page. A port of
 // PHP Breadcrumbs.
 func (c *CMS) breadcrumbs(rc *ResolveContext, page *PageRow) ([]any, error) {
+	homeID, hasHome, err := c.store.systemPageID(rc, "home")
+	if err != nil {
+		return nil, err
+	}
+	// The parent and home are read in one wave.
+	var first []int64
+	if page.ParentID != nil {
+		first = append(first, *page.ParentID)
+	}
+	if hasHome && homeID != page.ID {
+		first = append(first, homeID)
+	}
+	rc.prime(first)
 	var chain []*PageRow
 	for parent := page.ParentID; parent != nil; {
 		p := rc.anyPage(*parent)
@@ -373,9 +394,9 @@ func (c *CMS) breadcrumbs(rc *ResolveContext, page *PageRow) ([]any, error) {
 			chain = append([]*PageRow{p}, chain...)
 		}
 	}
-	home, err := c.store.pageBySystemKey(rc, "home")
-	if err != nil {
-		return nil, err
+	var home *PageRow
+	if hasHome && homeID != page.ID {
+		home = rc.anyPage(homeID)
 	}
 	if home != nil && home.IsLive(rc.now) && home.ID != page.ID &&
 		!slices.ContainsFunc(chain, func(p *PageRow) bool { return p.ID == home.ID }) {
@@ -385,6 +406,11 @@ func (c *CMS) breadcrumbs(rc *ResolveContext, page *PageRow) ([]any, error) {
 	if len(chain) < 2 {
 		return []any{}, nil
 	}
+	ids := make([]int64, len(chain))
+	for i, p := range chain {
+		ids[i] = p.ID
+	}
+	rc.primePaths(ids)
 	out := []any{}
 	for _, p := range chain {
 		path, _ := rc.path(p.ID, rc.Locales.Locale)

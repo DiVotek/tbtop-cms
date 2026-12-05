@@ -169,8 +169,8 @@ func (rc *ResolveContext) SystemPageURL(key string) (string, bool) {
 	if i := c.systemPageIndex(key); i < 0 || c.systemPages[i].NoURL {
 		return "", false
 	}
-	page, err := c.store.pageBySystemKey(rc, key)
-	if err != nil || page == nil || !page.IsLive(rc.now) {
+	page := rc.systemPage(key)
+	if page == nil || !page.IsLive(rc.now) {
 		return "", false
 	}
 

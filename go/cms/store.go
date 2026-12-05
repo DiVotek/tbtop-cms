@@ -314,6 +314,14 @@ func (store) pageIDByPath(ctx context.Context, locale, path string) (int64, bool
 	return rows[0].PageID, true, nil
 }
 
+// pageByPath is the page whose slug in locale is path, in one query; nil
+// when none.
+func (store) pageByPath(ctx context.Context, locale, path string) (*PageRow, error) {
+	slug := db.Table(tableSlugs).Select("page_id").WhereEq("locale", locale).WhereEq("path", path)
+
+	return firstRow[PageRow](ctx, pagesQuery().WhereIn("id", slug))
+}
+
 // firstRow is q's first row as T; nil when there is none.
 func firstRow[T any](ctx context.Context, q *db.Query) (*T, error) {
 	rows, err := q.Limit(1).Get[T](ctx)
@@ -344,8 +352,40 @@ func (store) children(ctx context.Context, parent int64) ([]PageRow, error) {
 	return pagesQuery().WhereEq("parent_id", parent).OrderBy("sort_order").OrderBy("id").Get[PageRow](ctx)
 }
 
-func (store) pageBySystemKey(ctx context.Context, key string) (*PageRow, error) {
-	return firstRow[PageRow](ctx, pagesQuery().WhereEq("system_key", key))
+// pageBySystemKey is the row behind a system page key, live or not; nil
+// before it exists.
+func (s store) pageBySystemKey(ctx context.Context, key string) (*PageRow, error) {
+	id, ok, err := s.systemPageID(ctx, key)
+	if err != nil || !ok {
+		return nil, err
+	}
+
+	return s.page(ctx, id)
+}
+
+// systemPageID is the id of the page behind a system page key, from the
+// key → id map cached with the content: a page write moves it.
+func (s store) systemPageID(ctx context.Context, key string) (int64, bool, error) {
+	ids, err := rememberContent(ctx, s.content, "system-page-ids", func(ctx context.Context) (map[string]int64, error) {
+		rows, err := db.Table(tablePages).Select("id", "system_key").WhereNull("deleted_at").WhereNotNull("system_key").
+			OrderBy("id").Get[systemKeyRow](ctx)
+		out := make(map[string]int64, len(rows))
+		for _, r := range rows {
+			if _, taken := out[r.Key]; !taken {
+				out[r.Key] = r.ID
+			}
+		}
+
+		return out, err
+	})
+	id, ok := ids[key]
+
+	return id, ok, err
+}
+
+type systemKeyRow struct {
+	ID  int64  `db:"id"`
+	Key string `db:"system_key"`
 }
 
 // indexablePages are live, indexable pages at now, by id: what the sitemap
@@ -381,16 +421,12 @@ func (store) slugs(ctx context.Context, ids []int64) ([]SlugRow, error) {
 	return db.Table(tableSlugs).WhereIn("page_id", ids).OrderBy("id").Get[SlugRow](ctx)
 }
 
-// redirect is the redirect from from in locale; "" locale matches the
-// any-locale rows only.
-func (store) redirect(ctx context.Context, from string, locale *string) (*RedirectRow, error) {
-	q := db.Table(tableRedirects).WhereEq("from_path", from)
-	if locale == nil {
-		q = q.WhereNull("locale")
-	} else {
-		q = q.WhereEq("locale", *locale)
-	}
-	return firstRow[RedirectRow](ctx, q)
+// redirects are the redirects from from in locale and in any locale (at
+// most one of each).
+func (store) redirects(ctx context.Context, from, locale string) ([]RedirectRow, error) {
+	return db.Table(tableRedirects).WhereEq("from_path", from).WhereGroup(func(q *db.Query) *db.Query {
+		return q.WhereEq("locale", locale).OrWhereRaw("locale is null")
+	}).Get[RedirectRow](ctx)
 }
 
 func (store) layouts(ctx context.Context) ([]LayoutRow, error) {

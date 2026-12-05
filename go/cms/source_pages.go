@@ -400,11 +400,17 @@ func (sp SourcePages) Move(ctx context.Context, page *PageRow, parentID *int64) 
 
 // URLs are the site paths ("/path", "/en/path" off the default language) of
 // the live pages of typ for sourceIDs in locale, in one query; a source
-// without a live page there is left out.
+// without a live page there is left out. Called with a *ResolveContext, the
+// pages and their paths are read with the request's other loads.
 func (sp SourcePages) URLs(ctx context.Context, typ string, sourceIDs []string, locale string) (map[string]string, error) {
 	out := map[string]string{}
 	if len(sourceIDs) == 0 {
 		return out, nil
+	}
+	if rc, ok := ctx.(*ResolveContext); ok {
+		if out, err := sp.loadURLs(rc, typ, sourceIDs, locale); !errors.Is(err, ErrLoadOutsideResolve) {
+			return out, err
+		}
 	}
 	rows, err := pagesQuery().WhereEq("type", typ).WhereIn("source_id", slices.Compact(slices.Sorted(slices.Values(sourceIDs)))).Get[PageRow](ctx)
 	if err != nil || len(rows) == 0 {
@@ -429,6 +435,74 @@ func (sp SourcePages) URLs(ctx context.Context, typ string, sourceIDs []string, 
 	for i := range rows {
 		if path, ok := paths[rows[i].ID]; ok && rows[i].SourceID != nil {
 			out[*rows[i].SourceID] = sp.c.urlPath(path, locale, def)
+		}
+	}
+
+	return out, nil
+}
+
+// sourcePageKey is a source-backed page by its type and source id.
+type sourcePageKey struct{ typ, sourceID string }
+
+// sourcePageSource is the source-backed pages of a request, by type and
+// source id: one query per type in a wave.
+var sourcePageSource = NewSource(func(ctx context.Context, keys []sourcePageKey) (map[sourcePageKey]*PageRow, error) {
+	byType := map[string][]string{}
+	var order []string
+	for _, k := range keys {
+		if _, seen := byType[k.typ]; !seen {
+			order = append(order, k.typ)
+		}
+		byType[k.typ] = append(byType[k.typ], k.sourceID)
+	}
+	out := map[sourcePageKey]*PageRow{}
+	for _, typ := range order {
+		rows, err := pagesQuery().WhereEq("type", typ).WhereIn("source_id", slices.Compact(slices.Sorted(slices.Values(byType[typ])))).Get[PageRow](ctx)
+		if err != nil {
+			return nil, err
+		}
+		for i := range rows {
+			if rows[i].SourceID != nil {
+				out[sourcePageKey{typ, *rows[i].SourceID}] = &rows[i]
+			}
+		}
+	}
+
+	return out, nil
+})
+
+// loadURLs is URLs through the request's loads.
+func (sp SourcePages) loadURLs(rc *ResolveContext, typ string, sourceIDs []string, locale string) (map[string]string, error) {
+	out := map[string]string{}
+	keys := make([]sourcePageKey, len(sourceIDs))
+	for i, id := range sourceIDs {
+		keys[i] = sourcePageKey{typ, id}
+	}
+	pages, err := rc.LoadMany(sourcePageSource, keys)
+	if err != nil {
+		return out, err
+	}
+	ids := make([]int64, 0, len(pages))
+	for _, page := range pages {
+		if page.IsLive(rc.now) {
+			ids = append(ids, page.ID)
+		}
+	}
+	paths, err := rc.LoadMany(pathSource, ids)
+	if err != nil {
+		return out, err
+	}
+	languages, err := sp.c.store.languages(rc)
+	if err != nil {
+		return out, err
+	}
+	def := defaultLocale(languages)
+	for key, page := range pages {
+		if !page.IsLive(rc.now) {
+			continue
+		}
+		if path, ok := paths[page.ID][locale]; ok {
+			out[key.sourceID] = sp.c.urlPath(path, locale, def)
 		}
 	}
 

@@ -281,11 +281,7 @@ func localeList(languages []LanguageRow) []string {
 
 // sitePage is the page at path in locale: live only, unless withDrafts.
 func (c *CMS) sitePage(ctx context.Context, locale, path string, at time.Time, withDrafts bool) (*PageRow, error) {
-	id, ok, err := c.store.pageIDByPath(ctx, locale, path)
-	if err != nil || !ok {
-		return nil, err
-	}
-	page, err := c.store.page(ctx, id)
+	page, err := c.store.pageByPath(ctx, locale, path)
 	if err != nil || page == nil || (!withDrafts && !page.IsLive(at)) {
 		return nil, err
 	}
@@ -522,7 +518,7 @@ func (c *CMS) shared(rc *ResolveContext, languages []LanguageRow, formPage *Page
 		settings[key] = value
 	}
 	if formPage == nil {
-		formPage, _ = c.store.pageBySystemKey(rc, "home")
+		formPage = rc.systemPage("home")
 	}
 	layoutCtx := rc.forPage(formPage)
 	systemPages, err := c.systemPageURLs(rc)
@@ -572,16 +568,25 @@ func (c *CMS) systemPageURLs(rc *ResolveContext) (any, error) {
 
 func (c *CMS) liveSystemPageURLs(rc *ResolveContext) (map[string]any, error) {
 	urls := map[string]any{}
+	keys := make([]string, 0, len(c.systemPages))
 	for _, p := range c.systemPages {
-		if p.NoURL {
-			continue
+		if !p.NoURL {
+			keys = append(keys, p.Key)
 		}
-		key := p.Key
-		page, err := c.store.pageBySystemKey(rc, key)
-		if err != nil {
-			return nil, err
+	}
+	rc.primeSystemPages(keys...)
+	live := map[string]*PageRow{}
+	var ids []int64
+	for _, key := range keys {
+		if page := rc.systemPage(key); page != nil && page.IsLive(rc.now) {
+			live[key] = page
+			ids = append(ids, page.ID)
 		}
-		if page == nil || !page.IsLive(rc.now) {
+	}
+	rc.primePaths(ids)
+	for _, key := range keys {
+		page, ok := live[key]
+		if !ok {
 			continue
 		}
 		if path, ok := rc.path(page.ID, rc.Locales.Locale); ok {
