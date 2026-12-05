@@ -54,8 +54,8 @@ class BlocksTypesCommand extends Command
         if ($registryContents !== null) {
             $files[$registryPath] = $registryContents;
         }
-        if ($pagesPath !== null && $pages !== null) {
-            $files[$pagesPath] = $pages->contents;
+        if ($pages !== null) {
+            $files[(string) $pagesPath] = $pages->contents;
         }
 
         if ($this->option('check')) {

@@ -168,9 +168,9 @@ final class PageEditStarterBlocks
         $page->refresh();
         $elements = self::starterOf($page, $type);
         $index = self::indexOfId($elements, $id);
-        $target = $index === null ? null : ($direction === 'up' ? $index - 1 : $index + 1);
+        $target = $index === null ? -1 : ($direction === 'up' ? $index - 1 : $index + 1);
 
-        if ($index === null || $target === null || $target < 0 || $target >= count($elements)) {
+        if ($index === null || $target < 0 || $target >= count($elements)) {
             return Effects::make()->notify(__('tbtop-cms::pages.conflict.message'), 'error');
         }
 
