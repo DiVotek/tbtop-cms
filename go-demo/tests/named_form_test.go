@@ -72,10 +72,7 @@ func namedClient(t *testing.T, scenario string) *laraveltest.Client {
 			c.Blocks = append(c.Blocks, namedOrder{})
 			c.Layouts = []cms.Layout{promoWithOrder{}}
 		}, nil),
-		laraveltest.Env(map[string]string{
-			"APP_ENV": "testing", "DATABASE_URL": "sqlite:storage/testing.sqlite", "APP_URL": "http://localhost",
-			"APP_DEBUG": "false", "CACHE_STORE": "memory", "SESSION_DRIVER": "memory",
-		}),
+		testEnv(),
 		laraveltest.RefreshDatabase,
 	)
 	var input goldenInput

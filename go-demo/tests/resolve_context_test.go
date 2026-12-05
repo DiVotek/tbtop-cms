@@ -2,7 +2,6 @@ package tests
 
 import (
 	"testing"
-	"time"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/db"
@@ -34,17 +33,10 @@ func visitCardClient(t *testing.T) *laraveltest.Client {
 	t.Helper()
 	client := laraveltest.New(t,
 		bootstrap.OptionsWith(func(c *cms.Config) { c.Blocks = append(c.Blocks, visitCard{}) }, nil),
-		laraveltest.Env(map[string]string{
-			"APP_ENV": "testing", "DATABASE_URL": "sqlite:storage/testing.sqlite", "APP_URL": "http://localhost",
-			"APP_DEBUG": "false", "CACHE_STORE": "memory", "SESSION_DRIVER": "memory",
-		}),
+		testEnv(),
 		laraveltest.RefreshDatabase,
 	)
-	var input goldenInput
-	readJSON(t, fixtures+"/landing/input.json", &input)
-	now, _ := time.Parse(time.RFC3339, input.Now)
-	client.TravelTo(now)
-	seed(t, client, input)
+	seedScenario(t, client, "landing")
 	settings := map[string]string{
 		"seo.identity.type":                `"local_business"`,
 		"seo.identity.subtype":             `"Restaurant"`,

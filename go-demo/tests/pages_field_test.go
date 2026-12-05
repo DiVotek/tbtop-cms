@@ -3,7 +3,6 @@ package tests
 import (
 	"encoding/json"
 	"testing"
-	"time"
 
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
 	"go.laravel.com/laraveltest"
@@ -14,12 +13,8 @@ const relatedID = "01JRELATED0000000000000001"
 // blogEditor is the blog's home page with a Related block, open in the editor.
 func blogEditor(t *testing.T) (*laraveltest.Client, *admintest.Page) {
 	t.Helper()
-	var input goldenInput
-	readJSON(t, fixtures+"/blog/input.json", &input)
-	at, _ := time.Parse(time.RFC3339, input.Now)
 	client := newClient(t)
-	client.TravelTo(at)
-	seed(t, client, input)
+	seedScenario(t, client, "blog")
 	setContent(t, client, 1, block(relatedID, "related", map[string]any{"articles": []any{"11"}}))
 	client = client.ActingAs(adminUser(t, client, "admin@example.com"))
 

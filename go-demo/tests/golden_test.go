@@ -82,14 +82,7 @@ func newClient(t *testing.T) *laraveltest.Client {
 // withCMS changes the host's cms config (nil keeps the demo's).
 func newClientOn(t *testing.T, file string, withCMS func(*cms.Config)) *laraveltest.Client {
 	return laraveltest.New(t, bootstrap.OptionsWith(withCMS, nil),
-		laraveltest.Env(map[string]string{
-			"APP_ENV":        "testing",
-			"DATABASE_URL":   "sqlite:" + file,
-			"APP_URL":        "http://localhost",
-			"APP_DEBUG":      "false",
-			"CACHE_STORE":    "memory",
-			"SESSION_DRIVER": "memory",
-		}),
+		testEnv("DATABASE_URL", "sqlite:"+file),
 		laraveltest.RefreshDatabase,
 	)
 }

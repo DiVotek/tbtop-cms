@@ -4,7 +4,6 @@ import (
 	"net/url"
 	"strings"
 	"testing"
-	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
@@ -13,12 +12,8 @@ import (
 // A first visit gets the page's SEO in the server-rendered <head>: title,
 // canonical, hreflang alternates and JSON-LD, with no SSR.
 func TestAFirstVisitRendersTheSeoHead(t *testing.T) {
-	var input goldenInput
-	readJSON(t, fixtures+"/blog/input.json", &input)
-	now, _ := time.Parse(time.RFC3339, input.Now)
 	client := newClient(t)
-	client.TravelTo(now)
-	seed(t, client, input)
+	seedScenario(t, client, "blog")
 
 	body := client.Get("/blog/first-post").AssertOK().Body
 	for _, want := range []string{
@@ -38,12 +33,8 @@ func TestAFirstVisitRendersTheSeoHead(t *testing.T) {
 
 func blogClient(t *testing.T) *laraveltest.Client {
 	t.Helper()
-	var input goldenInput
-	readJSON(t, fixtures+"/blog/input.json", &input)
-	now, _ := time.Parse(time.RFC3339, input.Now)
 	client := newClient(t)
-	client.TravelTo(now)
-	seed(t, client, input)
+	seedScenario(t, client, "blog")
 
 	return client
 }

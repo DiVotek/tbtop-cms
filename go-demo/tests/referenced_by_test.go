@@ -3,7 +3,6 @@ package tests
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/db"
@@ -48,17 +47,10 @@ func refsClient(t *testing.T) *laraveltest.Client {
 	t.Helper()
 	client := laraveltest.New(t,
 		bootstrap.OptionsWith(func(c *cms.Config) { c.Blocks = append(c.Blocks, topicArticles{}) }, nil),
-		laraveltest.Env(map[string]string{
-			"APP_ENV": "testing", "DATABASE_URL": "sqlite:storage/testing.sqlite", "APP_URL": "http://localhost",
-			"APP_DEBUG": "false", "CACHE_STORE": "memory", "SESSION_DRIVER": "memory",
-		}),
+		testEnv(),
 		laraveltest.RefreshDatabase,
 	)
-	var input goldenInput
-	readJSON(t, fixtures+"/blog/input.json", &input)
-	now, _ := time.Parse(time.RFC3339, input.Now)
-	client.TravelTo(now)
-	seed(t, client, input)
+	seedScenario(t, client, "blog")
 	addTopic(t, client)
 	block := `[{"id":"refs","kind":"TopicArticles","active":true,"data":{}}]`
 	exec(t, client, func() error {

@@ -3,7 +3,6 @@ package tests
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/DiVotek/tbtop-cms/go/cms"
 
@@ -28,14 +27,10 @@ func (typedReviews) ResolveEntry(_ *cms.ResolveContext, in reviewFields) (review
 // A collection's typed ResolveEntry is what a collection field hands the
 // site, with the entry's id added.
 func TestATypedResolveEntryShapesTheEntries(t *testing.T) {
-	var input goldenInput
-	readJSON(t, fixtures+"/landing/input.json", &input)
-	now, _ := time.Parse(time.RFC3339, input.Now)
 	client := newClientOn(t, "storage/testing.sqlite", func(c *cms.Config) {
 		c.Collections = []cms.Collection{typedReviews{}}
 	})
-	client.TravelTo(now)
-	seed(t, client, input)
+	seedScenario(t, client, "landing")
 	insertEntry(t, client, "reviews", "published", 1, map[string]any{"author": "Ada"})
 	placeTestimonials(t, client, map[string]any{"mode": "all"})
 

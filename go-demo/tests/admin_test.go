@@ -5,7 +5,6 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/DiVotek/tbtop-cms/go/cms"
 	"github.com/DiVotek/tbtop/packages/go/admin"
@@ -22,12 +21,8 @@ const hero = "01JGOLDEN00000000000HERO01"
 // landingAdmin is the landing scenario's database behind the admin panel.
 func landingAdmin(t *testing.T) (*laraveltest.Client, *admintest.Panel) {
 	t.Helper()
-	var input goldenInput
-	readJSON(t, fixtures+"/landing/input.json", &input)
-	now, _ := time.Parse(time.RFC3339, input.Now)
 	client := newClient(t)
-	client.TravelTo(now)
-	seed(t, client, input)
+	seedScenario(t, client, "landing")
 	client = client.ActingAs(adminUser(t, client, "admin@example.com"))
 
 	return client, admintest.New(t, client.Client, "/admin")

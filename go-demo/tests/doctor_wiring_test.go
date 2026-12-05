@@ -24,7 +24,7 @@ func TestTheCmsSchedulesItsTasks(t *testing.T) {
 		}
 	}
 
-	off := laraveltest.New(t, bootstrap.OptionsWith(func(c *cms.Config) { c.NoNotFoundPrune = true }, nil), testEnv("testing"), laraveltest.RefreshDatabase)
+	off := laraveltest.New(t, bootstrap.OptionsWith(func(c *cms.Config) { c.NoNotFoundPrune = true }, nil), testEnv(), laraveltest.RefreshDatabase)
 	if res := off.Command("schedule:list"); strings.Contains(res.Stdout, "not-found:prune") {
 		t.Errorf("the prune is still scheduled:\n%s", res.Stdout)
 	}
@@ -44,7 +44,7 @@ func TestDoctorChecksAppURLInProduction(t *testing.T) {
 		"http://localhost":    `[WARN] APP_URL sanity: APP_URL is set to "http://localhost"`,
 		"https://example.com": "[OK] APP_URL sanity: APP_URL is set to https://example.com.",
 	} {
-		env := testEnv("production")
+		env := testEnv("APP_ENV", "production")
 		client := laraveltest.New(t, bootstrap.Options(), env, laraveltest.Env(map[string]string{"APP_URL": url}), laraveltest.RefreshDatabase)
 		client.Command("cms:doctor").AssertOutputContains(want)
 	}
@@ -57,11 +57,4 @@ func TestDoctorNamesOrphanedShellBlocks(t *testing.T) {
 		t.Fatal(err)
 	}
 	client.Command("cms:doctor").AssertOutputContains("[WARN] Shell blocks: These shell block lists hold blocks the Shell no longer renders: sidebar.")
-}
-
-func testEnv(env string) laraveltest.Option {
-	return laraveltest.Env(map[string]string{
-		"APP_ENV": env, "DATABASE_URL": "sqlite:storage/testing.sqlite", "APP_URL": "http://localhost",
-		"APP_DEBUG": "false", "CACHE_STORE": "memory", "SESSION_DRIVER": "memory",
-	})
 }

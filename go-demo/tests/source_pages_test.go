@@ -7,7 +7,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
@@ -98,17 +97,10 @@ func itemsClientWith(t *testing.T, opts laravel.Options) (*laraveltest.Client, *
 	t.Helper()
 	site := opts.Packages[0].(*cms.CMS)
 	client := laraveltest.New(t, opts,
-		laraveltest.Env(map[string]string{
-			"APP_ENV": "testing", "DATABASE_URL": "sqlite:storage/testing.sqlite", "APP_URL": "http://localhost",
-			"APP_DEBUG": "false", "CACHE_STORE": "memory", "SESSION_DRIVER": "memory",
-		}),
+		testEnv(),
 		laraveltest.RefreshDatabase,
 	)
-	var input goldenInput
-	readJSON(t, fixtures+"/landing/input.json", &input)
-	now, _ := time.Parse(time.RFC3339, input.Now)
-	client.TravelTo(now)
-	seed(t, client, input)
+	seedScenario(t, client, "landing")
 	at := "2026-01-01 00:00:00"
 	exec(t, client, func() error {
 		return db.Table("categories").Insert(client.Context(), db.Values{"id": 1, "name": "Phones", "created_at": at, "updated_at": at})

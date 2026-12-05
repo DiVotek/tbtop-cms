@@ -3,7 +3,6 @@ package tests
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
@@ -55,17 +54,10 @@ func (tag) Fields(*admin.S) []admin.Node { return nil }
 func TestAnUnlistedSubtypeHasItsOwnTab(t *testing.T) {
 	client := laraveltest.New(t,
 		bootstrap.OptionsWith(func(c *cms.Config) { c.PageTypes = append(c.PageTypes, tag{}) }, nil),
-		laraveltest.Env(map[string]string{
-			"APP_ENV": "testing", "DATABASE_URL": "sqlite:storage/testing.sqlite", "APP_URL": "http://localhost",
-			"APP_DEBUG": "false", "CACHE_STORE": "memory", "SESSION_DRIVER": "memory",
-		}),
+		testEnv(),
 		laraveltest.RefreshDatabase,
 	)
-	var input goldenInput
-	readJSON(t, fixtures+"/blog/input.json", &input)
-	now, _ := time.Parse(time.RFC3339, input.Now)
-	client.TravelTo(now)
-	seed(t, client, input)
+	seedScenario(t, client, "blog")
 	addTopic(t, client)
 	exec(t, client, func() error {
 		_, err := db.Table("tbtop_pages").WhereEq("id", 60).Update(client.Context(), db.Values{"subtype": "tag"})

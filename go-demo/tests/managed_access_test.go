@@ -30,17 +30,10 @@ func managedClient(t *testing.T) *laraveltest.Client {
 	t.Helper()
 	client := laraveltest.New(t,
 		bootstrap.OptionsWith(func(c *cms.Config) { c.IsAdmin = staffOnly }, func(*admin.Panel) {}),
-		laraveltest.Env(map[string]string{
-			"APP_ENV": "testing", "DATABASE_URL": "sqlite:storage/testing.sqlite", "APP_URL": "http://localhost",
-			"APP_DEBUG": "false", "CACHE_STORE": "memory", "SESSION_DRIVER": "memory",
-		}),
+		testEnv(),
 		laraveltest.RefreshDatabase,
 	)
-	var input goldenInput
-	readJSON(t, fixtures+"/blog/input.json", &input)
-	now, _ := time.Parse(time.RFC3339, input.Now)
-	client.TravelTo(now)
-	seed(t, client, input)
+	seedScenario(t, client, "blog")
 	// The blog seeds a profile row; the owner here is the first admin made.
 	if _, err := db.Table("tbtop_user_profiles").Delete(client.Context()); err != nil {
 		t.Fatal(err)

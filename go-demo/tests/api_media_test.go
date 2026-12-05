@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/laraveltest"
@@ -35,18 +34,11 @@ func mediaAPIClient(t *testing.T, files map[string][]byte) *laraveltest.Client {
 	}
 	client := laraveltest.New(t,
 		bootstrap.OptionsWith(nil, func(p *admin.Panel) { p.Media = &admin.Media{Fetch: fetch} }),
-		laraveltest.Env(map[string]string{
-			"APP_ENV": "testing", "DATABASE_URL": "sqlite:storage/testing.sqlite", "APP_URL": "http://localhost",
-			"APP_DEBUG": "false", "CACHE_STORE": "memory", "SESSION_DRIVER": "memory",
-		}),
+		testEnv(),
 		laraveltest.RefreshDatabase,
 		laraveltest.FakeDisk("public"),
 	)
-	var input goldenInput
-	readJSON(t, fixtures+"/blog/input.json", &input)
-	now, _ := time.Parse(time.RFC3339, input.Now)
-	client.TravelTo(now)
-	seed(t, client, input)
+	seedScenario(t, client, "blog")
 
 	return client
 }

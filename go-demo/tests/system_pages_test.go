@@ -23,10 +23,7 @@ func TestAHostSystemPage(t *testing.T) {
 				{Key: "error_4xx", Name: "Lost"},
 			}
 		}, nil),
-		laraveltest.Env(map[string]string{
-			"APP_ENV": "testing", "DATABASE_URL": "sqlite:storage/testing.sqlite", "APP_URL": "http://localhost",
-			"APP_DEBUG": "false", "CACHE_STORE": "memory", "SESSION_DRIVER": "memory",
-		}),
+		testEnv(),
 		laraveltest.RefreshDatabase,
 	)
 	client.Command("cms:install --skip-migrations").AssertSuccessful().
