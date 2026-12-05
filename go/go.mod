@@ -1,6 +1,6 @@
 module github.com/DiVotek/tbtop-cms/go
 
-go 1.27
+go 1.27.1
 
 require (
 	github.com/DiVotek/tbtop/packages/go v0.0.0-20261205143338-0a45f8a94260
