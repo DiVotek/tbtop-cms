@@ -374,14 +374,31 @@ func (n OrderShipped) Messages(to cms.Recipient) (notification.Messages, error) 
 
 channels, err := site.EnabledChannels(ctx, "shop.order_shipped")
 staff, err := site.StaffRecipients(ctx) // every admin's bell, the staff mail, the chats
-err = notification.Send(ctx, OrderShipped{Order: p, Channels: channels}, staff...)
+err = site.Notify(ctx, "shop.order_shipped", OrderShipped{Order: p, Channels: channels}, staff...)
 ```
 
 A customer is a `cms.Recipient{Audience: cms.AudienceCustomer, Email: …}`,
 and `site.AdminURL("/shop/orders/42")` is the absolute link into the panel
 for an action. A `cms.Short` view renders when it is sent: queued with
 `notification.Queue`, its `Data` arrives decoded from JSON (fields read,
-methods do not), so send from a job of your own with `notification.Send`.
+methods do not), so send from a job of your own with `site.Notify`.
+`site.Notify` sends to each recipient on its own (a failing one never stops
+the others; the error joins a `*cms.SendError` each) and swaps a type for
+the host's replacement.
+
+**Replacing a built-in notification.** A view copy changes a notification's
+look and text; to change all of it (its subject, its channels, who of the
+recipients gets what), a host replaces the class by key in
+`Config.Replacements`. Every send of the key then goes out as the host's
+notification, built from the built-in's data:
+
+```go
+cms.Replace(cms.FormSubmission, func(n cms.FormSubmissionNotification) notification.Notification[cms.Recipient] {
+	return LeadArrived{n} // its own Messages(to cms.Recipient); an empty Messages skips a recipient
+})
+```
+
+A replacement of a key no type registers is a start error.
 
 **Notification views.** The built-in notifications are laravel-go views in
 the `tbtop-cms` namespace, rendered in the reader's admin language. To change

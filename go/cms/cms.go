@@ -90,6 +90,9 @@ type Config struct {
 	// NotificationTypes are the host's notification types, after the cms's
 	// form.submission.
 	NotificationTypes []NotificationType
+	// Replacements are the host's notifications in place of built-in ones
+	// (cms.Replace).
+	Replacements []Replacement
 	// Channels are the host's own laravel-go notification channels as
 	// Settings → Notifications offers them, after mail, telegram and bell
 	// (the host registers the channel itself with app.NotificationChannels).
@@ -293,6 +296,7 @@ type CMS struct {
 	notificationTypes map[string]NotificationType
 	typeKeys          []string
 	// channelNames are the channels' labels by key.
+	replacements map[string]Replacement
 	channelNames map[string]string
 	channelKeys  []string
 	appURL       string

@@ -69,7 +69,6 @@ func (FormSubmissionType) Key() string { return FormSubmission }
 func (FormSubmissionType) Label(locale string) string {
 	return lang.T(locale, "notifications.mail.subject")
 }
-func (FormSubmissionType) Group() string             { return "forms" }
 func (FormSubmissionType) DefaultChannels() []string { return []string{"bell"} }
 
 // FormSubmissionNotification is form.submission as laravel-go sends it: a
@@ -108,7 +107,7 @@ func (n FormSubmissionNotification) Messages(to Recipient) (notification.Message
 // default locale. A type's Messages then keeps the channels it has enabled.
 //
 //	staff, err := site.StaffRecipients(ctx)
-//	err = notification.Send(ctx, OrderPlaced{…}, staff...)
+//	err = site.Notify(ctx, "shop.order_placed", OrderPlaced{…}, staff...)
 //
 // A host whose admins are its own (Config.IsAdmin) gets bell entries only
 // for the users its admin check lets in.
@@ -359,13 +358,19 @@ func (c *CMS) notifySubmission(ctx context.Context, id int64) ([]string, error) 
 			return nil, err
 		}
 	}
-	// One send per recipient, each its own route: a failing one never stops
-	// the others, and its error names its channel.
-	for _, r := range recipients {
-		if err := notification.Send(ctx, n, r); err != nil {
-			slog.ErrorContext(ctx, "notifications.delivery_failed", "type", FormSubmission, "error", err)
-			if e := deliveryError(r, err); !slices.Contains(errs, e) {
-				errs = append(errs, e)
+	// Each recipient has one route, so its error names its channel.
+	if err := c.Notify(ctx, FormSubmission, n, recipients...); err != nil {
+		var failed interface{ Unwrap() []error }
+		var one *SendError
+		if !errors.As(err, &one) || !errors.As(err, &failed) {
+			return nil, err
+		}
+		for _, err := range failed.Unwrap() {
+			var send *SendError
+			if errors.As(err, &send) {
+				if e := deliveryError(send.To, send.Err); !slices.Contains(errs, e) {
+					errs = append(errs, e)
+				}
 			}
 		}
 	}

@@ -357,3 +357,44 @@ func TestAHostNotificationGoesOutOnTheCmsChannels(t *testing.T) {
 		t.Errorf("the bell rang on a channel the type did not enable")
 	}
 }
+
+// leadArrived is a host's own form.submission: the bell only, its own words.
+type leadArrived struct{ cms.FormSubmissionNotification }
+
+func (n leadArrived) Messages(to cms.Recipient) (notification.Messages, error) {
+	p := n.Payloads[to.Locale]
+
+	return cms.Messages([]string{"bell"}, mail.Message{}, cms.Short{
+		Title: "Lead #" + strconv.FormatInt(p.SubmissionID, 10), Body: p.LeadName + " wrote",
+	}), nil
+}
+
+// A host replaces a built-in notification with its own class: each send of
+// the key goes out as the host's, built from the built-in's data.
+func TestAHostReplacesTheSubmissionNotification(t *testing.T) {
+	options := bootstrap.OptionsWith(func(c *cms.Config) {
+		c.Replacements = append(c.Replacements, cms.Replace(cms.FormSubmission,
+			func(n cms.FormSubmissionNotification) notification.Notification[cms.Recipient] { return leadArrived{n} }))
+	}, nil)
+	client := newTestClient(t, options, testEnv(t, "DATABASE_URL", "sqlite:storage/testing.sqlite"), laraveltest.RefreshDatabase)
+	seedScenario(t, client, "blog")
+	client = client.ActingAs(adminUser(t, client, "admin@example.com"))
+	mails := mailtest.New(client)
+	saveNotificationSettings(admintest.New(t, client.Client, "/admin"), admintest.Bag{
+		"channels_form_submission": []any{"mail", "bell"},
+		"mail_recipients":          []any{"ops@example.test"},
+	})
+	client.Post(contactForm, ada)
+
+	if emails := mails.Emails(); len(emails) != 0 {
+		t.Errorf("the built-in mail went out: %+v", emails)
+	}
+	owner := user(t, client, "admin@example.com")
+	data := column(t, client, "notifications", "data", "notifiable_id", owner.ID).(map[string]any)
+	if data["title"] != "Lead #1" || data["body"] != "Ada wrote" {
+		t.Errorf("the owner's bell = %v", data)
+	}
+	if got := column(t, client, "tbtop_form_submissions", "status", "id", 1); got != "handled" {
+		t.Errorf("status = %v", got)
+	}
+}
