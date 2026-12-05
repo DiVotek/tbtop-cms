@@ -29,6 +29,8 @@ func setLanguage(t *testing.T, client *laraveltest.Client, locale string, values
 		_, err := db.Table("tbtop_languages").WhereEq("locale", locale).Update(client.Context(), values)
 		return err
 	})
+	// A raw write: the cached languages wait for a cms write, as in PHP.
+	staleContent(t, client)
 }
 
 // The content locales follow Settings → Languages on every request, as PHP
@@ -45,6 +47,7 @@ func TestTheEditorsContentLocalesFollowTheLanguagesTable(t *testing.T) {
 			"sort_order": 9, "created_at": "2026-12-03 00:00:00", "updated_at": "2026-12-03 00:00:00",
 		})
 	})
+	staleContent(t, client)
 	if locales, def := adminContentLocales(t, client, edit); !slices.Equal(locales, []any{"en", "uk", "de"}) || def != "en" {
 		t.Fatalf("contentLocales = %v, default %v", locales, def)
 	}
@@ -87,6 +90,7 @@ func TestTheEditorsContentLocalesFollowTheLanguagesTable(t *testing.T) {
 		_, err := db.Table("tbtop_languages").Update(client.Context(), db.Values{"is_admin_active": false})
 		return err
 	})
+	staleContent(t, client)
 	if locales, _ := adminContentLocales(t, client, edit); !slices.Equal(locales, []any{"en"}) {
 		t.Errorf("an empty languages list: contentLocales = %v, want the panel's", locales)
 	}

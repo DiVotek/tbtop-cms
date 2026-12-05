@@ -521,15 +521,19 @@ func (c *CMS) shared(rc *ResolveContext, languages []LanguageRow, formPage *Page
 	for key, value := range groups {
 		settings[key] = value
 	}
-	rows, err := c.store.layouts(rc)
-	if err != nil {
-		return nil, err
-	}
 	if formPage == nil {
 		formPage, _ = c.store.pageBySystemKey(rc, "home")
 	}
 	layoutCtx := rc.forPage(formPage)
 	systemPages, err := c.systemPageURLs(rc)
+	if err != nil {
+		return nil, err
+	}
+	shell, err := c.layoutForSite(layoutCtx, ShellKey)
+	if err != nil {
+		return nil, err
+	}
+	blockLists, err := c.layoutBlockLists(layoutCtx, ShellKey)
 	if err != nil {
 		return nil, err
 	}
@@ -540,8 +544,8 @@ func (c *CMS) shared(rc *ResolveContext, languages []LanguageRow, formPage *Page
 			"locale":        rc.Locales.Locale,
 			"defaultLocale": rc.Locales.Fallback,
 			"languages":     frontend,
-			"shell":         c.layoutForSite(layoutCtx, ShellKey, rows),
-			"layout":        c.layoutBlockLists(layoutCtx, ShellKey, rows),
+			"shell":         shell,
+			"layout":        blockLists,
 			"systemPages":   systemPages,
 			"debug":         c.debug(),
 			"strings": map[string]any{

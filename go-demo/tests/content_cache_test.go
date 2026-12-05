@@ -1,9 +1,13 @@
 package tests
 
 import (
+	"context"
 	"strings"
+	"sync"
 	"testing"
 	"time"
+
+	"demo/bootstrap"
 
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
 	"go.laravel.com/cache"
@@ -62,5 +66,35 @@ func TestTheCachedSitemapFollowsAScheduledPublish(t *testing.T) {
 	client.Travel(30 * time.Minute)
 	if body := client.Get("/sitemap-1.xml").AssertOK().Body; !strings.Contains(body, "/about-us<") {
 		t.Errorf("the page must show once published_at passed: %s", truncate(body))
+	}
+}
+
+// A second visit to a page reads its languages, settings and layouts from
+// the cache: none of their tables is queried again.
+func TestASecondVisitReadsSharedContentFromTheCache(t *testing.T) {
+	var mu sync.Mutex
+	var queries []string
+	options := bootstrap.OptionsWith(nil, nil)
+	options.QueryListener = func(_ context.Context, q db.ExecutedQuery) {
+		mu.Lock()
+		defer mu.Unlock()
+		queries = append(queries, q.SQL)
+	}
+	client := newTestClient(t, options, testEnv(t), laraveltest.RefreshDatabase)
+	seedScenario(t, client, "blog")
+	client.Get("/blog/first-post").AssertOK()
+
+	mu.Lock()
+	queries = nil
+	mu.Unlock()
+	client.Get("/blog/first-post").AssertOK()
+	mu.Lock()
+	defer mu.Unlock()
+	for _, q := range queries {
+		for _, table := range []string{"tbtop_languages", "tbtop_settings", "tbtop_layouts"} {
+			if strings.Contains(q, `"`+table+`"`) || strings.Contains(q, "`"+table+"`") {
+				t.Errorf("the second visit queried %s: %s", table, q)
+			}
+		}
 	}
 }

@@ -82,30 +82,33 @@ func (DefaultShell) Fields(s *admin.S) []admin.Node {
 
 // layoutForSite is {key, data} as the site gets it, each block list field as
 // a render spec.
-func (c *CMS) layoutForSite(rc *ResolveContext, key string, rows []LayoutRow) any {
+func (c *CMS) layoutForSite(rc *ResolveContext, key string) (any, error) {
 	layout, ok := c.layouts[key]
 	if !ok {
-		return nil
+		return nil, nil
 	}
-	data, blockFields := c.resolveLayout(rc, key, layout, rows)
+	data, blockFields, err := c.resolveLayout(rc, key, layout)
+	if err != nil {
+		return nil, err
+	}
 	for _, field := range blockFields {
 		blocks, _ := data[field].([]resolvedBlock)
 		data[field] = assembleSpec(blocks, c.cfg.RootKind)
 	}
 
-	return map[string]any{"key": key, "data": data}
+	return map[string]any{"key": key, "data": data}, nil
 }
 
 // layoutBlockLists are the layout's block list fields as resolved block
 // lists, keyed by field: PHP's legacy cms.layout.
-func (c *CMS) layoutBlockLists(rc *ResolveContext, key string, rows []LayoutRow) any {
+func (c *CMS) layoutBlockLists(rc *ResolveContext, key string) (any, error) {
 	layout, ok := c.layouts[key]
 	if !ok {
-		return []any{}
+		return []any{}, nil
 	}
-	data, blockFields := c.resolveLayout(rc, key, layout, rows)
-	if len(blockFields) == 0 {
-		return []any{}
+	data, blockFields, err := c.resolveLayout(rc, key, layout)
+	if err != nil || len(blockFields) == 0 {
+		return []any{}, err
 	}
 	out := map[string]any{}
 	for _, field := range blockFields {
@@ -113,7 +116,7 @@ func (c *CMS) layoutBlockLists(rc *ResolveContext, key string, rows []LayoutRow)
 		out[field] = resolvedBlockList(blocks)
 	}
 
-	return out
+	return out, nil
 }
 
 // layoutValues are a layout's resolved data, its block lists apart, as the
@@ -129,17 +132,25 @@ type layoutValues struct {
 // locale until the content or the live set changes, unless the layout opts
 // out with [LayoutCaching] (PHP LayoutResolver::bound); form actions are
 // bound after the read, since they differ per page.
-func (c *CMS) resolveLayout(rc *ResolveContext, key string, layout Layout, rows []LayoutRow) (map[string]any, []string) {
-	compute := func(context.Context) (layoutValues, error) { return c.computeLayout(rc, key, layout, rows), nil }
-	var v layoutValues
-	if caching, ok := layout.(LayoutCaching); ok && !caching.Cache() {
-		v, _ = compute(rc)
-	} else {
-		var err error
-		if v, err = rememberLive(rc, c.store.content, "layout:"+key+":"+rc.Locale(), compute); err != nil {
-			slog.WarnContext(rc, "layout.cache_failed", "layout", key, "error", err)
-			v, _ = compute(rc)
+func (c *CMS) resolveLayout(rc *ResolveContext, key string, layout Layout) (map[string]any, []string, error) {
+	// The stored rows are read on a miss only: a cached layout needs none.
+	compute := func(context.Context) (layoutValues, error) {
+		rows, err := c.store.layouts(rc)
+		if err != nil {
+			return layoutValues{}, err
 		}
+
+		return c.computeLayout(rc, key, layout, rows), nil
+	}
+	var v layoutValues
+	var err error
+	if caching, ok := layout.(LayoutCaching); ok && !caching.Cache() {
+		v, err = compute(rc)
+	} else {
+		v, err = rememberLive(rc, c.store.content, "layout:"+key+":"+rc.Locale(), compute)
+	}
+	if err != nil {
+		return nil, nil, err
 	}
 	data := map[string]any{}
 	for k, value := range v.Data {
@@ -161,7 +172,7 @@ func (c *CMS) resolveLayout(rc *ResolveContext, key string, layout Layout, rows 
 		data[field] = blocks
 	}
 
-	return data, v.BlockFields
+	return data, v.BlockFields, nil
 }
 
 // computeLayout resolves the layout for no page.

@@ -122,11 +122,9 @@ func (c *CMS) pageProps(rc *ResolveContext, page *PageRow, path string, language
 	}
 	var layout any
 	if key := c.pageLayout(page); key != "" {
-		rows, err := c.store.layouts(rc)
-		if err != nil {
+		if layout, err = c.layoutForSite(rc.forPage(page), key); err != nil {
 			return nil, err
 		}
-		layout = c.layoutForSite(rc.forPage(page), key, rows)
 	}
 	var image any
 	if page.Image != nil && *page.Image != "" {

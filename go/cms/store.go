@@ -293,7 +293,15 @@ func now(ctx context.Context) time.Time { return date.Now(ctx).UTC().Truncate(ti
 
 func isNoRows(err error) bool { return errors.Is(err, sql.ErrNoRows) }
 
-func (store) languages(ctx context.Context) ([]LanguageRow, error) {
+// languages are the languages not in the trash, in their order, cached
+// under the content version for the admin and the site alike (PHP
+// Languages): every language write moves it.
+func (s store) languages(ctx context.Context) ([]LanguageRow, error) {
+	return rememberContent(ctx, s.content, "languages", liveLanguages)
+}
+
+// liveLanguages are the languages read from the database, past the cache.
+func liveLanguages(ctx context.Context) ([]LanguageRow, error) {
 	return db.Table(tableLanguages).WhereNull("deleted_at").OrderBy("sort_order").OrderBy("id").Get[LanguageRow](ctx)
 }
 

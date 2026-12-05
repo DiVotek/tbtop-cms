@@ -321,7 +321,7 @@ func labelOr(column, fallback string) func(row map[string]any, id any, _ string)
 
 // auditLocale is the default language, the one a translatable label is read in.
 func auditLocale(ctx context.Context) string {
-	langs, err := store{}.languages(ctx)
+	langs, err := liveLanguages(ctx)
 	if err != nil {
 		return ""
 	}

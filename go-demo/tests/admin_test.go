@@ -448,6 +448,7 @@ func TestTheInboxLocaleFilterListsOnlyAdminActiveLanguages(t *testing.T) {
 	if _, err := db.Table("tbtop_languages").WhereEq("locale", "en").Update(client.Context(), db.Values{"is_admin_active": false}); err != nil {
 		t.Fatal(err)
 	}
+	staleContent(t, client)
 	body := panel.Page("cms/submissions").AssertOK().Response().Body
 	want := `"name":"locale","options":{"label":"Locale","options":[{"label":"Українська","value":"uk"}]}`
 	if !strings.Contains(body, want) {
