@@ -50,9 +50,9 @@ func (pageLists) Resolve(rc *cms.ResolveContext, _ cms.Input) (map[string]any, e
 // root. The home page renders PageLists.
 func listsClient(t *testing.T) *laraveltest.Client {
 	t.Helper()
-	client := laraveltest.New(t,
+	client := newTestClient(t,
 		bootstrap.OptionsWith(func(c *cms.Config) { c.Blocks = append(c.Blocks, pageLists{}) }, nil),
-		testEnv(),
+		testEnv(t),
 		laraveltest.RefreshDatabase,
 	)
 	seedScenario(t, client, "blog")

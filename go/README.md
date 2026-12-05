@@ -570,7 +570,15 @@ the host can use for its own models.
 ```bash
 cd go-demo && GOTOOLCHAIN=auto go test ./...   # golden replay, site and admin tests
 cd go && GOTOOLCHAIN=auto go test ./...        # unit tests
+# the same go-demo tests, golden replay included, on MySQL or Postgres
+CMS_TEST_DATABASE_URL=postgres://127.0.0.1:5432/cms GOTOOLCHAIN=auto go test ./tests/
+CMS_TEST_DATABASE_URL=mysql://127.0.0.1:3306/cms GOTOOLCHAIN=auto go test ./tests/
 ```
+
+On MySQL or Postgres the user needs `CREATE DATABASE`: laraveltest makes its
+`cms_test_N` copies, and a test with a second client open at once gets
+`cms_2_test_N` (`cms_3_…`). The cms needs Go 1.27.1 or later: 1.27.0's
+`database/sql` can hang a query whose context ends while its rows are read.
 
 **Listening to writes.** The cms writes its rows through laravel-go models,
 so a host hears `model.Created`, `model.Updated` and `model.Deleted` of them

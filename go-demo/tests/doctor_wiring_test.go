@@ -24,7 +24,7 @@ func TestTheCmsSchedulesItsTasks(t *testing.T) {
 		}
 	}
 
-	off := laraveltest.New(t, bootstrap.OptionsWith(func(c *cms.Config) { c.NoNotFoundPrune = true }, nil), testEnv(), laraveltest.RefreshDatabase)
+	off := newTestClient(t, bootstrap.OptionsWith(func(c *cms.Config) { c.NoNotFoundPrune = true }, nil), testEnv(t), laraveltest.RefreshDatabase)
 	if res := off.Command("schedule:list"); strings.Contains(res.Stdout, "not-found:prune") {
 		t.Errorf("the prune is still scheduled:\n%s", res.Stdout)
 	}
@@ -44,8 +44,8 @@ func TestDoctorChecksAppURLInProduction(t *testing.T) {
 		"http://localhost":    `[WARN] APP_URL sanity: APP_URL is set to "http://localhost"`,
 		"https://example.com": "[OK] APP_URL sanity: APP_URL is set to https://example.com.",
 	} {
-		env := testEnv("APP_ENV", "production")
-		client := laraveltest.New(t, bootstrap.Options(), env, laraveltest.Env(map[string]string{"APP_URL": url}), laraveltest.RefreshDatabase)
+		env := testEnv(t, "APP_ENV", "production")
+		client := newTestClient(t, bootstrap.Options(), env, laraveltest.Env(map[string]string{"APP_URL": url}), laraveltest.RefreshDatabase)
 		client.Command("cms:doctor").AssertOutputContains(want)
 	}
 }

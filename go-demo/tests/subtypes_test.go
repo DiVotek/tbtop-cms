@@ -96,9 +96,9 @@ func (conference) Fields(s *admin.S) []admin.Node {
 // picked: the base's required no longer applies and the subtype's input is
 // what the page stores (PHP PageEditTypeFields::baseField).
 func TestABaseFieldYieldsToTheSubtypeThatDeclaresItAgain(t *testing.T) {
-	client := laraveltest.New(t,
+	client := newTestClient(t,
 		bootstrap.OptionsWith(func(c *cms.Config) { c.PageTypes = append(c.PageTypes, event{}, webinar{}, conference{}) }, nil),
-		testEnv(),
+		testEnv(t),
 		laraveltest.RefreshDatabase,
 	)
 	seedScenario(t, client, "blog")

@@ -28,9 +28,9 @@ func staffOnly(ctx context.Context, userID string) (bool, error) {
 // member without a profile row and a customer.
 func managedClient(t *testing.T) *laraveltest.Client {
 	t.Helper()
-	client := laraveltest.New(t,
+	client := newTestClient(t,
 		bootstrap.OptionsWith(func(c *cms.Config) { c.IsAdmin = staffOnly }, func(*admin.Panel) {}),
-		testEnv(),
+		testEnv(t),
 		laraveltest.RefreshDatabase,
 	)
 	seedScenario(t, client, "blog")

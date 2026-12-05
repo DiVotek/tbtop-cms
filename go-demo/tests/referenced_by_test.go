@@ -45,9 +45,9 @@ func (topicArticles) Resolve(rc *cms.ResolveContext, _ cms.Input) (map[string]an
 // category render TopicArticles.
 func refsClient(t *testing.T) *laraveltest.Client {
 	t.Helper()
-	client := laraveltest.New(t,
+	client := newTestClient(t,
 		bootstrap.OptionsWith(func(c *cms.Config) { c.Blocks = append(c.Blocks, topicArticles{}) }, nil),
-		testEnv(),
+		testEnv(t),
 		laraveltest.RefreshDatabase,
 	)
 	seedScenario(t, client, "blog")

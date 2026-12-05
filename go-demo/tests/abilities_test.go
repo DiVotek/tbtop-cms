@@ -28,9 +28,9 @@ func editorClient(t *testing.T, granted ...string) *laraveltest.Client {
 	for _, a := range granted {
 		abilities[a] = func(any, ...any) bool { return true }
 	}
-	client := laraveltest.New(t,
+	client := newTestClient(t,
 		bootstrap.OptionsWith(func(c *cms.Config) { c.Roles = true }, func(p *admin.Panel) { p.Abilities = abilities }),
-		testEnv(),
+		testEnv(t),
 		laraveltest.RefreshDatabase,
 	)
 	seedScenario(t, client, "landing")

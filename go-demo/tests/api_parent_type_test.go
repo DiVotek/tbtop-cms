@@ -25,9 +25,9 @@ func (newsroom) MaxDepth() int                { return 1 }
 // The API takes any parent whose type allows articles, as PHP asks the
 // parent type's allowedChildren(), not only a category.
 func TestAnAPIArticleGoesUnderAHostTypeThatAllowsArticles(t *testing.T) {
-	client := laraveltest.New(t,
+	client := newTestClient(t,
 		bootstrap.OptionsWith(func(c *cms.Config) { c.PageTypes = append(c.PageTypes, newsroom{}) }, nil),
-		testEnv(),
+		testEnv(t),
 		laraveltest.RefreshDatabase,
 	)
 	seedScenario(t, client, "blog")
@@ -46,9 +46,9 @@ func TestAnAPIArticleGoesUnderAHostTypeThatAllowsArticles(t *testing.T) {
 // A host type that takes children lists them in its markdown twin, as PHP
 // BasePageType::toMarkdown does for every type with allowedChildren.
 func TestAHostTypeWithChildrenListsThemInMarkdown(t *testing.T) {
-	client := laraveltest.New(t,
+	client := newTestClient(t,
 		bootstrap.OptionsWith(func(c *cms.Config) { c.PageTypes = append(c.PageTypes, newsroom{}) }, nil),
-		testEnv(),
+		testEnv(t),
 		laraveltest.RefreshDatabase,
 	)
 	seedScenario(t, client, "blog")

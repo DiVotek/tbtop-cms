@@ -32,9 +32,9 @@ func mediaAPIClient(t *testing.T, files map[string][]byte) *laraveltest.Client {
 
 		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {kind}}, Body: io.NopCloser(bytes.NewReader(body)), ContentLength: int64(len(body))}, nil
 	}
-	client := laraveltest.New(t,
+	client := newTestClient(t,
 		bootstrap.OptionsWith(nil, func(p *admin.Panel) { p.Media = &admin.Media{Fetch: fetch} }),
-		testEnv(),
+		testEnv(t),
 		laraveltest.RefreshDatabase,
 		laraveltest.FakeDisk("public"),
 	)

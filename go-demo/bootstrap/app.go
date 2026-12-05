@@ -6,6 +6,8 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
+	"go.laravel.com/db/mysql"
+	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/inertia"
 	"go.laravel.com/routing"
@@ -97,7 +99,7 @@ func OptionsWith(withCMS func(*cms.Config), withPanel func(*admin.Panel)) larave
 		Migrations: database.Migrations,
 		Seeders:    database.Seeders,
 		Views:      resources.Views,
-		Drivers:    []db.Driver{sqlite.Driver},
+		Drivers:    []db.Driver{sqlite.Driver, mysql.Driver, postgres.Driver},
 	}
 }
 

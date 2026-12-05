@@ -47,12 +47,12 @@ func (faqArticleType) Fields(s *admin.S) []admin.Node {
 
 func hostTypesClient(t *testing.T) *laraveltest.Client {
 	t.Helper()
-	client := laraveltest.New(t,
+	client := newTestClient(t,
 		bootstrap.OptionsWith(func(c *cms.Config) {
 			c.PageTypes = []cms.PageType{heroPage{}, cms.CategoryType{}, faqArticleType{}}
 			c.SchemaTypes = cms.ReplaceSchemaType(c.SchemaTypes, faqArticle{"Article"})
 		}, nil),
-		testEnv(),
+		testEnv(t),
 		laraveltest.RefreshDatabase,
 	)
 	seedScenario(t, client, "blog")

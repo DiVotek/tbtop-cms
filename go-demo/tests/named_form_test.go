@@ -67,12 +67,12 @@ func namedClient(t *testing.T, scenario string) *laraveltest.Client {
 	namedOrderSeen.Lock()
 	namedOrderSeen.inputs = nil
 	namedOrderSeen.Unlock()
-	client := laraveltest.New(t,
+	client := newTestClient(t,
 		bootstrap.OptionsWith(func(c *cms.Config) {
 			c.Blocks = append(c.Blocks, namedOrder{})
 			c.Layouts = []cms.Layout{promoWithOrder{}}
 		}, nil),
-		testEnv(),
+		testEnv(t),
 		laraveltest.RefreshDatabase,
 	)
 	var input goldenInput

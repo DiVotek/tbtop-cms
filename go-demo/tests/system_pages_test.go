@@ -16,14 +16,14 @@ import (
 // renders in its own layout and reaches the site in cms.systemPages, as PHP
 // tbtop-cms.pages.system.
 func TestAHostSystemPage(t *testing.T) {
-	client := laraveltest.New(t,
+	client := newTestClient(t,
 		bootstrap.OptionsWith(func(c *cms.Config) {
 			c.SystemPages = []cms.SystemPage{
 				{Key: "search", Name: "Search", Slug: "find", Layout: "promo", Content: []map[string]any{{"kind": "faq"}}},
 				{Key: "error_4xx", Name: "Lost"},
 			}
 		}, nil),
-		testEnv(),
+		testEnv(t),
 		laraveltest.RefreshDatabase,
 	)
 	client.Command("cms:install --skip-migrations").AssertSuccessful().

@@ -31,9 +31,9 @@ func (visitCard) Resolve(rc *cms.ResolveContext, _ cms.Input) (map[string]any, e
 
 func visitCardClient(t *testing.T) *laraveltest.Client {
 	t.Helper()
-	client := laraveltest.New(t,
+	client := newTestClient(t,
 		bootstrap.OptionsWith(func(c *cms.Config) { c.Blocks = append(c.Blocks, visitCard{}) }, nil),
-		testEnv(),
+		testEnv(t),
 		laraveltest.RefreshDatabase,
 	)
 	seedScenario(t, client, "landing")

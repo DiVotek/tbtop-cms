@@ -102,8 +102,8 @@ func insertUser(t *testing.T, client *laraveltest.Client, email string) {
 
 func TestSignOutEndsTheSessionACopiedCookieHolds(t *testing.T) {
 	// The demo's session driver, not the tests' memory one.
-	client := laraveltest.New(t, bootstrap.Options(),
-		testEnv("SESSION_DRIVER", "database", "SESSION_COOKIE", "demo_session"),
+	client := newTestClient(t, bootstrap.Options(),
+		testEnv(t, "SESSION_DRIVER", "database", "SESSION_COOKIE", "demo_session"),
 		laraveltest.RefreshDatabase,
 	)
 	adminUser(t, client, "owner@example.com")

@@ -96,8 +96,8 @@ func itemsClient(t *testing.T) (*laraveltest.Client, *cms.CMS) {
 func itemsClientWith(t *testing.T, opts laravel.Options) (*laraveltest.Client, *cms.CMS) {
 	t.Helper()
 	site := opts.Packages[0].(*cms.CMS)
-	client := laraveltest.New(t, opts,
-		testEnv(),
+	client := newTestClient(t, opts,
+		testEnv(t),
 		laraveltest.RefreshDatabase,
 	)
 	seedScenario(t, client, "landing")
@@ -405,6 +405,7 @@ func TestMoveTakesASourcePageAndItsPathsOutOfItsParent(t *testing.T) {
 // A database that already holds two pages of one object (from before the
 // unique index) stops the migration with their ids instead of picking one.
 func TestTheUniqueSourceIndexNamesTheDuplicatesItFinds(t *testing.T) {
+	ddlCommits(t)
 	client, site := itemsClient(t)
 	ctx := client.Context()
 	var migrate func(context.Context) error

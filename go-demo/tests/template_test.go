@@ -26,9 +26,9 @@ func (promo) Template(*cms.PageRow) []map[string]any {
 // A page type's Template is a new page's content, each block with a fresh id,
 // and what a page whose content is null renders (PHP template()).
 func TestANewPageStartsWithItsTypesTemplate(t *testing.T) {
-	client := laraveltest.New(t,
+	client := newTestClient(t,
 		bootstrap.OptionsWith(func(c *cms.Config) { c.PageTypes = append(c.PageTypes, promo{}) }, nil),
-		testEnv(),
+		testEnv(t),
 		laraveltest.RefreshDatabase,
 	)
 	seedScenario(t, client, "blog")

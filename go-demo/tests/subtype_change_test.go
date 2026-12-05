@@ -52,9 +52,9 @@ func (tag) Fields(*admin.S) []admin.Node { return nil }
 
 // A type not ListedInAll leaves All and its base's tab for a tab of its own.
 func TestAnUnlistedSubtypeHasItsOwnTab(t *testing.T) {
-	client := laraveltest.New(t,
+	client := newTestClient(t,
 		bootstrap.OptionsWith(func(c *cms.Config) { c.PageTypes = append(c.PageTypes, tag{}) }, nil),
-		testEnv(),
+		testEnv(t),
 		laraveltest.RefreshDatabase,
 	)
 	seedScenario(t, client, "blog")

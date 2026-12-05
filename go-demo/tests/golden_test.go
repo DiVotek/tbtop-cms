@@ -81,8 +81,8 @@ func newClient(t *testing.T) *laraveltest.Client {
 // newClientOn is a client on its own SQLite file, beside another open client;
 // withCMS changes the host's cms config (nil keeps the demo's).
 func newClientOn(t *testing.T, file string, withCMS func(*cms.Config)) *laraveltest.Client {
-	return laraveltest.New(t, bootstrap.OptionsWith(withCMS, nil),
-		testEnv("DATABASE_URL", "sqlite:"+file),
+	return newTestClient(t, bootstrap.OptionsWith(withCMS, nil),
+		testEnv(t, "DATABASE_URL", "sqlite:"+file),
 		laraveltest.RefreshDatabase,
 	)
 }
@@ -181,9 +181,10 @@ func seed(t *testing.T, client *laraveltest.Client, input goldenInput) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		known := map[string]bool{}
+		known, boolean := map[string]bool{}, map[string]bool{}
 		for _, c := range columns {
 			known[c.Name] = true
+			boolean[c.Name] = c.Type == "boolean"
 		}
 		for _, row := range rows {
 			values := db.Values{}
@@ -196,6 +197,10 @@ func seed(t *testing.T, client *laraveltest.Client, input goldenInput) {
 				if f, ok := v.(float64); ok && f == float64(int64(f)) {
 					v = int64(f)
 				}
+				// SQLite stores a boolean as 0/1; Postgres takes only a bool.
+				if n, ok := v.(int64); ok && boolean[k] {
+					v = n != 0
+				}
 				values[k] = v
 			}
 			// The PHP fixture's token user model stands for the host's own.
@@ -207,6 +212,7 @@ func seed(t *testing.T, client *laraveltest.Client, input goldenInput) {
 			}
 		}
 	}
+	syncSequences(t, client)
 }
 
 func check(t *testing.T, client *laraveltest.Client, c goldenCase, ids *aliases) {

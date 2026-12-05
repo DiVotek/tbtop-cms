@@ -56,14 +56,27 @@ func submissions(t *testing.T, client *laraveltest.Client) int {
 }
 
 // payload is the stored payload text of block's submission.
+// payload is the block's stored submission payload with its keys sorted, the
+// form MySQL's JSON column gives it on every database; payload_order keeps
+// the order.
 func payload(t *testing.T, client *laraveltest.Client, block string) string {
 	t.Helper()
-	raw, err := db.Table("tbtop_form_submissions").WhereEq("block_id", block).Value[string](client.Context(), "payload")
+	return jsonColumnOf(t, client, block, "payload")
+}
+
+func jsonColumnOf(t *testing.T, client *laraveltest.Client, block, column string) string {
+	t.Helper()
+	raw, err := db.Table("tbtop_form_submissions").WhereEq("block_id", block).Value[string](client.Context(), column)
 	if err != nil {
 		t.Fatal(err)
 	}
+	var v any
+	if err := json.Unmarshal([]byte(raw), &v); err != nil {
+		t.Fatalf("%s: %v", column, err)
+	}
+	sorted, _ := json.Marshal(v)
 
-	return raw
+	return string(sorted)
 }
 
 func post(client *laraveltest.Client, block string, form url.Values) *webtest.Response {
@@ -160,6 +173,9 @@ func TestAPayloadFormKeepsItsLabeledFields(t *testing.T) {
 	post(client, "sv1", url.Values{"q2": {"soon"}, "q1": {"because"}, "extra": {"x"}}).AssertRedirectBackWithoutErrors()
 	if got := payload(t, client, "sv1"); got != `{"q1":"because","q2":"soon"}` {
 		t.Errorf("payload = %v", got)
+	}
+	if got := jsonColumnOf(t, client, "sv1", "payload_order"); got != `["q1","q2"]` {
+		t.Errorf("payload_order = %v", got)
 	}
 }
 
