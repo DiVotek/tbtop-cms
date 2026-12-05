@@ -27,12 +27,7 @@ type profileRow struct {
 }
 
 func (store) adminProfile(ctx context.Context, userID string) (*profileRow, error) {
-	rows, err := db.Table(tableProfiles).Select("user_id", "is_owner", "locale").WhereEq("user_id", userKeyValue(userID)).Limit(1).Get[profileRow](ctx)
-	if err != nil || len(rows) == 0 {
-		return nil, err
-	}
-
-	return &rows[0], nil
+	return firstRow[profileRow](ctx, db.Table(tableProfiles).Select("user_id", "is_owner", "locale").WhereEq("user_id", userKeyValue(userID)))
 }
 
 // IsAdmin reports whether the host user userID may use the cms admin:

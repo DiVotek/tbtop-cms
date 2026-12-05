@@ -2,7 +2,6 @@ package cms
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"reflect"
 	"time"
@@ -43,19 +42,7 @@ const resolveDataSignature = "func(rc *cms.ResolveContext, in YourFields) (YourD
 // findLayoutResolver is the layout's ResolveData, checked: its input fields
 // are the layout's, its output a struct or a string-keyed map.
 func findLayoutResolver(l Layout) (*blockResolver, error) {
-	label := "layout [" + l.Key() + "]"
-	r, err := findTypedMethod(l, "ResolveData", label, resolveDataSignature)
-	if err != nil || r == nil {
-		return r, err
-	}
-	if !objectType(r.Out) {
-		return nil, fmt.Errorf("%s: ResolveData returns %s, want %s", label, r.Out, resolveDataSignature)
-	}
-	if err := r.checkFields(fieldNamesOf(l.Fields(admin.NewS(nil)))); err != nil {
-		return nil, fmt.Errorf("%s: %w", label, err)
-	}
-
-	return r, nil
+	return findFormMethod(l, "ResolveData", "layout ["+l.Key()+"]", resolveDataSignature, l.Fields(admin.NewS(nil)), true)
 }
 
 // objectType is a type encoding/json writes as an object: a struct (not a

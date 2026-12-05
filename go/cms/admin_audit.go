@@ -207,14 +207,9 @@ func (c *CMS) activity(ctx *admin.PageCtx) (*activityRow, error) {
 	if !ok {
 		return nil, nil
 	}
-	rows, err := db.Table(activitylog.Table()).
+	return firstRow[activityRow](ctx, db.Table(activitylog.Table()).
 		Select("id", "subject_type", "event", "causer_id", "attribute_changes", "properties", "created_at").
-		WhereEq("log_name", auditLog).WhereEq("id", id).Limit(1).Get[activityRow](ctx)
-	if err != nil || len(rows) == 0 {
-		return nil, err
-	}
-
-	return &rows[0], nil
+		WhereEq("log_name", auditLog).WhereEq("id", id))
 }
 
 func (c *CMS) auditActivityView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {

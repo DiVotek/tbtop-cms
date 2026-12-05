@@ -306,17 +306,22 @@ func (store) pageIDByPath(ctx context.Context, locale, path string) (int64, bool
 	return rows[0].PageID, true, nil
 }
 
-func pagesQuery() *db.Query {
-	return db.Table(tablePages).Select(pageColumns...).WhereNull("deleted_at")
-}
-
-func (store) page(ctx context.Context, id int64) (*PageRow, error) {
-	rows, err := pagesQuery().WhereEq("id", id).Limit(1).Get[PageRow](ctx)
+// firstRow is q's first row as T; nil when there is none.
+func firstRow[T any](ctx context.Context, q *db.Query) (*T, error) {
+	rows, err := q.Limit(1).Get[T](ctx)
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
 
 	return &rows[0], nil
+}
+
+func pagesQuery() *db.Query {
+	return db.Table(tablePages).Select(pageColumns...).WhereNull("deleted_at")
+}
+
+func (store) page(ctx context.Context, id int64) (*PageRow, error) {
+	return firstRow[PageRow](ctx, pagesQuery().WhereEq("id", id))
 }
 
 func (store) pages(ctx context.Context, ids []int64) ([]PageRow, error) {
@@ -332,12 +337,7 @@ func (store) children(ctx context.Context, parent int64) ([]PageRow, error) {
 }
 
 func (store) pageBySystemKey(ctx context.Context, key string) (*PageRow, error) {
-	rows, err := pagesQuery().WhereEq("system_key", key).Limit(1).Get[PageRow](ctx)
-	if err != nil || len(rows) == 0 {
-		return nil, err
-	}
-
-	return &rows[0], nil
+	return firstRow[PageRow](ctx, pagesQuery().WhereEq("system_key", key))
 }
 
 // indexablePages are live, indexable pages at now, by id: what the sitemap
@@ -382,12 +382,7 @@ func (store) redirect(ctx context.Context, from string, locale *string) (*Redire
 	} else {
 		q = q.WhereEq("locale", *locale)
 	}
-	rows, err := q.Limit(1).Get[RedirectRow](ctx)
-	if err != nil || len(rows) == 0 {
-		return nil, err
-	}
-
-	return &rows[0], nil
+	return firstRow[RedirectRow](ctx, q)
 }
 
 func (store) layouts(ctx context.Context) ([]LayoutRow, error) {

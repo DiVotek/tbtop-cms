@@ -180,12 +180,7 @@ func (c *CMS) trashPageChecked(ctx context.Context, t translate, page *PageRow, 
 
 // trashedPage is a page in the trash, nil when there is none.
 func (store) trashedPage(ctx context.Context, id int64) (*PageRow, error) {
-	rows, err := db.Table(tablePages).Select(pageColumns...).WhereEq("id", id).WhereNotNull("deleted_at").Limit(1).Get[PageRow](ctx)
-	if err != nil || len(rows) == 0 {
-		return nil, err
-	}
-
-	return &rows[0], nil
+	return firstRow[PageRow](ctx, db.Table(tablePages).Select(pageColumns...).WhereEq("id", id).WhereNotNull("deleted_at"))
 }
 
 // restorePage takes a page out of the trash: refused while its parent is

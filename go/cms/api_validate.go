@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -102,22 +101,11 @@ func isMissing(value any, present bool) bool {
 
 // asInteger is an integer, or a string of digits (the form a query string sends).
 func asInteger(value any) (int64, bool) {
-	switch v := value.(type) {
-	case float64:
-		if v == math.Trunc(v) && math.Abs(v) < 1<<53 {
-			return int64(v), true
-		}
-	case int64:
-		return v, true
-	case int:
-		return int64(v), true
-	case string:
-		n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64)
-
-		return n, err == nil
+	if f, ok := value.(float64); ok && math.Abs(f) >= 1<<53 {
+		return 0, false
 	}
 
-	return 0, false
+	return intValue(value)
 }
 
 // isArrayOf is an object whose keys are all among allowed (Laravel's

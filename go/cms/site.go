@@ -71,19 +71,6 @@ type answer struct {
 	miss *notFoundHit
 }
 
-func (a *answer) header(name string) string {
-	if a.kind == answerRedirect && name == "location" {
-		return a.location
-	}
-	for _, h := range a.headers {
-		if h[0] == name {
-			return h[1]
-		}
-	}
-
-	return ""
-}
-
 func textAnswer(contentType, body string, headers ...[2]string) *answer {
 	return &answer{kind: answerText, contentType: contentType, body: body, status: 200, headers: headers}
 }

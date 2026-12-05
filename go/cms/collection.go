@@ -72,19 +72,7 @@ const resolveEntrySignature = "func(rc *cms.ResolveContext, in YourFields) (Your
 // findEntryResolver is the collection's ResolveEntry, checked as a layout's
 // ResolveData.
 func findEntryResolver(col Collection) (*blockResolver, error) {
-	label := "collection [" + col.Key() + "]"
-	r, err := findTypedMethod(col, "ResolveEntry", label, resolveEntrySignature)
-	if err != nil || r == nil {
-		return r, err
-	}
-	if !objectType(r.Out) {
-		return nil, fmt.Errorf("%s: ResolveEntry returns %s, want %s", label, r.Out, resolveEntrySignature)
-	}
-	if err := r.checkFields(fieldNamesOf(col.Fields(admin.NewS(nil)))); err != nil {
-		return nil, fmt.Errorf("%s: %w", label, err)
-	}
-
-	return r, nil
+	return findFormMethod(col, "ResolveEntry", "collection ["+col.Key()+"]", resolveEntrySignature, col.Fields(admin.NewS(nil)), true)
 }
 
 // reservedFields are the field names the entry form keeps for itself.
@@ -267,12 +255,7 @@ func (store) entries(ctx context.Context, key string, withDrafts bool) ([]EntryR
 }
 
 func (store) entry(ctx context.Context, id int64) (*EntryRow, error) {
-	rows, err := db.Table(tableEntries).WhereEq("id", id).Limit(1).Get[EntryRow](ctx)
-	if err != nil || len(rows) == 0 {
-		return nil, err
-	}
-
-	return &rows[0], nil
+	return firstRow[EntryRow](ctx, db.Table(tableEntries).WhereEq("id", id))
 }
 
 // searchEntries are the first limit entries whose title holds term (any

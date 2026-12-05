@@ -92,12 +92,7 @@ func languageByID(ctx context.Context, id int64, trashed bool) (*languageRecord,
 	if !trashed {
 		q = q.WhereNull("deleted_at")
 	}
-	rows, err := q.Limit(1).Get[languageRecord](ctx)
-	if err != nil || len(rows) == 0 {
-		return nil, err
-	}
-
-	return &rows[0], nil
+	return firstRow[languageRecord](ctx, q)
 }
 
 // SaveLanguage creates (id 0) or edits a language in one transaction: a
@@ -217,12 +212,7 @@ func (c *CMS) writeLanguage(ctx context.Context, before, next LanguageRow, in La
 }
 
 func defaultLanguage(ctx context.Context) (*LanguageRow, error) {
-	rows, err := db.Table(tableLanguages).WhereNull("deleted_at").WhereEq("is_default", true).Limit(1).Get[LanguageRow](ctx)
-	if err != nil || len(rows) == 0 {
-		return nil, err
-	}
-
-	return &rows[0], nil
+	return firstRow[LanguageRow](ctx, db.Table(tableLanguages).WhereNull("deleted_at").WhereEq("is_default", true))
 }
 
 // soleDefault unsets every other default once row is the default (PHP's

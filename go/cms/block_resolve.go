@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+
+	"github.com/DiVotek/tbtop/packages/go/admin"
 )
 
 /* A block's Resolve is found by reflection when the cms starts: its input and
@@ -56,6 +58,24 @@ func findTypedMethod(owner any, name, label, want string) (*blockResolver, error
 	}
 
 	return &blockResolver{method: value.Method(method.Index), In: t.In(2), Out: t.Out(0)}, nil
+}
+
+// findFormMethod is findTypedMethod for a method that reads a form's
+// fields: each json tag of its input must name one of fields, and with
+// object its result must encode as a JSON object.
+func findFormMethod(owner any, name, label, want string, fields []admin.Node, object bool) (*blockResolver, error) {
+	r, err := findTypedMethod(owner, name, label, want)
+	if err != nil || r == nil {
+		return r, err
+	}
+	if object && !objectType(r.Out) {
+		return nil, fmt.Errorf("%s: %s returns %s, want %s", label, name, r.Out, want)
+	}
+	if err := r.checkFields(fieldNamesOf(fields)); err != nil {
+		return nil, fmt.Errorf("%s: %w", label, err)
+	}
+
+	return r, nil
 }
 
 func validInput(t reflect.Type) bool {

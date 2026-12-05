@@ -42,16 +42,22 @@ type ResolveContext struct {
 	source any
 }
 
+// byID points at each of rows by its id.
+func byID[T any](rows []T, id func(*T) int64) map[int64]*T {
+	out := make(map[int64]*T, len(rows))
+	for i := range rows {
+		out[id(&rows[i])] = &rows[i]
+	}
+
+	return out
+}
+
 // The cms's own lookups, batched like a host's sources.
 var (
 	pageSource = NewSource(func(ctx context.Context, ids []int64) (map[int64]*PageRow, error) {
 		rows, err := store{}.pages(ctx, ids)
-		out := make(map[int64]*PageRow, len(rows))
-		for i := range rows {
-			out[rows[i].ID] = &rows[i]
-		}
 
-		return out, err
+		return byID(rows, func(r *PageRow) int64 { return r.ID }), err
 	})
 	pathSource = NewSource(func(ctx context.Context, keys []pathKey) (map[pathKey]string, error) {
 		byLocale := map[string][]int64{}
@@ -77,12 +83,8 @@ var (
 	})
 	mediaSource = NewSource(func(ctx context.Context, ids []int64) (map[int64]*MediaRow, error) {
 		rows, err := store{}.media(ctx, ids)
-		out := make(map[int64]*MediaRow, len(rows))
-		for i := range rows {
-			out[rows[i].ID] = &rows[i]
-		}
 
-		return out, err
+		return byID(rows, func(r *MediaRow) int64 { return r.ID }), err
 	})
 	// sharedSource reads every shared block on the first reference.
 	sharedSource = NewSource(func(ctx context.Context, _ []int64) (map[int64]SharedBlockRow, error) {

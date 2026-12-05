@@ -121,12 +121,7 @@ func (s store) saveLayout(ctx context.Context, slot string, column layoutColumn,
 }
 
 func (store) sharedBlock(ctx context.Context, id int64) (*SharedBlockRow, error) {
-	rows, err := db.Table(tableSharedBlocks).WhereEq("id", id).Limit(1).Get[SharedBlockRow](ctx)
-	if err != nil || len(rows) == 0 {
-		return nil, err
-	}
-
-	return &rows[0], nil
+	return firstRow[SharedBlockRow](ctx, db.Table(tableSharedBlocks).WhereEq("id", id))
 }
 
 func (s store) insertSharedBlock(ctx context.Context, name, kind string, data map[string]any) (int64, error) {
@@ -222,12 +217,7 @@ func sharedRefs(content []any) []int64 {
 }
 
 func (store) redirectByID(ctx context.Context, id int64) (*RedirectRow, error) {
-	rows, err := db.Table(tableRedirects).WhereEq("id", id).Limit(1).Get[RedirectRow](ctx)
-	if err != nil || len(rows) == 0 {
-		return nil, err
-	}
-
-	return &rows[0], nil
+	return firstRow[RedirectRow](ctx, db.Table(tableRedirects).WhereEq("id", id))
 }
 
 // redirectsFrom are every redirect from from, in any locale.

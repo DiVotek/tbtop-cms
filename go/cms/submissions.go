@@ -210,12 +210,7 @@ func objectKeys(raw []byte) ([]string, error) {
 }
 
 func (store) submission(ctx context.Context, id int64) (*SubmissionRow, error) {
-	rows, err := db.Table(tableSubmissions).WhereEq("id", id).Limit(1).Get[SubmissionRow](ctx)
-	if err != nil || len(rows) == 0 {
-		return nil, err
-	}
-
-	return &rows[0], nil
+	return firstRow[SubmissionRow](ctx, db.Table(tableSubmissions).WhereEq("id", id))
 }
 
 // updateSubmissions sets values (and updated_at) on the rows of ids.

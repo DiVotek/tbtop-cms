@@ -287,12 +287,7 @@ type userRow struct {
 }
 
 func (c *CMS) loadUser(ctx context.Context, id string) (*userRow, error) {
-	rows, err := db.Table(c.cfg.UsersTable).Select("name", "email").WhereEq("id", userKeyValue(id)).Limit(1).Get[userRow](ctx)
-	if err != nil || len(rows) == 0 {
-		return nil, err
-	}
-
-	return &rows[0], nil
+	return firstRow[userRow](ctx, db.Table(c.cfg.UsersTable).Select("name", "email").WhereEq("id", userKeyValue(id)))
 }
 
 func userFields(s *admin.S, ctx *admin.Ctx, create bool) []admin.Node {
