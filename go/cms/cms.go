@@ -322,39 +322,7 @@ func New(cfg Config) *CMS {
 }
 
 func build(cfg Config) (*CMS, error) {
-	if cfg.Component == "" {
-		cfg.Component = "Cms/Page"
-	}
-	if cfg.RootKind == "" {
-		cfg.RootKind = "Fragment"
-	}
-	if cfg.AdminPath == "" {
-		cfg.AdminPath = "/admin"
-	}
-	if cfg.MediaDisks == nil {
-		cfg.MediaDisks = map[string]string{"public": "/storage"}
-	}
-	if cfg.UsersTable == "" {
-		cfg.UsersTable = "users"
-	}
-	if cfg.API.PerMinute == 0 {
-		cfg.API.PerMinute = 60
-	}
-	if cfg.API.TokenableType == "" {
-		cfg.API.TokenableType = `App\Models\User`
-	}
-	if cfg.NotFoundIgnore == nil {
-		cfg.NotFoundIgnore = defaultNotFoundIgnore
-	}
-	if cfg.Languages == nil {
-		cfg.Languages = defaultLanguages()
-	}
-	if cfg.Revisions.Keep <= 0 {
-		cfg.Revisions.Keep = 25
-	}
-	if cfg.Preview.LinkTTL <= 0 {
-		cfg.Preview.LinkTTL = 72 * time.Hour
-	}
+	cfg = cfg.withDefaults()
 	if err := checkLang(cfg.Lang); err != nil {
 		return nil, err
 	}
@@ -370,25 +338,17 @@ func build(cfg Config) (*CMS, error) {
 		collections:     map[string]Collection{},
 		store:           store{content: contentCache{cfg.Cache}},
 	}
-	for _, col := range append(builtInCollections(), cfg.Collections...) {
-		if err := c.addCollection(col); err != nil {
-			return nil, err
-		}
+	if err := addEach(append(builtInCollections(), cfg.Collections...), c.addCollection); err != nil {
+		return nil, err
 	}
-	for _, b := range cfg.Blocks {
-		if err := c.addBlock(b); err != nil {
-			return nil, err
-		}
+	if err := addEach(cfg.Blocks, c.addBlock); err != nil {
+		return nil, err
 	}
-	for _, t := range append(builtInFieldTypes(), cfg.FieldTypes...) {
-		if err := c.addFieldType(t); err != nil {
-			return nil, err
-		}
+	if err := addEach(append(builtInFieldTypes(), cfg.FieldTypes...), c.addFieldType); err != nil {
+		return nil, err
 	}
-	for _, l := range cfg.Layouts {
-		if err := c.addLayout(l); err != nil {
-			return nil, err
-		}
+	if err := addEach(cfg.Layouts, c.addLayout); err != nil {
+		return nil, err
 	}
 	if _, ok := c.layouts[ShellKey]; !ok {
 		c.layouts[ShellKey] = DefaultShell{}
@@ -406,18 +366,14 @@ func build(cfg Config) (*CMS, error) {
 	if err := c.addSystemPages(cfg.SystemPages); err != nil {
 		return nil, err
 	}
-	for _, g := range cfg.SettingsGroups {
-		if err := c.addSettingsGroup(g); err != nil {
-			return nil, err
-		}
+	if err := addEach(cfg.SettingsGroups, c.addSettingsGroup); err != nil {
+		return nil, err
 	}
 	if err := c.addSchemaTypes(cfg.SchemaTypes); err != nil {
 		return nil, err
 	}
-	for _, t := range cfg.PageTypes {
-		if err := c.addPageType(t); err != nil {
-			return nil, err
-		}
+	if err := addEach(cfg.PageTypes, c.addPageType); err != nil {
+		return nil, err
 	}
 	if err := c.checkSubtypes(); err != nil {
 		return nil, err
@@ -436,6 +392,56 @@ func build(cfg Config) (*CMS, error) {
 	}
 
 	return c, nil
+}
+
+// withDefaults is c with every unset option at its default.
+func (c Config) withDefaults() Config {
+	if c.Component == "" {
+		c.Component = "Cms/Page"
+	}
+	if c.RootKind == "" {
+		c.RootKind = "Fragment"
+	}
+	if c.AdminPath == "" {
+		c.AdminPath = "/admin"
+	}
+	if c.MediaDisks == nil {
+		c.MediaDisks = map[string]string{"public": "/storage"}
+	}
+	if c.UsersTable == "" {
+		c.UsersTable = "users"
+	}
+	if c.API.PerMinute == 0 {
+		c.API.PerMinute = 60
+	}
+	if c.API.TokenableType == "" {
+		c.API.TokenableType = `App\Models\User`
+	}
+	if c.NotFoundIgnore == nil {
+		c.NotFoundIgnore = defaultNotFoundIgnore
+	}
+	if c.Languages == nil {
+		c.Languages = defaultLanguages()
+	}
+	if c.Revisions.Keep <= 0 {
+		c.Revisions.Keep = 25
+	}
+	if c.Preview.LinkTTL <= 0 {
+		c.Preview.LinkTTL = 72 * time.Hour
+	}
+
+	return c
+}
+
+// addEach registers each of items with add, stopping at the first error.
+func addEach[T any](items []T, add func(T) error) error {
+	for _, item := range items {
+		if err := add(item); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func checkKey(what, key string) error {
