@@ -1,0 +1,78 @@
+package cms
+
+import (
+	"context"
+	"embed"
+	"html"
+	"html/template"
+	"io/fs"
+	"strings"
+
+	"github.com/DiVotek/tbtop-cms/go/cms/lang"
+	"go.laravel.com/view"
+)
+
+/* The cms's views: laravel-go html/template files under the tbtop-cms
+namespace, embedded in the package. A host overrides one with its own copy
+at resources/views/vendor/tbtop-cms/<path>.html (laravel vendor:publish
+tbtop-cms <name> writes the copy to start from). Each view's data is a
+documented payload type, the contract a copy relies on; a host gives its
+copies more data through laravel-go's ViewFuncs.
+
+	notifications.form-submission.mail   FormSubmissionPayload, mail (HTML)
+	notifications.form-submission.short  FormSubmissionPayload, Telegram and the bell
+
+Besides laravel-go's helpers, every view (the host's too) gets:
+
+	{{cmsT .ReaderLocale "notifications.mail.fields.page"}}   a cms or host (Config.Lang) string in a locale, :name pairs after the key
+	{{cmsBreaks .Value}}                                    text escaped, its new lines as <br /> */
+
+// ViewNamespace is the cms's views namespace: "tbtop-cms::notifications.form-submission.mail".
+const ViewNamespace = "tbtop-cms"
+
+//go:embed views
+var viewFiles embed.FS
+
+// packageViews are the embedded views, rooted at views/.
+func packageViews() fs.FS {
+	sub, _ := fs.Sub(viewFiles, "views")
+
+	return sub
+}
+
+// viewFuncs are the functions the cms adds to every view.
+func (c *CMS) viewFuncs(context.Context) template.FuncMap {
+	return template.FuncMap{
+		"cmsT":      c.viewText,
+		"cmsBreaks": breaks,
+	}
+}
+
+// viewText is key in locale: a cms string, else a host one (Config.Lang),
+// else key itself, with :name placeholders filled from pairs.
+func (c *CMS) viewText(locale, key string, pairs ...string) string {
+	if lang.Has(locale, key) {
+		return lang.With(locale, key, pairs...)
+	}
+
+	return c.T(locale, key, pairs...)
+}
+
+// breaks is text escaped for HTML with each new line a <br />.
+func breaks(text string) template.HTML {
+	return template.HTML(strings.ReplaceAll(html.EscapeString(text), "\n", "<br />\n"))
+}
+
+// renderView fills r.Body from r.View when the type named one.
+func renderView(ctx context.Context, r *Rendered) error {
+	if r.View == "" {
+		return nil
+	}
+	out, err := view.Render(ctx, r.View, r.Data)
+	if err != nil {
+		return err
+	}
+	r.Body = strings.TrimSpace(string(out))
+
+	return nil
+}

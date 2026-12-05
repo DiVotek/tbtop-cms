@@ -359,6 +359,28 @@ submission reaches (every admin's bell, the staff addresses, the Telegram
 chats), and `site.AdminURL("/shop/orders/42")` the absolute link into the
 panel for a notification's action. Delivery runs after the response, not on a queue.
 
+**Notification views.** The built-in notifications are laravel-go views in
+the `tbtop-cms` namespace, rendered in the reader's admin language. To change
+their look or text, put your copy at
+`resources/views/vendor/tbtop-cms/<path>.html` (`laravel vendor:publish
+tbtop-cms notifications.form-submission.mail` writes one to start from). A
+copy reads the view's documented data; give it more through `ViewFuncs`:
+
+| View | Data | Goes to |
+|---|---|---|
+| `notifications.form-submission.mail` | `cms.FormSubmissionPayload` | mail (HTML) |
+| `notifications.form-submission.short` | `cms.FormSubmissionPayload` | Telegram, the bell (as text) |
+
+`FormSubmissionPayload` carries `SubmissionID`, `PageID` (0 without a page),
+the lead, the page name, `Fields` (key, label, value), the date and the
+admin link, its text in `ReaderLocale`. Every view also gets
+`{{cmsT .ReaderLocale "key" "name" value…}}`, a cms or `Config.Lang` string
+in a locale, and `{{cmsBreaks .Value}}`, text with its new lines as `<br />`.
+A host's own type renders a view the same way: its `Render` returns
+`&cms.Rendered{Subject: …, View: "shop::notifications.order", Data: p}`, with
+the views registered by `app.Views("shop", files)`. Subjects stay
+`Render`'s text.
+
 **Your own strings.** laravel-go has no translator, so a host keeps its texts
 in Go maps, one per language, and writes keys where a text goes. A text that
 equals a key is shown translated; any other text is shown as written:

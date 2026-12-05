@@ -102,10 +102,19 @@ func (r Recipient) address(channel string) string {
 	return ""
 }
 
-// Rendered is a rendered notification.
+// Rendered is a rendered notification. A type gives its Body as text, or
+// names a View that the cms renders with Data in its place, as laravel-go's
+// mail.Message does: a host then overrides the view's look and text with its
+// own copy (resources/views/vendor/<namespace>/…).
+//
+//	return &cms.Rendered{Subject: subject, View: "shop::notifications.order-placed", Data: p}, nil
 type Rendered struct {
 	Subject string
 	Body    string
+	// View names an html/template view ("tbtop-cms::notifications.form-submission.mail").
+	View string
+	// Data is what View reads: document it, it is the contract of a host's copy.
+	Data any
 	// Action is where the notification points (the bell shows it as a button).
 	Action *NotificationAction
 }
@@ -291,6 +300,9 @@ func (c *CMS) Notify(ctx context.Context, typeKey string, payload any, recipient
 			rendered, renderErr := kind.render.call(payload, channel.Format(), to.Locale)
 			if renderErr == nil && rendered == nil {
 				continue
+			}
+			if renderErr == nil {
+				renderErr = renderView(ctx, rendered)
 			}
 			d, err := c.deliver(cc, typeKey, key, channel, to, rendered, renderErr)
 			if err != nil {

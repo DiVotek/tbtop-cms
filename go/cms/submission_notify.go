@@ -2,7 +2,6 @@ package cms
 
 import (
 	"context"
-	"html"
 	"log/slog"
 	"net/mail"
 	"slices"
@@ -26,10 +25,15 @@ const FormSubmission = "form.submission"
 // a retry takes it over: the run that should have finished it died.
 const StaleAfter = 15 * time.Minute
 
-// FormSubmissionPayload is what a form.submission template reads. Its text
-// (page name, labels, date, action label) is in the recipients' admin
-// locale: the cms builds one per locale.
+// FormSubmissionPayload is what a form.submission view reads: the data of
+// tbtop-cms::notifications.form-submission.mail and .short, the contract of a
+// host's copy of them. Its text (page name, labels, date, action label) is in
+// the recipients' admin locale, ReaderLocale: the cms builds one per locale.
 type FormSubmissionPayload struct {
+	// SubmissionID is the inbox row's id.
+	SubmissionID int64
+	// PageID is the page the form is on; 0 when it has none.
+	PageID int64
 	// LeadIdentity is "name · email", or "—".
 	LeadIdentity string
 	LeadName     string
@@ -37,8 +41,10 @@ type FormSubmissionPayload struct {
 	LeadContact string
 	PageName    string
 	// Locale is the page's locale (data, not the reader's).
-	Locale      string
-	SubmittedAt string
+	Locale string
+	// ReaderLocale is the recipients' admin locale, the one cmsT reads in.
+	ReaderLocale string
+	SubmittedAt  string
 	// Fields are each submitted value in the form's order, with its label.
 	Fields      []SubmittedField
 	ActionURL   string
@@ -51,7 +57,8 @@ type SubmittedField struct {
 }
 
 // FormSubmissionType is form.submission: staff only, bell by default, an
-// HTML mail and a short message, in the recipient's admin locale.
+// HTML mail and a short message, in the recipient's admin locale. Both are
+// views a host may override (see views.go).
 type FormSubmissionType struct{}
 
 func (FormSubmissionType) Key() string { return FormSubmission }
@@ -62,48 +69,20 @@ func (FormSubmissionType) Group() string             { return "forms" }
 func (FormSubmissionType) DefaultChannels() []string { return []string{"bell"} }
 
 func (FormSubmissionType) Render(p FormSubmissionPayload, format Format, locale string) (*Rendered, error) {
-	var subject, body string
+	var subject, name string
 	switch format {
 	case FormatHTML:
-		subject, body = lang.T(locale, "notifications.mail.subject"), submissionHTML(p, locale)
+		subject, name = lang.T(locale, "notifications.mail.subject"), "mail"
 	case FormatShort:
-		subject, body = lang.T(locale, "notifications.bell.title"), submissionShort(p, locale)
+		subject, name = lang.T(locale, "notifications.bell.title"), "short"
 	default:
 		return nil, nil
 	}
 
-	return &Rendered{Subject: subject, Body: body, Action: &NotificationAction{Label: p.ActionLabel, URL: p.ActionURL}}, nil
-}
-
-func submissionHTML(p FormSubmissionPayload, locale string) string {
-	var b strings.Builder
-	line := func(label, value string) {
-		b.WriteString("<p><strong>" + html.EscapeString(label) + ":</strong> " + value + "</p>\n")
-	}
-	for _, f := range p.Fields {
-		line(f.Label, strings.ReplaceAll(html.EscapeString(f.Value), "\n", "<br />\n"))
-	}
-	line(lang.T(locale, "notifications.mail.fields.page"), html.EscapeString(p.PageName))
-	line(lang.T(locale, "notifications.mail.fields.locale"), html.EscapeString(p.Locale))
-	line(lang.T(locale, "notifications.mail.fields.submitted_at"), html.EscapeString(p.SubmittedAt))
-	b.WriteString(`<p><a href="` + html.EscapeString(p.ActionURL) + `">` + html.EscapeString(lang.T(locale, "notifications.mail.view_submission")) + "</a></p>\n")
-
-	return b.String()
-}
-
-func submissionShort(p FormSubmissionPayload, locale string) string {
-	lines := []string{"<b>" + html.EscapeString(lang.T(locale, "notifications.telegram.message_title")) + "</b>"}
-	if p.LeadName == "" && p.LeadContact == "" {
-		lines = append(lines, html.EscapeString(p.LeadIdentity))
-	}
-	for _, s := range []string{p.LeadName, p.LeadContact} {
-		if s != "" {
-			lines = append(lines, html.EscapeString(s))
-		}
-	}
-	lines = append(lines, lang.T(locale, "notifications.mail.fields.page")+": "+html.EscapeString(p.PageName), html.EscapeString(p.ActionURL))
-
-	return strings.Join(lines, "\n")
+	return &Rendered{
+		Subject: subject, View: ViewNamespace + "::notifications.form-submission." + name, Data: p,
+		Action: &NotificationAction{Label: p.ActionLabel, URL: p.ActionURL},
+	}, nil
 }
 
 // submissionRecipients are form.submission's recipients on the enabled
@@ -389,9 +368,12 @@ func (c *CMS) submissionPayload(ctx context.Context, row *SubmissionRow, locale 
 	payload := row.Payload()
 	p := FormSubmissionPayload{
 		LeadIdentity: LeadLabel(payload), LeadName: LeadName(payload), LeadContact: LeadContact(payload),
-		PageName: pageName, Locale: row.Locale,
+		SubmissionID: row.ID, PageName: pageName, Locale: row.Locale, ReaderLocale: locale,
 		ActionURL:   c.AdminURL("/cms/submissions/" + strconv.FormatInt(row.ID, 10)),
 		ActionLabel: lang.T(locale, "notifications.bell.view"),
+	}
+	if row.PageID != nil {
+		p.PageID = *row.PageID
 	}
 	if p.LeadIdentity == "" {
 		p.LeadIdentity = lang.T(locale, "form-submissions.values.lead_unknown")

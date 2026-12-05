@@ -1,11 +1,17 @@
 package tests
 
 import (
+	"context"
+	"html/template"
+	"io/fs"
 	"net/url"
 	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 
+	"demo/bootstrap"
+	"demo/resources"
 	"github.com/DiVotek/tbtop-cms/go/cms"
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
 	"go.laravel.com/crypt"
@@ -260,5 +266,45 @@ func TestTheHeaderHasTheBellAndTheInbox(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("header lacks %s", want)
 		}
+	}
+}
+
+// A host restyles a built-in notification with its own copy of the view at
+// resources/views/vendor/tbtop-cms/…: the copy reads the documented payload
+// (ids included) and the functions the host adds through ViewFuncs.
+func TestAHostOverridesANotificationView(t *testing.T) {
+	options := bootstrap.Options()
+	app, err := fs.ReadFile(resources.Views, "app.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	options.Views = fstest.MapFS{
+		"app.html": {Data: app},
+		"vendor/tbtop-cms/notifications/form-submission/mail.html": {Data: []byte(
+			`<h1>{{shopName}}</h1><p>#{{.SubmissionID}} on page {{.PageID}}: {{.LeadName}}</p>` +
+				`<p>{{cmsT .ReaderLocale "notifications.mail.fields.page"}}</p>`)},
+	}
+	options.ViewFuncs = func(context.Context) template.FuncMap {
+		return template.FuncMap{"shopName": func() string { return "Plaid & Co" }}
+	}
+	client := newTestClient(t, options, testEnv(t, "DATABASE_URL", "sqlite:storage/testing.sqlite"), laraveltest.RefreshDatabase)
+	seedScenario(t, client, "blog")
+	client = client.ActingAs(adminUser(t, client, "admin@example.com"))
+	panel := admintest.New(t, client.Client, "/admin")
+	mails := mailtest.New(client)
+	saveNotificationSettings(panel, admintest.Bag{
+		"channels_form_submission": []any{"mail", "bell"},
+		"mail_recipients":          []any{"ops@example.test"},
+	})
+	client.Post(contactForm, ada)
+
+	emails := mails.Emails()
+	if len(emails) != 1 || emails[0].HTML != "<h1>Plaid &amp; Co</h1><p>#1 on page 1: Ada</p><p>Page</p>" {
+		t.Errorf("mails = %+v", emails)
+	}
+	owner := user(t, client, "admin@example.com")
+	data := column(t, client, "notifications", "data", "notifiable_id", owner.ID).(map[string]any)
+	if data["body"] != "Ada\nada@example.test\nPage: Home" {
+		t.Errorf("the bell keeps the built-in short view: %v", data)
 	}
 }

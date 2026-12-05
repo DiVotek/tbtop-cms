@@ -1,0 +1,7 @@
+{{- /* form.submission as mail (HTML), FormSubmissionPayload: see its doc. */ -}}
+{{range .Fields}}<p><strong>{{.Label}}:</strong> {{cmsBreaks .Value}}</p>
+{{end -}}
+<p><strong>{{cmsT $.ReaderLocale "notifications.mail.fields.page"}}:</strong> {{.PageName}}</p>
+<p><strong>{{cmsT .ReaderLocale "notifications.mail.fields.locale"}}:</strong> {{.Locale}}</p>
+<p><strong>{{cmsT .ReaderLocale "notifications.mail.fields.submitted_at"}}:</strong> {{.SubmittedAt}}</p>
+<p><a href="{{.ActionURL}}">{{cmsT .ReaderLocale "notifications.mail.view_submission"}}</a></p>
