@@ -1,0 +1,15 @@
+[package]
+name = "tbtop-cms-macros"
+description = "Discovery attributes for tbtop-cms: #[block], #[field_type], #[page_type], #[layout]."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+proc-macro = true
+
+[dependencies]
+syn = { version = "2", features = ["full"] }
+quote = "1"
+proc-macro2 = "1"
