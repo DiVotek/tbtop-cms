@@ -1,93 +1,11 @@
 {
-  "../../../../../tbtop/packages/client/src/fields/crop/cropDialog.tsx": {
-    "file": "assets/cropDialog-BkjIclLN.js",
-    "name": "cropDialog",
-    "src": "../../../../../tbtop/packages/client/src/fields/crop/cropDialog.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_button-CoI5nAZd.js",
-      "client.tsx"
-    ]
-  },
-  "../../../../../tbtop/packages/client/src/fields/dateCalendar.tsx": {
-    "file": "assets/dateCalendar-BPuQmzZ0.js",
-    "name": "dateCalendar",
-    "src": "../../../../../tbtop/packages/client/src/fields/dateCalendar.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_button-CoI5nAZd.js",
-      "client.tsx",
-      "_calendar-DEdQj63B.js"
-    ]
-  },
-  "../../../../../tbtop/packages/client/src/fields/daterangeCalendar.tsx": {
-    "file": "assets/daterangeCalendar-COYLKJWG.js",
-    "name": "daterangeCalendar",
-    "src": "../../../../../tbtop/packages/client/src/fields/daterangeCalendar.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_button-CoI5nAZd.js",
-      "client.tsx",
-      "_calendar-DEdQj63B.js"
-    ]
-  },
-  "../../../../../tbtop/packages/client/src/fields/richtext/richtextField.tsx": {
-    "file": "assets/richtextField-B5J144Ea.js",
-    "name": "richtextField",
-    "src": "../../../../../tbtop/packages/client/src/fields/richtext/richtextField.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_button-CoI5nAZd.js",
-      "client.tsx",
-      "_richtextConfig-DFcrtr49.js"
-    ]
-  },
-  "../../../../../tbtop/packages/client/src/fields/richtext/richtextView.tsx": {
-    "file": "assets/richtextView-BO0fKgjG.js",
-    "name": "richtextView",
-    "src": "../../../../../tbtop/packages/client/src/fields/richtext/richtextView.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_button-CoI5nAZd.js",
-      "_richtextConfig-DFcrtr49.js"
-    ]
-  },
-  "_button-CoI5nAZd.js": {
-    "file": "assets/button-CoI5nAZd.js",
-    "name": "button"
-  },
-  "_calendar-DEdQj63B.js": {
-    "file": "assets/calendar-DEdQj63B.js",
-    "name": "calendar",
-    "imports": [
-      "_button-CoI5nAZd.js"
-    ]
-  },
-  "_richtextConfig-DFcrtr49.js": {
-    "file": "assets/richtextConfig-DFcrtr49.js",
-    "name": "richtextConfig",
-    "imports": [
-      "_button-CoI5nAZd.js",
-      "client.tsx"
-    ]
-  },
-  "client.tsx": {
-    "file": "assets/client-CpTHIj4J.js",
-    "name": "client",
-    "src": "client.tsx",
+  "plugin.ts": {
+    "file": "assets/plugin-vtBdPnO6.js",
+    "name": "plugin",
+    "src": "plugin.ts",
     "isEntry": true,
-    "imports": [
-      "_button-CoI5nAZd.js"
-    ],
-    "dynamicImports": [
-      "../../../../../tbtop/packages/client/src/fields/richtext/richtextView.tsx",
-      "../../../../../tbtop/packages/client/src/fields/dateCalendar.tsx",
-      "../../../../../tbtop/packages/client/src/fields/daterangeCalendar.tsx",
-      "../../../../../tbtop/packages/client/src/fields/richtext/richtextField.tsx",
-      "../../../../../tbtop/packages/client/src/fields/crop/cropDialog.tsx"
-    ],
     "css": [
-      "assets/client-DA2VtBlg.css"
+      "assets/plugin-BQUg9CYC.css"
     ]
   }
 }

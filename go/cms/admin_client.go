@@ -11,20 +11,19 @@ import (
 //go:embed all:client/bundle
 var adminBundle embed.FS
 
-var adminClient = sync.OnceValue(func() *admin.Client {
+var adminPlugin = sync.OnceValue(func() *admin.Client {
 	files, err := fs.Sub(adminBundle, "client/bundle")
 	if err != nil {
 		panic(err)
 	}
 
-	return &admin.Client{Namespace: "tbtop-cms", Files: files, Entry: "client.tsx"}
+	return &admin.Client{Namespace: "tbtop-cms", Files: files, Entry: "plugin.ts"}
 })
 
-// AdminClient is the cms admin client, embedded in this module: the tbtop
-// admin client with the cms field clients and blocks, built by
-// go/bin/build-admin-client from resources/js/cms/admin/client.tsx. The cms
-// sets it as the panel's Client unless the host set one: a host with field
-// clients or blocks of its own builds its own entry (importing
-// resources/js/cms/admin/blocks) and sets that, or admin.HostClient() for its
-// Vite build.
-func AdminClient() *admin.Client { return adminClient() }
+// AdminPlugin is the cms admin plugin, embedded in this module: the cms field
+// clients and blocks (resources/js/cms/admin), loaded on top of the panel's
+// client and built by go/bin/build-admin-client. The cms adds it to
+// Panel.ClientPlugins, so a cms host needs no client build for the admin. A
+// panel on admin.HostClient() gets none: the host's entry imports
+// resources/js/cms/admin/blocks itself, as before.
+func AdminPlugin() *admin.Client { return adminPlugin() }

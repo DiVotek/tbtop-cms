@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Builds the cms admin client the Go cms embeds (go/cms/client/bundle) from
-# the tbtop client source of the commit go/go.mod pins, so the bundle and the
-# Go admin it runs on are one version. Run it after a change in
+# Builds the cms admin plugin the Go cms embeds (go/cms/client/bundle) against
+# the tbtop client source of the commit go/go.mod pins, so the plugin and the
+# admin client it loads on are one version. Run it after a change in
 # resources/js/cms/admin or a tbtop bump, and commit the bundle.
 #
 # TBTOP_CLIENT=/path/to/tbtop/packages/client/src skips the checkout (its
@@ -14,9 +14,8 @@ if [ -z "${TBTOP_CLIENT:-}" ]; then
     commit=${version##*-}
     checkout=$(mktemp -d)
     trap 'rm -rf "$checkout"' EXIT
-    git -C "$checkout" init -q
-    git -C "$checkout" fetch -q --depth 1 https://github.com/DiVotek/tbtop.git "$commit"
-    git -C "$checkout" checkout -q FETCH_HEAD
+    # A pseudo-version holds a 12-digit commit, which git fetch does not take.
+    curl -fsSL "https://github.com/DiVotek/tbtop/archive/$commit.tar.gz" | tar -xz -C "$checkout" --strip-components 1
     (cd "$checkout/packages/client" && bun install --frozen-lockfile)
     export TBTOP_CLIENT="$checkout/packages/client/src"
 fi

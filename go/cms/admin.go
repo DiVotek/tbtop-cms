@@ -36,8 +36,8 @@ func (c *CMS) ExtendPanel(p *admin.Panel) error {
 		p.Home = dashboardPath
 	}
 	lookLikePHP(p)
-	if p.Client == nil {
-		p.Client = AdminClient()
+	if !p.Client.IsHost() {
+		p.ClientPlugins = append(p.ClientPlugins, AdminPlugin())
 	}
 	if p.ContentLocalesFor == nil {
 		p.ContentLocalesFor = c.contentLocales
