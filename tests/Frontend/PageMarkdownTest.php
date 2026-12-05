@@ -147,7 +147,8 @@ it('serves the page as markdown at its path plus .md', function (): void {
     $response = $this->get('/about.md')->assertOk()
         ->assertHeader('Content-Type', 'text/markdown; charset=utf-8')
         ->assertHeader('Link', '<' . url('/about') . '>; rel="canonical"')
-        ->assertHeaderMissing('X-Robots-Tag');
+        // Out of search indexes: the canonical is only a hint to Google.
+        ->assertHeader('X-Robots-Tag', 'noindex');
 
     expect($response->getVary())->toContain('Accept');
 
@@ -167,6 +168,8 @@ it('serves markdown to a request that prefers it', function (): void {
 
     $this->get('/about', ['Accept' => 'text/markdown, text/html;q=0.9'])->assertOk()
         ->assertHeader('Content-Type', 'text/markdown; charset=utf-8')
+        // The page's own URL: a cache ignoring Vary must not noindex the HTML.
+        ->assertHeaderMissing('X-Robots-Tag')
         ->assertSee('# About us', false);
 });
 

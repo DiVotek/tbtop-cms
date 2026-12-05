@@ -107,7 +107,8 @@ it('lists the live indexable pages under the site name and summary', function ()
     llmsPage(['name' => ['en' => 'Hidden'], 'is_indexable' => false]);
 
     $response = $this->get('/llms.txt')->assertOk();
-    $response->assertHeader('Content-Type', 'text/plain; charset=utf-8');
+    $response->assertHeader('Content-Type', 'text/plain; charset=utf-8')
+        ->assertHeader('X-Robots-Tag', 'noindex');
 
     $body = $response->getContent();
 

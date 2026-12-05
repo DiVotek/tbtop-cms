@@ -573,7 +573,8 @@ logged as a warning and never reaches the editor's save. Console writes use
 ## llms.txt
 
 `GET /llms.txt` (`LlmsTxtController` → `LlmsTxt::render()`), in the default
-locale, `text/plain; charset=utf-8`, following llmstxt.org. Every other
+locale, `text/plain; charset=utf-8`, following llmstxt.org. It is for agents,
+not search results, so it sends `X-Robots-Tag: noindex`. Every other
 frontend-active locale has its own at `/{locale}/llms.txt` (`/uk/llms.txt`):
 the page route hands that path to `LlmsTxtController::forLocale()` once
 `SetLanguage` has picked the locale, so `/en/llms.txt` for the default locale
@@ -651,8 +652,11 @@ redirects and 404s work as for the HTML path without `.md`. Not cached: it
 costs one page render, like the HTML answer.
 
 Headers: `Content-Type: text/markdown; charset=utf-8`, `Vary: Accept`,
-`Link: <canonical>; rel="canonical"`, `X-Robots-Tag: noindex` for a noindex
-page, `Content-Signal: …` while content signals are on. While markdown is on,
+`Link: <canonical>; rel="canonical"`, `X-Robots-Tag: noindex` on the `.md`
+URL (Google takes the canonical only as a hint and would index the twin
+beside the page) and, for an `Accept` request on the page's own URL, only
+for a noindex page, so a cache that ignores `Vary` cannot noindex the HTML
+page; `Content-Signal: …` while content signals are on. While markdown is on,
 the HTML answer carries `Vary: Accept` and `Link: </about.md>;
 rel="alternate"; type="text/markdown"`; while llms.txt is on it carries
 `Link: </llms.txt>; rel="describedby"; type="text/plain"` for its locale's

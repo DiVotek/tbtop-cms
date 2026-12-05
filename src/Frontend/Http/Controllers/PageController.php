@@ -115,7 +115,7 @@ class PageController
         }
 
         if ($wantsMarkdown) {
-            return $this->markdownResponse($page, $locale, $type, $source);
+            return $this->markdownResponse($page, $locale, $type, $source, $suffixPath !== null);
         }
 
         $props = $this->props($page, $locale, $path, $type, $source);
@@ -133,7 +133,13 @@ class PageController
         return $response;
     }
 
-    private function markdownResponse(Page $page, string $locale, ?PageTypeInterface $type, ?object $source): Response
+    /**
+     * The `.md` URL ($twin) stays out of search indexes: search engines take
+     * the canonical only as a hint and index the twin beside the HTML page.
+     * The page's own URL answering `Accept: text/markdown` does not carry
+     * it, so a cache that drops Vary cannot hand a noindex to the HTML page.
+     */
+    private function markdownResponse(Page $page, string $locale, ?PageTypeInterface $type, ?object $source, bool $twin): Response
     {
         ['blocks' => $blocks, 'fields' => $fields, 'seo' => $seo] = $this->resolved($page, $locale, $type, $source);
         $subtype = $page->subtype !== null && $this->pageTypes->has($page->subtype) ? $this->pageTypes->get($page->subtype) : $type;
@@ -146,7 +152,7 @@ class PageController
         ]);
         $response->setVary('Accept', false);
 
-        if ($seo['noindex'] === true) {
+        if ($twin || $seo['noindex'] === true) {
             $response->headers->set('X-Robots-Tag', 'noindex');
         }
 

@@ -46,6 +46,11 @@ class LlmsTxtController
 
         $body = (string) $this->cache->rememberLive($key, fn (): string => $this->llms->render($locale, $this->languages->defaultLocale() ?: $locale));
 
-        return response()->make($body, 200, ['Content-Type' => 'text/plain; charset=utf-8']);
+        return response()->make($body, 200, [
+            'Content-Type' => 'text/plain; charset=utf-8',
+            // For agents, not search results: linked from every page, it
+            // would otherwise get indexed.
+            'X-Robots-Tag' => 'noindex',
+        ]);
     }
 }
