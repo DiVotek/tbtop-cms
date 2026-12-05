@@ -90,6 +90,9 @@ type Config struct {
 	// NotificationTypes are the host's notification types, after the cms's
 	// form.submission.
 	NotificationTypes []NotificationType
+	// Notifications are the host's own classes in place of the cms's
+	// notifications.
+	Notifications Notifications
 	// Channels are the host's own laravel-go notification channels as
 	// Settings → Notifications offers them, after mail, telegram and bell
 	// (the host registers the channel itself with app.NotificationChannels).
