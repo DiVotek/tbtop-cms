@@ -90,6 +90,11 @@ func OptionsWith(withCMS func(*cms.Config), withPanel func(*admin.Panel)) larave
 			if _, set := env.Lookup("SESSION_DRIVER"); !set {
 				cfg.Session.Driver = "database"
 			}
+			// The demo has no queue worker: a submission's notifications go
+			// out in the request unless the host picks a connection.
+			if _, set := env.Lookup("QUEUE_CONNECTION"); !set {
+				cfg.Queue.Default = "sync"
+			}
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			m.Web.Append(auth.Session[models.User]{})

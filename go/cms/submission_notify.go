@@ -2,8 +2,9 @@ package cms
 
 import (
 	"context"
+	"errors"
 	"log/slog"
-	"net/mail"
+	netmail "net/mail"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,6 +12,9 @@ import (
 
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
 	"go.laravel.com/db"
+	"go.laravel.com/mail"
+	"go.laravel.com/notification"
+	"go.laravel.com/queue"
 )
 
 /* The team's side of a submission: the form.submission notification, who
@@ -68,21 +72,29 @@ func (FormSubmissionType) Label(locale string) string {
 func (FormSubmissionType) Group() string             { return "forms" }
 func (FormSubmissionType) DefaultChannels() []string { return []string{"bell"} }
 
-func (FormSubmissionType) Render(p FormSubmissionPayload, format Format, locale string) (*Rendered, error) {
-	var subject, name string
-	switch format {
-	case FormatHTML:
-		subject, name = lang.T(locale, "notifications.mail.subject"), "mail"
-	case FormatShort:
-		subject, name = lang.T(locale, "notifications.bell.title"), "short"
-	default:
-		return nil, nil
-	}
+// FormSubmissionNotification is form.submission as laravel-go sends it: a
+// payload per reader locale, on the channels the setting enables.
+type FormSubmissionNotification struct {
+	// Payloads are by the recipients' locale.
+	Payloads map[string]FormSubmissionPayload
+	Channels []string
+}
 
-	return &Rendered{
-		Subject: subject, View: ViewNamespace + "::notifications.form-submission." + name, Data: p,
-		Action: &NotificationAction{Label: p.ActionLabel, URL: p.ActionURL},
-	}, nil
+// Messages are the mail and the short form, from the form-submission views,
+// in to's locale.
+func (n FormSubmissionNotification) Messages(to Recipient) (notification.Messages, error) {
+	p, ok := n.Payloads[to.Locale]
+	if !ok {
+		return notification.Messages{}, nil
+	}
+	views := ViewNamespace + "::notifications.form-submission."
+
+	return Messages(n.Channels,
+		mail.Message{Subject: lang.T(to.Locale, "notifications.mail.subject"), View: views + "mail", Data: p},
+		Short{
+			Title: lang.T(to.Locale, "notifications.bell.title"), View: views + "short", Data: p,
+			Action: &NotificationAction{Label: p.ActionLabel, URL: p.ActionURL},
+		}), nil
 }
 
 // submissionRecipients are form.submission's recipients on the enabled
@@ -93,10 +105,10 @@ func (FormSubmissionType) Render(p FormSubmissionPayload, format Format, locale 
 // submission: every cms admin's bell in their own UI locale, the staff mail
 // addresses (notifications.mail.recipients) and, with a bot token, the
 // Telegram chats (notifications.telegram.chat_ids), both in the panel's
-// default locale. [CMS.Notify] then keeps the channels the type has enabled.
+// default locale. A type's Messages then keeps the channels it has enabled.
 //
 //	staff, err := site.StaffRecipients(ctx)
-//	_, err = site.Notify(ctx, "shop.order_placed", payload, staff)
+//	err = notification.Send(ctx, OrderPlaced{…}, staff...)
 //
 // A host whose admins are its own (Config.IsAdmin) gets bell entries only
 // for the users its admin check lets in.
@@ -121,7 +133,7 @@ func (c *CMS) AdminURL(path string) string {
 func staffEmails(settings map[string]any) []string {
 	var emails []string
 	for _, e := range listSetting(settings["notifications.mail.recipients"]) {
-		if a, err := mail.ParseAddress(e); err == nil && a.Address == e {
+		if a, err := netmail.ParseAddress(e); err == nil && a.Address == e {
 			emails = append(emails, e)
 		}
 	}
@@ -171,21 +183,43 @@ func (c *CMS) submissionRecipients(ctx context.Context, enabled []string, settin
 	return list, errs, nil
 }
 
-// DeliverSubmission sends a stored submission's notifications and marks it
-// handled, or failed with every distinct channel error. It takes the row
-// only while it is pending. The submit route runs it after the response.
-func (c *CMS) DeliverSubmission(ctx context.Context, id int64) error {
-	claimed, err := c.store.claimSubmission(ctx, id, SubmissionPending, nil)
+// DeliverSubmission is the queued job that tells the team of a stored
+// submission: it marks the row handled, or failed with every distinct
+// channel error. It takes the row only while it is pending, and runs once: a
+// retry is the admin's, from the inbox (a second run would ring the bells
+// that went through again). The submit route dispatches it.
+type DeliverSubmission struct {
+	ID int64 `json:"id"`
+}
+
+// JobName names the job on the queue.
+func (DeliverSubmission) JobName() string { return "tbtop-cms.forms.deliver" }
+
+// JobOptions: one attempt.
+func (DeliverSubmission) JobOptions() queue.Options { return queue.Options{Tries: 1} }
+
+// Handle sends the notifications.
+func (j DeliverSubmission) Handle(ctx context.Context) error {
+	c := From(ctx)
+	claimed, err := c.store.claimSubmission(ctx, j.ID, SubmissionPending, nil)
 	if err != nil || !claimed {
 		return err
 	}
-	errs, err := c.notifySubmission(ctx, id)
+	errs, err := c.notifySubmission(ctx, j.ID)
 	if err != nil {
-		slog.ErrorContext(ctx, "form.notify.failed", "submission", id, "error", err)
-		errs = []string{err.Error()}
+		return err
 	}
 
-	return c.releaseSubmission(ctx, id, strings.Join(errs, " | "))
+	return c.releaseSubmission(ctx, j.ID, strings.Join(errs, " | "))
+}
+
+// Failed marks the row failed when the job could not finish.
+func (j DeliverSubmission) Failed(ctx context.Context, err error) error {
+	slog.ErrorContext(ctx, "form.notify.failed", "submission", j.ID, "error", err)
+	_, uerr := db.Table(tableSubmissions).WhereEq("id", j.ID).WhereIn("status", []any{SubmissionPending, SubmissionProcessing}).
+		Update(ctx, db.Values{"status": SubmissionFailed, "error": err.Error(), "updated_at": now(ctx)})
+
+	return uerr
 }
 
 // RetryOutcome is what an admin's retry did.
@@ -310,38 +344,29 @@ func (c *CMS) notifySubmission(ctx context.Context, id int64) ([]string, error) 
 	if err != nil {
 		return nil, err
 	}
-	enabled := enabledChannels(FormSubmission, typeDefaultChannels(c.notificationTypes[FormSubmission].NotificationType), settings)
+	enabled := enabledChannels(FormSubmission, typeDefaultChannels(c.notificationTypes[FormSubmission]), settings)
 	recipients, errs, err := c.submissionRecipients(ctx, enabled, settings)
 	if err != nil {
 		return nil, err
 	}
 	// One payload per locale: its own text follows the readers'.
-	var locales []string
-	byLocale := map[string][]Recipient{}
+	n := FormSubmissionNotification{Payloads: map[string]FormSubmissionPayload{}, Channels: enabled}
 	for _, r := range recipients {
-		if _, seen := byLocale[r.Locale]; !seen {
-			locales = append(locales, r.Locale)
-		}
-		byLocale[r.Locale] = append(byLocale[r.Locale], r)
-	}
-	var deliveries []Delivery
-	for _, locale := range locales {
-		payload, err := c.submissionPayload(ctx, row, locale)
-		if err != nil {
-			return nil, err
-		}
-		sent, err := c.Notify(ctx, FormSubmission, payload, byLocale[locale])
-		deliveries = append(deliveries, sent...)
-		if err != nil {
-			return nil, err
-		}
-	}
-	for _, d := range deliveries {
-		if d.Error == "" {
+		if _, seen := n.Payloads[r.Locale]; seen {
 			continue
 		}
-		if e := c.deliveryError(d); !slices.Contains(errs, e) {
-			errs = append(errs, e)
+		if n.Payloads[r.Locale], err = c.submissionPayload(ctx, row, r.Locale); err != nil {
+			return nil, err
+		}
+	}
+	// One send per recipient, each its own route: a failing one never stops
+	// the others, and its error names its channel.
+	for _, r := range recipients {
+		if err := notification.Send(ctx, n, r); err != nil {
+			slog.ErrorContext(ctx, "notifications.delivery_failed", "type", FormSubmission, "error", err)
+			if e := deliveryError(r, err); !slices.Contains(errs, e) {
+				errs = append(errs, e)
+			}
 		}
 	}
 
@@ -418,22 +443,19 @@ func displayValue(v any) string {
 }
 
 // deliveryError is a failed delivery as the inbox shows it.
-func (c *CMS) deliveryError(d Delivery) string {
-	name := map[string]string{"mail": "Mail", "telegram": "Telegram", "bell": "Bell"}[d.Channel]
-	if name == "" {
-		name = d.Channel
-		if ch, ok := c.channels[d.Channel]; ok {
-			name = ch.Label()
-		}
+func deliveryError(to Recipient, err error) string {
+	var channel *ChannelError
+	if errors.As(err, &channel) {
+		return channel.Error()
 	}
-	if d.Rendering {
-		return "Couldn't render the " + name + " notification: " + d.Error
+	if inner := errors.Unwrap(err); inner != nil {
+		err = inner
 	}
-	if d.Channel == "bell" {
-		return "Bell notification failed: " + d.Error
+	if to.Email != "" {
+		return "Mail delivery failed: " + err.Error()
 	}
 
-	return name + " delivery failed: " + d.Error
+	return "Delivery failed: " + err.Error()
 }
 
 // releaseSubmission ends a claimed run: handled, or failed with message.

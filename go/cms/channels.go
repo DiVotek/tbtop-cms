@@ -13,40 +13,71 @@ import (
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/crypt"
-	"go.laravel.com/db"
 	"go.laravel.com/httpclient"
-	"go.laravel.com/mail"
+	"go.laravel.com/notification"
+	"go.laravel.com/view"
 )
 
-// MailChannel is mail through the app's mailer (MAIL_MAILER), as HTML.
-type MailChannel struct{}
-
-func (MailChannel) Key() string                { return "mail" }
-func (MailChannel) Label() string              { return "Email" }
-func (MailChannel) Format() Format             { return FormatHTML }
-func (MailChannel) Supports(to Recipient) bool { return to.Email != "" }
-func (MailChannel) Send(cc *ChannelContext, m Rendered, to Recipient) error {
-	return mail.To(mail.Addr(to.Email)).Send(cc, mail.Message{Subject: m.Subject, HTML: m.Body})
+// notificationChannels are the channels the cms adds to laravel-go's mail
+// one: telegram and the bell.
+func notificationChannels() []notification.Channel {
+	return []notification.Channel{
+		notification.NewChannel("telegram", TelegramNotifiable.TelegramChat, sendTelegram),
+		notification.NewChannel("bell", BellNotifiable.BellUserID, sendBell),
+	}
 }
 
-// TelegramChannel is one Bot API message per chat id, with the
-// notifications.telegram.bot_token secret.
-type TelegramChannel struct{}
+// ChannelError is a telegram or bell delivery that failed: the message the
+// submissions inbox shows.
+type ChannelError struct {
+	Channel string
+	Err     error
+}
 
-func (TelegramChannel) Key() string                { return "telegram" }
-func (TelegramChannel) Label() string              { return "Telegram" }
-func (TelegramChannel) Format() Format             { return FormatShort }
-func (TelegramChannel) Supports(to Recipient) bool { return to.ChatID != "" }
-func (TelegramChannel) Send(cc *ChannelContext, m Rendered, to Recipient) error {
-	token := strings.TrimSpace(cc.Secret("notifications.telegram.bot_token"))
+func (e *ChannelError) Error() string {
+	if e.Channel == "bell" {
+		return "Bell notification failed: " + e.Err.Error()
+	}
+
+	return "Telegram delivery failed: " + e.Err.Error()
+}
+
+func (e *ChannelError) Unwrap() error { return e.Err }
+
+// shortText is a short form's text: Body, else its view rendered with Data.
+func shortText(ctx context.Context, m Short) (string, error) {
+	if m.View == "" {
+		return m.Body, nil
+	}
+	out, err := view.Render(ctx, m.View, m.Data)
+	if err != nil {
+		return "", fmt.Errorf("Couldn't render the notification: %w", err)
+	}
+
+	return strings.TrimSpace(string(out)), nil
+}
+
+// sendTelegram is one Bot API message, with the
+// notifications.telegram.bot_token secret.
+func sendTelegram(ctx context.Context, chat string, m TelegramMessage) error {
+	fail := func(err error) error { return &ChannelError{"telegram", err} }
+	text, err := shortText(ctx, m.Short)
+	if err != nil {
+		return fail(err)
+	}
+	settings, err := From(ctx).store.settingsMap(ctx)
+	if err != nil {
+		return fail(err)
+	}
+	token := strings.TrimSpace(secret(ctx, settings, "notifications.telegram.bot_token"))
 	if token == "" {
-		return errors.New("Telegram notifications are enabled but the bot token is not configured.")
+		return fail(errors.New("Telegram notifications are enabled but the bot token is not configured."))
 	}
 	res, err := httpclient.JSON(map[string]any{
-		"chat_id": to.ChatID, "text": m.Body, "parse_mode": "HTML", "disable_web_page_preview": true,
-	}).Timeout(5*time.Second).Post(cc, "https://api.telegram.org/bot"+token+"/sendMessage")
+		"chat_id": chat, "text": text, "parse_mode": "HTML", "disable_web_page_preview": true,
+	}).Timeout(5*time.Second).Post(ctx, "https://api.telegram.org/bot"+token+"/sendMessage")
 	if err != nil {
-		return fmt.Errorf("chat %s: Could not reach Telegram.", to.ChatID)
+		return fail(fmt.Errorf("chat %s: Could not reach Telegram.", chat))
 	}
 	var answer struct {
 		OK          bool   `json:"ok"`
@@ -60,44 +91,45 @@ func (TelegramChannel) Send(cc *ChannelContext, m Rendered, to Recipient) error 
 		answer.Description = fmt.Sprintf("HTTP %d", res.Status)
 	}
 
-	return fmt.Errorf("chat %s: Telegram API error (sendMessage): %s", to.ChatID, answer.Description)
+	return fail(fmt.Errorf("chat %s: Telegram API error (sendMessage): %s", chat, answer.Description))
 }
 
-// BellChannel is an entry in the admin header's bell: a row of Laravel's
-// notifications table for the recipient admin, through the panel's store.
-type BellChannel struct{}
-
-func (BellChannel) Key() string                { return "bell" }
-func (BellChannel) Label() string              { return "Bell" }
-func (BellChannel) Format() Format             { return FormatShort }
-func (BellChannel) Supports(to Recipient) bool { return to.Bell != "" }
-func (BellChannel) Send(cc *ChannelContext, m Rendered, to Recipient) error {
-	// The short template is Telegram HTML, which repeats the title and prints
+// sendBell is an entry in the admin header's bell: a row of Laravel's
+// notifications table for the admin, through the panel's store.
+func sendBell(ctx context.Context, user string, m BellMessage) error {
+	text, err := shortText(ctx, m.Short)
+	if err != nil {
+		return &ChannelError{"bell", err}
+	}
+	// The short form is Telegram HTML, which repeats the title and prints
 	// the link; the bell shows both already, so those lines are dropped.
-	subject := strings.TrimSpace(m.Subject)
+	title := strings.TrimSpace(m.Title)
 	url := ""
 	if m.Action != nil {
 		url = m.Action.URL
 	}
 	var lines []string
-	for _, line := range strings.Split(htmlToText(m.Body), "\n") {
-		if line = strings.TrimSpace(line); line != "" && line != subject && line != url {
+	for _, line := range strings.Split(htmlToText(text), "\n") {
+		if line = strings.TrimSpace(line); line != "" && line != title && line != url {
 			lines = append(lines, line)
 		}
 	}
-	data := admin.NotificationData{Title: subject, Body: strings.Join(lines, "\n")}
+	data := admin.NotificationData{Title: title, Body: strings.Join(lines, "\n")}
 	if data.Title == "" {
 		data.Title, data.Body = data.Body, ""
 	}
 	if url != "" {
 		label := m.Action.Label
 		if label == "" {
-			label = lang.T(to.Locale, "notifications.bell.open")
+			label = lang.T(From(ctx).uiDefault(), "notifications.bell.open")
 		}
 		data.Actions = []admin.NotificationLink{{Label: label, URL: url}}
 	}
+	if err := From(ctx).bell().Send(ctx, []any{BellUser{ID: user}}, data); err != nil {
+		return &ChannelError{"bell", err}
+	}
 
-	return cc.c.bell().Send(cc, []any{BellUser{ID: to.Bell}}, data)
+	return nil
 }
 
 // htmlToText is html with its tags stripped and the escaped entities decoded.
@@ -133,25 +165,4 @@ func secret(ctx context.Context, settings map[string]any, key string) string {
 	}
 
 	return plain
-}
-
-func (store) openNotificationLog(ctx context.Context, typeKey, channel string, to Recipient, address string) (int64, error) {
-	at := now(ctx)
-
-	return createRow[NotificationLogRow](ctx, db.Values{
-		"type": typeKey, "channel": channel, "audience": to.Audience, "recipient": address,
-		"locale": to.Locale, "status": "pending", "created_at": at, "updated_at": at,
-	})
-}
-
-// closeNotificationLog ends a log row: sent, or failed with message.
-func (store) closeNotificationLog(ctx context.Context, id int64, message string) error {
-	at := now(ctx)
-	values := db.Values{"status": "sent", "sent_at": at, "updated_at": at}
-	if message != "" {
-		values = db.Values{"status": "failed", "error": message, "updated_at": at}
-	}
-	_, err := updateRow[NotificationLogRow](ctx, id, values, nil)
-
-	return err
 }

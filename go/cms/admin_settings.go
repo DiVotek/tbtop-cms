@@ -144,7 +144,7 @@ func channelsField(typeKey string) string {
 func (c *CMS) notificationSettingsView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	var options []admin.Choice
 	for _, key := range c.channelKeys {
-		options = append(options, admin.Opt(key, c.channels[key].Label()))
+		options = append(options, admin.Opt(key, c.channelNames[key]))
 	}
 	form := settingsForm{c: c, defaults: map[string]any{}, secrets: []string{"telegram_bot_token"}, fields: [][2]string{
 		{"mail_recipients", "notifications.mail.recipients"},
@@ -156,7 +156,7 @@ func (c *CMS) notificationSettingsView(s *admin.S, ctx *admin.PageCtx) (admin.No
 		t := c.notificationTypes[key]
 		field := channelsField(key)
 		form.fields = append(form.fields, [2]string{field, "notifications." + key + ".channels"})
-		form.defaults[field] = typeDefaultChannels(t.NotificationType)
+		form.defaults[field] = typeDefaultChannels(t)
 		typeFields = append(typeFields, s.CheckboxList(field).Label(t.Label(ui(ctx.Ctx))).Options(options...))
 	}
 	types := s.Section(typeFields...).Title(tr(ctx.Ctx, "settings.notifications.fields.channels")).Variant("card")

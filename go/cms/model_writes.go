@@ -176,22 +176,3 @@ type SettingRow struct {
 
 // TableName is the model's table.
 func (SettingRow) TableName() string { return tableSettings }
-
-// NotificationLogRow is a tbtop_notification_log row: one delivery of a
-// notification, created pending and updated to sent or failed.
-type NotificationLogRow struct {
-	ID        int64      `db:"id"`
-	Type      string     `db:"type"`
-	Channel   string     `db:"channel"`
-	Audience  string     `db:"audience"`
-	Recipient string     `db:"recipient"`
-	Locale    string     `db:"locale"`
-	Status    string     `db:"status"`
-	Error     *string    `db:"error"`
-	SentAt    *time.Time `db:"sent_at"`
-	CreatedAt *time.Time `db:"created_at"`
-	UpdatedAt *time.Time `db:"updated_at"`
-}
-
-// TableName is the model's table.
-func (NotificationLogRow) TableName() string { return tableNotifyLog }

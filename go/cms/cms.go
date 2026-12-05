@@ -90,9 +90,10 @@ type Config struct {
 	// NotificationTypes are the host's notification types, after the cms's
 	// form.submission.
 	NotificationTypes []NotificationType
-	// Channels are the host's delivery channels, after mail, telegram and
-	// bell; a host channel with a built-in key replaces it.
-	Channels []Channel
+	// Channels are the host's own laravel-go notification channels as
+	// Settings → Notifications offers them, after mail, telegram and bell
+	// (the host registers the channel itself with app.NotificationChannels).
+	Channels []NotificationChannel
 	// NotFoundIgnore are path fragments the 404 log drops as scanner noise.
 	NotFoundIgnore []string
 	// NoNotFoundPrune leaves cms:not-found:prune off the scheduler, for a
@@ -289,12 +290,13 @@ type CMS struct {
 	entryResolvers map[string]*blockResolver
 	collectionKeys []string
 	// notificationTypes and channels are by key, with their keys in order.
-	notificationTypes map[string]*notificationEntry
+	notificationTypes map[string]NotificationType
 	typeKeys          []string
-	channels          map[string]Channel
-	channelKeys       []string
-	appURL            string
-	appDebug          bool
+	// channelNames are the channels' labels by key.
+	channelNames map[string]string
+	channelKeys  []string
+	appURL       string
+	appDebug     bool
 	// infra is what the dashboard's System section names: the database
 	// driver and file, the cache store and the queue connection.
 	infra infraInfo
@@ -534,6 +536,8 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 	app.Migrations(c.Migrations()...)
 	app.Views(ViewNamespace, packageViews())
 	app.ViewFuncs(c.viewFuncs)
+	app.NotificationChannels(notificationChannels()...)
+	app.Jobs(DeliverSubmission{})
 	app.Commands(&adminCreateCommand{}, adminGrantCommand{}, adminRevokeCommand{}, adminPasswordCommand{}, &apiTokenCommand{}, notFoundPruneCommand{}, pageRefsRebuildCommand{}, &installCommand{}, systemPagesCommand{}, doctorCommand{}, &blockTypesCommand{}, seoSnapshotCommand{})
 	app.Schedule(c.schedule)
 	if c.cfg.API.Enabled {

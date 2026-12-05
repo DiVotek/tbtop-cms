@@ -4,24 +4,39 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
-	"reflect"
 	"slices"
 	"strings"
+
+	"go.laravel.com/mail"
+	"go.laravel.com/notification"
 )
 
-/* Notifications: a type renders its payload per Format, a channel delivers
-what it rendered to a Recipient. A port of PHP Notifications, TypeDefinition
-and Channel. The cms has the mail, telegram and bell channels and the
-form.submission type; a host adds its own in Config and calls Notify. Which
-channels a type uses is the notifications.{type}.channels setting, else the
-type's default. Not ported (as in Rust): templates edited in the admin, the
-merchant's own SMTP settings (mail goes through the app's mailer), test sends
-and the Telegram invite flow. */
+/* Notifications go through laravel-go's notification package: a type is a
+notification.Notification[cms.Recipient] whose Messages builds the mail and
+the short form, and the cms registers the telegram and bell channels next to
+laravel-go's mail one. What the cms adds is the settings around it: a
+NotificationType names a type on Settings → Notifications, where an admin
+picks its channels (notifications.{type}.channels, else the type's default),
+and StaffRecipients are the team it reaches. A host sends its own as
+laravel-go does:
 
-// addNotifications registers the built-in and the host's types and channels.
+	channels, err := site.EnabledChannels(ctx, "shop.order_placed")
+	staff, err := site.StaffRecipients(ctx)
+	err = notification.Send(ctx, OrderPlaced{Order: p, Channels: channels}, staff...)
+
+	func (n OrderPlaced) Messages(to cms.Recipient) (notification.Messages, error) {
+		return cms.Messages(n.Channels,
+			mail.Message{Subject: …, View: "shop::notifications.order.mail", Data: n.Order},
+			cms.Short{Title: …, View: "shop::notifications.order.short", Data: n.Order}), nil
+	}
+
+Not ported (as in Rust): templates edited in the admin, the merchant's own
+SMTP settings (mail goes through the app's mailer), test sends and the
+Telegram invite flow. */
+
+// addNotifications registers the built-in and the host's types and channel names.
 func (c *CMS) addNotifications(cfg Config) error {
-	c.notificationTypes, c.channels = map[string]*notificationEntry{}, map[string]Channel{}
+	c.notificationTypes = map[string]NotificationType{}
 	for _, t := range append([]NotificationType{FormSubmissionType{}}, cfg.NotificationTypes...) {
 		key := t.Key()
 		if key == "" {
@@ -30,38 +45,43 @@ func (c *CMS) addNotifications(cfg Config) error {
 		if _, dup := c.notificationTypes[key]; dup {
 			return fmt.Errorf("notification type [%s] is registered twice", key)
 		}
-		render, err := findRender(t, key)
-		if err != nil {
-			return err
-		}
-		c.notificationTypes[key] = &notificationEntry{NotificationType: t, render: render}
+		c.notificationTypes[key] = t
 		c.typeKeys = append(c.typeKeys, key)
 	}
-	for _, ch := range append([]Channel{MailChannel{}, TelegramChannel{}, BellChannel{}}, cfg.Channels...) {
-		key := ch.Key()
-		if key == "" {
+	c.channelNames = map[string]string{}
+	for _, ch := range append([]NotificationChannel{{"mail", "Email"}, {"telegram", "Telegram"}, {"bell", "Bell"}}, cfg.Channels...) {
+		if ch.Key == "" {
 			return errors.New("a notification channel has an empty key")
 		}
-		if _, known := c.channels[key]; !known {
-			c.channelKeys = append(c.channelKeys, key)
+		if _, known := c.channelNames[ch.Key]; !known {
+			c.channelKeys = append(c.channelKeys, ch.Key)
 		}
-		c.channels[key] = ch
+		c.channelNames[ch.Key] = ch.Label
 	}
 
 	return nil
 }
 
-// Format is the shape a channel consumes.
-type Format string
+// NotificationType names a kind of notification on Settings → Notifications:
+// its key (notifications.{key}.channels) and its name. Optional:
+// [NotificationGroup], [DefaultChannels].
+type NotificationType interface {
+	Key() string
+	Label(locale string) string
+}
 
-const (
-	// FormatHTML is a full HTML body (mail).
-	FormatHTML Format = "html"
-	// FormatText is plain text.
-	FormatText Format = "text"
-	// FormatShort is a short message (a chat, the bell).
-	FormatShort Format = "short"
-)
+// NotificationGroup is the settings tab a type is grouped under: forms, orders… ("other").
+type NotificationGroup interface{ Group() string }
+
+// DefaultChannels are a type's channels until the setting says otherwise (bell).
+type DefaultChannels interface{ DefaultChannels() []string }
+
+// NotificationChannel is a host's laravel-go notification channel
+// (registered with app.NotificationChannels) as Settings → Notifications
+// offers it: its name and the label an admin sees.
+type NotificationChannel struct {
+	Key, Label string
+}
 
 // Audience is who a notification is for.
 type Audience string
@@ -71,8 +91,9 @@ const (
 	AudienceStaff    Audience = "staff"
 )
 
-// Recipient is who gets a notification, with only the addresses it has: a
-// channel's Supports picks the recipients it can reach.
+// Recipient is who gets a notification, a laravel-go notifiable with one
+// route on each channel it has an address for: the mail channel reads
+// Email, the telegram one ChatID, the bell Bell.
 type Recipient struct {
 	Audience Audience
 	Locale   string
@@ -83,175 +104,70 @@ type Recipient struct {
 	Bell string
 }
 
-// address is what the delivery log calls the recipient on channel.
-func (r Recipient) address(channel string) string {
-	switch channel {
-	case "mail":
-		return r.Email
-	case "telegram":
-		return r.ChatID
-	case "bell":
-		return r.Bell
-	}
-	for _, a := range []string{r.Email, r.ChatID, r.Bell} {
-		if a != "" {
-			return a
-		}
+// MailAddress is the mail route ("" skips mail).
+func (r Recipient) MailAddress() mail.Address {
+	if r.Email == "" {
+		return mail.Address{}
 	}
 
-	return ""
+	return mail.Addr(r.Email)
 }
 
-// Rendered is a rendered notification. A type gives its Body as text, or
-// names a View that the cms renders with Data in its place, as laravel-go's
-// mail.Message does: a host then overrides the view's look and text with its
-// own copy (resources/views/vendor/<namespace>/…).
-//
-//	return &cms.Rendered{Subject: subject, View: "shop::notifications.order-placed", Data: p}, nil
-type Rendered struct {
-	Subject string
-	Body    string
-	// View names an html/template view ("tbtop-cms::notifications.form-submission.mail").
-	View string
-	// Data is what View reads: document it, it is the contract of a host's copy.
-	Data any
-	// Action is where the notification points (the bell shows it as a button).
-	Action *NotificationAction
-}
+// TelegramChat is the telegram route.
+func (r Recipient) TelegramChat() string { return r.ChatID }
+
+// BellUserID is the bell route.
+func (r Recipient) BellUserID() string { return r.Bell }
+
+// TelegramNotifiable is a notifiable the telegram channel reaches.
+type TelegramNotifiable interface{ TelegramChat() string }
+
+// BellNotifiable is a notifiable the bell reaches: an admin user's id.
+type BellNotifiable interface{ BellUserID() string }
 
 // NotificationAction is a notification's link.
 type NotificationAction struct {
 	Label, URL string
 }
 
-// NotificationType is a kind of notification: its key and its name. It also
-// has a Render method on its own payload type P, found when the cms starts
-// (as a block's Resolve):
-//
-//	func (OrderShipped) Render(p OrderPayload, format cms.Format, locale string) (*cms.Rendered, error)
-//
-// Render is p in format for the recipient's locale; nil, nil when the type
-// has no template for it (that channel is skipped). An error is that
-// delivery's failure. Notify refuses a payload that is not a P. Optional:
-// [NotificationGroup], [NotificationAudiences], [DefaultChannels].
-type NotificationType interface {
-	Key() string
-	Label(locale string) string
+// Short is a notification's short form: a Telegram message, and the bell's
+// entry. Its text is Body (Telegram HTML), or View rendered with Data when it
+// is sent: a host overrides a view with its own copy
+// (resources/views/vendor/<namespace>/…). Sent through a queue, Data arrives
+// decoded from JSON: its fields still read, its methods do not.
+type Short struct {
+	// Title is the bell entry's title; its line in Body is not repeated there.
+	Title  string
+	Body   string
+	View   string
+	Data   any
+	Action *NotificationAction
 }
 
-// NotificationGroup is the settings tab a type is grouped under: forms, orders… ("other").
-type NotificationGroup interface{ Group() string }
+// TelegramMessage is a message the telegram channel sends.
+type TelegramMessage struct{ Short }
 
-// NotificationAudiences are who may get a type (staff only by default).
-type NotificationAudiences interface{ Audiences() []Audience }
+// BellMessage is an entry the bell channel writes.
+type BellMessage struct{ Short }
 
-// DefaultChannels are a type's channels until the setting says otherwise (bell).
-type DefaultChannels interface{ DefaultChannels() []string }
-
-// Channel is a way to deliver: mail, a chat, the admin bell, a host's own.
-type Channel interface {
-	Key() string
-	Label() string
-	// Format is which of a type's renderings the channel sends.
-	Format() Format
-	// Supports is whether to has the address the channel needs.
-	Supports(to Recipient) bool
-	// Send delivers message; the error lands in the log and the caller's result.
-	Send(cc *ChannelContext, message Rendered, to Recipient) error
-}
-
-// ChannelContext is what a channel may read while it sends.
-type ChannelContext struct {
-	context.Context
-	c        *CMS
-	settings map[string]any
-}
-
-// Setting is a stored setting's value.
-func (cc *ChannelContext) Setting(key string) any { return cc.settings[key] }
-
-// Secret is a secret setting, decrypted; "" when unset or unreadable.
-func (cc *ChannelContext) Secret(key string) string { return secret(cc, cc.settings, key) }
-
-// Delivery is one (recipient, channel) delivery a Notify attempted.
-type Delivery struct {
-	Channel   string
-	Recipient string
-	// Error is "" when it went out.
-	Error string
-	// Rendering is true when the type's template failed, not the channel.
-	Rendering bool
-}
-
-// notificationEntry is a registered type with its Render.
-type notificationEntry struct {
-	NotificationType
-	render *typeRender
-}
-
-// typeRender is a type's Render method, checked at registration.
-type typeRender struct {
-	method reflect.Value
-	// payload is P.
-	payload reflect.Type
-}
-
-var (
-	formatType    = reflect.TypeFor[Format]()
-	stringType    = reflect.TypeFor[string]()
-	renderedType  = reflect.TypeFor[*Rendered]()
-	renderExample = "func(p YourPayload, format cms.Format, locale string) (*cms.Rendered, error)"
-)
-
-// findRender is t's Render method: one payload, the format, the locale.
-func findRender(t NotificationType, key string) (*typeRender, error) {
-	value := reflect.ValueOf(t)
-	method, ok := value.Type().MethodByName("Render")
-	if !ok {
-		if value.Kind() != reflect.Pointer {
-			if _, onPtr := reflect.PointerTo(value.Type()).MethodByName("Render"); onPtr {
-				return nil, fmt.Errorf("notification type [%s]: Render has a pointer receiver; register &%s{} or use a value receiver", key, value.Type().Name())
-			}
+// Messages are a notification's messages on the channels enabled names: the
+// mail (when it has a subject), and short as a Telegram message and a bell
+// entry (when it has a body or a view).
+func Messages(enabled []string, m mail.Message, short Short) notification.Messages {
+	var out notification.Messages
+	if slices.Contains(enabled, "mail") && m.Subject != "" {
+		out.Mail = m
+	}
+	if short.Body != "" || short.View != "" {
+		if slices.Contains(enabled, "telegram") {
+			out.Channels = append(out.Channels, TelegramMessage{short})
 		}
-
-		return nil, fmt.Errorf("notification type [%s] has no Render method, want %s", key, renderExample)
-	}
-	m := method.Type
-	if m.NumIn() != 4 || m.In(2) != formatType || m.In(3) != stringType || m.NumOut() != 2 || m.Out(0) != renderedType || m.Out(1) != errorType {
-		return nil, fmt.Errorf("notification type [%s]: Render is %s, want %s", key, signature(m), renderExample)
+		if slices.Contains(enabled, "bell") {
+			out.Channels = append(out.Channels, BellMessage{short})
+		}
 	}
 
-	return &typeRender{method: value.Method(method.Index), payload: m.In(1)}, nil
-}
-
-// accepts reports an error when payload is not the type's P.
-func (r *typeRender) accepts(typeKey string, payload any) error {
-	if payload != nil && reflect.TypeOf(payload).AssignableTo(r.payload) {
-		return nil
-	}
-	got := "nil"
-	if payload != nil {
-		got = reflect.TypeOf(payload).String()
-	}
-
-	return fmt.Errorf("tbtop-cms: notification [%s] expects a payload of type [%s], got [%s]", typeKey, r.payload, got)
-}
-
-// call renders payload, already checked by accepts.
-func (r *typeRender) call(payload any, format Format, locale string) (*Rendered, error) {
-	out := r.method.Call([]reflect.Value{reflect.ValueOf(payload), reflect.ValueOf(format), reflect.ValueOf(locale)})
-	err, _ := out[1].Interface().(error)
-	rendered, _ := out[0].Interface().(*Rendered)
-
-	return rendered, err
-}
-
-func typeAudiences(t NotificationType) []Audience {
-	if a, ok := t.(NotificationAudiences); ok {
-		return a.Audiences()
-	}
-
-	return []Audience{AudienceStaff}
+	return out
 }
 
 func typeDefaultChannels(t NotificationType) []string {
@@ -270,71 +186,6 @@ func typeGroup(t NotificationType) string {
 	return "other"
 }
 
-// Notify sends notification typeKey with payload to every recipient on every
-// enabled channel, logging each delivery. Synchronous by design: the result
-// is exactly the deliveries this call made; a failing pair never stops the
-// others.
-func (c *CMS) Notify(ctx context.Context, typeKey string, payload any, recipients []Recipient) ([]Delivery, error) {
-	kind, ok := c.notificationTypes[typeKey]
-	if !ok {
-		return nil, fmt.Errorf("tbtop-cms: unknown notification type [%s]", typeKey)
-	}
-	if err := kind.render.accepts(typeKey, payload); err != nil {
-		return nil, err
-	}
-	settings, err := c.store.settingsMap(ctx)
-	if err != nil {
-		return nil, err
-	}
-	cc := &ChannelContext{Context: ctx, c: c, settings: settings}
-	var deliveries []Delivery
-	for _, to := range recipients {
-		if !slices.Contains(typeAudiences(kind.NotificationType), to.Audience) {
-			continue
-		}
-		for _, key := range enabledChannels(typeKey, typeDefaultChannels(kind.NotificationType), settings) {
-			channel, ok := c.channels[key]
-			if !ok || !channel.Supports(to) {
-				continue
-			}
-			rendered, renderErr := kind.render.call(payload, channel.Format(), to.Locale)
-			if renderErr == nil && rendered == nil {
-				continue
-			}
-			if renderErr == nil {
-				renderErr = renderView(ctx, rendered)
-			}
-			d, err := c.deliver(cc, typeKey, key, channel, to, rendered, renderErr)
-			if err != nil {
-				return deliveries, err
-			}
-			deliveries = append(deliveries, d)
-		}
-	}
-
-	return deliveries, nil
-}
-
-// deliver sends one rendered message on one channel, between a pending and a
-// final log row.
-func (c *CMS) deliver(cc *ChannelContext, typeKey, key string, channel Channel, to Recipient, rendered *Rendered, renderErr error) (Delivery, error) {
-	d := Delivery{Channel: key, Recipient: to.address(key), Rendering: renderErr != nil}
-	logID, err := c.store.openNotificationLog(cc, typeKey, key, to, d.Recipient)
-	if err != nil {
-		return d, err
-	}
-	sendErr := renderErr
-	if sendErr == nil {
-		sendErr = channel.Send(cc, *rendered, to)
-	}
-	if sendErr != nil {
-		d.Error = sendErr.Error()
-		slog.ErrorContext(cc, "notifications.delivery_failed", "type", typeKey, "channel", key, "error", d.Error)
-	}
-
-	return d, c.store.closeNotificationLog(cc, logID, d.Error)
-}
-
 // EnabledChannels are the channels typeKey goes out on.
 func (c *CMS) EnabledChannels(ctx context.Context, typeKey string) ([]string, error) {
 	settings, err := c.store.settingsMap(ctx)
@@ -343,7 +194,7 @@ func (c *CMS) EnabledChannels(ctx context.Context, typeKey string) ([]string, er
 	}
 	var defaults []string
 	if t, ok := c.notificationTypes[typeKey]; ok {
-		defaults = typeDefaultChannels(t.NotificationType)
+		defaults = typeDefaultChannels(t)
 	}
 
 	return enabledChannels(typeKey, defaults, settings), nil

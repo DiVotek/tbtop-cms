@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
-	"go.laravel.com/view"
 )
 
 /* The cms's views: laravel-go html/template files under the tbtop-cms
@@ -61,18 +60,4 @@ func (c *CMS) viewText(locale, key string, pairs ...string) string {
 // breaks is text escaped for HTML with each new line a <br />.
 func breaks(text string) template.HTML {
 	return template.HTML(strings.ReplaceAll(html.EscapeString(text), "\n", "<br />\n"))
-}
-
-// renderView fills r.Body from r.View when the type named one.
-func renderView(ctx context.Context, r *Rendered) error {
-	if r.View == "" {
-		return nil
-	}
-	out, err := view.Render(ctx, r.View, r.Data)
-	if err != nil {
-		return err
-	}
-	r.Body = strings.TrimSpace(string(out))
-
-	return nil
 }

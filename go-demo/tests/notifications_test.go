@@ -18,7 +18,9 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
+	"go.laravel.com/notification"
 )
 
 const contactForm = "/_cms/forms/en/1/01JGOLDEN00000000000FORM01"
@@ -68,9 +70,6 @@ func TestASubmissionRingsTheBellOfEveryAdmin(t *testing.T) {
 	uk := column(t, client, "notifications", "data", "notifiable_id", editor.ID).(map[string]any)
 	if uk["title"] != "Нова заявка з форми" || !strings.Contains(uk["body"].(string), "Сторінка: ") {
 		t.Errorf("the uk admin's entry = %v", uk)
-	}
-	if n, _ := db.Table("tbtop_notification_log").WhereEq("channel", "bell").WhereEq("status", "sent").Count(client.Context()); n != admins {
-		t.Errorf("%d bell deliveries logged as sent, want %d", n, admins)
 	}
 
 	list := client.GetJSON("/admin/api/notifications").AssertOK().Body
@@ -306,5 +305,55 @@ func TestAHostOverridesANotificationView(t *testing.T) {
 	data := column(t, client, "notifications", "data", "notifiable_id", owner.ID).(map[string]any)
 	if data["body"] != "Ada\nada@example.test\nPage: Home" {
 		t.Errorf("the bell keeps the built-in short view: %v", data)
+	}
+}
+
+// orderShipped is a host notification on the cms's channels.
+type orderShipped struct {
+	Number   string
+	Channels []string
+}
+
+func (n orderShipped) Messages(to cms.Recipient) (notification.Messages, error) {
+	return cms.Messages(n.Channels,
+		mail.Message{Subject: "Order " + n.Number + " shipped", HTML: "<p>On its way.</p>"},
+		cms.Short{
+			Title: "Order " + n.Number + " shipped", Body: "<b>Order " + n.Number + " shipped</b>\nTo " + to.Locale,
+			Action: &cms.NotificationAction{Label: "Open", URL: "http://localhost/admin/shop/orders/" + n.Number},
+		}), nil
+}
+
+// A host sends its own notification with laravel-go to the cms's team:
+// mail through the app's mailer, the bell through the cms's channel, only
+// on the channels it enables.
+func TestAHostNotificationGoesOutOnTheCmsChannels(t *testing.T) {
+	client, _ := blogAdmin(t)
+	mails := mailtest.New(client)
+	setSetting(t, client, "notifications.mail.recipients", `"ops@example.test"`)
+	ctx := client.Context()
+	site := cms.From(ctx)
+	staff, err := site.StaffRecipients(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := notification.Send(ctx, orderShipped{Number: "42", Channels: []string{"bell", "mail"}}, staff...); err != nil {
+		t.Fatal(err)
+	}
+
+	if emails := mails.Emails(); len(emails) != 1 || emails[0].To[0].Email != "ops@example.test" || emails[0].Subject != "Order 42 shipped" {
+		t.Errorf("mails = %+v", emails)
+	}
+	owner := user(t, client, "admin@example.com")
+	data := column(t, client, "notifications", "data", "notifiable_id", owner.ID).(map[string]any)
+	if data["title"] != "Order 42 shipped" || data["body"] != "To en" {
+		t.Errorf("the owner's bell = %v", data)
+	}
+
+	before, _ := db.Table("notifications").Count(ctx)
+	if err := notification.Send(ctx, orderShipped{Number: "43", Channels: []string{"mail"}}, staff...); err != nil {
+		t.Fatal(err)
+	}
+	if after, _ := db.Table("notifications").Count(ctx); after != before {
+		t.Errorf("the bell rang on a channel the type did not enable")
 	}
 }

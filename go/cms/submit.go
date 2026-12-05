@@ -10,6 +10,7 @@ import (
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/db"
+	"go.laravel.com/queue"
 	"go.laravel.com/web"
 
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
@@ -98,7 +99,10 @@ func (c *CMS) settle(r *web.Request, sc *SubmitContext, taken error) *web.Respon
 		return web.Fail(err)
 	}
 	id := sc.savedID
-	r.Background(func(ctx context.Context) error { return c.DeliverSubmission(ctx, id) })
+	if _, err := queue.Dispatch(r, DeliverSubmission{ID: id}); err != nil {
+		// The row stays pending: once stale, the inbox retries it.
+		slog.ErrorContext(r, "form.notify.dispatch_failed", "submission", id, "error", err)
+	}
 
 	return c.back(r)
 }

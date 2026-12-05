@@ -344,20 +344,44 @@ heading, a consent text) goes on a block that renders the form with
 
 A saved submission rings the bell of every cms admin, and mails or sends to
 Telegram as set on Settings → Notifications (the bot token is stored encrypted
-with the app key); a failed delivery is retried from the submission's page.
+with the app key). The submit route queues a `cms.DeliverSubmission` job
+(one attempt): it marks the submission handled, or failed with every
+channel's error, and a failed one is retried from the submission's page. A
+host needs a queue worker, or `QUEUE_CONNECTION=sync` to send in the request
+as the go-demo does; a job that dies marks its submission failed, and the
+queue's failed jobs keep the rest (the cms keeps no delivery log of its own).
 The bell is Laravel's `notifications` table, as in PHP: the cms turns it on
 with `admin.SQLNotifications` (`notifiable_type` is `API.TokenableType`) when
 the panel has no store, and writes through the host's own store when it has
 one (its `Send` gets a `cms.BellUser`). Each admin reads the notification in
 their profile's language; a mail address or a chat reads the panel's default.
-A host adds its own `cms.NotificationType`s (`Key`, `Label` and a
-`Render(p P, format cms.Format, locale string) (*cms.Rendered, error)` on its
-own payload type, checked when the cms starts) and `cms.Channel`s in `Config`
-and calls `site.Notify(ctx, key, payload, recipients)`; a payload that is not
-the type's `P` is an error. `site.StaffRecipients(ctx)` is the team a
-submission reaches (every admin's bell, the staff addresses, the Telegram
-chats), and `site.AdminURL("/shop/orders/42")` the absolute link into the
-panel for a notification's action. Delivery runs after the response, not on a queue.
+
+Notifications are laravel-go's (`go.laravel.com/notification`): the cms adds
+the `telegram` and `bell` channels to the mail one. A host's notification is
+a `notification.Notification[cms.Recipient]`; `cms.Messages` builds its mail
+and its short form (a Telegram message and the bell entry) on the channels
+an admin enabled. A host lists the type in `Config.NotificationTypes` (`Key`,
+`Label`, optional `Group` and `DefaultChannels`) so that Settings →
+Notifications offers its channels, and its own laravel-go channels in
+`Config.Channels` (`{Key, Label}`, registered with `app.NotificationChannels`):
+
+```go
+func (n OrderShipped) Messages(to cms.Recipient) (notification.Messages, error) {
+	return cms.Messages(n.Channels,
+		mail.Message{Subject: "Order shipped", View: "shop::notifications.shipped.mail", Data: n.Order},
+		cms.Short{Title: "Order shipped", View: "shop::notifications.shipped.short", Data: n.Order}), nil
+}
+
+channels, err := site.EnabledChannels(ctx, "shop.order_shipped")
+staff, err := site.StaffRecipients(ctx) // every admin's bell, the staff mail, the chats
+err = notification.Send(ctx, OrderShipped{Order: p, Channels: channels}, staff...)
+```
+
+A customer is a `cms.Recipient{Audience: cms.AudienceCustomer, Email: …}`,
+and `site.AdminURL("/shop/orders/42")` is the absolute link into the panel
+for an action. A `cms.Short` view renders when it is sent: queued with
+`notification.Queue`, its `Data` arrives decoded from JSON (fields read,
+methods do not), so send from a job of your own with `notification.Send`.
 
 **Notification views.** The built-in notifications are laravel-go views in
 the `tbtop-cms` namespace, rendered in the reader's admin language. To change
@@ -376,10 +400,9 @@ the lead, the page name, `Fields` (key, label, value), the date and the
 admin link, its text in `ReaderLocale`. Every view also gets
 `{{cmsT .ReaderLocale "key" "name" value…}}`, a cms or `Config.Lang` string
 in a locale, and `{{cmsBreaks .Value}}`, text with its new lines as `<br />`.
-A host's own type renders a view the same way: its `Render` returns
-`&cms.Rendered{Subject: …, View: "shop::notifications.order", Data: p}`, with
-the views registered by `app.Views("shop", files)`. Subjects stay
-`Render`'s text.
+A host's own notification renders views the same way (`mail.Message.View`,
+`cms.Short.View`), registered with `app.Views("shop", files)`. Subjects stay
+the notification's text.
 
 **Your own strings.** laravel-go has no translator, so a host keeps its texts
 in Go maps, one per language, and writes keys where a text goes. A text that
@@ -399,7 +422,7 @@ cms.Config{Lang: map[string]cms.Lang{"uk": lang.UK, "en": lang.EN}}
 func (CaseGrid) Label() string { return lang.CaseGridLabel }
 s.Text("title").Label(lang.CaseGridTitle)  // in Form and Fields
 rc.T(lang.PriceFrom, "sum", price)         // in Resolve: "від 100"
-site.T(locale, lang.NewOrder)              // outside a request (a notification's Render)
+site.T(locale, lang.NewOrder)              // outside a request (a notification's Messages)
 ```
 
 The admin translates as it serializes a page, in the editor's language, else
@@ -609,8 +632,8 @@ events. A publish is an `Updated[cms.PageRow]` whose `Changed("status")` moves
 to `published`; a trash or a restore is one whose `Changed("deleted_at")`.
 Models: `cms.PageRow`, `cms.SubmissionRow`, `cms.EntryRow`, `cms.LayoutRow`,
 `cms.SharedBlockRow`, `cms.RedirectRow`, `cms.LanguageRow`, `cms.ProfileRow`
-(admin access granted = created, revoked = deleted), `cms.SettingRow` (one row
-per key) and `cms.NotificationLogRow` (a delivery, updated to sent or failed).
+(admin access granted = created, revoked = deleted), and `cms.SettingRow` (one row
+per key).
 Bulk and derived writes fire none, as a Laravel mass update: a batch lead
 status, an entries reorder, the sole-default switch of languages, slugs, page
 references, slug-move redirect rewrites, counters (404 hits, a token's

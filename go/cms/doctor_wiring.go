@@ -74,7 +74,7 @@ func (c *CMS) checkNotifications(ctx context.Context, locale string) (HealthResu
 	if err != nil {
 		return HealthResult{}, err
 	}
-	enabled := enabledChannels(FormSubmission, typeDefaultChannels(c.notificationTypes[FormSubmission].NotificationType), settings)
+	enabled := enabledChannels(FormSubmission, typeDefaultChannels(c.notificationTypes[FormSubmission]), settings)
 	hint := func(key string) string { return lang.T(locale, "health.checks."+id+".hints."+key) }
 	var problems []string
 	if slices.Contains(enabled, "mail") {
