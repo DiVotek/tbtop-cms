@@ -249,3 +249,16 @@ func TestStaffRecipientsAreTheSubmissionsTeam(t *testing.T) {
 		t.Errorf("AdminURL = %s", got)
 	}
 }
+
+// The header carries the bell, the inbox with its unread count, the
+// view-site link and the profile menu, as PHP CmsChrome.
+func TestTheHeaderHasTheBellAndTheInbox(t *testing.T) {
+	client, panel := landingAdmin(t)
+	insertSubmission(t, client, 1, `{"name":"Ada"}`, "1")
+	body := panel.Page("cms/pages").AssertOK().Response().Body
+	for _, want := range []string{`"kind":"notifications"`, `"name":"inbox"`, `"/admin/cms/submissions"`, `"name":"view-site"`, `"kind":"userMenu"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("header lacks %s", want)
+		}
+	}
+}

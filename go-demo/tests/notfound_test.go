@@ -175,3 +175,82 @@ func TestDoctorStaticFilesAndTrashedTypes(t *testing.T) {
 	}
 	client.Command("cms:doctor").AssertOutputContains("gone")
 }
+
+// A 404 row shows Ignore while active and Unignore once ignored, whatever
+// the driver reads the flag as (SQLite reads 0/1).
+func TestA404RowOffersOnlyTheActionThatChangesIt(t *testing.T) {
+	client, panel := landingAdmin(t)
+	client.Get("/gone").AssertStatus(404)
+	page := panel.Page("cms/not-found").AssertOK()
+	hidden := func(action string, row admintest.Bag) bool {
+		cond, ok := findHiddenIf(page.Response().JSON, action)
+		if !ok {
+			t.Fatalf("no hiddenIf on %s", action)
+		}
+
+		return evalCond(cond, row)
+	}
+	active := page.Table("cms_not_found").Fetch().Rows()
+	if len(active) != 1 || hidden("notFoundIgnore", active[0]) || !hidden("notFoundUnignore", active[0]) {
+		t.Errorf("an active row: ignore hidden %v, unignore hidden %v", hidden("notFoundIgnore", active[0]), hidden("notFoundUnignore", active[0]))
+	}
+	page.Table("cms_not_found").CallRowAction("notFoundIgnore", 1).AssertNotified("Marked as ignored")
+	ignored := panel.Page("cms/not-found").Table("cms_not_found").Tab("ignored").Fetch().Rows()
+	if len(ignored) != 1 || !hidden("notFoundIgnore", ignored[0]) || hidden("notFoundUnignore", ignored[0]) {
+		t.Errorf("an ignored row (%v): ignore hidden %v, unignore hidden %v", ignored, hidden("notFoundIgnore", ignored[0]), hidden("notFoundUnignore", ignored[0]))
+	}
+}
+
+// findHiddenIf is the hiddenIf of the node named name in a page tree.
+func findHiddenIf(tree any, name string) (map[string]any, bool) {
+	switch v := tree.(type) {
+	case map[string]any:
+		if v["name"] == name {
+			for _, holder := range []any{v, v["meta"], v["options"]} {
+				if m, ok := holder.(map[string]any); ok {
+					if cond, ok := m["hiddenIf"].(map[string]any); ok {
+						return cond, true
+					}
+				}
+			}
+		}
+		for _, child := range v {
+			if cond, ok := findHiddenIf(child, name); ok {
+				return cond, true
+			}
+		}
+	case []any:
+		for _, child := range v {
+			if cond, ok := findHiddenIf(child, name); ok {
+				return cond, true
+			}
+		}
+	}
+
+	return nil, false
+}
+
+// evalCond evaluates eq, truthy and not as the client does (JS semantics).
+func evalCond(cond map[string]any, row admintest.Bag) bool {
+	switch cond["op"] {
+	case "not":
+		return !evalCond(cond["cond"].(map[string]any), row)
+	case "truthy":
+		switch v := row[cond["field"].(string)].(type) {
+		case nil:
+			return false
+		case bool:
+			return v
+		case float64:
+			return v != 0
+		case string:
+			return v != ""
+		}
+
+		return true
+	case "eq":
+		return row[cond["field"].(string)] == cond["value"]
+	}
+
+	return false
+}
