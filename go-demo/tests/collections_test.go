@@ -2,6 +2,7 @@ package tests
 
 import (
 	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -39,6 +40,10 @@ func placeTestimonials(t *testing.T, client *laraveltest.Client, value any) {
 func inertiaProps(t *testing.T, client *laraveltest.Client, uri string) map[string]any {
 	t.Helper()
 	res := client.WithHeader("X-Inertia", "true").Get(uri)
+	if version := res.Header.Get("X-Inertia-Version"); res.Status == http.StatusConflict && version != "" {
+		// The admin's client has its own version: visit as the loaded bundle does.
+		res = client.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", version).Get(uri)
+	}
 	var page struct {
 		Props map[string]any `json:"props"`
 	}

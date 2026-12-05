@@ -9,7 +9,8 @@ dictionaries in `lang/lang.go` (`cms.Config.Lang`): switch your profile to
 
 ## Run it in a browser
 
-From the repo root, build the client (the tbtop admin and the cms site page)
+The admin serves the cms's embedded client and needs no build. For the
+site pages and the sign-in page, build the host's client from the repo root
 into `go-demo/public/build`. The Go admin lives on tbtop's `go` branch, ahead
 of the npm release, so point `TBTOP_CLIENT` at a checkout of it:
 

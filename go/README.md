@@ -586,6 +586,23 @@ status, an entries reorder, the sole-default switch of languages, slugs, page
 references, slug-move redirect rewrites, counters (404 hits, a token's
 last use), revisions, SEO snapshots and the audit log itself.
 
+## Admin client
+
+The admin needs no client build of the host. The cms ships its admin client
+embedded (`cms.AdminClient()`): the tbtop admin client with the cms field
+clients and blocks (`resources/js/cms/admin`), and sets it as the panel's
+`Client` unless the host set one. The host's Vite build is for its site only.
+
+A host with field clients or blocks of its own either builds its own entry
+(as `resources/js/cms/admin/client.tsx`, importing its registrations and
+`resources/js/cms/admin/blocks`) and sets it as `Panel.Client`, or sets
+`admin.HostClient()` and resolves `admin/page` and `admin/error` in its own
+`app.tsx`, as before.
+
+After a change in `resources/js/cms/admin` or a tbtop bump, rebuild the
+embedded bundle and commit it: `go/bin/build-admin-client` (it builds against
+the tbtop commit `go/go.mod` pins).
+
 ## Pages API
 
 `cms.Config{API: cms.APIConfig{Enabled: true}}` mounts the token API under

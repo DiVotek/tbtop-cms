@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Builds the cms admin client the Go cms embeds (go/cms/client/bundle) from
+# the tbtop client source of the commit go/go.mod pins, so the bundle and the
+# Go admin it runs on are one version. Run it after a change in
+# resources/js/cms/admin or a tbtop bump, and commit the bundle.
+#
+# TBTOP_CLIENT=/path/to/tbtop/packages/client/src skips the checkout (its
+# packages/client needs bun install).
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+if [ -z "${TBTOP_CLIENT:-}" ]; then
+    version=$(cd go && go list -m -f '{{.Version}}' github.com/DiVotek/tbtop/packages/go)
+    commit=${version##*-}
+    checkout=$(mktemp -d)
+    trap 'rm -rf "$checkout"' EXIT
+    git -C "$checkout" init -q
+    git -C "$checkout" fetch -q --depth 1 https://github.com/DiVotek/tbtop.git "$commit"
+    git -C "$checkout" checkout -q FETCH_HEAD
+    (cd "$checkout/packages/client" && bun install --frozen-lockfile)
+    export TBTOP_CLIENT="$checkout/packages/client/src"
+fi
+
+bunx vite build --config go/cms/client/vite.config.js
