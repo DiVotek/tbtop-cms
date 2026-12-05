@@ -359,7 +359,11 @@ func (c *CMS) notifySubmission(ctx context.Context, id int64) ([]string, error) 
 		}
 	}
 	// Each recipient has one route, so its error names its channel.
-	if err := c.Notify(ctx, FormSubmission, n, recipients...); err != nil {
+	var send notification.Notification[Recipient] = n
+	if own := c.cfg.Notifications.FormSubmission; own != nil {
+		send = own(n)
+	}
+	if err := c.Notify(ctx, FormSubmission, send, recipients...); err != nil {
 		var failed interface{ Unwrap() []error }
 		var one *SendError
 		if !errors.As(err, &one) || !errors.As(err, &failed) {

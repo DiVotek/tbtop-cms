@@ -49,16 +49,6 @@ func (c *CMS) addNotifications(cfg Config) error {
 		c.notificationTypes[key] = t
 		c.typeKeys = append(c.typeKeys, key)
 	}
-	c.replacements = map[string]Replacement{}
-	for _, r := range cfg.Replacements {
-		if _, known := c.notificationTypes[r.key]; !known {
-			return fmt.Errorf("Replace names notification type [%s], which is not registered", r.key)
-		}
-		if _, dup := c.replacements[r.key]; dup {
-			return fmt.Errorf("notification type [%s] is replaced twice", r.key)
-		}
-		c.replacements[r.key] = r
-	}
 	c.channelNames = map[string]string{}
 	for _, ch := range append([]NotificationChannel{{"mail", "Email"}, {"telegram", "Telegram"}, {"bell", "Bell"}}, cfg.Channels...) {
 		if ch.Key == "" {
@@ -178,32 +168,19 @@ func Messages(enabled []string, m mail.Message, short Short) notification.Messag
 	return out
 }
 
-// Replacement is a host's own notification in place of a built-in one: see [Replace].
-type Replacement struct {
-	key string
-	// of is the built-in's type, as an error names it.
-	of      string
-	replace func(any) (notification.Notification[Recipient], bool)
-}
-
-// Replace swaps the notification that key sends for the host's own, in
-// Config.Replacements: each send of key goes out as replace(built-in), so
-// the host's Messages decide what every recipient gets (an empty Messages
-// skips one). The built-in carries its data: N is its type, such as
-// cms.FormSubmissionNotification.
+// Notifications are the host's own classes in place of the cms's
+// notifications, in Config.Notifications: each takes the built-in, which
+// carries its data, and returns what goes out instead, whose Messages decide
+// what every recipient gets (an empty Messages skips one). Nil keeps the
+// built-in.
 //
-//	cms.Replace(cms.FormSubmission, func(n cms.FormSubmissionNotification) notification.Notification[cms.Recipient] {
-//		return LeadArrived{Payloads: n.Payloads, Channels: n.Channels}
-//	})
-func Replace[N notification.Notification[Recipient]](key string, replace func(N) notification.Notification[Recipient]) Replacement {
-	return Replacement{key: key, of: fmt.Sprintf("%T", *new(N)), replace: func(n any) (notification.Notification[Recipient], bool) {
-		built, ok := n.(N)
-		if !ok {
-			return nil, false
-		}
-
-		return replace(built), true
-	}}
+//	cms.Config{Notifications: cms.Notifications{
+//		FormSubmission: func(n cms.FormSubmissionNotification) notification.Notification[cms.Recipient] {
+//			return LeadArrived{n}
+//		},
+//	}}
+type Notifications struct {
+	FormSubmission func(FormSubmissionNotification) notification.Notification[Recipient]
 }
 
 // SendError is a notification that failed for one recipient.
@@ -215,22 +192,14 @@ type SendError struct {
 func (e *SendError) Error() string { return e.Err.Error() }
 func (e *SendError) Unwrap() error { return e.Err }
 
-// Notify sends notification key, n or the host's replacement for it
-// ([Replace]), to each recipient on its own with laravel-go's
-// notification.Send: a failing one never stops the others. The error joins
-// a *SendError per recipient that failed.
+// Notify sends notification key, n, to each recipient on its own with
+// laravel-go's notification.Send: a failing one never stops the others. The
+// error joins a *SendError per recipient that failed.
 //
 //	err := site.Notify(ctx, "shop.order_shipped", OrderShipped{…}, staff...)
 func (c *CMS) Notify(ctx context.Context, key string, n notification.Notification[Recipient], to ...Recipient) error {
 	if _, ok := c.notificationTypes[key]; !ok {
 		return fmt.Errorf("tbtop-cms: unknown notification type [%s]", key)
-	}
-	if r, ok := c.replacements[key]; ok {
-		replaced, ok := r.replace(n)
-		if !ok {
-			return fmt.Errorf("tbtop-cms: the replacement of notification [%s] takes a %s, not a %T", key, r.of, n)
-		}
-		n = replaced
 	}
 	var errs []error
 	for _, r := range to {

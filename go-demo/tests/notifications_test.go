@@ -373,8 +373,9 @@ func (n leadArrived) Messages(to cms.Recipient) (notification.Messages, error) {
 // the key goes out as the host's, built from the built-in's data.
 func TestAHostReplacesTheSubmissionNotification(t *testing.T) {
 	options := bootstrap.OptionsWith(func(c *cms.Config) {
-		c.Replacements = append(c.Replacements, cms.Replace(cms.FormSubmission,
-			func(n cms.FormSubmissionNotification) notification.Notification[cms.Recipient] { return leadArrived{n} }))
+		c.Notifications.FormSubmission = func(n cms.FormSubmissionNotification) notification.Notification[cms.Recipient] {
+			return leadArrived{n}
+		}
 	}, nil)
 	client := newTestClient(t, options, testEnv(t, "DATABASE_URL", "sqlite:storage/testing.sqlite"), laraveltest.RefreshDatabase)
 	seedScenario(t, client, "blog")

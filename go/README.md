@@ -383,22 +383,21 @@ for an action. A `cms.Short` view renders when it is sent: queued with
 `notification.Queue`, its `Data` arrives decoded from JSON (fields read,
 methods do not), so send from a job of your own with `site.Notify`.
 `site.Notify` sends to each recipient on its own (a failing one never stops
-the others; the error joins a `*cms.SendError` each) and swaps a type for
-the host's replacement.
+the others; the error joins a `*cms.SendError` each).
 
 **Replacing a built-in notification.** A view copy changes a notification's
 look and text; to change all of it (its subject, its channels, who of the
-recipients gets what), a host replaces the class by key in
-`Config.Replacements`. Every send of the key then goes out as the host's
-notification, built from the built-in's data:
+recipients gets what), a host gives its own class in `Config.Notifications`.
+It takes the built-in, which carries the data, and goes out in its place,
+the inbox's retry included:
 
 ```go
-cms.Replace(cms.FormSubmission, func(n cms.FormSubmissionNotification) notification.Notification[cms.Recipient] {
-	return LeadArrived{n} // its own Messages(to cms.Recipient); an empty Messages skips a recipient
-})
+cms.Config{Notifications: cms.Notifications{
+	FormSubmission: func(n cms.FormSubmissionNotification) notification.Notification[cms.Recipient] {
+		return LeadArrived{n} // its own Messages(to cms.Recipient); an empty Messages skips a recipient
+	},
+}}
 ```
-
-A replacement of a key no type registers is a start error.
 
 **Notification views.** The built-in notifications are laravel-go views in
 the `tbtop-cms` namespace, rendered in the reader's admin language. To change
