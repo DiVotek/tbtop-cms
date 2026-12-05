@@ -9,6 +9,7 @@
         "headers": {
             "content-type": "text/markdown; charset=utf-8",
             "link": "<http://localhost/find>; rel=\"canonical\"",
+            "x-robots-tag": "noindex",
             "cache-control": "no-cache, private"
         },
         "body": "---\ntitle: \"Search\"\nurl: \"http://localhost/find\"\nlang: \"en\"\nalternates:\n  \"uk\": \"http://localhost/uk/search\"\n---\n\n# Search\n\n## Search tips\n\n```json\n[\n    {\n        \"@context\": \"https://schema.org\",\n        \"@type\": \"WebSite\",\n        \"name\": \"Acme\",\n        \"url\": \"http://localhost\"\n    },\n    {\n        \"@context\": \"https://schema.org\",\n        \"@type\": \"BreadcrumbList\",\n        \"itemListElement\": [\n            {\n                \"@type\": \"ListItem\",\n                \"position\": 1,\n                \"name\": \"Home\",\n                \"item\": \"http://localhost\"\n            },\n            {\n                \"@type\": \"ListItem\",\n                \"position\": 2,\n                \"name\": \"Search\",\n                \"item\": \"http://localhost/find\"\n            }\n        ]\n    },\n    {\n        \"@context\": \"https://schema.org\",\n        \"@type\": \"WebPage\",\n        \"name\": \"Search\",\n        \"url\": \"http://localhost/find\",\n        \"datePublished\": \"2026-01-15T10:00:00+00:00\",\n        \"dateModified\": \"2026-01-15T10:00:00+00:00\"\n    }\n]\n```\n"

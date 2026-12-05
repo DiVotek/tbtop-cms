@@ -41,7 +41,9 @@ func (c *CMS) siteFile(ctx context.Context, path string, locales Locales, langua
 			return nil, err
 		}
 
-		return textAnswer(plainText, body), nil
+		// For agents, not search results: linked from every page, it would
+		// otherwise get indexed.
+		return textAnswer(plainText, body, [2]string{"X-Robots-Tag", "noindex"}), nil
 	}
 	if path == "sitemap.xml" {
 		body, err := rememberLive(ctx, c.store.content, "sitemap-index", func(ctx context.Context) (string, error) {

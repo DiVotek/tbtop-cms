@@ -236,8 +236,9 @@ func perType(settings map[string]any) int {
 }
 
 // markdownAnswer is the page as markdown for agents (its twin). A port of
-// PHP PageMarkdown and BlockMarkdown.
-func (c *CMS) markdownAnswer(rc *ResolveContext, page *PageRow, languages []LanguageRow, disc discovery, settings map[string]any) (*answer, error) {
+// PHP PageMarkdown and BlockMarkdown. twin is a request for the .md URL
+// rather than the page's own URL with Accept: text/markdown.
+func (c *CMS) markdownAnswer(rc *ResolveContext, page *PageRow, languages []LanguageRow, disc discovery, settings map[string]any, twin bool) (*answer, error) {
 	resolved, err := c.resolvePage(rc, page, languages)
 	if err != nil {
 		return nil, err
@@ -285,7 +286,11 @@ func (c *CMS) markdownAnswer(rc *ResolveContext, page *PageRow, languages []Lang
 	body := strings.Join(parts, "\n\n") + "\n"
 
 	headers := [][2]string{{"Link", "<" + canonical + ">; rel=\"canonical\""}, {"Vary", "Accept"}}
-	if seo["noindex"] == true {
+	// The .md URL stays out of search indexes: search engines take the
+	// canonical only as a hint and index the twin beside the HTML page. The
+	// page's own URL answering Accept: text/markdown does not carry it, so a
+	// cache that drops Vary cannot hand a noindex to the HTML page.
+	if twin || seo["noindex"] == true {
 		headers = append(headers, [2]string{"X-Robots-Tag", "noindex"})
 	}
 	if disc.signals != "" {

@@ -212,7 +212,7 @@ func (c *CMS) answer(ctx context.Context, req siteRequest, at time.Time) (*answe
 		return a, nil
 	}
 	if wantsMarkdown {
-		a, err := c.markdownAnswer(rc, page, languages, disc, settings)
+		a, err := c.markdownAnswer(rc, page, languages, disc, settings, isTwin)
 		if errors.Is(err, errPastLastPage) {
 			return c.notFound(c.newResolveContext(ctx, locales, at), req, languages)
 		}
