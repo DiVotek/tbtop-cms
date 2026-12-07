@@ -3,12 +3,15 @@ filippo.io/edwards25519 v1.2.0/go.mod h1:xzAOLCNug/yB62zG1bQ8uziwrIqIuxhctzJT18Q
 github.com/DiVotek/tbtop v0.9.1/go.mod h1:2e53qRC4XlPEauNrlzD/vIBigmYSZcSxOhQQU1Uqim0=
 github.com/DiVotek/tbtop v0.9.2-0.20261207151449-a950c43f56a3 h1:0J1+B8FaL1Oop8/Ikg5rozRFMikHadaLXaLQtlHxP2c=
 github.com/DiVotek/tbtop v0.9.2-0.20261207153858-20f1275ad6cc h1:kHzognnlw8L3TJMTsl+YXtmOvOe4i3odPpjiPgd07RE=
+github.com/DiVotek/tbtop v0.9.2-0.20261207154948-cb0d70d4c385 h1:SC+sG8bgvHXFvqEIhfQromQNXl7JC7SGiVr8lLIDw8A=
 github.com/DiVotek/tbtop/packages/go v0.0.0-20261207144109-ce3cc161abb3 h1:FLQ5/4BEozRW0Xj/Bpd1X94Wxh4qmnlmlKyd5qvv+o4=
 github.com/DiVotek/tbtop/packages/go v0.0.0-20261207144109-ce3cc161abb3/go.mod h1:BsrptJ/Lp9ZnTkkax6uUKvQoM+cXysPQoHDsTBPFHng=
 github.com/DiVotek/tbtop/packages/go v0.0.0-20261207151449-a950c43f56a3 h1:Ww5CndXYRC3y1BVKGK/0sgpcEEjIsim2itJXW60+bdA=
 github.com/DiVotek/tbtop/packages/go v0.0.0-20261207151449-a950c43f56a3/go.mod h1:BsrptJ/Lp9ZnTkkax6uUKvQoM+cXysPQoHDsTBPFHng=
 github.com/DiVotek/tbtop/packages/go v0.0.0-20261207153858-20f1275ad6cc h1:EKD2AFiYAM1NkS1ijuEEH2PET9DQ7Xmucf0b3hGTsdY=
 github.com/DiVotek/tbtop/packages/go v0.0.0-20261207153858-20f1275ad6cc/go.mod h1:BsrptJ/Lp9ZnTkkax6uUKvQoM+cXysPQoHDsTBPFHng=
+github.com/DiVotek/tbtop/packages/go v0.0.0-20261207154948-cb0d70d4c385 h1:/Bj6RkPx2a4t/AU0ltYAfYaV77W1ZPcCuT7H9/xr8vo=
+github.com/DiVotek/tbtop/packages/go v0.0.0-20261207154948-cb0d70d4c385/go.mod h1:BsrptJ/Lp9ZnTkkax6uUKvQoM+cXysPQoHDsTBPFHng=
 github.com/HugoSmits86/nativewebp v1.3.0 h1:n1egtEzSV4KwFtealr7dzdYq1wI/uj/bOQ/QcTcIyVE=
 github.com/HugoSmits86/nativewebp v1.3.0/go.mod h1:YNQuWenlVmSUUASVNhTDwf4d7FwYQGbGhklC8p72Vr8=
 github.com/aymerick/douceur v0.2.0 h1:Mv+mAeH1Q+n9Fr+oyamOlAkUNPWPlA8PPGR0QAaYuPk=
