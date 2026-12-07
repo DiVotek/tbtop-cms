@@ -1,15 +1,18 @@
 package cms
 
 import (
-	"go.laravel.com/web"
+	"io/fs"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 
+	"go.laravel.com/web"
+
 	"github.com/DiVotek/tbtop/packages/go/admin"
 
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
+	"github.com/DiVotek/tbtop-cms/go/skills"
 )
 
 // ExtendPanel makes the cms an admin.Package: list it on the host's panel and
@@ -255,3 +258,8 @@ func lookLikePHP(p *admin.Panel) {
 		p.Appearance.MaxContentWidth = admin.SizeFull
 	}
 }
+
+// Skills are the cms's agent skills, one folder per skill. With it the CMS is
+// an admin.SkillsPackage, so the admin's skills:install command writes them
+// into the app's .agents/skills.
+func (c *CMS) Skills() fs.FS { return skills.FS }

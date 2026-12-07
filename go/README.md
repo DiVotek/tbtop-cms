@@ -10,7 +10,8 @@ Needs Go 1.27 (`GOTOOLCHAIN=auto` fetches it). Targets Linux (hosts) and macOS (
 The API reference is the doc comments: `go doc github.com/DiVotek/tbtop-cms/go/cms` starts with
 an overview, every exported name is documented (a test keeps it so) and `cms/example_test.go` is a
 runnable host setup. This README is the long-form guide. For agents,
-[`skills/tbtop-cms-go`](skills) points them at `go doc` for the installed version.
+[`skills/tbtop-cms-go`](skills) points them at `go doc` for the installed version; `laravel skills:install` writes it into the
+app's `.agents/skills/`.
 
 ```go
 cms.New(cms.Config{

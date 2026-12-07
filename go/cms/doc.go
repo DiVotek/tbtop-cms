@@ -97,5 +97,6 @@
 //
 // The module directory (go list -m -f '{{.Dir}}' github.com/DiVotek/tbtop-cms/go)
 // holds the source, the runnable examples (cms/example_test.go) and
-// README.md, the long-form host guide.
+// README.md, the long-form host guide. The admin's skills:install command
+// writes the cms agent skill ([CMS.Skills]) into the app's .agents/skills.
 package cms
