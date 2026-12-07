@@ -23,6 +23,9 @@ var chartPeriods = []int{7, 30, 90}
 // dashboardPath is the dashboard under the panel prefix (/admin/dashboard).
 const dashboardPath = "dashboard"
 
+// dashboardPage is "cms.dashboard". Its keys, for a host's panel.Modify: the
+// rows stats, charts (only for a user who may read the inbox), recent and the
+// section system; a host puts its own tiles first with View.Prepend.
 func (c *CMS) dashboardPage() *admin.Page {
 	return &admin.Page{
 		Path: dashboardPath, Name: "cms.dashboard", Title: "Dashboard", TitleFn: trFn("dashboard.title"),
@@ -47,19 +50,19 @@ func (c *CMS) dashboardView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) 
 	if err != nil {
 		return nil, err
 	}
-	rows := []admin.Node{s.Grid(admin.Breakpoints{SM: 1, MD: 2, LG: 4}, stats...).Gap(4)}
+	rows := []admin.Node{s.Grid(admin.Breakpoints{SM: 1, MD: 2, LG: 4}, stats...).Gap(4).Key("stats")}
 	recent := []admin.Node{c.recentPagesCard(s, ctx.Ctx)}
 	if inbox {
-		rows = append(rows, s.Grid(admin.Breakpoints{SM: 1, LG: 2}, c.leadsChart(s, ctx.Ctx), c.submissionsChart(s, ctx.Ctx)).Gap(4))
+		rows = append(rows, s.Grid(admin.Breakpoints{SM: 1, LG: 2}, c.leadsChart(s, ctx.Ctx), c.submissionsChart(s, ctx.Ctx)).Gap(4).Key("charts"))
 		recent = append(recent, c.latestSubmissionsCard(s, ctx.Ctx))
 	}
-	rows = append(rows, s.Grid(admin.Breakpoints{SM: 1, LG: 2}, recent...).Gap(4))
+	rows = append(rows, s.Grid(admin.Breakpoints{SM: 1, LG: 2}, recent...).Gap(4).Key("recent"))
 
 	return s.Stack(append(rows,
 		s.Section(
 			s.Grid(admin.Breakpoints{SM: 1, LG: 3}, c.systemMetrics(s, ctx.Ctx)...).Gap(4),
 			s.Grid(admin.Breakpoints{SM: 1, LG: 2}, c.versionsCard(s, ctx.Ctx), c.infrastructureCard(s, ctx.Ctx)).Gap(4),
-		).Title(tr(ctx.Ctx, "dashboard.system.title")),
+		).Title(tr(ctx.Ctx, "dashboard.system.title")).Key("system"),
 	)...).Gap(6), nil
 }
 
