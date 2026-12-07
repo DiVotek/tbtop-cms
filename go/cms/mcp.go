@@ -20,7 +20,8 @@ Config.API.PanelTools. A --read token sees only the tools that read. */
 
 // mcpInstructions tell the agent how the cms tools fit together.
 const mcpInstructions = "This is a website's CMS. Start with cms_describe: page types and their fields, " +
-	"block kinds, locales, settings groups and collections. Pages: cms_list_pages, cms_get_page, " +
+	"block kinds, locales, settings groups and collections. Settings: cms_get_settings, cms_set_settings. " +
+	"Collections: cms_list_entries, cms_save_entry, cms_delete_entry. Pages: cms_list_pages, cms_get_page, " +
 	"cms_create_page, cms_update_page, cms_set_blocks (the whole block list), cms_publish_page. " +
 	"Pass the lock_version you read to every write. Translatable values are objects by locale. " +
 	"A write answers with id, status, lock_version, url and block ids; add return: \"page\" for the whole page. " +
@@ -85,11 +86,11 @@ func (c *CMS) mcpTools() []mcp.Tool {
 		}
 		if t.versioned {
 			properties["lock_version"] = map[string]any{"type": "integer",
-				"description": "The lock_version you read; refused if the page changed since."}
+				"description": "The lock_version you read; refused if it changed since."}
 		}
 		if t.writes {
 			properties["return"] = map[string]any{"type": "string", "enum": []string{"page"},
-				"description": `"page": answer with the whole page.`}
+				"description": `"page": answer with the whole record, not only its ids and lock_version.`}
 		}
 		for k, v := range t.properties {
 			properties[k] = v
@@ -161,7 +162,7 @@ func compactPage(page *Object) *Object {
 		return page
 	}
 	out := &Object{}
-	for _, key := range []string{"id", "type", "subtype", "status", "display_state", "lock_version", "url", "preview_url"} {
+	for _, key := range []string{"id", "type", "subtype", "title", "status", "display_state", "lock_version", "url", "preview_url"} {
 		if v, ok := page.Get(key); ok {
 			out.Set(key, v)
 		}
@@ -204,7 +205,7 @@ func toolResult(answer apiAnswer) (any, error) {
 	case 422:
 		return nil, &admin.HTTPError{Status: 422, Message: message, Body: map[string]any{"errors": body["errors"]}}
 	case 412:
-		message = fmt.Sprintf("%s The page's lock_version is now %v.", message, body["lock_version"])
+		message = fmt.Sprintf("%s Its lock_version is now %v.", message, body["lock_version"])
 	}
 
 	return nil, toolMessage(message)
@@ -298,6 +299,18 @@ func cmsTools() []mcpTool {
 			properties: map[string]any{"group": toolStr("A group key from cms_get_settings."),
 				"values": toolObj("Field values by key, as cms_get_settings lists them; translatable ones by locale.")},
 			required: []string{"group", "values"}},
+		{name: "cms_list_entries", run: (*apiCall).entries, args: []string{"collection"},
+			description: "The entries of a collection (phones, emails, social links, the site's own lists; cms_describe lists them), drafts too, in the site's order, with their fields.",
+			properties:  map[string]any{"collection": toolStr("A collection key from cms_describe.")}, required: []string{"collection"}},
+		{name: "cms_save_entry", writes: true, versioned: true, run: (*apiCall).saveEntry, args: []string{"collection", "entry"},
+			description: "Create an entry (no entry) or change one (entry = its id; only the fields sent change). status: published (default for a new one) or draft. Checked by the entry form's own rules.",
+			properties: map[string]any{"collection": toolStr("A collection key."), "entry": map[string]any{"type": "integer", "description": "The entry's id; leave out to create."},
+				"data": toolObj("Field values by key; translatable ones by locale."), "status": toolStr("published or draft.")},
+			required: []string{"collection"}},
+		{name: "cms_delete_entry", writes: true, run: (*apiCall).deleteEntry, args: []string{"collection", "entry"},
+			description: "Delete an entry for good; pages and blocks that picked it stop showing it.",
+			properties:  map[string]any{"collection": toolStr("A collection key."), "entry": map[string]any{"type": "integer"}},
+			required:    []string{"collection", "entry"}},
 		{name: "cms_import_media", writes: true, run: (*apiCall).importMedia,
 			description: "Import a public file into the media library; returns its id and URL. A media value in a page or block also takes {url, alt} directly.",
 			properties:  map[string]any{"url": toolStr("A public http(s) URL."), "alt": toolStr("Alt text."), "name": toolStr("A name in the library.")},

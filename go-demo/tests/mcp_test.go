@@ -282,3 +282,49 @@ func TestAnAgentChangesSettings(t *testing.T) {
 		t.Errorf("reader tools = %s", names)
 	}
 }
+
+// An agent keeps the site's collections: create, change only what it sends
+// (at the lock_version it read), list, delete; the entry form's rules hold.
+func TestAnAgentKeepsCollections(t *testing.T) {
+	client := blogClient(t)
+	bearer := issue(t, client, "agent@example.test", "")
+	described, _ := toolCall(t, client, bearer, "cms_describe", map[string]any{})
+	if got := asJSON(described["collections"]); !strings.Contains(got, `"emails"`) || !strings.Contains(got, "address: text, required") || strings.Contains(got, "status") {
+		t.Errorf("describe collections = %s", got)
+	}
+	bad, isErr := toolCall(t, client, bearer, "cms_save_entry", map[string]any{"collection": "emails", "data": map[string]any{"address": "not-an-email"}})
+	if !isErr || !strings.Contains(asJSON(bad), "data.address") {
+		t.Errorf("bad email = %v", bad)
+	}
+	bad, isErr = toolCall(t, client, bearer, "cms_save_entry", map[string]any{"collection": "emails", "data": map[string]any{"mail": "a@b.c"}})
+	if !isErr || !strings.Contains(asJSON(bad), "data has no key [mail]; it takes: address") {
+		t.Errorf("unknown key = %v", bad)
+	}
+	if bad, isErr = toolCall(t, client, bearer, "cms_list_entries", map[string]any{"collection": "faxes"}); !isErr || !strings.Contains(asJSON(bad), "emails") {
+		t.Errorf("unknown collection = %v", bad)
+	}
+	made, isErr := toolCall(t, client, bearer, "cms_save_entry", map[string]any{"collection": "socials", "data": map[string]any{
+		"name": "Telegram", "label": "TG", "href": "https://t.me/acme",
+	}})
+	if isErr || made["status"] != "published" || made["lock_version"] != float64(0) {
+		t.Fatalf("create = %v", made)
+	}
+	id := made["id"]
+	changed, isErr := toolCall(t, client, bearer, "cms_save_entry", map[string]any{"collection": "socials", "entry": id, "lock_version": 0,
+		"data": map[string]any{"label": "Tg"}, "status": "draft"})
+	if isErr || changed["status"] != "draft" {
+		t.Fatalf("update = %v", changed)
+	}
+	if stale, isErr := toolCall(t, client, bearer, "cms_save_entry", map[string]any{"collection": "socials", "entry": id, "lock_version": 0,
+		"data": map[string]any{"label": "X"}}); !isErr || !strings.Contains(asJSON(stale), "lock_version is now 1") {
+		t.Errorf("stale = %v", stale)
+	}
+	list, _ := toolCall(t, client, bearer, "cms_list_entries", map[string]any{"collection": "socials"})
+	if got := asJSON(list["data"]); !strings.Contains(got, `"label":"Tg"`) || !strings.Contains(got, `"href":"https://t.me/acme"`) || !strings.Contains(got, `"draft"`) {
+		t.Errorf("list = %s", got)
+	}
+	if gone, isErr := toolCall(t, client, bearer, "cms_delete_entry", map[string]any{"collection": "socials", "entry": id}); isErr {
+		t.Fatalf("delete = %v", gone)
+	}
+	client.WithToken(bearer).GetJSON(cms.APIPrefix + "/collections/socials/entries").AssertOK().AssertJSONPath("data", []any{})
+}

@@ -54,29 +54,11 @@ func (a *apiCall) settingsSpec() (*settingsSpec, *apiAnswer, error) {
 	return nil, &answer, nil
 }
 
-// apiFields are the group's saved fields as the API describes them:
-// a kind the API does not check keeps the panel's name (boolean, number, …),
-// a secret is "secret".
+// apiFields are the group's saved fields as the API describes them.
 func (spec settingsSpec) apiFields(ctx *admin.Ctx) apiTypeFields {
-	var out apiTypeFields
-	for _, field := range formFields([]admin.Node{spec.body}) {
-		name := field.FieldName()
-		if !slices.ContainsFunc(spec.form.fields, func(p [2]string) bool { return p[0] == name }) {
-			continue
-		}
-		f, ok := toAPIField(field)
-		if !ok {
-			f = looseAPIField(field)
-			f.kind = infoOf(field, false).kind
-			f.options = selectOptions(access(field).Option("options"))
-		}
-		if slices.Contains(spec.form.secrets, name) {
-			f.kind = "secret"
-		}
-		out = append(out, f.translated(ctx))
-	}
-
-	return out
+	return formAPIFields(ctx, []admin.Node{spec.body}, func(name string) bool {
+		return slices.ContainsFunc(spec.form.fields, func(p [2]string) bool { return p[0] == name })
+	}, spec.form.secrets)
 }
 
 // settingsValues are what the page shows, as the API gives values.
@@ -143,16 +125,9 @@ func (a *apiCall) saveSettings() (apiAnswer, error) {
 	if !fitsArrayOf(errs, "values", sent, fs.keys()) {
 		return apiInvalid(errs), nil
 	}
-	values := map[string]any{}
-	for key, v := range sent.(map[string]any) {
-		f, _ := fs.get(key)
-		if v, err = a.importIn(f, "values."+key, v, errs); err != nil {
-			return apiAnswer{}, err
-		}
-		values[key] = mapLocales(f, v, toStorage)
-	}
-	if !errs.empty() {
-		return apiInvalid(errs), nil
+	values, err := a.formValues(fs, sent.(map[string]any), "values", errs)
+	if err != nil || !errs.empty() {
+		return apiInvalid(errs), err
 	}
 	if err := a.checkSettings(spec, values, errs); err != nil || !errs.empty() {
 		return apiInvalid(errs), err
@@ -177,25 +152,8 @@ func (a *apiCall) checkSettings(spec *settingsSpec, values map[string]any, errs 
 		delete(merged, name)
 	}
 	maps.Copy(merged, values)
-	ctx := a.adminCtx()
-	nodes := []any{spec.body}
-	hostRules := admin.DatabaseHostRules()
-	if a.c.panel != nil {
-		maps.Copy(hostRules, a.c.panel.HostRules)
-	}
-	_, failed, err := admin.Validate(ctx, merged, admin.CollectRules(ctx, nodes), admin.ValidateOptions{
-		HostRules: hostRules, Attributes: admin.CollectAttributes(ctx, nodes),
-	})
-	if err != nil {
-		return err
-	}
-	for _, key := range sortedKeys(failed) {
-		for _, message := range failed[key] {
-			errs.add("values."+key, message)
-		}
-	}
 
-	return nil
+	return a.checkForm([]any{spec.body}, merged, "values", errs)
 }
 
 // settingsGroupOrList is the MCP read: the groups, or one when it names one.

@@ -74,7 +74,7 @@ func (a *apiCall) guard(p *PageRow) (*apiAnswer, int64) {
 func staleAnswer(current int64) apiAnswer {
 	return apiAnswer{
 		status: 412,
-		body:   Obj("message", "The page changed since you read it: read it again and resend.", "lock_version", current),
+		body:   Obj("message", "It changed since you read it: read it again and resend.", "lock_version", current),
 		etag:   pageETag(current),
 	}
 }

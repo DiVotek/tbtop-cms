@@ -26,6 +26,8 @@ reaches everything that admin sees.
 	| POST media, not-found/{id}/ignore|unignore               | write  |
 	| POST redirects, DELETE redirects/{id} (its own)          | write  |
 	| PATCH settings/{group} ({values}: only the keys sent)    | write  |
+	| GET collections/{key}/entries                            | read   |
+	| POST collections/{key}/entries, PATCH|DELETE …/{id}      | write  |
 
 A read token calls only the GET routes (see [TokenAccess]). The token's user
 must still be a CMS admin; created_by and updated_by name that user, and the
@@ -91,6 +93,10 @@ func (c *CMS) apiRoutes(route *routing.Router) {
 		route.Get("/settings", c.apiHandler((*apiCall).settingsGroups)).Name("tbtop-cms.api.settings.index")
 		route.Get("/settings/{group}", c.apiHandler((*apiCall).settings)).Name("tbtop-cms.api.settings.show")
 		route.Patch("/settings/{group}", c.apiHandler((*apiCall).saveSettings)).Name("tbtop-cms.api.settings.update")
+		route.Get("/collections/{collection}/entries", c.apiHandler((*apiCall).entries)).Name("tbtop-cms.api.entries.index")
+		route.Post("/collections/{collection}/entries", c.apiHandler((*apiCall).createEntry)).Name("tbtop-cms.api.entries.store")
+		route.Patch("/collections/{collection}/entries/{entry}", c.apiHandler((*apiCall).updateEntry)).Name("tbtop-cms.api.entries.update")
+		route.Delete("/collections/{collection}/entries/{entry}", c.apiHandler((*apiCall).deleteEntry)).Name("tbtop-cms.api.entries.destroy")
 		route.Get("/not-found", c.apiHandler((*apiCall).notFound)).Name("tbtop-cms.api.not-found.index")
 		route.Post("/not-found/{hit}/ignore", c.apiHandler((*apiCall).ignore)).Name("tbtop-cms.api.not-found.ignore")
 		route.Post("/not-found/{hit}/unignore", c.apiHandler((*apiCall).unignore)).Name("tbtop-cms.api.not-found.unignore")
