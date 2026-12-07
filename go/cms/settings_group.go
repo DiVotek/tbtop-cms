@@ -70,8 +70,8 @@ func isPublic(g SettingsGroup) bool {
 	return ok && p.Public()
 }
 
-// isSecretField is a Secret() password: stored encrypted, never resolved
-// for the site (PHP SettingsGroup::isSecretField).
+// isSecretField is a Secret() password: stored encrypted, never resolved for
+// the site.
 func isSecretField(f admin.Field) bool {
 	p, ok := f.(*admin.PasswordField)
 
@@ -106,9 +106,8 @@ func groupValues(g SettingsGroup, fields []admin.Field, stored map[string]any) m
 	return values
 }
 
-// publicGroups are the public groups resolved in the request's locale, by
-// key, cached per locale under the content version (PHP
-// SettingsGroups::forFrontend).
+// publicGroups are the public groups resolved in the request's locale, by key,
+// cached per locale under the content version.
 func (c *CMS) publicGroups(rc *ResolveContext) (map[string]any, error) {
 	return rememberContent(rc, c.store.content, "settings-groups:"+rc.Locale(), func(context.Context) (map[string]any, error) {
 		return c.resolvePublicGroups(rc.forPage(nil))
@@ -144,8 +143,8 @@ func (c *CMS) Settings(ctx context.Context) (map[string]any, error) {
 	return c.store.settingsMap(ctx)
 }
 
-// Secret is a Secret() setting decrypted with the app key, as PHP
-// Settings::get() decrypts one: "" when it is unset or cleared.
+// Secret is a Secret() setting decrypted with the app key: "" when it is unset
+// or cleared.
 //
 //	key, err := cms.Secret(ctx, "shop.api_key")
 //

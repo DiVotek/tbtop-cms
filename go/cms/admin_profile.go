@@ -15,18 +15,15 @@ import (
 	"go.laravel.com/session"
 )
 
-/* The profile page: three tabs, each its own form, so one failing section
-never blocks the others. Personal info (the display name), the password
-(written to the host's users table) and preferences (the admin language and
-theme). A port of PHP ProfilePage + ProfileForms + ProfileActions, without
-the audit log.
+/* The profile page: three tabs, each its own form, so one failing section never
+blocks the others. Personal info (the display name), the password (written to
+the host's users table) and preferences (the admin language and theme).
 
-An admin action sees only the request, so adminSession hands it the
-session and a cookie jar through the context: saving preferences writes the
-locale and the theme there, as PHP's action does, and adminSession attaches
-the jar's cookies to the response. adminSession also seeds the session's
-locale from the profile, as PHP's SeedsLocaleFromProfile does on login, and
-hands the page the theme cookie. */
+An admin action sees only the request, so adminSession hands it the session and
+a cookie jar through the context: saving preferences writes the locale and the
+theme there, and adminSession attaches the jar's cookies to the response.
+adminSession also seeds the session's locale from the profile, and hands the
+page the theme cookie. */
 
 // themeCookie is the admin client's theme cookie: plain text, read by its JS.
 const themeCookie = "tbtop_theme"
@@ -246,9 +243,7 @@ func (store) profileDetails(ctx context.Context, usersTable, userID string) (pro
 	return out, nil
 }
 
-// updateProfile writes the user's profile, creating it when there is none
-// (PHP CurrentAdmin::profile()->save(): an admin Config.IsAdmin lets in may
-// have no row yet).
+// updateProfile writes the user's profile, creating it when there is none.
 func (store) updateProfile(ctx context.Context, userID string, values db.Values) error {
 	at := now(ctx)
 	values["updated_at"] = at

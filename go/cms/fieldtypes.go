@@ -16,7 +16,7 @@ func builtInFieldTypes() []FieldType {
 // featured list). On the wire it is a multiple, searchable select marked
 // cmsField: pages; its prop is [{id, name, url}], the live pages with a name
 // and a URL in the locale, in the picked order. Not translatable: one pick
-// serves every locale. A port of PHP Pages + PageRefList.
+// serves every locale.
 type Pages struct{}
 
 // Kind implements [FieldType].

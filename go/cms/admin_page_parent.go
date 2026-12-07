@@ -6,8 +6,7 @@ import (
 )
 
 /* The parent picker of the create modal and the editor: a searchable relation
-over the categories, as PHP PageForm::parentQuery (a category is the only
-container a picker offers). */
+over the categories (a category is the only container a picker offers). */
 
 // parentQuery are the live categories, without excluding and its subtree.
 func (c *CMS) parentQuery(ctx *admin.Ctx, excluding int64) (*db.Query, error) {

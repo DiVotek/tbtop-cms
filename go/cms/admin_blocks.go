@@ -12,11 +12,10 @@ import (
 )
 
 /* The block editor shared by the page editor and a layout area: one tab per
-stored block, its fields renamed block_{id}_{field}, plus an "Add block" tab.
-A shared block's tab has no fields: it links to the shared block and can
-detach it; an inline block can be made shared. A row the site skips (an
-unregistered kind, a missing or other-kind shared block) has no tab: Problem
-blocks lists it. A port of PHP PageEditBlockTabs. */
+stored block, its fields renamed block_{id}_{field}, plus an "Add block" tab. A
+shared block's tab has no fields: it links to the shared block and can detach
+it; an inline block can be made shared. A row the site skips (an unregistered
+kind, a missing or other-kind shared block) has no tab: Problem blocks lists it. */
 
 // blockRows are the stored envelope rows ({id, kind, active, sort, data}) in
 // display order.
@@ -138,7 +137,7 @@ func newBlockRow(kind string, rows []any) map[string]any {
 		}
 	}
 
-	// Inactive, as PHP: the add is saved at once, outside the page's Save,
+	// Inactive: the add is saved at once, outside the page's Save,
 	// so an empty block must not go live on a published page; the editor
 	// switches it on once it is filled in.
 	return map[string]any{
@@ -201,7 +200,7 @@ func (e *blockEditor) save(ctx *admin.ActionCtx, form map[string]any, change *bl
 			form = e.structuralForm(form)
 		}
 		why, err := e.c.savePageForm(ctx, e.target.page, form, content)
-		// A stale form reloads with the latest version, as PHP's answer: the
+		// A stale form reloads with the latest version: the
 		// message says the edits were dropped and Revisions has the rest.
 		if errors.Is(err, errPageConflict) {
 			return admin.NewEffects().Notify(tr(ctx.Ctx, "pages.conflict.message"), "error").Redirect(e.reload), nil
@@ -210,7 +209,7 @@ func (e *blockEditor) save(ctx *admin.ActionCtx, form map[string]any, change *bl
 			return nil, err
 		}
 		// Refused: the message sits under its field and the editor keeps the
-		// unsaved edits, as PHP's ValidationException.
+		// unsaved edits.
 		if why.refused() {
 			return nil, why.invalid()
 		}
@@ -221,10 +220,10 @@ func (e *blockEditor) save(ctx *admin.ActionCtx, form map[string]any, change *bl
 	return admin.NewEffects().Notify(message).Redirect(e.reload), nil
 }
 
-// skipsGate: a structural action (add, remove, detach, share, a problem
-// row's delete) saves the form outside Save, so on a published page the
-// form's rules run first; a draft cannot leak, so there they do not block
-// (PHP PageEditBlockTabs::skipsGate). A layout always runs them.
+// skipsGate: a structural action (add, remove, detach, share, a problem row's
+// delete) saves the form outside Save, so on a published page the form's rules
+// run first; a draft cannot leak, so there they do not block. A layout always
+// runs them.
 func (e *blockEditor) skipsGate() bool {
 	return e.target.page != nil && e.target.page.Status != "published"
 }
@@ -416,7 +415,7 @@ func (e *blockEditor) tab(s *admin.S, ctx *admin.PageCtx, ec *EditorContext, row
 // while the block is active (required_unless:{active},false,0, per locale
 // too), so an inactive block's empty fields do not block the save; a
 // payload that drops the flag still requires them. Repeater rows keep their
-// rules, as PHP PrefixedField::rename gates the field-level rule only.
+// rules: only the field-level rule is gated.
 func requiredWhileActive(nodes []admin.Node, active string) {
 	for _, f := range formFields(nodes) {
 		admin.ReplaceRules(f, func(rules []string) []string {

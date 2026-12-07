@@ -12,8 +12,7 @@ import (
 
 /* The dashboard: four stat cards with a 14-day sparkline, the submissions
 charts, the recently updated pages and latest submissions, and the System
-section. A port of PHP DashboardPage and its Dashboard* parts. It is the
-panel's home when the host has none (PHP: the panel's dashboard). */
+section. It is the panel's home when the host has none. */
 
 // trendDays is the stat cards' sparkline span.
 const trendDays = 14
@@ -21,7 +20,7 @@ const trendDays = 14
 // chartPeriods are the submissions chart's spans in days; the second is the default.
 var chartPeriods = []int{7, 30, 90}
 
-// dashboardPath is the dashboard under the panel prefix (/admin/dashboard), as PHP.
+// dashboardPath is the dashboard under the panel prefix (/admin/dashboard).
 const dashboardPath = "dashboard"
 
 func (c *CMS) dashboardPage() *admin.Page {

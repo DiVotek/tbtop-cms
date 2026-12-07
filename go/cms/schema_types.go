@@ -9,14 +9,14 @@ import (
 	"go.laravel.com/str"
 )
 
-/* The schema.org types a page may publish in its JSON-LD, a port of PHP
-SchemaTypeRegistry: Config.SchemaTypes, every one the site has, starting from
-the stock DefaultSchemaTypes (WebPage, AboutPage, ContactPage, ItemPage,
-Article, NewsArticle, BlogPosting, CollectionPage). A page type lists the keys
-it may be ([SchemaTyped]); the page's pick in seo.schema.type, else the first,
-builds the page's node(s). Unlike PHP, which skips an unknown key and names it
-in doctor, a page type listing a key no schema type registers fails the start,
-and so does a key registered twice. */
+/* The schema.org types a page may publish in its JSON-LD: Config.SchemaTypes,
+every one the site has, starting from the stock DefaultSchemaTypes (WebPage,
+AboutPage, ContactPage, ItemPage, Article, NewsArticle, BlogPosting,
+CollectionPage). A page type lists the keys it may be ([SchemaTyped]); the
+page's pick in seo.schema.type, else the first, builds the page's node(s).
+A page type
+listing a key no schema type registers fails the start, and so does a key
+registered twice. */
 
 // SchemaType is a schema.org type a page publishes. Key names it in a page
 // type's SchemaTypes and in seo.schema.type; Build is the page's node(s), in
@@ -186,8 +186,7 @@ func (c *CMS) fallbackSchema() SchemaType {
 	return WebPageSchema(fallbackSchemaKey)
 }
 
-// checkSchemaKeys refuses a page type listing a schema type no one
-// registers (PHP's doctor unknown_schema_types, refused at start here).
+// checkSchemaKeys refuses a page type listing a schema type no one registers.
 func (c *CMS) checkSchemaKeys() error {
 	for _, key := range c.typeOrder {
 		e := c.pageTypes[key]
@@ -248,9 +247,8 @@ func openGraphOf(t SchemaType, sc SchemaContext) OpenGraph {
 	return OpenGraph{Type: "website"}
 }
 
-// BaseNode is the node every page type starts from (PHP
-// SchemaContext::baseNode): @context, @type, name, url, then description,
-// image, datePublished and dateModified when set.
+// BaseNode is the node every page type starts from: @context, @type, name, url,
+// then description, image, datePublished and dateModified when set.
 func (sc SchemaContext) BaseNode(typ string) *Object {
 	node := Obj("@context", "https://schema.org", "@type", typ, "name", sc.Name, "url", sc.URL)
 	if sc.Description != "" {

@@ -8,7 +8,7 @@ import (
 )
 
 // markdownRenderer turns Lexical nodes into markdown for a page's markdown
-// twin. A port of PHP RichtextMarkdownRenderer.
+// twin.
 type markdownRenderer struct {
 	nodes int
 	// base makes relative links absolute; "" keeps them.

@@ -2,7 +2,7 @@ package cms
 
 import "fmt"
 
-// PageTemplate gives a page type its default blocks (PHP template()): a page
+// PageTemplate gives a page type its default blocks: a page
 // made in the admin or through the API starts with a copy, unless it inherits
 // a category's starter blocks, and a page whose content is null renders them.
 // Each block names its kind; id, active, sort and data may be left out. The
@@ -29,16 +29,16 @@ func (c *CMS) typeTemplate(page *PageRow) []map[string]any {
 	return t.Template(page)
 }
 
-// templateContent is a new page's copy of its type's template (PHP
-// TypeTemplateContent): each block gets a fresh id, active, its position as
-// sort and empty data unless the template sets them; nil without a template.
+// templateContent is a new page's copy of its type's template: each block gets
+// a fresh id, active, its position as sort and empty data unless the template
+// sets them; nil without a template.
 func (c *CMS) templateContent(page *PageRow) []any {
 	return normalizeTemplate(c.typeTemplate(page), func(int) string { return newBlockID() })
 }
 
-// renderedContent is what the site renders: the stored content, or the
-// type's template when the content is null (PHP PageController). Template
-// blocks without an id get a stable one, so a render keys them the same way.
+// renderedContent is what the site renders: the stored content, or the type's
+// template when the content is null. Template blocks without an id get a stable
+// one, so a render keys them the same way.
 func (c *CMS) renderedContent(page *PageRow) []any {
 	if page.RawContent != nil && *page.RawContent != "null" {
 		return page.Content()

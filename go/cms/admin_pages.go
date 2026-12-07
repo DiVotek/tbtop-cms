@@ -12,10 +12,10 @@ import (
 	"go.laravel.com/auth"
 )
 
-/* The page editor: a status bar (admin_page_status.go), General and SEO
-tabs, one tab per block and an "Add block" tab, a sidebar (publication,
-structure, ordering, image) and a footer with Delete. Save, add and remove
-write the page and reload the editor. A port of PHP PageEditPage. */
+/* The page editor: a status bar (admin_page_status.go), General and SEO tabs,
+one tab per block and an "Add block" tab, a sidebar (publication, structure,
+ordering, image) and a footer with Delete. Save, add and remove write the page
+and reload the editor. */
 
 // errPageConflict: the page was saved by someone else since the form loaded.
 var errPageConflict = errors.New("cms: the page changed since the form loaded")
@@ -79,8 +79,8 @@ func (c *CMS) pageEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	// A source-backed page's blocks are its type's template: no block tabs,
-	// no problems list, no leaf or subtype confirms (PHP PageEditPage).
+	// A source-backed page's blocks are its type's template: no block tabs, no
+	// problems list, no leaf or subtype confirms.
 	sourceBacked := c.isSourceBacked(page.Type)
 	var confirms []saveConfirm
 	if !sourceBacked {
@@ -156,8 +156,8 @@ func (c *CMS) pageSidebar(s *admin.S, pctx *admin.PageCtx, page *PageRow) admin.
 	structure = append(structure, c.parentPicker(s, ctx, page).Disabled(page.IsSystem))
 	cards := []admin.Node{
 		card(tr(ctx, "pages.sections.publication"),
-			// A system page (home, the error pages) keeps its status, as PHP's
-			// PageObserver guards it; the save ignores a submitted one.
+			// A system page (home, the error pages) keeps its status; the save
+			// ignores a submitted one.
 			s.Select("status").Label(tr(ctx, "pages.fields.status")).Required().Disabled(page.IsSystem).Options(
 				admin.Opt("draft", tr(ctx, "pages.status.draft")),
 				admin.Opt("published", tr(ctx, "pages.status.published")),
@@ -314,8 +314,8 @@ func formTime(v any, tz *time.Location) (*time.Time, bool) {
 	return nil, false
 }
 
-// refusal is why a page write is refused, under the form field it concerns
-// (PHP throws a ValidationException on that field); zero when it is written.
+// refusal is why a page write is refused, under the form field it concerns;
+// zero when it is written.
 type refusal struct{ field, message string }
 
 func refuse(field, message string) refusal {
@@ -387,8 +387,8 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]
 
 			return refuse("subtype", msg), nil
 		}
-		// Checked only when the page moves or retypes, as PHP's updating():
-		// a stored place the rules no longer allow does not block a text edit.
+		// Checked only when the page moves or retypes: a stored place the
+		// rules no longer allow does not block a text edit.
 		if p := (placement{
 			id: page.ID, typ: ch.Type, parentID: ch.ParentID,
 			typeChanged: ch.Type != page.Type, parentChanged: !sameID(ch.ParentID, page.ParentID),

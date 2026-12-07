@@ -10,7 +10,7 @@ import (
 
 // apiLocales are the locales an API request may write (admin- or
 // frontend-active, and the default) and the ones publish needs a name in
-// (frontend-active). A port of PHP ApiLocales.
+// (frontend-active).
 type apiLocales struct {
 	def              string
 	writable, active []string
@@ -44,7 +44,7 @@ func isoTime(at *time.Time) any {
 	return at.UTC().Format("2006-01-02T15:04:05-07:00")
 }
 
-// displayState is draft, scheduled, published or expired at now (PHP Page::displayState).
+// displayState is draft, scheduled, published or expired at now.
 func displayState(p *PageRow, at time.Time) string {
 	switch {
 	case p.Status != "published":
@@ -77,9 +77,7 @@ func numericID(value any) any {
 
 // apiPage is a page as the API returns it: its own attributes, its texts and
 // SEO per locale with the locale's slug, its type fields, and where it lives
-// per locale. A port of PHP PageResource; richtext comes back as HTML, the
-// form the API takes it in. preview_url is the signed draft link while the
-// page is not live.
+// per locale. preview_url is the signed draft link while the page is not live.
 func (c *CMS) apiPage(ctx context.Context, p *PageRow, slugs []SlugRow, fields apiTypeFields, locales apiLocales, at time.Time) (*Object, error) {
 	canPreview := canPreview(p, at)
 	seo := p.Seo()

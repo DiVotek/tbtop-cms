@@ -45,7 +45,7 @@ type Block interface {
 }
 
 // Labeled names a block (a page type, a field type) in the admin. Without it
-// a block shows its kind as words, as PHP Str::headline: productSpotlight is
+// a block shows its kind as words: productSpotlight is
 // "Product Spotlight"; a page type shows its key.
 type Labeled interface{ Label() string }
 
@@ -70,9 +70,8 @@ type MarkdownBlock interface {
 	Markdown(props Props, mc *MarkdownContext) (md string, ok bool)
 }
 
-// SchemaContext is what a schema node is built from, a page's [SchemaType]
-// and a block's [SchemaBlock] alike: the same values as the page's seo head
-// (PHP SchemaContext).
+// SchemaContext is what a schema node is built from, a page's [SchemaType] and
+// a block's [SchemaBlock] alike: the same values as the page's seo head.
 type SchemaContext struct {
 	// URL is the page's canonical URL (mainEntityOfPage).
 	URL    string
@@ -119,7 +118,7 @@ func (p Props) Map(key string) map[string]any { return asMap(p[key]) }
 // Input is a block's stored values, already flattened to the page's locale.
 type Input map[string]any
 
-// Text is a field as text, the way PHP casts it: "" when missing or not a scalar.
+// Text is a field as text (see PHPString): "" when missing or not a scalar.
 func (in Input) Text(key string) string {
 	s, _ := PHPString(in[key])
 

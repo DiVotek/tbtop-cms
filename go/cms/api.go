@@ -12,7 +12,7 @@ import (
 )
 
 /* The pages API under /api/cms/v1: a token reads and writes the pages its
-abilities name. A port of PHP Tbtop\Cms\Api.
+abilities name.
 
 	| Route                                                   | Ability          |
 	|---------------------------------------------------------|------------------|

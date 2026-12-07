@@ -60,7 +60,7 @@ func mergeHead(ctx context.Context, seo map[string]any) {
 			h.Meta["og:locale:alternate"] = v
 		}
 	}
-	// hreflang only says something with a second language (PHP head.blade.php).
+	// hreflang only says something with a second language.
 	if alternates := orderedValues(seo["alternates"]); len(alternates) > 1 {
 		for _, raw := range alternates {
 			a := asMap(raw)

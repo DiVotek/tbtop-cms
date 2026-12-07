@@ -17,10 +17,8 @@ import (
 	"go.laravel.com/queue"
 )
 
-/* The team's side of a submission: the form.submission notification, who
-gets it, the delivery after the visitor's answer, and the admin's retry. A
-port of PHP SubmissionNotifier, FormSubmissionRecipients and
-SubmissionRetrier. */
+/* The team's side of a submission: the form.submission notification, who gets
+it, the delivery after the visitor's answer, and the admin's retry. */
 
 // FormSubmission is the form.submission notification's key.
 const FormSubmission = "form.submission"

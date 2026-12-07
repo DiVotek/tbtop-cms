@@ -18,10 +18,9 @@ import (
 /* The site-wide SEO audit behind Content → SEO report: every live page (no
 error page) in every frontend-active locale, checked for a missing title,
 description, OG image or translation, duplicate rendered titles and
-descriptions, and noindex. One page query, then plain Go, as PHP's SeoAudit;
-the title and description cascades are the checklist's. Each run upserts
-today's snapshot (PHP SeoAuditSnapshotWriter), the report's history;
-cms:seo:snapshot writes one from cron. */
+descriptions, and noindex. One page query, then plain Go; the title and
+description cascades are the checklist's. Each run upserts today's snapshot, the
+report's history; cms:seo:snapshot writes one from cron. */
 
 const tableSeoSnapshots = "tbtop_seo_audit_snapshots"
 

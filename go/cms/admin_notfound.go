@@ -8,9 +8,7 @@ import (
 )
 
 /* The 404 log: active and ignored tabs, a redirect made from a row (which
-ignores it), ignore / unignore, delete, and the bulk forms of both. A port of
-PHP NotFoundLogPage (no audit; "Create redirect" stays on a row that already
-has one, and the redirect's own "already taken" check answers, as in Rust). */
+ignores it), ignore / unignore, delete, and the bulk forms of both. */
 
 // notFoundTable is the 404 log table's name.
 const notFoundTable = "cms_not_found"

@@ -9,17 +9,17 @@ import (
 
 // NamedForm is a form block that posts from any live page, not only where an
 // editor placed it: a page type's or a layout's template renders it with the
-// props of [ResolveContext.FormProps] (a port of PHP HasForm + Forms). The
-// block embeds [Accepts] with a typed request (not [Payload]) and declares no
-// editor fields. Its Handle, Check and FieldLabels then get the same empty
-// [Input] wherever the form posts from, so it behaves the same in both
-// places; copy an editor writes (a heading, a consent text) belongs on a block
-// that renders the form with rc.FormProps[YourForm]().
+// props of [ResolveContext.FormProps]. The block embeds [Accepts] with a typed
+// request (not [Payload]) and declares no editor fields. Its Handle, Check and
+// FieldLabels then get the same empty [Input] wherever the form posts from, so
+// it behaves the same in both places; copy an editor writes (a heading, a
+// consent text) belongs on a block that renders the form with
+// rc.FormProps[YourForm]().
 //
 // FormName is the form's name in its URL (/_cms/forms/{locale}/{page}/{name}):
 // letters, digits, - and _, one block per name. A block row of the same id on
-// the page wins over the name. A form block without FormName is reachable
-// only where it is placed.
+// the page wins over the name. A form block without FormName is reachable only
+// where it is placed.
 type NamedForm interface {
 	Block
 	FormName() string

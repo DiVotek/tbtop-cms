@@ -31,7 +31,7 @@ type siteRequest struct {
 	referer   string
 	userAgent string
 	// preview is a cms admin or a valid signed link: a page that is not live
-	// answers too (PHP PageController::hasPreviewAccess).
+	// answers too.
 	preview bool
 }
 
@@ -88,9 +88,9 @@ func (c *CMS) routes(route *routing.Router) {
 	route.Fallback(c.Show).Name("tbtop-cms.page")
 }
 
-// Show answers a site path: the page through the host's Inertia middleware,
-// a redirect, or one of the site's files. Every answer carries the security
-// headers (PHP SecurityHeaders).
+// Show answers a site path: the page through the host's Inertia middleware, a
+// redirect, or one of the site's files. Every answer carries the security
+// headers.
 func (c *CMS) Show(r *web.Request) *web.Response {
 	res := c.show(r)
 	for _, h := range c.securityHeaders() {
@@ -225,7 +225,7 @@ func (c *CMS) answer(ctx context.Context, req siteRequest, at time.Time) (*answe
 	}
 	props, err := c.pageProps(rc, page, path, languages)
 	if errors.Is(err, errPastLastPage) {
-		// A paged archive past its last page (PHP PageController::pagedSeo).
+		// A paged archive past its last page.
 		return c.notFound(c.newResolveContext(ctx, locales, at), req, languages)
 	}
 	if err != nil {
@@ -313,7 +313,7 @@ func (c *CMS) advertise(props map[string]any, path string, locales Locales, disc
 	return headers
 }
 
-// urlPath is /uk/path off the default locale, /path on it. A port of PHP PageUrl.
+// urlPath is /uk/path off the default locale, /path on it.
 func (c *CMS) urlPath(path, locale, def string) string {
 	path = strings.Trim(path, "/")
 	if locale != "" && locale != def {
@@ -355,7 +355,6 @@ func sentURI(r *web.Request) string {
 // canonicalURI is the 301 target of a duplicate spelling of a site URL:
 // /index.php/about and /about/ both mean /about. Root-relative, one leading
 // slash only (//host or /\host in a Location is another site to a browser).
-// A port of PHP CanonicalizeUrl.
 func canonicalURI(uri string) (string, bool) {
 	if uri == "" {
 		return "", false
@@ -376,10 +375,9 @@ func canonicalURI(uri string) (string, bool) {
 	return canonical, true
 }
 
-// withoutDefaultLocale is the 301 target of a path under the default
-// locale's prefix (/en/about → /about), which has no URL of its own. Empty
-// segments go, so /en//evil.example cannot become a protocol-relative
-// //evil.example. A port of PHP SetLanguage.
+// withoutDefaultLocale is the 301 target of a path under the default locale's
+// prefix (/en/about → /about), which has no URL of its own. Empty segments go,
+// so /en//evil.example cannot become a protocol-relative //evil.example.
 func withoutDefaultLocale(path, query, def string) (string, bool) {
 	segments := strings.Split(strings.Trim(path, "/"), "/")
 	if def == "" || segments[0] != def {
@@ -409,8 +407,7 @@ func splitLocale(uri string, languages []LanguageRow, def string) (string, strin
 	return def, path
 }
 
-// discovery is what the site advertises to crawlers and agents. A port of PHP
-// LlmsTxtSettings, IndexingSetting and ContentSignals.
+// discovery is what the site advertises to crawlers and agents.
 type discovery struct {
 	// indexing is seo.indexing_enabled (default on).
 	indexing bool
@@ -485,8 +482,8 @@ func (c *CMS) frontendSettings(ctx context.Context) (map[string]any, error) {
 // mediaSettings store a media id; the shared prop carries the URL instead.
 var mediaSettings = []string{"site.logo", "site.favicon", "seo.default_og_image", "seo.identity.logo"}
 
-// shared is the cms prop every site page gets (PHP ShareCmsProps). formPage
-// is the page layout form blocks post to: the current page, else home.
+// shared is the cms prop every site page gets. formPage is the page layout form
+// blocks post to: the current page, else home.
 func (c *CMS) shared(rc *ResolveContext, languages []LanguageRow, formPage *PageRow) (map[string]any, error) {
 	frontend := []any{}
 	for _, l := range languages {
@@ -551,10 +548,9 @@ func (c *CMS) shared(rc *ResolveContext, languages []LanguageRow, formPage *Page
 	}, nil
 }
 
-// systemPageURLs is cms.systemPages: the URL of each live system page that
-// has one, in the locale; {} when none has one (PHP serialized [], which
-// the generated CmsProp type could not index by key). Cached per locale until the content or the live set changes (PHP
-// SystemPages::urls).
+// systemPageURLs is cms.systemPages: the URL of each live system page that has
+// one, in the locale; {} when none has one. Cached per locale until the content
+// or the live set changes.
 func (c *CMS) systemPageURLs(rc *ResolveContext) (any, error) {
 	urls, err := rememberLive(rc, c.store.content, "system-pages:"+rc.Locale(), func(context.Context) (map[string]any, error) {
 		return c.liveSystemPageURLs(rc)
@@ -599,7 +595,6 @@ func (c *CMS) liveSystemPageURLs(rc *ResolveContext) (map[string]any, error) {
 
 // recordMiss counts a 404 in the log after the response, unless the path is
 // scanner noise or seo.not_found.enabled is off (a stored null reads as on).
-// A port of PHP RecordsNotFoundHit.
 func (c *CMS) recordMiss(r *web.Request, miss notFoundHit) {
 	if isNotFoundNoise(miss.path, c.cfg.NotFoundIgnore) {
 		return

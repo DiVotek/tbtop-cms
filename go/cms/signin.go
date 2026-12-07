@@ -15,7 +15,7 @@ import (
 // signInTries is how many failed sign-ins an email gets from one IP in a minute.
 var signInTries = rate.PerMinute(5)
 
-// SignIn signs a cms admin in, as PHP's LoginPage does: 5 failed attempts a
+// SignIn signs a cms admin in: 5 failed attempts a
 // minute per email and IP (cleared by a success), and a user without cms
 // admin access gets the wrong-password error and stays a guest, so the form
 // does not tell who has an account. A refusal is a validation error on
@@ -80,9 +80,8 @@ func attemptAdmin(r *web.Request, email, password string, remember bool, locale 
 	return &web.InputError{Fields: validation.Errors{{Field: "email", Messages: []string{lang.T(locale, "login.errors.failed")}}}}
 }
 
-// seedLocale gives the fresh session the profile's admin locale, or none
-// so the panel's default applies, over whatever the guest picked on the
-// sign-in page (PHP SeedsLocaleFromProfile on Login).
+// seedLocale gives the fresh session the profile's admin locale, or none so the
+// panel's default applies, over whatever the guest picked on the sign-in page.
 func seedLocale(r *web.Request, profile *profileRow) {
 	if !r.HasSession() {
 		return

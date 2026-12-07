@@ -10,10 +10,9 @@ import (
 	"github.com/DiVotek/tbtop/packages/go/admin"
 )
 
-/* Problem blocks, PHP BlockRowProblem, ProblemBlocks and ProblemBlocksAction:
-the stored rows the site skips get no tab. "Problem blocks (N)" lists them,
-inactive ones included, with why, their saved data and "Delete row", which
-goes through the editor's own write with the whole form. */
+/* Problem blocks: the stored rows the site skips get no tab. "Problem blocks
+(N)" lists them, inactive ones included, with why, their saved data and "Delete
+row", which goes through the editor's own write with the whole form. */
 
 const (
 	problemUnregistered       = "unregistered"
@@ -83,7 +82,7 @@ func (e *blockEditor) problemRow(s *admin.S, ctx *admin.Ctx, prefix string, row 
 }
 
 // deleteProblemRow removes the row through the editor's write: a stale form
-// halts the modal with the conflict message, PHP's answer.
+// halts the modal with the conflict message.
 func (e *blockEditor) deleteProblemRow(ctx *admin.ActionCtx, id string) (admin.Outcome, error) {
 	content := withoutRow(e.c.applyBlocks(blockRows(e.target.content), ctx.Form), id)
 	if e.target.page != nil {

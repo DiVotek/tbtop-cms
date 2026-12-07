@@ -1,5 +1,5 @@
 // Package mdtext holds the markdown text helpers the cms uses for markdown
-// twins and llms.txt. A port of PHP Markdown and LlmsTxtMarkdown.
+// twins and llms.txt.
 package mdtext
 
 import (
@@ -145,7 +145,7 @@ func URL(url string) string {
 var keptURL = regexp.MustCompile(`^(#|//|https?://|(mailto|tel|sms):)`)
 
 // Absolute is target made absolute against base (the site URL, no trailing
-// slash), as Laravel's URL::to that PHP Markdown::url runs: a fragment, a
+// slash), as Laravel's URL::to: a fragment, a
 // protocol-relative URL and one with a scheme (https:, mailto:, tel:) are
 // kept; a path loses its trailing slash, "/" is base itself. A markdown twin
 // and llms.txt are read away from the site, so a root-relative link would

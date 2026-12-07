@@ -117,8 +117,8 @@ func (CategoryType) Markdown(mc *MarkdownContext) (string, bool) { return Childr
 
 // ChildrenMarkdown is "## In this section" with the page's live, indexable
 // children, up to the llms.txt per-type limit; ok false without one. A type
-// with [Nesting] children and no [PageTypeMarkdown] gets it on its own, as
-// PHP BasePageType::toMarkdown; a type with its own Markdown can add it.
+// with [Nesting] children and no [PageTypeMarkdown] gets it on its own; a type
+// with its own Markdown can add it.
 func ChildrenMarkdown(mc *MarkdownContext) (string, bool) {
 	var items []string
 	for _, child := range mc.Children(mc.PerType) {
@@ -240,8 +240,8 @@ func (c *CMS) mostSpecific(page *PageRow) (*pageTypeEntry, bool) {
 	return types[len(types)-1], true
 }
 
-// checkSubtypes refuses a subtype whose base is not registered or is itself
-// a subtype (PHP doctor's page_subtype_bases, refused at registration here).
+// checkSubtypes refuses a subtype whose base is not registered or is itself a
+// subtype.
 func (c *CMS) checkSubtypes() error {
 	for _, key := range c.typeOrder {
 		e := c.pageTypes[key]
@@ -286,8 +286,8 @@ func (c *CMS) pageMarkdown(page *PageRow) PageTypeMarkdown {
 }
 
 // childType is the type the API gives a page created under a category: the
-// ChildSubtype its types declare (the subtype's winning) when registered,
-// else article (PHP PageResource::childType).
+// ChildSubtype its types declare (the subtype's winning) when registered, else
+// article.
 func (c *CMS) childType(page *PageRow) string {
 	declared := ""
 	for _, e := range c.typesOf(page) {

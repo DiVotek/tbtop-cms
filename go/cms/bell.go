@@ -9,8 +9,8 @@ import (
 	"go.laravel.com/db"
 )
 
-/* The admin bell lives on Laravel's notifications table, as PHP's bell
-(the database channel): the panel's own NotificationStore reads it, and
+/* The admin bell lives on Laravel's notifications table (the database
+channel): the panel's own NotificationStore reads it, and
 BellChannel writes through that same store, one row per admin. ExtendPanel
 turns the bell on with admin.SQLNotifications when the host has no store; a
 host store of its own gets the cms's entries too. */
@@ -62,9 +62,8 @@ type adminRecipient struct {
 	ID, Locale string
 }
 
-// admins are every user with cms admin access, each in their own UI locale:
-// the profile's when the panel still offers it, else the panel default (PHP
-// AdminUsers + AdminLocales::forAdmins).
+// admins are every user with cms admin access, each in their own UI locale: the
+// profile's when the panel still offers it, else the panel default.
 func (c *CMS) admins(ctx context.Context) ([]adminRecipient, error) {
 	rows, err := db.Table(tableProfiles).Select("user_id", "is_owner", "locale").OrderBy("id").Get[profileRow](ctx)
 	if err != nil {
@@ -102,9 +101,9 @@ func (c *CMS) uiDefault() string {
 	return "en"
 }
 
-// managedAdmins are the users Config.IsAdmin lets in, scanned in chunks of
-// the users table since only the host can answer (PHP AdminUsers::all in
-// CmsAdmin mode), each in their profile's locale when they have one.
+// managedAdmins are the users Config.IsAdmin lets in, scanned in chunks of the
+// users table since only the host can answer, each in their profile's locale
+// when they have one.
 func (c *CMS) managedAdmins(ctx context.Context, profiles []profileRow) ([]adminRecipient, error) {
 	locales := map[string]*string{}
 	for _, p := range profiles {

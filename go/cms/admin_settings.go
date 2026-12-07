@@ -8,9 +8,8 @@ import (
 	"go.laravel.com/crypt"
 )
 
-/* Settings pages: the site's own (name, logo, favicon), SEO, and one per
-host SettingsGroup. Each edits tbtop_settings keys through a settingsForm.
-A port of PHP SettingsPageBase + SettingsForm (no audit). */
+/* Settings pages: the site's own (name, logo, favicon), SEO, and one per host
+SettingsGroup. Each edits tbtop_settings keys through a settingsForm. */
 
 // settingsForm maps form fields to settings keys.
 type settingsForm struct {
@@ -139,8 +138,7 @@ func channelsField(typeKey string) string {
 }
 
 // notificationSettingsView is which channels each type uses, the mail
-// recipients and the Telegram bot. A port of PHP NotificationSettingsPage
-// without the template editor, SMTP settings, test sends and the invite flow.
+// recipients and the Telegram bot.
 func (c *CMS) notificationSettingsView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	var options []admin.Choice
 	for _, key := range c.channelKeys {

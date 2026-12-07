@@ -81,7 +81,7 @@ var pageColumns = []string{
 	"fields", "name", "title", "heading", "summary", "body", "seo", "starter_blocks", "created_by", "updated_by",
 }
 
-// IsLive reports published, past published_at and before unpublish_at (PHP scopeLive).
+// IsLive reports published, past published_at and before unpublish_at.
 func (p *PageRow) IsLive(now time.Time) bool {
 	return p.Status == "published" &&
 		(p.PublishedAt == nil || !p.PublishedAt.After(now)) &&
@@ -293,9 +293,9 @@ func now(ctx context.Context) time.Time { return date.Now(ctx).UTC().Truncate(ti
 
 func isNoRows(err error) bool { return errors.Is(err, sql.ErrNoRows) }
 
-// languages are the languages not in the trash, in their order, cached
-// under the content version for the admin and the site alike (PHP
-// Languages): every language write moves it.
+// languages are the languages not in the trash, in their order, cached under
+// the content version for the admin and the site alike: every language write
+// moves it.
 func (s store) languages(ctx context.Context) ([]LanguageRow, error) {
 	return rememberContent(ctx, s.content, "languages", liveLanguages)
 }
@@ -439,9 +439,8 @@ type settingRow struct {
 }
 
 // settings are tbtop_settings as (key, raw JSON value), in id order, cached
-// under the content version for the admin and the site alike (PHP
-// Settings::rawAll): every settings write moves it. Secrets stay sealed in
-// the cache.
+// under the content version for the admin and the site alike: every settings
+// write moves it. Secrets stay sealed in the cache.
 func (s store) settings(ctx context.Context) ([]settingRow, error) {
 	return rememberContent(ctx, s.content, "settings", func(ctx context.Context) ([]settingRow, error) {
 		return db.Table(tableSettings).Select("key", "value").OrderBy("id").Get[settingRow](ctx)

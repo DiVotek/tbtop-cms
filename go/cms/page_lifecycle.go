@@ -7,9 +7,8 @@ import (
 	"go.laravel.com/db"
 )
 
-/* A page's life in the admin: create, duplicate, trash, restore and delete
-for good. A port of PHP PageObserver's deleting/restoring/restored and
-PageDuplicator; each write keeps the page's slugs in step. */
+/* A page's life in the admin: create, duplicate, trash, restore and delete for
+good. */
 
 // syncSlugs writes page's slugs in every frontend locale.
 func (c *CMS) syncSlugs(ctx context.Context, page *PageRow, overrides map[string]string) error {
@@ -80,9 +79,9 @@ func (c *CMS) createPage(ctx context.Context, t translate, in newPage, userID st
 // translate is a lang lookup in the editor's locale.
 type translate = func(key string, pairs ...string) string
 
-// duplicatePage copies a page as an ordinary draft named "… (copy)", last
-// among its siblings (PHP PageDuplicator). The copy's place is checked as a
-// new page's is; the message is why it is refused, "" when it is made.
+// duplicatePage copies a page as an ordinary draft named "… (copy)", last among
+// its siblings. The copy's place is checked as a new page's is; the message is
+// why it is refused, "" when it is made.
 func (c *CMS) duplicatePage(ctx context.Context, t translate, id int64, userID string) (int64, string, error) {
 	src, err := c.store.page(ctx, id)
 	if err != nil || src == nil {

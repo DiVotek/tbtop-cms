@@ -9,10 +9,10 @@ import (
 	"go.laravel.com/auth"
 )
 
-/* The editor's status bar, PHP PageEditStatusBar: the state badge and when a
-scheduled or expired page changes state, the unsaved marker, the updated
-time with its author and the created date, Problem blocks, Revisions, View
-on site, the preview link and Save. */
+/* The editor's status bar: the state badge and when a scheduled or expired page
+changes state, the unsaved marker, the updated time with its author and the
+created date, Problem blocks, Revisions, View on site, the preview link and
+Save. */
 
 var stateColors = map[string]admin.Color{
 	"draft": admin.ColorWarning, "scheduled": admin.ColorGray, "published": admin.ColorSuccess, "expired": admin.ColorGray,

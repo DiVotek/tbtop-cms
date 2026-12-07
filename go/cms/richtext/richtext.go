@@ -1,7 +1,6 @@
-// Package richtext renders the Lexical editor state the cms stores for rich text:
-// to HTML for the site, to markdown for a page's markdown twin, and from HTML (a
-// legacy value, or what the API takes) to editor nodes. A port of PHP
-// RichtextHtmlRenderer, RichtextMarkdownRenderer and RichtextHtmlToNodes.
+// Package richtext renders the Lexical editor state the cms stores for rich
+// text: to HTML for the site, to markdown for a page's markdown twin, and from
+// HTML (a legacy value, or what the API takes) to editor nodes.
 //
 // Values are decoded JSON (map[string]any, []any, string, float64, bool, nil).
 package richtext
@@ -79,7 +78,7 @@ func Root(value any) (map[string]any, bool) {
 	return nil, false
 }
 
-// LooksLikeHTML is "<tag" at the start, as PHP RichtextState::isHtml.
+// LooksLikeHTML is "<tag" at the start.
 func LooksLikeHTML(text string) bool {
 	rest, ok := strings.CutPrefix(strings.TrimLeftFunc(text, unicode.IsSpace), "<")
 	if !ok {
@@ -134,7 +133,7 @@ func SafeURL(url string) bool {
 	return false
 }
 
-// Escape is PHP htmlspecialchars(.., ENT_QUOTES).
+// Escape escapes &, <, >, " and ' for HTML text and attributes.
 func Escape(text string) string {
 	var b strings.Builder
 	b.Grow(len(text))

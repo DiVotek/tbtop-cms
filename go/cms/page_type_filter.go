@@ -11,8 +11,7 @@ import (
 )
 
 /* Which pages a pages field offers, and the pages a subtype change would
-strand. A port of PHP Pages::of, PageTypeFilter, StrandedReferrers and
-PageSubtypeChange. */
+strand. */
 
 // pageTypesOption is the pages field option that keeps its PagesOf pairs.
 const pageTypesOption = "pageTypes"

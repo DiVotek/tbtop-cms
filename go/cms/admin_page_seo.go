@@ -10,14 +10,13 @@ import (
 	"github.com/DiVotek/tbtop/packages/go/admin"
 )
 
-/* The editor's SEO tab, PHP PageSeoFields, SerpPreview, OgPreview and
-SeoChecklist: the search-result card above the fields, the social card in
-the Social section, placeholders that show what a blank field resolves to,
-and the checklist beside the fields. Every editor locale is resolved at once
-and the client shows the active tab's entry. The cards are live regions over
-the typed values; the checklist reads saved facts and a site-wide query, so
-it updates on save. The cards and the checklist are cms client node kinds,
-rendered by the cms admin bundle. */
+/* The editor's SEO tab: the search-result card above the fields, the social
+card in the Social section, placeholders that show what a blank field resolves
+to, and the checklist beside the fields. Every editor locale is resolved at once
+and the client shows the active tab's entry. The cards are live regions over the
+typed values; the checklist reads saved facts and a site-wide query, so it
+updates on save. The cards and the checklist are cms client node kinds, rendered
+by the cms admin bundle. */
 
 // editorLocales are the default content locale, then the other editable ones.
 func editorLocales(ctx *admin.Ctx) []string {
@@ -95,7 +94,7 @@ func (c *CMS) seoTab(s *admin.S, ctx *admin.Ctx, page *PageRow) (*admin.TabSpec,
 		canonical.RulesForLocale(locale, "nullable", "url:http,https")
 	}
 	fields := []admin.Node{
-		// seo.title, as PHP: the title column has no field and is left alone.
+		// seo.title: the title column has no field and is left alone.
 		s.Text("seo_title").Label(tr(ctx, "pages.fields.seo_title")).Translatable().Placeholder(placeholders["title"]).
 			HelperText(tr(ctx, "pages.fields.seo_title_hint")),
 		s.Textarea("seo_description").Label(tr(ctx, "pages.fields.seo_description")).Translatable().

@@ -9,10 +9,10 @@ import (
 	"github.com/DiVotek/tbtop/packages/go/admin"
 )
 
-/* The SEO checklist, PHP SeoChecklist: plain facts per locale, no score.
-Presence reads the page's own title and description, the keyword checks read
-what a crawler gets (the rendered title and description), and the duplicate
-checks compare the rendered values with every other page's. */
+/* The SEO checklist: plain facts per locale, no score. Presence reads the
+page's own title and description, the keyword checks read what a crawler gets
+(the rendered title and description), and the duplicate checks compare the
+rendered values with every other page's. */
 
 // seoRequired are the checks whose failure changes how the page shows in a
 // result list.

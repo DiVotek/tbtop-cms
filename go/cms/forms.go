@@ -133,10 +133,7 @@ func collectPaths(fields []admin.Field, prefix string, parentTranslatable bool, 
 	}
 }
 
-// resolveForm resolves every field of nodes from input by its kind. A port of
-// PHP FormResolver: input is untrusted editor data already in the page's
-// locale; every rule checks the value's type and yields null (or an empty
-// list) instead of passing junk through.
+// resolveForm resolves every field of nodes from input by its kind.
 func resolveForm(rc *ResolveContext, nodes []admin.Node, input map[string]any) map[string]any {
 	return resolveFields(rc, formFields(nodes), input)
 }
@@ -320,7 +317,7 @@ func numberRule(value any) any {
 	return nil
 }
 
-// filterBool is PHP filter_var($v, FILTER_VALIDATE_BOOLEAN).
+// filterBool reads true, 1, "1", "true", "on" and "yes" (any case) as true.
 func filterBool(value any) bool {
 	switch v := value.(type) {
 	case bool:

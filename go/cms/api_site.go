@@ -12,7 +12,7 @@ import (
 
 /* The site's 404 log and redirects through the API: GET not-found, POST
 not-found/{id}/ignore|unignore, GET redirects, POST redirects, DELETE
-redirects/{id}. A port of PHP NotFoundController and RedirectsController. */
+redirects/{id}. */
 
 // NotFoundRow is a tbtop_not_found_hits row: a missed path and how often it was hit.
 type NotFoundRow struct {

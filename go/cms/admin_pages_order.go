@@ -11,12 +11,12 @@ import (
 	"go.laravel.com/db"
 )
 
-/* The pages list's tree order, PHP PageSortKey: every row sorts by the
-(created_at, id) pairs of its ancestors, root first, then its own, so siblings
-read oldest first at every level and a child comes right after its parent.
-PHP walks four ancestors up; a deeper page sorts as if its tree began there. */
+/* The pages list's tree order: every row sorts by the (created_at, id) pairs of
+its ancestors, root first, then its own, so siblings read oldest first at every
+level and a child comes right after its parent. The key walks four ancestors up;
+a deeper page sorts as if its tree began there. */
 
-// sortKeyDepth is how many ancestors the key walks, PHP's DEPTH.
+// sortKeyDepth is how many ancestors the key walks.
 const sortKeyDepth = 4
 
 // pageSortKeyColumn is the list's hidden default sort.
@@ -53,7 +53,7 @@ func treeOrderedIDs(ctx context.Context) ([]int64, error) {
 	return ids, nil
 }
 
-// sortKey is PHP's concatenated key: each level's created_at and zero-padded
+// sortKey is the concatenated key: each level's created_at and zero-padded
 // id, root to row; a missing level adds nothing.
 func sortKey(n treeNode, nodes map[int64]treeNode) string {
 	levels := []string{level(n)}

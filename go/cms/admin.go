@@ -30,8 +30,8 @@ func (c *CMS) ExtendPanel(p *admin.Panel) error {
 	if p.Prefix != "" {
 		c.cfg.AdminPath = "/" + strings.Trim(p.Prefix, "/")
 	}
-	// The bare prefix opens the dashboard, as PHP's /admin → /admin/dashboard,
-	// unless the host has a root page or its own Home.
+	// The bare prefix opens the dashboard unless the host has a root page or
+	// its own Home.
 	if p.Home == "" && !slices.ContainsFunc(p.Pages, func(page *admin.Page) bool { return strings.Trim(page.Path, "/") == "" }) {
 		p.Home = dashboardPath
 	}
@@ -216,10 +216,10 @@ func (c *CMS) editorContext(ctx *admin.Ctx) (*EditorContext, error) {
 	return ec, nil
 }
 
-// contentLocales are the panel's content locales on every request, PHP
-// SyncContentLocales: the admin-active languages and the default language
-// (the panel takes the first when the default is not admin-active). No
-// admin-active language keeps the host's Panel.ContentLocales.
+// contentLocales are the panel's content locales on every request: the
+// admin-active languages and the default language (the panel takes the first
+// when the default is not admin-active). No admin-active language keeps the
+// host's Panel.ContentLocales.
 func (c *CMS) contentLocales(r *web.Request) ([]string, string, error) {
 	languages, err := c.store.languages(r.Context())
 	if err != nil {

@@ -8,15 +8,15 @@ import (
 	"go.laravel.com/db"
 )
 
-/* A leaf's type follows its place in the tree, PHP PageLeafType: under a
+/* A leaf's type follows its place in the tree: under a
 category it is an article, at the root a page. The forms apply that rule
 instead of bouncing the save off the tree check:
 
-  - type kept, parent changed: a page given a category becomes an article, an
-    article whose category is taken away becomes a page (the editor asks to
-    confirm first, see leafFlip);
-  - type picked by hand: a page drops any parent, an article must name its
-    category.
+- type kept, parent changed: a page given a category becomes an article, an
+article whose category is taken away becomes a page (the editor asks to
+confirm first, see leafFlip);
+- type picked by hand: a page drops any parent, an article must name its
+category.
 
 Both article rules hold only while the article type needs a parent. Only a
 category parent flips a page; categories and host types are left to the tree

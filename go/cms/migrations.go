@@ -12,10 +12,9 @@ import (
 	"github.com/DiVotek/tbtop-cms/go/activitylog"
 )
 
-// Migrations are the cms tables in the shape PHP's migrations leave them, so a
-// database the PHP cms made works as is: a table (or column) that is already
-// there is skipped. The user columns (created_by, updated_by, user_id) take
-// the key shape of Config.UserKey, as PHP's UserKeyColumn.
+// Migrations are the cms tables: a table (or column) that is already there is
+// skipped. The user columns (created_by, updated_by, user_id) take the
+// key shape of Config.UserKey.
 func (c *CMS) Migrations() []db.Migration {
 	key := c.cfg.UserKey
 
@@ -40,7 +39,7 @@ func (c *CMS) Migrations() []db.Migration {
 		{Name: "2026_12_03_000020_create_notifications_table", Run: func(ctx context.Context) error {
 			return createNotifications(ctx, key)
 		}},
-		// The audit log, spatie's activity_log (PHP's activitylog migrations).
+		// The audit log, spatie's activity_log.
 		{Name: "2026_12_03_000030_create_activity_log_table", Run: func(ctx context.Context) error {
 			return activitylog.CreateTable(ctx, activitylog.Table())
 		}},
@@ -52,13 +51,12 @@ func (c *CMS) Migrations() []db.Migration {
 	}
 }
 
-// allowNegativeSortOrderAndExactPaths is PHP's migration of the same name,
-// for MySQL and MariaDB only (SQLite and Postgres already behave this way).
-// sort_order was unsigned, so a strict server refused the -1 that lifts a
-// page or a language above the rest; the default collations ignore case and
-// accents, so /ABOUT served /about and unique(locale, from_path) refused
-// "Old" beside "old". A table the PHP cms created gets the same change, and
-// both only loosen what the columns accept, so existing rows pass.
+// allowNegativeSortOrderAndExactPaths is for MySQL and MariaDB only (SQLite and
+// Postgres already behave this way). sort_order was unsigned, so a strict
+// server refused the -1 that lifts a page or a language above the rest; the
+// default collations ignore case and accents, so /ABOUT served /about and
+// unique(locale, from_path) refused "Old" beside "old". Both only loosen what
+// the columns accept, so existing rows pass.
 func allowNegativeSortOrderAndExactPaths(ctx context.Context) error {
 	if d := db.From(ctx).Dialect(); d != db.MySQL && d != db.MariaDB {
 		return nil
@@ -277,7 +275,7 @@ func createNotificationTables(ctx context.Context) error {
 }
 
 // createTokens is the API's tokens table in the shape Laravel Sanctum keeps
-// it, so a database the PHP cms shares keeps its tokens.
+// it.
 func createTokens(ctx context.Context) error {
 	return createIfMissing(ctx, tableTokens, func(t *schema.Blueprint) {
 		t.ID()
@@ -366,9 +364,9 @@ func createProfiles(ctx context.Context, key UserKey, users string) error {
 	})
 }
 
-// createNotifications is Laravel's notifications table, the admin bell's
-// (PHP's create_notifications_table): notifiable_id takes the host's user
-// key shape. A host's own table is left as it is.
+// createNotifications is Laravel's notifications table, the admin bell's:
+// notifiable_id takes the host's user key shape. A host's own table is left as
+// it is.
 func createNotifications(ctx context.Context, key UserKey) error {
 	return createIfMissing(ctx, tableNotifications, func(t *schema.Blueprint) {
 		t.UUID("id").Primary()

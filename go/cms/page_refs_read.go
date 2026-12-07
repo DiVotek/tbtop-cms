@@ -16,10 +16,9 @@ import (
 	"go.laravel.com/db"
 )
 
-/* Reading the page references index: the pages that pick a page through a
-pages field ("which articles carry this tag"), and paged archives of them or
-of a page's children. A port of PHP Cms::referencedBy*, childrenPaged*,
-PageRefIndex::sources, PagedPages and PageRefList::items. */
+/* Reading the page references index: the pages that pick a page through a pages
+field ("which articles carry this tag"), and paged archives of them or of a
+page's children. */
 
 // PageQueryKey is the query parameter a paged archive reads its page
 // number from (?page=2).
@@ -66,8 +65,8 @@ type PagedLinks struct {
 	Pagination Pagination `json:"pagination"`
 }
 
-// paging is what the request's paged archives recorded: the rendered page,
-// and which page of how many its own archive shows (PHP CurrentPage).
+// paging is what the request's paged archives recorded: the rendered page, and
+// which page of how many its own archive shows.
 type paging struct {
 	mu       sync.Mutex
 	rendered int64
@@ -285,7 +284,7 @@ type pagedRow struct {
 	UnpublishAt *time.Time `db:"unpublish_at"`
 }
 
-// takePaged is one page of the live pages among ids (PHP PagedPages::take).
+// takePaged is one page of the live pages among ids.
 func (rc *ResolveContext) takePaged(ids []int64, owner *PageRow, p Paging) (PagedPages, error) {
 	perPage := cmp.Or(p.PerPage, defaultPerPage)
 	if perPage < 1 {
@@ -377,8 +376,8 @@ func (rc *ResolveContext) linksOf(paged PagedPages) (PagedLinks, error) {
 	return PagedLinks{Items: items, Pagination: paged.Pagination}, nil
 }
 
-// pageLinks are pages as {id, name, url} in this locale; a page with no name
-// or no slug here is left out (PHP PageRefList::items).
+// pageLinks are pages as {id, name, url} in this locale; a page with no name or
+// no slug here is left out.
 func (rc *ResolveContext) pageLinks(pages []PageRow) ([]PageRef, error) {
 	ids := make([]int64, len(pages))
 	for i, p := range pages {
@@ -420,7 +419,7 @@ func compareNewest(a, b *time.Time) int {
 	return b.Compare(*a)
 }
 
-// naturalCompareFold compares as PHP strnatcasecmp: case-insensitive, runs
+// naturalCompareFold is a natural sort: case-insensitive, runs
 // of digits by their value ("item 2" before "item 10").
 func naturalCompareFold(a, b string) int {
 	ra, rb := []rune(strings.ToLower(a)), []rune(strings.ToLower(b))
@@ -456,16 +455,15 @@ func naturalCompareFold(a, b string) int {
 	return cmp.Compare(len(ra)-i, len(rb)-j)
 }
 
-// RequestedPage is ?page= of the request when it is a positive integer,
-// else 1: the page a block that pages its own list (not pages: products,
-// entries) shows. PHP PagedPages::requested.
+// RequestedPage is ?page= of the request when it is a positive integer, else 1:
+// the page a block that pages its own list (not pages: products, entries)
+// shows.
 func (rc *ResolveContext) RequestedPage() int { return rc.requestedPage() }
 
-// Paginate tells the cms that the rendered page's own list shows page of
-// pages, as ChildrenPaged does for pages: page 2 and on get a ?page=N
-// canonical, a page past the last answers 404. A block resolving on another
-// page (a layout, a shared block of a listing elsewhere) records nothing.
-// PHP CurrentPage::paginate.
+// Paginate tells the cms that the rendered page's own list shows page of pages,
+// as ChildrenPaged does for pages: page 2 and on get a ?page=N canonical, a
+// page past the last answers 404. A block resolving on another page (a layout,
+// a shared block of a listing elsewhere) records nothing.
 func (rc *ResolveContext) Paginate(page, pages int) {
 	if rc.Page == nil || rc.paging.renderedID() != rc.Page.ID {
 		return

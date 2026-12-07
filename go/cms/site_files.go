@@ -20,9 +20,9 @@ const (
 )
 
 // siteFile is the file at path (the request path as sent, locale prefix
-// included): robots.txt, sitemap.xml and its chunks, llms.txt; nil for
-// another path. The sitemap and llms.txt are cached until the content or
-// the live set changes; the indexing switches are read outside the cache. In PHP they are routes of their own; here the site route
+// included): robots.txt, sitemap.xml and its chunks, llms.txt; nil for another
+// path. The sitemap and llms.txt are cached until the content or the live set
+// changes; the indexing switches are read outside the cache. The site route
 // answers them before looking a page up.
 func (c *CMS) siteFile(ctx context.Context, path string, locales Locales, languages []LanguageRow, disc discovery, at time.Time) (*answer, error) {
 	path, _, _ = strings.Cut(path, "?")
@@ -82,7 +82,7 @@ func llmsPath(path string, locales Locales) bool {
 // one is dropped.
 var robotsOwned = []string{"user-agent", "allow", "disallow", "sitemap", "content-signal"}
 
-// robotsTxt is robots.txt. A port of PHP RobotsTxt and RobotsRegistry.
+// robotsTxt is robots.txt.
 func (c *CMS) robotsTxt(disc discovery) string {
 	lines := []string{"User-agent: *"}
 	if disc.indexing {
@@ -215,8 +215,7 @@ type sitemapEntry struct {
 	image         string
 }
 
-// sitemapChunk is sitemap-N.xml; "" past the last chunk. A port of PHP
-// SitemapEntryBuilder and SitemapXmlRenderer.
+// sitemapChunk is sitemap-N.xml; "" past the last chunk.
 func (c *CMS) sitemapChunk(ctx context.Context, chunk int, locales Locales, at time.Time) (string, error) {
 	pages, perChunk, err := c.sitemapPages(ctx, at)
 	if err != nil || chunk > chunkCount(len(pages), perChunk) {
@@ -361,7 +360,7 @@ type llmsListed struct {
 	paths map[int64]string
 }
 
-// llmsTxt is llms.txt in the locale. A port of PHP LlmsTxt and LlmsTxtPages.
+// llmsTxt is llms.txt in the locale.
 func (c *CMS) llmsTxt(ctx context.Context, locales Locales, languages []LanguageRow, disc discovery, at time.Time) (string, error) {
 	settings, err := c.frontendSettings(ctx)
 	if err != nil {

@@ -10,12 +10,10 @@ import (
 	"github.com/DiVotek/tbtop/packages/go/admin"
 )
 
-/* The collection field: a block field that lists a collection's entries.
-The editor picks how per block (all, the latest N, those related to the page
-being rendered, or by hand); it stores {mode, limit, ids}; the site gets
-[{id, ...fields}] of the published ones, or one entry (or null) with Single.
-A port of PHP CollectionField, CollectionValue, EntryPicker and
-CollectionValueValidator. */
+/* The collection field: a block field that lists a collection's entries. The
+editor picks how per block (all, the latest N, those related to the page being
+rendered, or by hand); it stores {mode, limit, ids}; the site gets [{id,
+...fields}] of the published ones, or one entry (or null) with Single. */
 
 // PickMode is how a collection field picks its entries.
 type PickMode string
@@ -164,7 +162,7 @@ func parseCollectionValue(raw any, allowed []PickMode) collectionValue {
 	return v
 }
 
-// wholeNumber is an integer or a digit string, as PHP's is_int || ctype_digit.
+// wholeNumber is an integer or a digit string.
 func wholeNumber(v any) (int64, bool) {
 	switch n := v.(type) {
 	case float64:

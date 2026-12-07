@@ -45,7 +45,7 @@ type Fragment struct {
 	HasHead bool
 }
 
-// Parse parses an HTML fragment as a browser (and PHP's DOM) does: head
+// Parse parses an HTML fragment as a browser does: head
 // elements before any content are set aside.
 func Parse(source string) Fragment {
 	doc, err := html.Parse(strings.NewReader(source))
@@ -72,9 +72,9 @@ func Parse(source string) Fragment {
 	return frag
 }
 
-// FromHTML is the editor state ({root: {children}}) of an HTML fragment, as
-// the admin editor reads pasted HTML. No markup passes through; only a link's
-// href is kept. A port of PHP RichtextHtmlToNodes.
+// FromHTML is the editor state ({root: {children}}) of an HTML fragment, as the
+// admin editor reads pasted HTML. No markup passes through; only a link's href
+// is kept.
 func FromHTML(source string) map[string]any {
 	c := &converter{}
 	children := c.children(Parse(source).Body, 0, 0)

@@ -12,26 +12,25 @@ import (
 	"go.laravel.com/str"
 )
 
-/* Settings → Users: the host's users with their cms access, a create modal
-(the user gets access at once), an edit modal (name, email, a new password)
-and grant / revoke. A port of PHP UsersPage and UserForm, without PHP's
-CmsAdmin mode (a Go host grants access through tbtop_user_profiles only).
+/* Settings → Users: the host's users with their cms access, a create modal (the
+user gets access at once), an edit modal (name, email, a new password) and grant
+/ revoke.
 
 Other admins' accounts belong to the admin manager: the owner, plus, while
 Config.Roles is on, whoever the panel grants AbilityAdmins. Any admin edits
-their own row and rows without access (and grants those access). The owner
-is never revoked, and edited only by the owner. Every rule is checked on the
+their own row and rows without access (and grants those access). The owner is
+never revoked, and edited only by the owner. Every rule is checked on the
 server: the row id comes from the client. */
 
 // AbilityAdmins lets its holders edit and revoke other admins on the Users
-// page, as the owner does (PHP CmsAbilities::ADMINS). Read only while
-// Config.Roles is on, and not in Abilities: a host granting a "full editor"
-// every section does not hand out control of other admins by accident.
+// page, as the owner does. Read only while Config.Roles is on, and not in
+// Abilities: a host granting a "full editor" every section does not hand out
+// control of other admins by accident.
 const AbilityAdmins = "tbtop-cms.admins"
 
 const usersTable = "users"
 
-// minPasswordBytes is UserForm's minimum (PHP strlen: bytes).
+// minPasswordBytes is UserForm's minimum (bytes).
 const minPasswordBytes = 8
 
 func (c *CMS) usersPage() *admin.Page {

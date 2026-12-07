@@ -10,13 +10,12 @@ import (
 	"go.laravel.com/db"
 )
 
-/* A pages field's max and its "+ Create": PHP Pages::max, Pages::creatable
-and PageQuickCreate. */
+/* A pages field's max and its "+ Create". */
 
 // createsPagesOption marks a pages field whose select creates pages.
 const createsPagesOption = "createsPages"
 
-// PagesMax lets a pages field hold at most n pages (PHP max(n)).
+// PagesMax lets a pages field hold at most n pages.
 //
 //	cms.PagesMax(cms.PagesOf(cms.Field[cms.Pages](s, "related"), "article"), 3)
 func PagesMax(field *admin.SelectField, n int) *admin.SelectField {

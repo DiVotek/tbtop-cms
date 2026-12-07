@@ -8,8 +8,8 @@ import (
 	"unicode"
 )
 
-// IsBlank reports a value an editor left empty: nil, whitespace, an empty
-// list or map, or an empty richtext document. A port of PHP BlankValue.
+// IsBlank reports a value an editor left empty: nil, whitespace, an empty list
+// or map, or an empty richtext document.
 func IsBlank(value any) bool {
 	switch v := value.(type) {
 	case nil:
@@ -105,7 +105,8 @@ func formatNumber(f float64) string {
 	return strconv.FormatFloat(f, 'f', -1, 64)
 }
 
-// Truthy is PHP's (bool) cast of a decoded value.
+// Truthy reports a decoded value as true: anything but nil, false, 0, "",
+// "0" and an empty list.
 func Truthy(value any) bool {
 	switch v := value.(type) {
 	case nil:

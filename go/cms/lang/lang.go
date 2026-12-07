@@ -1,8 +1,7 @@
 // Package lang holds the cms UI strings: the PHP package's resources/lang,
-// copied to {locale}.json by go/bin/sync-lang, looked up as "file.key.sub"
-// (PHP's "tbtop-cms::file.key.sub"). laravel-go has no translator, so this is
-// a small one: [T], [With] and [Choice]. A missing key falls back to en, then
-// to the key itself.
+// copied to {locale}.json by go/bin/sync-lang, looked up as "file.key.sub".
+// laravel-go has no translator, so this is a small one: [T], [With] and
+// [Choice]. A missing key falls back to en, then to the key itself.
 package lang
 
 import (

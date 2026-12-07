@@ -18,10 +18,8 @@ import (
 	"go.laravel.com/config"
 )
 
-/* The dashboard's System section: CPU, memory and disk tiles polled every
-10 seconds with a short history, and the versions and infrastructure
-cards. A port of PHP SystemMetrics / SystemMemory / SystemEnvironment; the
-versions are Go's (the runtime and the modules built in), not PHP's. */
+/* The dashboard's System section: CPU, memory and disk tiles polled every 10
+seconds with a short history, and the versions and infrastructure cards. */
 
 // metricsPoll is how often the system tiles refresh, in seconds.
 const metricsPoll = 10
@@ -52,9 +50,8 @@ func newInfraInfo(cfg *config.Config) infraInfo {
 	return info
 }
 
-// metricKey is a tile's sample history in the application's cache, so
-// every process of the app draws the same sparkline (PHP
-// SystemMetricsHistory).
+// metricKey is a tile's sample history in the application's cache, so every
+// process of the app draws the same sparkline.
 func metricKey(metric string) string { return "tbtop-cms:dashboard:system-metric:" + metric }
 
 // metricKeep is how long a history outlives its last sample.
@@ -90,8 +87,7 @@ func recentTrend(ctx context.Context, metric string) string {
 }
 
 // liveMetric is a tile's value: each render and poll takes one sample and
-// answers the history with it, so the sparkline moves (PHP re-renders the
-// tile from its cached history).
+// answers the history with it, so the sparkline moves.
 func liveMetric(metric string, read func() (float64, string)) admin.StatValue {
 	return func(ctx *admin.Ctx, _ map[string]any) (any, error) {
 		v, text := read()

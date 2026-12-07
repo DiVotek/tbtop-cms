@@ -9,12 +9,11 @@ import (
 	"go.laravel.com/schema"
 )
 
-/* Page revisions, PHP PageRevisionWriter and the PageRevisions observer: an
-immutable snapshot of a page's editorial fields on every create ("create"),
-on a save that changes one of them ("save") and on a restore ("restore"),
-the newest Revisions.Keep kept per page. A restore writes the editorial
-fields back; status, type, subtype, parent, sort order and slugs are never
-touched. */
+/* Page revisions: an immutable snapshot of a page's editorial fields on every
+create ("create"), on a save that changes one of them ("save") and on a restore
+("restore"), the newest Revisions.Keep kept per page. A restore writes the
+editorial fields back; status, type, subtype, parent, sort order and slugs are
+never touched. */
 
 const tableRevisions = "tbtop_page_revisions"
 

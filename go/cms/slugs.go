@@ -11,22 +11,17 @@ import (
 	"go.laravel.com/str"
 )
 
-/* A page's slugs and paths per frontend locale, written after each API save.
-A port of the part of PHP PageSlugWriter a page write runs: a slug from the
-author's override or the name, a numbered suffix when the path is taken, and
-the children's paths moved along, and a 301 from a page's old path to its
-new one (PHP PageSlugRedirects + RedirectWriter). */
+/* A page's slugs and paths per frontend locale, written after each API save. */
 
 const maxSlug = 120
 
-// Slugify is PHP's Str::slug(text, '-', language): transliterated to ASCII
-// as Laravel does for that language (uk: Щастя → shchastia, ru: schastya,
-// en: shhastia), "@" as "at", every other character that is not a letter,
-// digit, space or dash dropped, and runs of spaces and dashes joined by one
-// dash. language "" keeps the text's letters as they are (Щастя → щастя), as
-// PHP's empty language does; a language voku/portable-ascii has no table for
-// slugs as "en". Use the page's locale for a heading anchor so links to it
-// match the PHP site's.
+// Slugify is Laravel's Str::slug(text, '-', language): transliterated to ASCII
+// as Laravel does for that language (uk: Щастя → shchastia, ru: schastya, en:
+// shhastia), "@" as "at", every other character that is not a letter, digit,
+// space or dash dropped, and runs of spaces and dashes joined by one dash.
+// language "" keeps the text's letters as they are (Щастя → щастя); a language
+// voku/portable-ascii has no table for slugs as "en". Use the page's locale for
+// a heading anchor.
 func Slugify(text, language string) string {
 	if language != "" {
 		text = phpASCIIFor(text, language)
@@ -45,8 +40,8 @@ var (
 	slugSeparatorRun = regexp.MustCompile(`[-\s]+`)
 )
 
-// pageSlug is a page's slug from a name or an override: Slugify in "en", as
-// PHP PageSlugWriter calls Str::slug, cut to 120 characters.
+// pageSlug is a page's slug from a name or an override: Slugify in "en",
+// cut to 120 characters.
 func pageSlug(text string) string {
 	slug := Slugify(text, "en")
 	if len(slug) > maxSlug {
@@ -56,11 +51,11 @@ func pageSlug(text string) string {
 	return strings.TrimRight(slug, "-")
 }
 
-// phpASCIIFor is PHP Str::ascii(text, language): one strtr over every
+// phpASCIIFor is Laravel's Str::ascii(text, language): one strtr over every
 // language's table with the language's own on top, so at each position the
 // longest key wins, the language's entry (own) before a run every language
 // reads (phpASCIIRuns); a character neither has goes through the "en" table.
-// It runs before Slugify lowers the case, as in PHP: "Ьо" and "ьо" are
+// It runs before Slugify lowers the case: "Ьо" and "ьо" are
 // separate keys.
 func phpASCIIFor(text, language string) string {
 	own := phpASCIIByLanguage[asciiLanguage(language)]
@@ -315,8 +310,8 @@ func (s store) saveSlug(ctx context.Context, row SlugRow) error {
 	}))
 }
 
-// recordMove is PHP RedirectWriter::recordMove: the automatic redirects that
-// led to from now lead to to, and from itself redirects (301) to to.
+// recordMove makes the automatic redirects that led to from lead to to, and
+// from itself redirect (301) to to.
 func (store) recordMove(ctx context.Context, locale, from, to string) error {
 	from, to = normalizePath(from), normalizePath(to)
 	if from == "" || from == to {

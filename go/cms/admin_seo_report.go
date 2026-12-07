@@ -10,10 +10,10 @@ import (
 	"github.com/DiVotek/tbtop/packages/go/admin"
 )
 
-/* Content → SEO report: an Overview tab (summary, four counters with their
-last 30 days, issues by severity and type, 90 days of history) and a Details
-tab (a collapsible list of issues per page, failing pages first). Every load
-runs the audit and upserts today's snapshot. A port of PHP SeoReportPage. */
+/* Content → SEO report: an Overview tab (summary, four counters with their last
+30 days, issues by severity and type, 90 days of history) and a Details tab (a
+collapsible list of issues per page, failing pages first). Every load runs the
+audit and upserts today's snapshot. */
 
 func (c *CMS) seoReportPage() *admin.Page {
 	return &admin.Page{
@@ -108,8 +108,8 @@ func seoSeverityChart(s *admin.S, ctx *admin.Ctx, issues []SeoIssue) admin.Node 
 		Query(func(*admin.Ctx, map[string]any) ([]map[string]any, error) { return rows, nil })
 }
 
-// seoTypeChart counts the issues per type, most first (PHP arsort: ties
-// keep their first-seen order).
+// seoTypeChart counts the issues per type, most first (ties keep their
+// first-seen order).
 func seoTypeChart(s *admin.S, ctx *admin.Ctx, issues []SeoIssue) admin.Node {
 	counts := map[string]int{}
 	var order []string

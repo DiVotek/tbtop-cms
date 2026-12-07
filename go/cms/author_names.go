@@ -6,8 +6,8 @@ import (
 	"go.laravel.com/db"
 )
 
-/* Author names for host user ids, PHP AuthorNames: the name, else the email,
-else none (a deleted user, a nil id). One query for a batch of ids. */
+/* Author names for host user ids: the name, else the email, else none (a
+deleted user, a nil id). One query for a batch of ids. */
 
 type authorRow struct {
 	ID    string  `db:"id"`

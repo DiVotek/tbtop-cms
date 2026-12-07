@@ -38,7 +38,7 @@ func (c *CMS) resolvePage(rc *ResolveContext, page *PageRow, languages []Languag
 	if err != nil {
 		return nil, err
 	}
-	// An archive no live page picks is noindex (PHP EmptyArchives).
+	// An archive no live page picks is noindex.
 	empty, err := c.isEmptyArchive(rc, page)
 	if err != nil {
 		return nil, err
@@ -53,9 +53,9 @@ func (c *CMS) resolvePage(rc *ResolveContext, page *PageRow, languages []Languag
 	return &resolvedPage{ctx: ctx, blocks: blocks, trail: trail, seo: seo}, nil
 }
 
-// pageFields are page.fields: the base type's, then the subtype's. A field
-// both declare is resolved by the subtype alone, and any key both return is
-// the subtype's (PHP BlockContentResolver::resolveFields).
+// pageFields are page.fields: the base type's, then the subtype's. A field both
+// declare is resolved by the subtype alone, and any key both return is the
+// subtype's.
 func (c *CMS) pageFields(rc *ResolveContext, types []*pageTypeEntry, page *PageRow) map[string]any {
 	stored := page.Fields()
 	out := map[string]any{}
@@ -201,9 +201,8 @@ func pageText(page *PageRow, column string, locales Locales) (string, bool) {
 	return locales.text(page.Translations(column))
 }
 
-// notFound is the 404 answer: the live error_4xx system page, else a
-// fallback with a stock heading. A port of PHP ErrorResponse and
-// FallbackProps for client errors.
+// notFound is the 404 answer: the live error_4xx system page, else a fallback
+// with a stock heading.
 func (c *CMS) notFound(rc *ResolveContext, req siteRequest, languages []LanguageRow) (*answer, error) {
 	// home is the form page of the layout around the error page.
 	rc.primeSystemPages("error_4xx", "home")
@@ -283,8 +282,8 @@ func asErrorPage(props map[string]any) {
 
 const maxRedirectHops = 10
 
-// redirect is the redirect for a path no page answers, following chains;
-// nil for no match or a loop. A port of PHP RedirectResolver.
+// redirect is the redirect for a path no page answers, following chains; nil
+// for no match or a loop.
 func (c *CMS) redirect(ctx context.Context, path string, locales Locales, query string) (*answer, error) {
 	from := normalizePath(path)
 	first, err := c.matchRedirect(ctx, from, locales.Locale)
@@ -367,8 +366,7 @@ func withQuery(url, query string) string {
 	return url + "?" + query
 }
 
-// breadcrumbs are the page's trail: home, live ancestors, the page. A port of
-// PHP Breadcrumbs.
+// breadcrumbs are the page's trail: home, live ancestors, the page.
 func (c *CMS) breadcrumbs(rc *ResolveContext, page *PageRow) ([]any, error) {
 	homeID, hasHome, err := c.store.systemPageID(rc, "home")
 	if err != nil {
@@ -461,9 +459,8 @@ func asFieldsMap(out any) (map[string]any, error) {
 }
 
 // PageText is a translatable text column of the page being rendered (name,
-// title, heading or summary) in the locale, else the default locale; false
-// when neither is filled or there is no page (a layout). PHP
-// ResolveContext::pageText.
+// title, heading or summary) in the locale, else the default locale; false when
+// neither is filled or there is no page (a layout).
 func (rc *ResolveContext) PageText(column string) (string, bool) {
 	if rc.Page == nil {
 		return "", false
@@ -473,8 +470,7 @@ func (rc *ResolveContext) PageText(column string) (string, bool) {
 }
 
 // PageBodyHTML is the Body of the page being rendered as HTML, with the same
-// locale fallback; "" when empty or there is no page. PHP
-// ResolveContext::pageBodyHtml.
+// locale fallback; "" when empty or there is no page.
 func (rc *ResolveContext) PageBodyHTML() string {
 	if rc.Page == nil {
 		return ""

@@ -7,16 +7,15 @@ import (
 	"strings"
 )
 
-/* What one API token may reach, kept in the token's own abilities. A port of
-PHP TokenScope, TokenAction, FieldGroup and SiteAbility.
+/* What one API token may reach, kept in the token's own abilities.
 
 Three ways to name pages: pages:page:{id} (that page alone, any type, a system
 page too), pages:parent:{id} (a category, read, and its direct children) and
-pages:tree:{id} (the page and every descendant, read). Children and
-descendants are written only when their type is in pages:type:{type}. System
-pages are reached only by an explicit pages:page. A token with no page, tree
-or parent reaches nothing. The 404 log and redirects are SiteAbility, named
-one by one: "*" and pages:write grant none. */
+pages:tree:{id} (the page and every descendant, read). Children and descendants
+are written only when their type is in pages:type:{type}. System pages are
+reached only by an explicit pages:page. A token with no page, tree or parent
+reaches nothing. The 404 log and redirects are SiteAbility, named one by one:
+"*" and pages:write grant none. */
 
 // TokenAction is what a token may do with pages. pages:write stands for every
 // action but read.

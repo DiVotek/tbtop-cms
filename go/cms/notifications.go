@@ -31,7 +31,7 @@ laravel-go does:
 			cms.Short{Title: …, View: "shop::notifications.order.short", Data: n.Order}), nil
 	}
 
-Not ported (as in Rust): templates edited in the admin, the merchant's own
+Not built: templates edited in the admin, the merchant's own
 SMTP settings (mail goes through the app's mailer), test sends and the
 Telegram invite flow. */
 

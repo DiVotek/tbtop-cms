@@ -11,9 +11,9 @@ import (
 )
 
 // CacheConfig configures the cross-request cache of the site's content
-// reads, PHP tbtop-cms.cache. Admin reads are always live.
+// reads. Admin reads are always live.
 type CacheConfig struct {
-	// Off reads the database on every request (PHP enabled false).
+	// Off reads the database on every request.
 	Off bool
 	// TTL is how long a cached read lives before it is computed again (an hour).
 	TTL time.Duration
@@ -21,22 +21,18 @@ type CacheConfig struct {
 	Store string
 }
 
-// contentVersionKey is the counter every cached content read is keyed
-// under (PHP CmsCache::VERSION_KEY).
+// contentVersionKey is the counter every cached content read is keyed under.
 const contentVersionKey = "tbtop-cms:content-version"
 
-// contentVersionKeep is how long the counter lives: the ten years PHP's
-// DatabaseStore::forever() means (laravel-go's cache has no Forever).
+// contentVersionKeep is how long the counter lives: ten years, as good as
+// forever (laravel-go's cache has no Forever).
 const contentVersionKeep = 10 * 365 * 24 * time.Hour
 
-/*
-	contentCache is PHP's CmsCache: content reads are cached under the
-
-content version instead of being invalidated one by one. Every write that
-changes what the site shows bumps the version, which makes every key cached
-before it unreachable without knowing which keys exist. The version is read
-once per request (the cache's memo).
-*/
+// contentCache caches content reads under the content version instead of
+// invalidating them one by one. Every write that changes what the site shows
+// bumps the version, which makes every key cached before it unreachable
+// without knowing which keys exist. The version is read once per request (the
+// cache's memo).
 type contentCache struct{ cfg CacheConfig }
 
 func (cc contentCache) ttl() time.Duration {
@@ -56,8 +52,7 @@ func (cc contentCache) store(ctx context.Context) *cache.Cache {
 	return cache.Memo()
 }
 
-// version is the current content version; a missing counter reads as 0, as
-// PHP's readVersion.
+// version is the current content version; a missing counter reads as 0.
 func (cc contentCache) version(ctx context.Context) (int64, error) {
 	v, _, err := cc.store(ctx).Get[int64](ctx, contentVersionKey)
 
@@ -79,8 +74,8 @@ func (cc contentCache) bump(ctx context.Context) {
 	}
 }
 
-// rememberContent is fn's value cached under key and the content version
-// (PHP CmsCache::remember). A cache that fails is read past, as a miss.
+// rememberContent is fn's value cached under key and the content version. A
+// cache that fails is read past, as a miss.
 func rememberContent[T any](ctx context.Context, cc contentCache, key string, fn func(ctx context.Context) (T, error)) (T, error) {
 	if cc.cfg.Off {
 		return fn(ctx)
@@ -105,9 +100,9 @@ func (s store) bumped(ctx context.Context, err error) error {
 	return err
 }
 
-// rememberLive is rememberContent whose entry never outlives the next
-// publish or unpublish of a page (PHP CmsCache::rememberLive): content that
-// depends on which pages are live must not read stale past that instant.
+// rememberLive is rememberContent whose entry never outlives the next publish
+// or unpublish of a page: content that depends on which pages are live must not
+// read stale past that instant.
 func rememberLive[T any](ctx context.Context, cc contentCache, key string, fn func(ctx context.Context) (T, error)) (T, error) {
 	if cc.cfg.Off {
 		return fn(ctx)
@@ -146,8 +141,7 @@ type scheduleTransition struct {
 }
 
 // nextTransition is the earliest future published_at or unpublish_at of a
-// published page, cached under the version until it passes (PHP
-// NextScheduleTransition).
+// published page, cached under the version until it passes.
 func (cc contentCache) nextTransition(ctx context.Context, version int64) (*time.Time, error) {
 	store, key := cc.store(ctx), fmt.Sprintf("tbtop-cms:v%d:tbtop-cms:next-schedule-transition", version)
 	at := now(ctx)

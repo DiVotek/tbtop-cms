@@ -10,8 +10,8 @@ import (
 	"go.laravel.com/db"
 )
 
-/* The audited cms records and their columns, PHP's auditFields(),
-auditLabel(), auditMarkerFields() and auditBlockFields() per model. */
+/* The audited cms records: per kind, the columns the log diffs, its label,
+its marker fields and its block fields. */
 
 var (
 	auditPage = &auditKind{

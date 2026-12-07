@@ -16,8 +16,7 @@ import (
 )
 
 /* The inbox of visitor form submissions (tbtop_form_submissions) and what a
-form block's handler gets: SubmitContext and its Save. A port of PHP
-HandlesFormSubmission, FormSubmission and LeadIdentity. */
+form block's handler gets: SubmitContext and its Save. */
 
 // SubmissionStatus is where a submission's delivery stands.
 type SubmissionStatus string

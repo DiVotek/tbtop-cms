@@ -26,8 +26,8 @@ var (
 	countryPattern = regexp.MustCompile(`^[A-Z]{2}$`)
 )
 
-// siteIdentity is who runs the site (seo.identity.*): the JSON-LD identity
-// node and the Article author and publisher. A port of PHP SiteIdentity.
+// siteIdentity is who runs the site (seo.identity.*): the JSON-LD identity node
+// and the Article author and publisher.
 type siteIdentity struct {
 	c        *CMS
 	rc       *ResolveContext
@@ -48,7 +48,7 @@ func (i siteIdentity) kind() string {
 	return "none"
 }
 
-// id is PHP url("/") . "#identity": the base URL, no slash before the #.
+// id is the base URL + "#identity", no slash before the #.
 func (i siteIdentity) id() string { return i.c.baseURL() + "#identity" }
 
 func (i siteIdentity) isOrganisation() bool { return isOrganisationKind(i.kind()) }
@@ -303,7 +303,7 @@ func (i siteIdentity) openingHourRows() []OpeningHours {
 	return rows
 }
 
-// profileURLValid: an absolute http(s) URL with a host (PHP ProfileUrl::valid).
+// profileURLValid: an absolute http(s) URL with a host.
 func profileURLValid(href string) bool {
 	return externalIsValid(href) && (strings.HasPrefix(href, "https://") || strings.HasPrefix(href, "http://"))
 }

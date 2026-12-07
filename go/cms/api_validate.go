@@ -14,9 +14,7 @@ import (
 
 /* The checks an API write body goes through, with Laravel's messages: the
 common fields (translations, the images), the type's own under fields, the
-restricted HTML of a richtext, and the keys the API does not take. A port of
-PHP StorePageRequest, UpdatePageRequest, CommonFields::rules,
-TypeFields::rules and RestrictedHtml. */
+restricted HTML of a richtext, and the keys the API does not take. */
 
 // apiErrors are field errors by input path, in the order they were found.
 type apiErrors struct {

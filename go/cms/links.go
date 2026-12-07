@@ -12,7 +12,7 @@ import (
 // and an optional per-locale text. Its prop is {href, type, label}, or null
 // when the target is malformed, unpublished or has no URL in the locale. Not
 // translatable: it stores one target for every locale, and the page path is
-// localized when the page renders. A port of PHP Link + LinkResolver.
+// localized when the page renders.
 //
 //	cms.Field[cms.Link](s, "cta").Label("Button")
 type Link struct{}
@@ -185,7 +185,7 @@ func (l LinkValue) pageWellFormed() bool {
 var linkSchemes = []string{"viber", "tg", "whatsapp", "skype", "sms"}
 
 // externalIsValid: an absolute http(s) URL with a host, or one of linkSchemes
-// (PHP FILTER_VALIDATE_URL, approximated: no whitespace, a non-empty host).
+// (no whitespace, a non-empty host).
 func externalIsValid(value string) bool {
 	if strings.IndexFunc(value, unicode.IsSpace) >= 0 {
 		return false
@@ -210,8 +210,7 @@ func externalIsValid(value string) bool {
 	return false
 }
 
-// emailIsValid: one @, a local part and a dotted domain (PHP
-// FILTER_VALIDATE_EMAIL, approximated).
+// emailIsValid: one @, a local part and a dotted domain.
 func emailIsValid(value string) bool {
 	local, domain, ok := strings.Cut(value, "@")
 
@@ -319,10 +318,10 @@ var (
 	externalSchemes = regexp.MustCompile(`(?i)^(?:viber|tg|whatsapp|skype|sms):(?://)?\S+$`)
 )
 
-// SafeHref reports whether href is safe to put in a link: relative, or an
-// http, https, mailto or tel URL, or a messenger scheme (viber, tg,
-// whatsapp, skype, sms). Parsed as a browser does: leading controls and
-// spaces dropped, tabs and newlines removed (PHP SafeHref::passes).
+// SafeHref reports whether href is safe to put in a link: relative, or an http,
+// https, mailto or tel URL, or a messenger scheme (viber, tg, whatsapp, skype,
+// sms). Parsed as a browser does: leading controls and spaces dropped, tabs and
+// newlines removed.
 func SafeHref(href string) bool {
 	parsed := strings.TrimLeftFunc(href, func(r rune) bool { return r <= 0x20 })
 	parsed = strings.NewReplacer("\t", "", "\n", "", "\r", "").Replace(parsed)

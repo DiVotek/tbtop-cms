@@ -14,8 +14,7 @@ import (
 )
 
 /* The 404 log: every path the site answered 404 to (past the redirects),
-counted per locale, for the admin's 404 log page and the API. A port of PHP
-RecordsNotFoundHit, NotFoundNoise and PruneNotFoundHitsCommand. */
+counted per locale, for the admin's 404 log page and the API. */
 
 // notFoundRetentionDays is what cms:not-found:prune keeps when
 // seo.not_found.retention_days is unset, blank or below one day.
@@ -90,8 +89,7 @@ func (c *CMS) PruneNotFound(ctx context.Context) (int64, int, error) {
 	return n, days, err
 }
 
-// notFoundPruneCommand is cms:not-found:prune; schedule it daily (PHP
-// schedules it itself).
+// notFoundPruneCommand is cms:not-found:prune; schedule it daily.
 type notFoundPruneCommand struct{}
 
 func (notFoundPruneCommand) Name() string { return "cms:not-found:prune" }

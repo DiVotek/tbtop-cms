@@ -13,16 +13,14 @@ import (
 	"github.com/DiVotek/tbtop-cms/go/activitylog"
 )
 
-/* The audit log: who changed which cms record, a port of PHP LogsCmsActivity
-+ AuditContext on spatie/laravel-activitylog, written through the cms's own
-go/activitylog package. The cms writes with db.Table, so no model event
-fires: each admin write snapshots the record before and after and logs the
-diff of its audited columns. Only a signed-in user's writes are logged (PHP
-logs while an admin acts), in the log "tbtop-cms", described
-tbtop-cms.audit.events.{event}. properties carry subject_label,
-changed_fields and context; a marker column (a page's body, content, fields,
-seo) is named in changed_fields but its values are left out, and a block
-column (a layout's content) is summed up as {count, kinds}. */
+/* The audit log: who changed which cms record, written through the cms's own
+go/activitylog package. The cms writes with db.Table, so no model event fires:
+each admin write snapshots the record before and after and logs the diff of its
+audited columns. Only a signed-in user's writes are logged, in the log
+"tbtop-cms", described tbtop-cms.audit.events.{event}. properties carry
+subject_label, changed_fields and context; a marker column (a page's body,
+content, fields, seo) is named in changed_fields but its values are left out,
+and a block column (a layout's content) is summed up as {count, kinds}. */
 
 // auditLog is the log name of every cms entry.
 const auditLog = "tbtop-cms"
@@ -43,7 +41,7 @@ type auditKind struct {
 	label func(row map[string]any, id any, locale string) string
 }
 
-// auditUserKey carries the user an API token acts as (PHP ActAsPanelUser).
+// auditUserKey carries the user an API token acts as.
 type auditUserKey struct{}
 
 // actingAs makes ctx's writes logged as userID's.

@@ -17,7 +17,7 @@ type seoInput struct {
 	trail []any
 }
 
-// atom is a time as PHP toAtomString() in UTC.
+// atom is a time in RFC 3339 (ISO 8601) form, in UTC.
 func atom(t *time.Time) any {
 	if t == nil {
 		return nil
@@ -31,7 +31,7 @@ func atomString(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05
 // resolveSeo is the page's seo prop: title and description (own values,
 // templates), canonical and hreflang alternates, Open Graph, verification
 // tokens and JSON-LD (WebSite, BreadcrumbList, the page's schema type, block
-// nodes, the site identity). A port of PHP SeoResolver.
+// nodes, the site identity).
 func (c *CMS) resolveSeo(rc *ResolveContext, page *PageRow, in seoInput) (map[string]any, error) {
 	settings, err := c.frontendSettings(rc)
 	if err != nil {
@@ -311,7 +311,7 @@ func (c *CMS) collectionParts(rc *ResolveContext, page *PageRow) []any {
 }
 
 // localized is a plain string, or the locale's entry of a locale map; ""
-// otherwise. No fallback (PHP LocalizedSeo::value).
+// otherwise. No fallback.
 func localized(raw any, locale string) string {
 	switch v := raw.(type) {
 	case string:
@@ -334,8 +334,7 @@ func localizedWithFallback(raw any, locale, def string) string {
 }
 
 // validCanonicalOverride is seo.canonical in locale when it is an absolute
-// http(s) URL with a host; a stored value of any other shape is no override
-// (PHP SchemaContextFactory::validCanonicalOverride).
+// http(s) URL with a host; a stored value of any other shape is no override.
 func validCanonicalOverride(seo map[string]any, locale string) string {
 	override := localized(seo["canonical"], locale)
 	if override == "" {
@@ -384,8 +383,8 @@ func ownSeoDescription(page *PageRow, locales Locales) string {
 	return orString(localized(page.Seo()["description"], locales.Locale), firstText(page, []string{"summary"}, locales))
 }
 
-// seoTemplates render <title> and the description: per-type templates or
-// the site suffix (PHP SeoTemplates + SeoTextRenderer).
+// seoTemplates render <title> and the description: per-type templates or the
+// site suffix.
 type seoTemplates struct {
 	settings map[string]any
 	locale   string
@@ -501,9 +500,9 @@ var (
 	verificationValid   = regexp.MustCompile(`^[A-Za-z0-9_\-+/=]{1,512}$`)
 )
 
-// verificationToken is a search console ownership token from what the
-// editor pasted: the bare token or the whole <meta name=… content=…> tag.
-// Anything that is not a well-formed token is dropped (PHP VerificationToken).
+// verificationToken is a search console ownership token from what the editor
+// pasted: the bare token or the whole <meta name=… content=…> tag. Anything
+// that is not a well-formed token is dropped.
 func verificationToken(raw any, metaName string) any {
 	s, ok := raw.(string)
 	if !ok {

@@ -9,9 +9,7 @@ import (
 	"go.laravel.com/db"
 )
 
-/* The inbox of form submissions and a page per submission, with the retry.
-A port of PHP FormSubmissionsPage and FormSubmissionPage without comments
-and the audit log. */
+/* The inbox of form submissions and a page per submission, with the retry. */
 
 // submissionsTable is the inbox table's name.
 const submissionsTable = "cms_submissions"
@@ -58,7 +56,7 @@ func (c *CMS) submissionsView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error
 			admin.Col("status").Label(tr(ctx.Ctx, "form-submissions.columns.delivery")).Toggleable(true, true),
 		).
 		Tabs(tabs...).
-		// Delivery and locale, as PHP: plain equality filters.
+		// Delivery and locale: plain equality filters.
 		Filters(
 			s.Select("status").Label(tr(ctx.Ctx, "form-submissions.columns.delivery")).Options(delivery...),
 			s.Select("locale").Label(tr(ctx.Ctx, "form-submissions.columns.locale")).Options(locales...),
@@ -76,9 +74,8 @@ func (c *CMS) submissionsView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error
 	return s.Stack(muted(s, tr(ctx.Ctx, "form-submissions.port.everything_visitors_sent_through_the")), table), nil
 }
 
-// adminLocaleChoices are the admin-active languages by name, as PHP's
-// Languages::adminActive(): a submission keeps the locale it was sent in
-// even once the site stops showing it.
+// adminLocaleChoices are the admin-active languages by name: a submission
+// keeps the locale it was sent in even once the site stops showing it.
 func (c *CMS) adminLocaleChoices(ctx context.Context) ([]admin.Choice, error) {
 	languages, err := c.store.languages(ctx)
 	var out []admin.Choice

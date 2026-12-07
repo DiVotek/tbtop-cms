@@ -2,9 +2,9 @@ package cms
 
 import "github.com/DiVotek/tbtop/packages/go/admin"
 
-/* The "+ Add block" body shared by the page, layout and starter-block
-editors, PHP BlockPicker: one card per block (its label, its description and
-an Add button) grouped by category. */
+/* The "+ Add block" body shared by the page, layout and starter-block editors:
+one card per block (its label, its description and an Add button) grouped by
+category. */
 
 // blockPicker is a card per registered block, grouped by category in
 // registration order, uncategorized last; a lone group gets no heading.

@@ -14,12 +14,10 @@ import (
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
 )
 
-/* Collections in the admin: one page with a tab per collection (the
-built-ins first), each an entries table (drag to reorder, click to edit,
-delete per row) and an "Add" modal; an entry's page, saved with optimistic
-locking; and POST {admin}/entry-search, the collection field's picker. A port
-of PHP CollectionEntriesPage, CollectionEntryEditPage, CollectionTable,
-EntryForm and EntrySearchController (no embeddable related-entries table). */
+/* Collections in the admin: one page with a tab per collection (the built-ins
+first), each an entries table (drag to reorder, click to edit, delete per row)
+and an "Add" modal; an entry's page, saved with optimistic locking; and POST
+{admin}/entry-search, the collection field's picker. */
 
 // collectionTabs is the tabs block's name: ?tab[collections]=key opens one.
 const collectionTabs = "collections"

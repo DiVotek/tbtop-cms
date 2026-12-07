@@ -8,10 +8,9 @@ import (
 	"go.laravel.com/db"
 )
 
-/* Where a page may sit in the tree: a port of PHP PageHierarchy, checked on
-every admin write (create, save, restore). A type says it with the optional
-[Nesting] interface; without it a page takes no children, needs no parent
-and is not depth-checked, as PHP's BasePageType. */
+/* Where a page may sit in the tree, checked on every admin write (create, save,
+restore). A type says it with the optional [Nesting] interface; without it a
+page takes no children, needs no parent and is not depth-checked. */
 
 // Nesting is a page type's place in the tree. Optional on a [PageType].
 type Nesting interface {
@@ -42,7 +41,8 @@ func (ArticleType) RequiresParent() bool { return true }
 // MaxDepth implements [Nesting].
 func (ArticleType) MaxDepth() int { return 1 }
 
-// nesting is the type's Nesting, the PHP base type's defaults without one.
+// nesting is the type's Nesting; without one, no children, no parent
+// required, no depth limit.
 func (c *CMS) nesting(typ string) (allowed []string, requiresParent bool, maxDepth int) {
 	if e, ok := c.pageTypes[typ]; ok {
 		if n, ok := e.pageType.(Nesting); ok {
@@ -64,7 +64,7 @@ type placement struct {
 	parentChanged bool
 }
 
-// checkPlacement is PHP PageHierarchy::assert: the message (in the panel's
+// checkPlacement is the message (in the panel's
 // locale) of the first rule the placement breaks, "" when it is fine.
 func (c *CMS) checkPlacement(ctx context.Context, t func(key string, pairs ...string) string, p placement) (string, error) {
 	if _, ok := c.pageTypes[p.typ]; !ok {
@@ -117,7 +117,7 @@ func (c *CMS) checkPlacement(ctx context.Context, t func(key string, pairs ...st
 	return c.checkDepth(ctx, t, p, chain)
 }
 
-// checkDepth is PHP assertNestingDepth: the page sits one below its whole
+// checkDepth checks the depth: the page sits one below its whole
 // ancestor chain; when it moves, its subtree moves down with it.
 func (c *CMS) checkDepth(ctx context.Context, t func(key string, pairs ...string) string, p placement, chain []PageRow) (string, error) {
 	depth := len(chain) + 1

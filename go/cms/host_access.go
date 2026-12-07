@@ -4,9 +4,8 @@ import (
 	"context"
 )
 
-/* What a package beside the cms reads from it to fit in: the site's
-languages and the media library's files. A port of what such PHP packages
-take from Languages and Media/MediaResource. */
+/* What a package beside the cms reads from it to fit in: the site's languages
+and the media library's files. */
 
 // Languages are the site's languages out of the trash, in their order; the
 // default one has IsDefault.

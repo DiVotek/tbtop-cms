@@ -9,9 +9,8 @@ import (
 	"github.com/DiVotek/tbtop-cms/go/cms/richtext"
 )
 
-/* The fields a page takes through the API: the common ones every page has,
-then the type's own under fields. A port of PHP CommonFields, TypeFields,
-PageFields and ApiField; the description and the checks read the same lists. */
+/* The fields a page takes through the API: the common ones every page has, then
+the type's own under fields. */
 
 // commonField is a field every page has; the seo keys are seo.* under the locale.
 type commonField struct {

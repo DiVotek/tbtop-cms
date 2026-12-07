@@ -9,9 +9,9 @@ import (
 	"go.laravel.com/db"
 )
 
-/* Settings → Languages: the languages table with All and Deleted tabs, a
-create modal that picks a locale from the catalog, an edit modal, delete,
-restore and delete permanently. A port of PHP LanguagesPage and LanguageForm. */
+/* Settings → Languages: the languages table with All and Deleted tabs, a create
+modal that picks a locale from the catalog, an edit modal, delete, restore and
+delete permanently. */
 
 const languagesTable = "languages"
 
@@ -134,8 +134,8 @@ func languageInput(form map[string]any) LanguageInput {
 	return in
 }
 
-// saveLanguageForm saves the modal: nil when saved, else the modal kept
-// open with the reason (PHP saveOrHalt).
+// saveLanguageForm saves the modal: nil when saved, else the modal kept open
+// with the reason.
 func (c *CMS) saveLanguageForm(ctx *admin.ActionCtx, id int64) (*admin.Effects, error) {
 	_, err := c.SaveLanguage(ctx, languageInput(ctx.Form), id)
 	if refused, ok := isLanguageRefusal(err); ok {
@@ -148,8 +148,8 @@ func (c *CMS) saveLanguageForm(ctx *admin.ActionCtx, id int64) (*admin.Effects, 
 	return nil, err
 }
 
-// languageEditAction is PHP's prebuilt EditAction: its Save and Cancel, and
-// its "Updated" toast.
+// languageEditAction is the edit modal: Save and Cancel, and an "Updated"
+// toast.
 func (c *CMS) languageEditAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
 	t := func(key string) string { return tr(ctx, "languages."+key) }
 	fields := append([]admin.Node{

@@ -14,8 +14,7 @@ import (
 )
 
 /* The link field in the editor: its options (page search endpoint, locales,
-strings), the link_shape rule and POST {admin}/link/page-search. A port of
-PHP Link::toNode, LinkShapeValidator and LinkPageSearchController. */
+strings), the link_shape rule and POST {admin}/link/page-search. */
 
 // linkShapeRule is the host rule that checks a stored link.
 const linkShapeRule = "link_shape"
@@ -23,7 +22,7 @@ const linkShapeRule = "link_shape"
 // linkPageSearchPath is the page search under the admin path.
 const linkPageSearchPath = "/link/page-search"
 
-// linkPageSearchLimit is the relation search cap (PHP RelationSearchLimit).
+// linkPageSearchLimit is the relation search cap.
 const linkPageSearchLimit = 50
 
 // linkLabelMax is the longest link text.

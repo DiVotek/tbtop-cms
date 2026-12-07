@@ -1,5 +1,5 @@
 // Package blocks holds the stock blocks a host may register: Hero and
-// ContactForm. Ports of PHP HeroBlock and ContactForm.
+// ContactForm.
 package blocks
 
 import (

@@ -14,10 +14,10 @@ import (
 )
 
 /* Who may use the cms admin: a host user with a tbtop_user_profiles row, the
-first one the owner (never revoked). A port of PHP AdminAccess +
-EnsureCmsAdmin: the host owns its users and the sign-in, the cms gates its
-panel (CMS.ExtendPanel adds gate to Panel.Gates) and grants access with
-cms:admin:create / grant / revoke. No CmsAdmin override or access log yet. */
+first one the owner (never revoked). The host owns its users and the sign-in,
+the cms gates its panel (CMS.ExtendPanel adds gate to Panel.Gates) and grants
+access with cms:admin:create / grant / revoke. No CmsAdmin override or access
+log yet. */
 
 // profileRow is a tbtop_user_profiles row.
 type profileRow struct {
@@ -31,8 +31,7 @@ func (store) adminProfile(ctx context.Context, userID string) (*profileRow, erro
 }
 
 // IsAdmin reports whether the host user userID may use the cms admin:
-// Config.IsAdmin when the host set it, else a tbtop_user_profiles row (PHP
-// CurrentAdmin::allows).
+// Config.IsAdmin when the host set it, else a tbtop_user_profiles row.
 func (c *CMS) IsAdmin(ctx context.Context, userID string) (bool, error) {
 	if c.cfg.IsAdmin != nil {
 		return c.cfg.IsAdmin(ctx, userID)
@@ -161,8 +160,8 @@ func (m adminSession) prepare(r *web.Request, next web.Next) *web.Response {
 	return next(r)
 }
 
-// gate is the cms panel gate (PHP EnsureCmsAdmin): a signed-in user without
-// a tbtop_user_profiles row (or refused by Config.IsAdmin) gets 403. The admin sends guests to its
+// gate is the cms panel gate: a signed-in user without a tbtop_user_profiles
+// row (or refused by Config.IsAdmin) gets 403. The admin sends guests to its
 // LoginPath and keeps logout open, so a refused user can sign out.
 func (c *CMS) gate(r *web.Request, _ any) error {
 	userID := auth.ID(r.Context())

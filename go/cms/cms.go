@@ -81,31 +81,27 @@ type Config struct {
 	Channels []NotificationChannel
 	// NotFoundIgnore are path fragments the 404 log drops as scanner noise.
 	NotFoundIgnore []string
-	// NoNotFoundPrune leaves cms:not-found:prune off the scheduler, for a
-	// host that prunes the 404 log another way or keeps every row (PHP
-	// tbtop-cms.not_found.auto_prune false).
+	// NoNotFoundPrune leaves cms:not-found:prune off the scheduler, for a host
+	// that prunes the 404 log another way or keeps every row.
 	NoNotFoundPrune bool
 	// Languages are what cms:install seeds, in sort order.
 	Languages []LanguageRow
 	// UsersTable is the host's users table cms:admin:* reads and writes ("users").
 	UsersTable string
-	// IsAdmin lets the host decide who may use the cms admin, as a PHP user
-	// model implementing CmsAdmin does with canAccessCmsAdmin(): the panel
+	// IsAdmin lets the host decide who may use the cms admin: the panel
 	// gate, sign-in, draft preview, the API and the bell's recipients ask it
 	// instead of tbtop_user_profiles. Users then shows every user as
 	// "Managed by application" and refuses grant and revoke. A profile row
 	// still holds the owner, the display name and the admin locale (the
 	// profile page creates one on save). Nil: a profile row is access.
 	IsAdmin func(ctx context.Context, userID string) (bool, error)
-	// Roles turns on the section abilities (tbtop-cms.pages, …): each cms
-	// admin page asks the panel's Abilities or Can for its section, and the
-	// host answers them. Off, every cms admin sees every section (PHP
-	// tbtop-cms.roles). See Abilities.
+	// Roles turns on the section abilities (tbtop-cms.pages, …): each cms admin
+	// page asks the panel's Abilities or Can for its section, and the host
+	// answers them. Off, every cms admin sees every section. See Abilities.
 	Roles bool
 	// UserKey is the shape of the host users' primary key, which the
 	// migrations give created_by, updated_by and user_id: UserKeyInt (the
-	// default), UserKeyUUID or UserKeyULID, as PHP's UserKeyColumn derives it
-	// from the user model.
+	// default), UserKeyUUID or UserKeyULID.
 	UserKey UserKey
 	// SEO configures robots.txt, the sitemap and llms.txt.
 	SEO SEOConfig
@@ -124,16 +120,16 @@ type Config struct {
 	Cache CacheConfig
 }
 
-// RevisionsConfig configures page revisions, PHP tbtop-cms.revisions.
+// RevisionsConfig configures page revisions.
 type RevisionsConfig struct {
 	// Keep is how many snapshots a page keeps, the newest (25).
 	Keep int
-	// Off records no snapshots and hides the editor's Revisions panel, as
-	// PHP's keep 0; rows already stored stay.
+	// Off records no snapshots and hides the editor's Revisions panel; rows
+	// already stored stay.
 	Off bool
 }
 
-// PreviewConfig configures preview links, PHP tbtop-cms.preview.
+// PreviewConfig configures preview links.
 type PreviewConfig struct {
 	// LinkTTL is how long a signed preview link opens a page that is not
 	// live (72 hours).
@@ -174,15 +170,14 @@ func userKeyValue(id string) any {
 
 // APIConfig configures the pages API (see [APIPrefix]).
 type APIConfig struct {
-	// Enabled mounts the routes; off by default, as PHP's tbtop-cms.api.enabled.
+	// Enabled mounts the routes; off by default.
 	Enabled bool
 	// PerMinute is the requests a token's user may make a minute (60); a
 	// negative value turns the limit off.
 	PerMinute int
 	// TokenableType is personal_access_tokens.tokenable_type of the host's
 	// users: cms:api-token writes it and only tokens of that type
-	// authenticate. The PHP host's user model when the two share a database
-	// (App\Models\User). The cms's default bell store writes it as
+	// authenticate. The cms's default bell store writes it as
 	// notifications.notifiable_type too.
 	TokenableType string
 }
@@ -298,7 +293,7 @@ type CMS struct {
 }
 
 // New returns the package for laravel.Options.Packages. It panics on a
-// duplicate or empty key, as PHP throws on boot.
+// duplicate or empty key.
 func New(cfg Config) *CMS {
 	c, err := build(cfg)
 	if err != nil {

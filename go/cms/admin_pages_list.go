@@ -15,8 +15,8 @@ import (
 
 /* The pages list: a tab per type a page has and one for the trash, filters
 by parent, status and SEO state, a New modal and the row actions (view on
-site, duplicate, restore, delete for good). A port of PHP PagesPage and
-PagesRowActions; rows are in PHP's tree order (admin_pages_order.go). */
+site, duplicate, restore, delete for good). Rows are in tree order
+(admin_pages_order.go). */
 
 // pagesTable is the pages list table's name.
 const pagesTable = "cms_pages"
@@ -196,10 +196,10 @@ func (c *CMS) typeLabel(ctx *admin.Ctx, key string) string {
 	return key
 }
 
-// pageTabs: All and a tab per type a live page has (registered ones in
-// order, then the rest by key), a tab per unlisted subtype a live page has,
-// then Deleted. All and a base type's tab leave out the pages of types not
-// ListedInAll (PHP PagesPage::allTab/typeTabs/unlistedSubtypeTabs).
+// pageTabs: All and a tab per type a live page has (registered ones in order,
+// then the rest by key), a tab per unlisted subtype a live page has, then
+// Deleted. All and a base type's tab leave out the pages of types not
+// ListedInAll.
 func (c *CMS) pageTabs(adminCtx *admin.Ctx, t translate) ([]*admin.Tab, error) {
 	present, err := db.Table(tablePages).WhereNull("deleted_at").Distinct().Pluck[string](adminCtx, "type")
 	if err != nil {
@@ -291,7 +291,7 @@ func (c *CMS) pageStateFilter(state func(p *PageRow) string) admin.FilterFunc {
 	}
 }
 
-// seoState is PHP PageListState's SEO badge: fail with no name and no
+// seoState is the list's SEO badge: fail with no name and no
 // title, warn with no summary or when not indexable, else pass.
 func seoState(p *PageRow) string {
 	switch {

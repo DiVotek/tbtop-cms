@@ -11,12 +11,12 @@ import (
 	"go.laravel.com/schema"
 )
 
-/* The page references index and empty archives, a port of PHP PageRefIndex,
-EmptyArchives and cms:page-refs:rebuild. tbtop_page_refs holds one row per id
-a page's type field of the pages kind stores, so "which live pages pick this
-one through field X" is an indexed lookup instead of a scan of every page's
-fields. Only type fields are indexed, never block data; a trashed source
-keeps its rows (a restore brings them back, readers ask for live pages). */
+/* The page references index and empty archives, EmptyArchives and
+cms:page-refs:rebuild. tbtop_page_refs holds one row per id a page's type field
+of the pages kind stores, so "which live pages pick this one through field X" is
+an indexed lookup instead of a scan of every page's fields. Only type fields are
+indexed, never block data; a trashed source keeps its rows (a restore brings
+them back, readers ask for live pages). */
 
 const tablePageRefs = "tbtop_page_refs"
 

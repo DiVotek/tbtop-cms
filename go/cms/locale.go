@@ -30,9 +30,9 @@ func (l Locales) Pick(m map[string]any) any {
 	return nil
 }
 
-// Flatten flattens every locale map in data to one locale. translatable
-// lists the dotted paths that are translatable; nil treats every map keyed
-// only by locales as one. A port of PHP LocaleFlattener.
+// Flatten flattens every locale map in data to one locale. translatable lists
+// the dotted paths that are translatable; nil treats every map keyed only by
+// locales as one.
 func (l Locales) Flatten(data map[string]any, translatable []string) map[string]any {
 	all := translatable == nil
 	out, _ := l.walk(data, translatable, "", all).(map[string]any)

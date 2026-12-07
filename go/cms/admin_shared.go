@@ -10,11 +10,9 @@ import (
 	"github.com/DiVotek/tbtop/packages/go/admin"
 )
 
-/* Shared blocks as cards (name, kind, where they are placed, edit, delete
-when unused) and a create modal; a shared block's page: its own form, saved
-with optimistic locking, and the pages and layouts that place it. A port of
-PHP SharedBlocksPage, SharedBlockEditPage and SharedBlockForm (cards without
-the HTML preview, no audit). */
+/* Shared blocks as cards (name, kind, where they are placed, edit, delete when
+unused) and a create modal; a shared block's page: its own form, saved with
+optimistic locking, and the pages and layouts that place it. */
 
 // sharedDataPrefix renames the block's fields on the edit form, clear of name.
 const sharedDataPrefix = "data_"

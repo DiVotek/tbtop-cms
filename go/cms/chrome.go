@@ -8,7 +8,7 @@ import (
 	"go.laravel.com/db"
 )
 
-/* The admin header, as PHP CmsChrome: the notifications bell, the inbox with
+/* The admin header: the notifications bell, the inbox with
 its unread count, a link to the live site named after it, and the profile
 menu without its language section (the language is a profile preference).
 ExtendPanel sets it when the panel has no header of its own. */

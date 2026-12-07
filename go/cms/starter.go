@@ -9,15 +9,14 @@ import (
 	"go.laravel.com/str"
 )
 
-/* Starter blocks, PHP StarterBlocks and StarterBlockSync. A category keeps,
-per new-child type (article, category), a starter: block elements {id, kind},
-structure only. A new article or category takes the nearest ancestor
-category's starter as empty, active blocks tagged tpl_id; a new category with
-none copies its parent category's block kinds instead. "Apply" syncs a
-starter onto the existing pages it shaped: a block whose tpl_id the starter
-still has is left alone, one it dropped is removed, a new element is
-inserted inactive after its nearest earlier sibling, and a block added on the
-page itself is kept. */
+/* Starter blocks, A category keeps, per new-child type (article, category), a
+starter: block elements {id, kind}, structure only. A new article or category
+takes the nearest ancestor category's starter as empty, active blocks tagged
+tpl_id; a new category with none copies its parent category's block kinds
+instead. "Apply" syncs a starter onto the existing pages it shaped: a block
+whose tpl_id the starter still has is left alone, one it dropped is removed, a
+new element is inserted inactive after its nearest earlier sibling, and a block
+added on the page itself is kept. */
 
 // starterTypes are the new-child types a starter exists for, in tab order.
 var starterTypes = []string{leafArticle, categoryType}
@@ -39,7 +38,7 @@ func (p *PageRow) starterOf(typ string) []map[string]any {
 	return envelopeRows(asMap(p.json("starter_blocks"))[typ])
 }
 
-// newBlockID is a new block row's id: an upper-case ULID, as PHP's (string) Str::ulid().
+// newBlockID is a new block row's id: an upper-case ULID.
 func newBlockID() string { return str.ULID() }
 
 // starterContent is a new page's content from its ancestors' starters: nil
@@ -209,7 +208,7 @@ func mergeStarter(blocks, starter []map[string]any) []any {
 		}
 		at := 0
 		if after != "" {
-			// The first block of that element, PHP indexOfTplId.
+			// The first block of that element.
 			at = len(merged) - 1
 			for i, b := range merged {
 				if asString(b["tpl_id"]) == after {

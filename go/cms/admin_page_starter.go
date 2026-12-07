@@ -7,11 +7,11 @@ import (
 	"go.laravel.com/auth"
 )
 
-/* The category editor's "Starter blocks" section, PHP PageEditStarterBlocks:
-a collapsed card with a tab per new-child type, each listing the starter's
-elements with move and remove, a "+ kind" button per block kind, and "Apply
-to existing …". Every change saves at once and reads no form, so neither an
-invalid field elsewhere nor the open form's lock_version is touched. */
+/* The category editor's "Starter blocks" section: a collapsed card with a tab
+per new-child type, each listing the starter's elements with move and remove, a
+"+ kind" button per block kind, and "Apply to existing …". Every change saves at
+once and reads no form, so neither an invalid field elsewhere nor the open
+form's lock_version is touched. */
 
 func (c *CMS) starterSection(s *admin.S, ctx *admin.Ctx, page *PageRow) admin.Node {
 	if page.Type != categoryType {

@@ -22,9 +22,8 @@ const (
 	maxPerType     = 500
 )
 
-// MarkdownContext is what a block's or page type's Markdown gets: the page,
-// its locale and canonical URL, and helpers that escape stored text. A port
-// of PHP MarkdownContext.
+// MarkdownContext is what a block's or page type's Markdown gets: the page, its
+// locale and canonical URL, and helpers that escape stored text.
 type MarkdownContext struct {
 	Page    *PageRow
 	Locales Locales
@@ -58,8 +57,8 @@ func (mc *MarkdownContext) Escape(text string) string { return mdtext.Escape(tex
 // is the only H1).
 func (mc *MarkdownContext) Heading(text string, level int) string { return mdtext.Heading(level, text) }
 
-// Link is [label](url), a relative url made absolute against the site (PHP
-// Markdown::url); an unsafe URL leaves the label only.
+// Link is [label](url), a relative url made absolute against the site; an
+// unsafe URL leaves the label only.
 func (mc *MarkdownContext) Link(label, url string) string {
 	if !richtext.SafeURL(url) {
 		return mdtext.Link(label, url, richtext.SafeURL)
@@ -238,9 +237,9 @@ func perType(settings map[string]any) int {
 	return int(min(n, maxPerType))
 }
 
-// markdownAnswer is the page as markdown for agents (its twin). A port of
-// PHP PageMarkdown and BlockMarkdown. twin is a request for the .md URL
-// rather than the page's own URL with Accept: text/markdown.
+// markdownAnswer is the page as markdown for agents (its twin). twin is a
+// request for the .md URL rather than the page's own URL with Accept:
+// text/markdown.
 func (c *CMS) markdownAnswer(rc *ResolveContext, page *PageRow, languages []LanguageRow, disc discovery, settings map[string]any, twin bool) (*answer, error) {
 	resolved, err := c.resolvePage(rc, page, languages)
 	if err != nil {
@@ -276,7 +275,7 @@ func (c *CMS) markdownAnswer(rc *ResolveContext, page *PageRow, languages []Lang
 			parts = append(parts, strings.TrimSpace(md))
 		}
 	} else if allowed, _, _ := c.nesting(page.Type); len(allowed) > 0 {
-		// PHP BasePageType::toMarkdown: a type that takes children lists them.
+		// A type that takes children lists them.
 		if md, ok := ChildrenMarkdown(mc); ok {
 			parts = append(parts, md)
 		}

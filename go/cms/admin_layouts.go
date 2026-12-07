@@ -9,10 +9,8 @@ import (
 	"github.com/DiVotek/tbtop/packages/go/admin"
 )
 
-/* The layouts list, a layout's page (a card per block area, then the
-layout's own fields) and an area's page (its blocks in the page editor's
-block tabs). A port of PHP LayoutPage, LayoutEditPage and LayoutAreaEditPage
-(no audit). */
+/* The layouts list, a layout's page (a card per block area, then the layout's
+own fields) and an area's page (its blocks in the page editor's block tabs). */
 
 // layoutArea is a layout's block list field.
 type layoutArea struct{ name, label string }

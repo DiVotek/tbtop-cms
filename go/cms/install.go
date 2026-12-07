@@ -16,9 +16,8 @@ import (
 )
 
 /* cms:install and cms:system-pages: seed the languages from Config.Languages
-and create the system pages that do not exist yet. A port of PHP
-InstallCommand, LanguageSeeder, SystemPages::sync and SyncSystemPagesCommand
-(system pages: system_pages.go). Go has no vendor:publish: the config is the host's cms.Config, so
+and create the system pages that do not exist yet
+(system pages: system_pages.go). The config is the host's cms.Config, so
 install runs the migrations, seeds and prints the host wiring. */
 
 // Installed is what [CMS.Install] created; empty on a re-run.
@@ -154,7 +153,7 @@ func (s store) insertLanguage(ctx context.Context, l LanguageRow, sort int64) (b
 	if err != nil || n > 0 {
 		return false, err
 	}
-	// PHP's LanguageObserver::creating gives a seeded language its og:locale.
+	// A seeded language gets its og:locale, as a saved one does.
 	if l.OgLocale == nil || *l.OgLocale == "" {
 		l.OgLocale = defaultOgLocale(l.Locale)
 	}

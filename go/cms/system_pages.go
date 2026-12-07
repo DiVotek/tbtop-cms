@@ -10,8 +10,7 @@ import (
 // search): declared in code, created by cms:system-pages (or cms:install),
 // found by its key instead of an id or slug that differs between installs.
 // The row is an ordinary page of Type: editors edit its content, name and
-// slug, but cannot delete it or change its type or status. A port of PHP
-// SystemPage.
+// slug, but cannot delete it or change its type or status.
 //
 // The built-in home, error_4xx and error_5xx are always declared; an entry
 // of [Config.SystemPages] with one of their keys replaces it (an error page
@@ -29,7 +28,7 @@ type SystemPage struct {
 	// locale.
 	Name string
 	// Type is a registered page type that needs no parent; "" is "page".
-	// Another refuses the start (PHP: only cms:doctor names it).
+	// Another refuses the start.
 	Type string
 	// Slug is the slug the page is created with; "" derives it from Name.
 	Slug string
@@ -66,8 +65,8 @@ func builtInSystemPages() []systemPage {
 	}
 }
 
-// addSystemPages declares the built-ins, each replaced in place by a host
-// entry with its key, then the host's own pages (PHP SystemPages::boot).
+// addSystemPages declares the built-ins, each replaced in place by a host entry
+// with its key, then the host's own pages.
 func (c *CMS) addSystemPages(pages []SystemPage) error {
 	c.systemPages = builtInSystemPages()
 	seen := map[string]bool{}
@@ -113,8 +112,7 @@ func (c *CMS) addSystemPages(pages []SystemPage) error {
 
 // checkHostSystemPages refuses to start on a host system page whose type is
 // not registered or needs a parent: cms:system-pages could never create it.
-// PHP only reports it in doctor, as its boot runs on every request; Go starts
-// once. A built-in page keeps the PHP way (doctor), so a host without the
+// A built-in page is only reported by cms:doctor, so a host without the
 // "page" type still starts.
 func (c *CMS) checkHostSystemPages() error {
 	for _, p := range c.systemPages {
@@ -155,15 +153,14 @@ func (c *CMS) systemPageLayout(page *PageRow) string {
 	return ""
 }
 
-// SystemPage is the row behind a system page key, published or not; nil
-// before cms:system-pages created it (PHP Cms::systemPage).
+// SystemPage is the row behind a system page key, published or not; nil before
+// cms:system-pages created it.
 func (c *CMS) SystemPage(ctx context.Context, key string) (*PageRow, error) {
 	return c.store.pageBySystemKey(ctx, key)
 }
 
-// SystemPageURL is the URL of the live system page behind key in this
-// locale, as in cms.systemPages; false when it is missing, not live or has
-// no URL (PHP Cms::systemPageUrl).
+// SystemPageURL is the URL of the live system page behind key in this locale,
+// as in cms.systemPages; false when it is missing, not live or has no URL.
 func (rc *ResolveContext) SystemPageURL(key string) (string, bool) {
 	c := rc.site
 	if i := c.systemPageIndex(key); i < 0 || c.systemPages[i].NoURL {

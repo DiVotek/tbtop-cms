@@ -16,9 +16,8 @@ import (
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
 )
 
-/* POST /_cms/forms/{locale}/{page}/{block}: find the form, check it, store
-it, hand it to the block. A port of PHP FormSubmitController and
-FormBlockLocator. */
+/* POST /_cms/forms/{locale}/{page}/{block}: find the form, check it, store it,
+hand it to the block. */
 
 // located is a form block found for a submit: its entry and its stored
 // values flattened to the submit locale.
@@ -107,8 +106,8 @@ func (c *CMS) settle(r *web.Request, sc *SubmitContext, taken error) *web.Respon
 	return c.back(r)
 }
 
-// back is the redirect to the form: the referring page, else the site's
-// root, as PHP back() falls back to url('/').
+// back is the redirect to the form: the referring page, else the site's root )
+// falls back to url('/').
 func (c *CMS) back(r *web.Request) *web.Response {
 	res := web.Back()
 	if r.Header.Get("Referer") == "" {
@@ -161,7 +160,7 @@ func (c *CMS) locate(ctx context.Context, page *PageRow, blockID string, locales
 		}
 	}
 	if raw == nil {
-		// No row of that id: a named form, with no editor values (PHP Forms).
+		// No row of that id: a named form, with no editor values.
 		if entry, ok := c.namedForms[blockID]; ok {
 			return &located{entry: entry, data: Input{}}, nil
 		}

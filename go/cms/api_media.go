@@ -7,11 +7,10 @@ import (
 	"github.com/DiVotek/tbtop/packages/go/admin"
 )
 
-// importMedia is POST /media (PHP MediaController): one library item
-// imported from a public url through the admin's own import (allowed hosts,
-// public addresses only, size and type, variants). A token that reaches no
-// page may not fill the library either. A refusal is a 422 with the
-// library's message.
+// importMedia is POST /media: one library item imported from a public url
+// through the admin's own import (allowed hosts, public addresses only, size
+// and type, variants). A token that reaches no page may not fill the library
+// either. A refusal is a 422 with the library's message.
 func (a *apiCall) importMedia() (apiAnswer, error) {
 	if !a.token.scope.reachesAnything() {
 		return apiOutOfScope(), nil

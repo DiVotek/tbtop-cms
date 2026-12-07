@@ -10,11 +10,11 @@ import (
 	"go.laravel.com/str"
 )
 
-/* pages.generated.ts, PHP PageShapeExtractor + PageTypeScriptEmitter: one
-page variant per registered type and subtype, discriminated by the literal
-(type, subtype) pair, their union cmsPage and pageProps keyed by type or
-subtype key. A part's page.fields come from its form, or from the Go type
-its ResolveFields returns; a subtype's part goes over its base's. */
+/* pages.generated.ts: one page variant per registered type and subtype,
+discriminated by the literal (type, subtype) pair, their union cmsPage and
+pageProps keyed by type or subtype key. A part's page.fields come from its form,
+or from the Go type its ResolveFields returns; a subtype's part goes over its
+base's. */
 
 // pageCommon are the page prop's keys other than type, subtype and fields.
 var pageCommon = []string{

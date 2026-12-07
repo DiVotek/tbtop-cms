@@ -12,7 +12,7 @@ import (
 	"go.laravel.com/web"
 )
 
-/* Draft previews, PHP PreviewLink and PageController::hasPreviewAccess: a page
+/* Draft previews: a page
 that is not live (draft, scheduled or expired) answers on its own path to a
 cms admin or to a request carrying a valid signed link, with isPreview set and
 noindex. The editor hands out the signed links per site locale. */
@@ -32,9 +32,7 @@ func (c *CMS) previewLink(ctx context.Context, path, locale, def string) (string
 	return urls.TemporarySignedURL(ctx, escaped, c.previewTTL(), nil)
 }
 
-// canPreview reports a page the signed link would show: one not live. The
-// cms always registers the site's catch-all, so PHP's route check has no
-// counterpart.
+// canPreview reports a page the signed link would show: one not live.
 func canPreview(page *PageRow, at time.Time) bool { return !page.IsLive(at) }
 
 // hasPreviewAccess: a user allowed into the cms admin, or a valid signature.
@@ -76,10 +74,10 @@ func (c *CMS) previewLocales(ctx context.Context, page *PageRow) ([]LanguageRow,
 
 func previewField(locale string) string { return "previewUrl_" + locale }
 
-// previewLinkAction is the status bar's "Preview link": only for a page that
-// is not live and not an error page. The modal shows one read-only link per
-// locale with a path, signed when it opens; Copy signs the first again. The query keeps
-// the default NeedRow: the Go admin cannot declare no needs (PHP needs: []).
+// previewLinkAction is the status bar's "Preview link": only for a page that is
+// not live and not an error page. The modal shows one read-only link per locale
+// with a path, signed when it opens; Copy signs the first again. The query
+// keeps the default NeedRow: the Go admin cannot declare no needs ([]).
 func (c *CMS) previewLinkAction(s *admin.S, ctx *admin.PageCtx, page *PageRow) (*admin.ActionBuilder, error) {
 	if page.IsLive(now(ctx)) || page.isErrorPage() {
 		return nil, nil

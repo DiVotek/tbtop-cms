@@ -155,7 +155,7 @@ func (rc *ResolveContext) Query(name string) string {
 func (rc *ResolveContext) Field(name string) any { return rc.Fields[name] }
 
 // ResolveFields is the default resolve of a form's nodes, for a block that
-// resolves itself and adjusts the result (PHP parent::resolve).
+// resolves itself and adjusts the result.
 func (rc *ResolveContext) ResolveFields(nodes []admin.Node, in Input) map[string]any {
 	return resolveForm(rc, nodes, in)
 }
@@ -272,12 +272,9 @@ func resolvedBlockList(blocks []resolvedBlock) []any {
 	return out
 }
 
-// resolveBlockList resolves a stored block list in order. A port of PHP
-// BlockContentResolver: rows are ordered by sort (array index when missing,
-// stable); inactive rows and rows of an unregistered kind are skipped; a
-// block whose resolve fails is logged and left out, so the page still
-// renders. A row "shared": id takes its data from that shared block; a
-// missing one, or one of another kind, is skipped.
+// resolveBlockList resolves a stored block list in order. A row "shared": id
+// takes its data from that shared block; a missing one, or one of another kind,
+// is skipped.
 func (rc *ResolveContext) resolveBlockList(content []any) []resolvedBlock {
 	type row struct {
 		sort int64
@@ -386,7 +383,7 @@ func (rc *ResolveContext) resolveBlock(entry *blockEntry, nodes []admin.Node, in
 }
 
 // assembleSpec turns resolved blocks into the json-render spec
-// <CmsRenderer> walks. A port of PageSpecAssembler.
+// <CmsRenderer> walks.
 func assembleSpec(blocks []resolvedBlock, rootKind string) map[string]any {
 	const rootID = "$root"
 	elements := map[string]any{}

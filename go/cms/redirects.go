@@ -57,11 +57,11 @@ func schemeAndHost(url string) (scheme, host string) {
 // there (SaveRedirect over an id no redirect has); test it with errors.Is.
 var ErrNotFound = errors.New("cms: record not found")
 
-// SaveRedirect validates in and stores it as a new redirect (id 0) or over
-// id; an id no redirect has is ErrNotFound, checked first, as PHP's
-// findOrFail. The checks run in PHP's order: paths present, from local, to a
-// local path or an allow-listed http(s) URL, status 301/302, from unused in
-// its locale and not a page's path, no loop through the other redirects.
+// SaveRedirect validates in and stores it as a new redirect (id 0) or over id;
+// an id no redirect has is ErrNotFound, checked first. The checks run in this
+// order: paths present, from local, to a local path or an allow-listed http(s)
+// URL, status 301/302, from unused in its locale and not a page's path, no loop
+// through the other redirects.
 func (c *CMS) SaveRedirect(ctx context.Context, in RedirectInput, id int64) (int64, error) {
 	if id != 0 {
 		existing, err := c.store.redirectByID(ctx, id)
@@ -176,8 +176,8 @@ func (c *CMS) checkAcyclic(ctx context.Context, row RedirectRow, id int64) error
 	}
 	locales := []*string{row.Locale}
 	if row.Locale == nil {
-		// PHP's RedirectCycle: the any-locale chain, then each locale a
-		// stored redirect is specific to.
+		// The any-locale chain, then each locale a stored redirect is
+		// specific to.
 		stored, err := c.store.redirectLocales(ctx)
 		if err != nil {
 			return err

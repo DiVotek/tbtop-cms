@@ -12,12 +12,11 @@ import (
 )
 
 /* The cms writes its rows through laravel-go models, so a host hears
-model.Created, model.Updated and model.Deleted of them, as a Laravel host
-hears eloquent events. A page publish is an Updated[PageRow] whose
-Changed("status") moves to "published"; a trash or a restore is one whose
-Changed("deleted_at") is set (PHP: PageObserver's PageSaved, PagePublished
-and friends). Bulk writes (a batch lead status, slugs, page references,
-counters) fire none, as a Laravel mass update. */
+model.Created, model.Updated and model.Deleted of them, as a Laravel host hears
+eloquent events. A page publish is an Updated[PageRow] whose Changed("status")
+moves to "published"; a trash or a restore is one whose Changed("deleted_at") is
+set. Bulk writes (a batch lead status, slugs, page references, counters) fire
+none, as a Laravel mass update. */
 
 // TableName is the model's table.
 func (PageRow) TableName() string { return tablePages }

@@ -147,8 +147,8 @@ func (c *CMS) grant(ctx context.Context, out *console.Console, email, userID str
 	return nil
 }
 
-// warnManaged tells the operator the profile row does not decide access
-// while Config.IsAdmin is set (PHP's CmsAdmin warning).
+// warnManaged tells the operator the profile row does not decide access while
+// Config.IsAdmin is set.
 func (c *CMS) warnManaged(out *console.Console, email string) {
 	if c.accessManaged() {
 		out.Warn(email + " is checked by Config.IsAdmin; access is controlled there, not by this profile row.")
@@ -223,7 +223,7 @@ func (adminRevokeCommand) Run(ctx context.Context, out *console.Console) error {
 	return nil
 }
 
-// passwordTooShort is the rule PHP's command and the Users form share.
+// passwordTooShort is the rule cms:admin:* and the Users form share.
 const passwordTooShort = "The password must be at least 8 characters."
 
 func tooShort(password string) bool { return utf8.RuneCountInString(password) < 8 }

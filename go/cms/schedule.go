@@ -8,11 +8,11 @@ import (
 	"go.laravel.com/schedule"
 )
 
-/* The tasks the cms puts on the host's scheduler (PHP ScheduleWiring): the
-daily 404-log prune, unless Config.NoNotFoundPrune, and the scheduler
-heartbeat cms:doctor reads. Not ported: the audit-log prune (Go has no
-audit log). laravel-go's cache has no Forever, so the heartbeat is kept a
-year: past five minutes doctor calls it stale long before it expires. */
+/* The tasks the cms puts on the host's scheduler: the daily 404-log prune,
+unless Config.NoNotFoundPrune, and the scheduler heartbeat cms:doctor reads. Not
+ported: the audit-log prune (Go has no audit log). laravel-go's cache has no
+Forever, so the heartbeat is kept a year: past five minutes doctor calls it
+stale long before it expires. */
 
 const (
 	heartbeatKey   = "tbtop-cms:health:scheduler-heartbeat"

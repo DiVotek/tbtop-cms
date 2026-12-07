@@ -9,9 +9,7 @@ import (
 	"go.laravel.com/db"
 )
 
-/* The redirects table, a create modal, an edit modal on row click and
-delete. A port of PHP RedirectsPage and RedirectForm (no "updated by"
-column). */
+/* The redirects table, a create modal, an edit modal on row click and delete. */
 
 // redirectsTable is the redirects table's name.
 const redirectsTable = "cms_redirects"
@@ -46,7 +44,7 @@ func (c *CMS) redirectsView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) 
 		Query(func(*admin.Ctx) (any, error) { return db.Table(tableRedirects), nil }).
 		Columns(
 			admin.Col("from_path").Label(tr(ctx.Ctx, "redirects.columns.from")).IndividuallySearchable(),
-			// PHP's formatters: / for the home page, "All locales", "301 Permanent".
+			// Formatters: / for the home page, "All locales", "301 Permanent".
 			admin.Col("to_path").Label(tr(ctx.Ctx, "redirects.columns.to")).IndividuallySearchable().
 				FormatUsing(func(v any, _ admin.Row) any {
 					if v == "" {
@@ -119,7 +117,7 @@ func redirectInput(form map[string]any) RedirectInput {
 	if locale := text("locale"); locale != allLocales {
 		in.Locale = locale
 	}
-	// As PHP's (int) cast: a sent value that is not a number is status 0,
+	// A sent value that is not a number is status 0,
 	// which the checks refuse.
 	if _, sent := form["status_code"]; sent {
 		in.Status, _ = strconv.Atoi(text("status_code"))
@@ -136,7 +134,7 @@ func (c *CMS) saveRedirectForm(ctx *admin.ActionCtx, id int64, done string) (adm
 	if errors.As(err, &invalid) {
 		return admin.NewEffects().HaltModal(invalid.Message(ctx.Locale)), nil
 	}
-	// PHP's findOrFail: a redirect deleted meanwhile is not "saved".
+	// A redirect deleted meanwhile is not "saved".
 	if errors.Is(err, ErrNotFound) {
 		return nil, notFoundError(tr(ctx.Ctx, "redirects.port.no_redirect"))
 	}
@@ -163,7 +161,7 @@ func clickedID(ctx *admin.ActionCtx) (int64, bool) {
 	return positiveID(ctx.Row["id"])
 }
 
-// redirectEditAction opens on a row click; no button of its own, as in PHP.
+// redirectEditAction opens on a row click; no button of its own.
 func (c *CMS) redirectEditAction(s *admin.S, ctx *admin.Ctx, locales []admin.Choice) *admin.ActionBuilder {
 	save := s.Action("redirectEditSave").Label(tr(ctx, "redirects.actions.save")).Color(admin.ColorPrimary).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {

@@ -104,7 +104,7 @@ func (c *CMS) layoutForSite(rc *ResolveContext, key string) (any, error) {
 }
 
 // layoutBlockLists are the layout's block list fields as resolved block
-// lists, keyed by field: PHP's legacy cms.layout.
+// lists, keyed by field: the legacy cms.layout prop.
 func (c *CMS) layoutBlockLists(rc *ResolveContext, key string) (any, error) {
 	layout, ok := c.layouts[key]
 	if !ok {
@@ -131,11 +131,11 @@ type layoutValues struct {
 	BlockFields []string
 }
 
-// resolveLayout is the layout's data in rc's locale, each block list field
-// as resolved blocks whose forms post to rc.Page. Cached per layout and
-// locale until the content or the live set changes, unless the layout opts
-// out with [LayoutCaching] (PHP LayoutResolver::bound); form actions are
-// bound after the read, since they differ per page.
+// resolveLayout is the layout's data in rc's locale, each block list field as
+// resolved blocks whose forms post to rc.Page. Cached per layout and locale
+// until the content or the live set changes, unless the layout opts out with
+// [LayoutCaching]; form actions are bound after the read, since they differ per
+// page.
 func (c *CMS) resolveLayout(rc *ResolveContext, key string, layout Layout) (map[string]any, []string, error) {
 	// The stored rows are read on a miss only: a cached layout needs none.
 	compute := func(context.Context) (layoutValues, error) {

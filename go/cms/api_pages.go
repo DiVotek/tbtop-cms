@@ -14,10 +14,7 @@ import (
 )
 
 /* The pages routes' work: read the pages a token reaches, create and change
-them, publish and delete. A port of PHP PagesController, PageApiWriter,
-ApiAccess, FieldGroupGate, TokenController, LocalesController and
-TypeFieldsController. Every write is followed by the slug writer, as PHP's
-observers write slugs after a save. */
+them, publish and delete. Every write is followed by the slug writer. */
 
 const (
 	apiPerPage = 50
@@ -30,7 +27,7 @@ func apiNoPage() apiAnswer     { return apiMessage(404, "No such page.") }
 func apiOutOfScope() apiAnswer { return apiMessage(403, "This token may not reach this page.") }
 
 // s builds in the panel's default UI locale: a token request has no admin
-// user's language, as PHP's API answers in app.locale.
+// user's language.
 func (a *apiCall) s() *admin.S {
 	ctx := admin.NewCtx(a)
 	ctx.Locale = a.c.defaultUILocale()

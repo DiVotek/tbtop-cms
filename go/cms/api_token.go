@@ -21,8 +21,8 @@ import (
 )
 
 /* API tokens over personal_access_tokens, as Laravel Sanctum keeps them: the
-bearer is {id}|{plain} and the row holds the sha256 of the plain part, so a
-token the PHP cms issued works here and the other way round. */
+bearer is {id}|{plain} and the row holds the sha256 of the plain part, as
+Sanctum does. */
 
 // tokenRow is a personal_access_tokens row.
 type tokenRow struct {
@@ -108,8 +108,8 @@ func (c *CMS) IssueAPIToken(ctx context.Context, userID int64, name string, scop
 	return fmt.Sprintf("%d|%s", id, plain), nil
 }
 
-// apiTokenCommand is cms:api-token: a token limited to the given pages,
-// actions and field groups. A port of PHP ApiTokenCommand.
+// apiTokenCommand is cms:api-token: a token limited to the given pages, actions
+// and field groups.
 type apiTokenCommand struct {
 	parents, pages, trees, types, actions, fields, site, name string
 }

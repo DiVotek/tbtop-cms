@@ -12,14 +12,13 @@ import (
 )
 
 /* The languages a site is written and served in, edited from Settings →
-Languages: the locale catalog (PHP LocaleCatalog), the save with the guards
-PHP's LanguageObserver runs on every write, soft delete, restore and force
-delete. Every write bumps the content version (PHP's LanguagesChanged
-invalidates the content cache) and goes to the audit log. */
+Languages: the locale catalog, the save with the guards every write
+runs, soft delete, restore and force delete. Every write bumps
+the content version and goes to the audit log. */
 
 // localeCatalog is the ISO 639-1 code => native name a new language is
 // picked from: widely used left-to-right languages only (the admin has no
-// RTL support). In PHP's order.
+// RTL support).
 var localeCatalog = []struct{ code, name, og string }{
 	{"en", "English", "en_US"}, {"uk", "Українська", "uk_UA"}, {"de", "Deutsch", "de_DE"},
 	{"fr", "Français", "fr_FR"}, {"es", "Español", "es_ES"}, {"it", "Italiano", "it_IT"},
@@ -216,8 +215,7 @@ func defaultLanguage(ctx context.Context) (*LanguageRow, error) {
 	return firstRow[LanguageRow](ctx, db.Table(tableLanguages).WhereNull("deleted_at").WhereEq("is_default", true))
 }
 
-// soleDefault unsets every other default once row is the default (PHP's
-// LanguageObserver::saved, not logged there either).
+// soleDefault unsets every other default once row is the default.
 func soleDefault(ctx context.Context, row LanguageRow, id int64) error {
 	if !row.IsDefault {
 		return nil

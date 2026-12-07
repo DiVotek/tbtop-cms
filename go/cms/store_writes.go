@@ -24,7 +24,7 @@ type pageChanges struct {
 	IsIndexable bool
 	SortOrder   int64
 	// FirstPublish stamps published_at with now: the first publish of a page
-	// with no date set (PHP PageObserver::stampFirstPublish).
+	// with no date set.
 	FirstPublish bool
 	// Hierarchy writes Type, ParentID and the schedule; a system page keeps them.
 	Hierarchy                bool
@@ -66,8 +66,8 @@ func (s store) savePage(ctx context.Context, id int64, ch pageChanges) (bool, er
 		"is_indexable": ch.IsIndexable,
 		"sort_order":   ch.SortOrder,
 		"updated_at":   at,
-		// Every write moves the version, so an open form loaded before it
-		// (PHP's editor, the API) sees the conflict.
+		// Every write moves the version, so an open form loaded before it sees
+		// the conflict.
 		"lock_version": db.Raw("lock_version + 1"),
 	}
 	if !ch.KeepContent {
@@ -176,8 +176,7 @@ type contentScan struct {
 	Content *string `db:"content"`
 }
 
-// sharedPlacements scans pages and layouts for shared refs, as PHP's fallback
-// for drivers without JSON tables.
+// sharedPlacements scans pages and layouts for shared refs.
 func (s store) sharedPlacements(ctx context.Context) ([]sharedPlacement, error) {
 	pages, err := db.Table(tablePages).Select("id", "name", "content").OrderBy("sort_order").OrderBy("id").Get[contentScan](ctx)
 	if err != nil {

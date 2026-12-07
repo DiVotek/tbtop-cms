@@ -9,7 +9,7 @@ import (
 
 /* Audit entries of actions that are no plain record write: lead status,
 delivery retries and deletes of submissions, the 404 log's ignore and delete,
-settings, the profile and admin access. PHP AuditContext::log call sites. */
+settings, the profile and admin access. */
 
 // redactedValue stands in for a secret's value in the log.
 var redactedValue = map[string]any{"changed": true, "is_redacted": true}

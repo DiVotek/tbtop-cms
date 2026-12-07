@@ -16,14 +16,12 @@ import (
 )
 
 /* cms:doctor: the health checks that apply to a Go host, one line each and a
-summary; exit 1 on an error. A port of PHP DoctorCommand with the checks of
-the database and the registries (owner and default language, system pages,
-block rows the site skips, page types, Shell block lists, the pages API), the
-host's wiring (media disk, notification settings, scheduler heartbeat,
-APP_URL, session driver: doctor_wiring.go) and static robots.txt / llms.txt
-under public/. Not ported: the PHP-only checks (Inertia root view, JS entry,
-package versions, routes, activity log, agent docs, block discovery and
-types; schema type keys, subtype pairs and bases: Go refuses them at boot). */
+summary; exit 1 on an error. With the checks of the database and the registries
+(owner and default language, system pages, block rows the site skips, page
+types, Shell block lists, the pages API), the host's wiring (media disk,
+notification settings, scheduler heartbeat, APP_URL, session driver:
+doctor_wiring.go) and static robots.txt / llms.txt under public/. Schema type
+keys, subtype pairs and bases have no check: the cms refuses them at start. */
 
 // HealthStatus is a check's outcome.
 type HealthStatus string
@@ -87,8 +85,8 @@ func (c *CMS) healthChecks() []healthCheck {
 	}
 }
 
-// checkSessionDriver warns on a session store the admin cannot rely on, as
-// PHP's SessionDriverCheck: cookie (4KB, outlives sign-out when copied) and
+// checkSessionDriver warns on a session store the admin cannot rely on:
+// cookie (4KB, outlives sign-out when copied) and
 // memory (laravel-go's array: per process, gone on restart).
 func checkSessionDriver(ctx context.Context, locale string) (HealthResult, error) {
 	const id = "session_driver"
@@ -230,7 +228,7 @@ func (c *CMS) checkBlockRows(shared bool) func(ctx context.Context, locale strin
 
 func (c *CMS) checkPageTypes(ctx context.Context, locale string) (HealthResult, error) {
 	const id = "page_types"
-	// Trashed pages too, as PHP: a restore brings the page back.
+	// Trashed pages too: a restore brings the page back.
 	types, err := db.Table(tablePages).Distinct().OrderBy("type").Pluck[string](ctx, "type")
 	if err != nil {
 		return HealthResult{}, err
@@ -257,9 +255,8 @@ func (c *CMS) checkPagesAPI(_ context.Context, locale string) (HealthResult, err
 }
 
 // staticFileCheck reports public/{name} at status: the host's static file
-// server answers it before the cms route does. A static robots.txt is an
-// error (it hides the sitemap and the indexing switch), llms.txt a warning,
-// as in PHP.
+// server answers it before the cms route does. A static robots.txt is an error
+// (it hides the sitemap and the indexing switch), llms.txt a warning.
 func staticFileCheck(id, name string, status HealthStatus) func(context.Context, string) (HealthResult, error) {
 	return func(_ context.Context, locale string) (HealthResult, error) {
 		if _, err := os.Stat(filepath.Join("public", name)); err == nil {

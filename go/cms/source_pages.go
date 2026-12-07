@@ -14,11 +14,9 @@ import (
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
 )
 
-/* Source-backed pages: a page type whose pages stand for objects the host
-owns in its own tables (a product, a listing). Host code creates, publishes
-and trashes them through SourcePages; the admin never makes one by hand.
-A port of PHP PageTypeInterface::isSourceBacked/source() and the page
-writes a host sync does. */
+/* Source-backed pages: a page type whose pages stand for objects the host owns
+in its own tables (a product, a listing). Host code creates, publishes and
+trashes them through SourcePages; the admin never makes one by hand. */
 
 // SourceBacked makes a page type's pages stand for objects the host owns
 // elsewhere, one page per object, keyed by (type, source_id). Such pages are
@@ -517,7 +515,7 @@ func warnSource(ctx context.Context, page *PageRow, err error) {
 }
 
 // sourceCard is the editor's read-only Source card: the type, the source id
-// and, when the source is a fmt.Stringer, its name (PHP PageEditSourceCard).
+// and, when the source is a fmt.Stringer, its name.
 func (c *CMS) sourceCard(s *admin.S, ctx *admin.PageCtx, page *PageRow) admin.Node {
 	sourceID := ""
 	if page.SourceID != nil {

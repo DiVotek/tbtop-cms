@@ -11,10 +11,9 @@ import (
 	"go.laravel.com/web"
 )
 
-/* The media library in the cms admin: tbtop/admin's media API and library
-page, turned on for the cms as PHP's MediaLibraryPage and AuthorizeMediaApi
-do. The page sits under Content; the media field of the page editor, layouts
-and settings picks files through the same API. */
+/* The media library in the cms admin: tbtop/admin's media API and library page,
+turned on for the cms. The page sits under Content; the media field of the page
+editor, layouts and settings picks files through the same API. */
 
 // mediaLibraryPath is tbtop/admin's library page path.
 const mediaLibraryPath = "media-library"
@@ -41,7 +40,7 @@ func (c *CMS) addMediaLibrary(p *admin.Panel) {
 	}
 }
 
-// mediaGate is PHP AuthorizeMediaApi, with Config.Roles on: reading and
+// mediaGate guards the media API with Config.Roles on: reading and
 // adding files and folders needs any picker ability, changing or deleting
 // one needs tbtop-cms.media. A guest is left to the panel's own 401.
 type mediaGate struct {
@@ -89,7 +88,7 @@ func (g mediaGate) can(user any, ability string) bool {
 }
 
 // createMediaTables is tbtop/admin's MediaMigration unless its tables are
-// there already (the host listed it, or a PHP app made them).
+// there already (the host listed it).
 func createMediaTables(ctx context.Context) error {
 	if exists, err := schema.HasTable(ctx, tableMedia); err != nil || exists {
 		return err

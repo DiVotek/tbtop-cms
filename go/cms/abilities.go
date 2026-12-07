@@ -2,10 +2,9 @@ package cms
 
 import "github.com/DiVotek/tbtop/packages/go/admin"
 
-// The section abilities a cms admin page asks for when Config.Roles is on, as
-// PHP's CmsAbilities. The cms never answers them: the host does, through
-// admin.Panel.Abilities (or Can), for example an author who edits pages but
-// not the inbox:
+// The section abilities a cms admin page asks for when Config.Roles is on. The
+// cms never answers them: the host does, through admin.Panel.Abilities (or
+// Can), for example an author who edits pages but not the inbox:
 //
 //	Abilities: admin.Abilities{
 //		cms.AbilityPages:       func(user any, _ ...any) bool { return true },

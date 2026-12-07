@@ -8,16 +8,13 @@ import (
 	"github.com/DiVotek/tbtop/packages/go/admin"
 )
 
-/* Subtypes in the admin, PHP PageForm::subtypeField, PageEditTypeFields and
-PageFormAttributes::subtypeAttribute. The General tab has a section of the
-base type's fields, then one per subtype of it, each shown only while its
-subtype is picked, so picking another subtype shows its fields before a save.
-Base fields are renamed field_{name}, a subtype's field_{subtype}__{name}. A
-subtype section's required is required_if:subtype,{key}, since a hidden
-section must not block a save. A base field a subtype declares again yields
-to it while that subtype is picked: hidden and required_unless that subtype
-(PHP excludes it with exclude_if, which laravel-go lacks; the save reads the
-subtype's input for that name either way). */
+/* Subtypes in the admin. The General tab has a section of the base
+type's fields, then one per subtype of it, each shown only while its subtype is
+picked, so picking another subtype shows its fields before a save. Base fields
+are renamed field_{name}, a subtype's field_{subtype}__{name}. A subtype
+section's required is required_if:subtype,{key}, since a hidden section must not
+block a save. A base field a subtype declares again yields to it while that
+subtype is picked: hidden and required_unless that subtype. */
 
 // createSubtypePrefix names the create modal's per-base subtype selects.
 const createSubtypePrefix = "subtype_"
@@ -101,7 +98,7 @@ func fieldNamesOf(nodes []admin.Node) []string {
 func (c *CMS) typeFieldNodes(s *admin.S, ctx *admin.Ctx, page *PageRow, ec *EditorContext) []admin.Node {
 	sections := c.typeSections(page)
 	redeclaredBy := redeclaredBy(sections)
-	// A page's own pages fields leave the page out (PHP PageEditTypeFields).
+	// A page's own pages fields leave the page out.
 	own := *ec
 	own.pageID = page.ID
 	var out []admin.Node
@@ -242,7 +239,7 @@ func (c *CMS) foldTypeFields(form map[string]any, page *PageRow) map[string]any 
 	return fields
 }
 
-// subtypeValue is the subtype a save writes for typ, PHP subtypeAttribute:
+// subtypeValue is the subtype a save writes for typ:
 // a missing key keeps the stored one; the value must be one of typ's
 // subtypes, or the page's own stored one while the type is kept. A retype
 // that would leave the stored subtype behind is refused; any other misfit is

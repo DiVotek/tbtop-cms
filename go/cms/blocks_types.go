@@ -20,10 +20,10 @@ import (
 )
 
 /* cms:blocks:types writes the zod schema and TS type of every registered
-block's props (a port of PHP BlocksTypesCommand): a block with Resolve from
-its props type, one without from its form, each field as the cms resolves it
-(a field type by its Resolve's prop type). With a components folder next to
-the file it also writes the catalog and component registry. */
+block's props: a block with Resolve from its props type, one without from its
+form, each field as the cms resolves it (a field type by its Resolve's prop
+type). With a components folder next to the file it also writes the catalog and
+component registry. */
 
 // DefaultBlockTypesPath is where cms:blocks:types writes without --path.
 const DefaultBlockTypesPath = "resources/js/cms/blocks.generated.ts"
@@ -137,8 +137,8 @@ func object(fields []string, depth int) string {
 	return "z.object({\n" + pad + strings.Join(fields, ",\n"+pad) + ",\n" + strings.Repeat("    ", depth) + "})"
 }
 
-// formFields are a form's fields as the cms resolves them (PHP
-// FormResolver::phpType); kind names the owner in warnings ("Block [hero]").
+// formFields are a form's fields as the cms resolves them; kind names the owner
+// in warnings ("Block [hero]").
 func (g *zodGen) formFields(kind, prefix string, fields []admin.Field, depth int) []string {
 	var out []string
 	for _, f := range fields {
@@ -200,8 +200,7 @@ func (g *zodGen) formField(kind, prefix string, info fieldInfo, depth int) strin
 }
 
 // nullableOnFailure: a field type that fails resolves to null, so a prop
-// type that cannot be null on its own gets .nullable(); a list stays a list,
-// as PHP prints it.
+// type that cannot be null on its own gets .nullable(); a list stays a list.
 func nullableOnFailure(t reflect.Type) string {
 	if t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice {
 		return ""
@@ -304,8 +303,8 @@ func objectKey(key string) string {
 	return string(raw)
 }
 
-// registryFile is the catalog and component registry (PHP RegistryEmitter):
-// <componentsDir>/<Studly kind>.tsx must export <Studly kind>.
+// registryFile is the catalog and component registry: <componentsDir>/<Studly
+// kind>.tsx must export <Studly kind>.
 func (c *CMS) registryFile(componentsDir string) (string, error) {
 	lines := []string{generatedHeader}
 	var catalog, components []string

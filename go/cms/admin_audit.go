@@ -15,15 +15,14 @@ import (
 
 /* The audit log: every tbtop-cms activity, newest first, filtered by type,
 subject, event, author and period, and a page per activity with its before,
-after and context. A port of PHP AuditLogPage and AuditActivityPage. */
+after and context. */
 
 const auditTable = "cms_audit"
 
 // auditTypes are the subject types the log names, in the filter's order.
 var auditTypes = []string{"page", "redirect", "language", "layout", "shared_block", "entry", "setting", "submission", "not_found", "user"}
 
-// auditEvents are the events the log names, in the filter's order (PHP's
-// audit.events).
+// auditEvents are the events the log names, in the filter's order.
 var auditEvents = []string{
 	"created", "updated", "deleted", "restored", "force_deleted", "published", "unpublished", "duplicated",
 	"revision_restored", "starter_blocks_applied", "default_changed", "status_changed", "delivery_retried",
@@ -246,7 +245,7 @@ func (c *CMS) auditActivityView(s *admin.S, ctx *admin.PageCtx) (admin.Node, err
 	), nil
 }
 
-// auditValues is a card of values, by key, each formatted as PHP does.
+// auditValues is a card of values, by key, each formatted.
 func auditValues(s *admin.S, ctx *admin.Ctx, title string, values any) admin.Node {
 	m, _ := values.(map[string]any)
 	var body admin.Node = muted(s, tr(ctx, "audit.detail.none"))

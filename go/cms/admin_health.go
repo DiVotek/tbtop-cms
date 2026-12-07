@@ -7,11 +7,9 @@ import (
 	"github.com/DiVotek/tbtop/packages/go/admin"
 )
 
-/* Settings → Site health: one row per health check, run again on every
-load (the checks are cheap: file reads, a few settings, one probe write on
-the media disk). No actions; cms:doctor is the same report for scripts. A
-port of PHP SiteHealthPage, its rows served from memory as PHP serves them
-from a throwaway sqlite table. */
+/* Settings → Site health: one row per health check, run again on every load
+(the checks are cheap: file reads, a few settings, one probe write on the media
+disk). No actions; cms:doctor is the same report for scripts. */
 
 func (c *CMS) siteHealthPage() *admin.Page {
 	return &admin.Page{
@@ -27,7 +25,6 @@ func (c *CMS) siteHealthView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error)
 	if err != nil {
 		return nil, err
 	}
-	// PHP's defaultSort('check_id', 'asc').
 	slices.SortFunc(results, func(a, b HealthResult) int { return strings.Compare(a.ID, b.ID) })
 	rows := make([]admin.Row, 0, len(results))
 	for i, r := range results {

@@ -4,9 +4,8 @@ import (
 	"github.com/DiVotek/tbtop/packages/go/admin"
 )
 
-/* The SEO settings page: what the site reads for search engines and AI
-agents, one tab per topic. A port of PHP SeoSettingsPage without the tabs
-for features not ported yet (identity, integrations, IndexNow). */
+/* The SEO settings page: what the site reads for search engines and AI agents,
+one tab per topic. */
 
 // seoSettingKeys are field → settings key of every field not per page type.
 var seoSettingKeys = [][2]string{

@@ -18,11 +18,10 @@ import (
 
 /* Collections: kinds of records that are not pages (reviews, team members,
 vacancies). The schema is code, like a block's form; the entries are
-tbtop_entries rows, edited on the admin's Collections page and read on the
-site through a block's collection field or ResolveContext.Collection. A port
-of PHP Tbtop\Cms\Collection. Built in: phones, emails and socials, which feed
-the site's contacts (JSON-LD identity, llms.txt, cms.settings). Not ported:
-entry events and the audit log. */
+tbtop_entries rows, edited on the admin's Collections page and read on the site
+through a block's collection field or ResolveContext.Collection. Built in:
+phones, emails and socials, which feed the site's contacts (JSON-LD identity,
+llms.txt, cms.settings). Not ported: entry events and the audit log. */
 
 // Collection is a kind of entry, registered in Config.Collections.
 //
@@ -333,7 +332,7 @@ func (s store) deleteEntry(ctx context.Context, key string, id int64) (bool, err
 // Collection is the published entries of key, each {id, ...fields} in the
 // locale, in the editor's order. The list is cached whole per locale under
 // the content version (any page, entry, layout, settings or language write
-// moves it, PHP CollectionEntries), and read once per request. An entry that
+// moves it), and read once per request. An entry that
 // fails to resolve is logged and left out; an unknown key is none.
 func (rc *ResolveContext) Collection(key string) []map[string]any {
 	return rc.collections.get(rc, key, func() []map[string]any {
@@ -344,7 +343,7 @@ func (rc *ResolveContext) Collection(key string) []map[string]any {
 			return []map[string]any{}
 		}
 		out, err := rememberContent(rc, rc.site.store.content, "collection:"+key+":"+rc.Locale(), func(context.Context) ([]map[string]any, error) {
-			// No page: the cached list is the same on every page (PHP resolves with a null page too).
+			// No page: the cached list is the same on every page.
 			return rc.forPage(nil).loadCollection(col)
 		})
 		if err != nil {
@@ -467,8 +466,7 @@ func (Socials) Fields(s *admin.S) []admin.Node {
 }
 
 // siteContacts are the built-in phones, emails and socials collections: the
-// identity node reads the first phone and email and the social hrefs. A
-// port of PHP SiteContacts.
+// identity node reads the first phone and email and the social hrefs.
 type siteContacts struct {
 	phones, emails []string
 	socials        []socialLink
@@ -532,10 +530,10 @@ func (c *CMS) contacts(rc *ResolveContext) map[string]any {
 	return map[string]any{"site.contacts.phones": phones, "site.contacts.emails": emails, "site.contacts.socials": socials}
 }
 
-// contactLines are the site's contacts as "- Label: value" lines for the
-// about section and llms.txt: phones, emails, the identity's address and
-// opening hours, then one line per social link. Read from the sources the
-// JSON-LD identity uses, so both agree. A port of PHP LlmsTxtContacts.
+// contactLines are the site's contacts as "- Label: value" lines for the about
+// section and llms.txt: phones, emails, the identity's address and opening
+// hours, then one line per social link. Read from the sources the JSON-LD
+// identity uses, so both agree.
 func (c *CMS) contactLines(rc *ResolveContext) []string {
 	settings, err := c.frontendSettings(rc)
 	if err != nil {
@@ -605,7 +603,7 @@ func hoursLine(specs any, locale string) string {
 }
 
 // checkCollectionFields fails registration on a block's collection field
-// that names no registered collection, as PHP throws on the first render.
+// that names no registered collection.
 func (c *CMS) checkCollectionFields() error {
 	var check func(owner string, fields []admin.Field) error
 	check = func(owner string, fields []admin.Field) error {

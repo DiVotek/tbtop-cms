@@ -18,11 +18,9 @@ import (
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
 )
 
-/* The cms:doctor checks of the host's wiring that apply to Go: the media
-disk, the notification channels' settings, the scheduler heartbeat, APP_URL
-and the Shell's stored block lists (PHP MediaDiskWritableCheck,
-NotificationsConfiguredCheck, SchedulerHeartbeatCheck, AppUrlCheck,
-OrphanedShellBlocksCheck). */
+/* The cms:doctor checks of the host's wiring that apply to Go: the media disk,
+the notification channels' settings, the scheduler heartbeat, APP_URL and the
+Shell's stored block lists. */
 
 // checkMediaDisk writes, finds and deletes a probe file on the media disk.
 func (c *CMS) checkMediaDisk(ctx context.Context, locale string) (HealthResult, error) {

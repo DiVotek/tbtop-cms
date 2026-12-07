@@ -11,10 +11,9 @@ import (
 	"go.laravel.com/db"
 )
 
-/* The pages field in the editor: its option search and the page_ref rule.
-A port of PHP Pages::search/labelOf and PageRefRule. */
+/* The pages field in the editor: its option search and the page_ref rule. */
 
-// pagesSearchLimit is how many pages one search offers (PHP SEARCH_LIMIT).
+// pagesSearchLimit is how many pages one search offers.
 const pagesSearchLimit = 20
 
 // pageRefRule is the host rule that checks each picked page exists.

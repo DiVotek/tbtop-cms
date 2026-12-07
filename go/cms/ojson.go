@@ -87,8 +87,8 @@ func marshal(v any) ([]byte, error) {
 	return bytes.TrimRight(b.Bytes(), "\n"), nil
 }
 
-// prettyJSON is PHP's json_encode with JSON_PRETTY_PRINT, JSON_UNESCAPED_SLASHES
-// and JSON_UNESCAPED_UNICODE: four-space indent.
+// prettyJSON is indented JSON with four spaces, slashes and non-ASCII
+// characters unescaped.
 func prettyJSON(v any) string {
 	compact, err := marshal(v)
 	if err != nil {

@@ -154,7 +154,7 @@ func (rc *ResolveContext) MediaURL(value any) (string, bool) {
 }
 
 // MediaImage is the media as an <img>: src, a srcset of its proportional
-// variants, the size and the alt text (PHP mediaImage).
+// variants, the size and the alt text.
 func (rc *ResolveContext) MediaImage(value any) (MediaImage, bool) {
 	row := rc.mediaItem(value)
 	if row == nil {
