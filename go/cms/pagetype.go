@@ -93,16 +93,24 @@ func DefaultPageTypes() []PageType { return []PageType{BasicPage{}, CategoryType
 // page outside a category. Part of [DefaultPageTypes].
 type BasicPage struct{}
 
-func (BasicPage) Key() string                  { return "page" }
+// Key implements [PageType].
+func (BasicPage) Key() string { return "page" }
+
+// Fields implements [PageType].
 func (BasicPage) Fields(*admin.S) []admin.Node { return nil }
 
 // CategoryType is a section of articles (a blog, news), possibly nested.
 // Part of [DefaultPageTypes].
 type CategoryType struct{}
 
-func (CategoryType) Key() string                  { return "category" }
+// Key implements [PageType].
+func (CategoryType) Key() string { return "category" }
+
+// Fields implements [PageType].
 func (CategoryType) Fields(*admin.S) []admin.Node { return nil }
-func (CategoryType) SchemaTypes() []string        { return []string{"CollectionPage"} }
+
+// SchemaTypes implements [SchemaTyped].
+func (CategoryType) SchemaTypes() []string { return []string{"CollectionPage"} }
 
 // Markdown is "## In this section" with the live, indexable children.
 func (CategoryType) Markdown(mc *MarkdownContext) (string, bool) { return ChildrenMarkdown(mc) }
@@ -128,8 +136,13 @@ func ChildrenMarkdown(mc *MarkdownContext) (string, bool) {
 // ArticleType is a post under a category. Part of [DefaultPageTypes].
 type ArticleType struct{}
 
-func (ArticleType) Key() string                  { return "article" }
+// Key implements [PageType].
+func (ArticleType) Key() string { return "article" }
+
+// Fields implements [PageType].
 func (ArticleType) Fields(*admin.S) []admin.Node { return nil }
+
+// SchemaTypes implements [SchemaTyped].
 func (ArticleType) SchemaTypes() []string {
 	return []string{"Article", "NewsArticle", "BlogPosting"}
 }

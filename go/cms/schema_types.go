@@ -64,7 +64,10 @@ type OpenGraph struct {
 // WebPage, AboutPage, ContactPage and ItemPage.
 type WebPageSchema string
 
-func (s WebPageSchema) Key() string                  { return string(s) }
+// Key implements [SchemaType].
+func (s WebPageSchema) Key() string { return string(s) }
+
+// Build implements [SchemaType].
 func (s WebPageSchema) Build(sc SchemaContext) []any { return []any{sc.BaseNode(string(s))} }
 
 // ArticleSchema is an article node of its own @type (the stock Article,
@@ -73,8 +76,10 @@ func (s WebPageSchema) Build(sc SchemaContext) []any { return []any{sc.BaseNode(
 // og:type article.
 type ArticleSchema string
 
+// Key implements [SchemaType].
 func (s ArticleSchema) Key() string { return string(s) }
 
+// Build implements [SchemaType].
 func (s ArticleSchema) Build(sc SchemaContext) []any {
 	node := sc.BaseNode(string(s))
 	node.Set("headline", headline(sc.Name))
@@ -89,6 +94,7 @@ func (s ArticleSchema) Build(sc SchemaContext) []any {
 	return []any{node}
 }
 
+// OpenGraph implements [SchemaOpenGraph].
 func (ArticleSchema) OpenGraph(sc SchemaContext) OpenGraph {
 	og := OpenGraph{Type: "article", PublishedTime: sc.Published, ModifiedTime: sc.Modified}
 	if sc.Author != nil {
@@ -103,8 +109,10 @@ func (ArticleSchema) OpenGraph(sc SchemaContext) OpenGraph {
 // lists the page's live, indexable children (at most 100).
 type CollectionPageSchema struct{}
 
+// Key implements [SchemaType].
 func (CollectionPageSchema) Key() string { return "CollectionPage" }
 
+// Build implements [SchemaType].
 func (CollectionPageSchema) Build(sc SchemaContext) []any {
 	node := sc.BaseNode("CollectionPage")
 	if sc.rc != nil && sc.Page != nil {

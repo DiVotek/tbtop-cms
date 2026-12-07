@@ -1,21 +1,3 @@
-// Package cms is tbtop cms for Laravel for Go: pages built from blocks,
-// rendered by json-render on the site and edited in a tbtop admin panel.
-//
-// A host lists its blocks, page types and layouts in a [Config], installs
-// the package and lists it on its admin panel:
-//
-//	site := cms.New(cms.Config{
-//		Blocks:    []cms.Block{blocks.Hero{}, Gallery{}},
-//		PageTypes:   append(cms.DefaultPageTypes(), Landing{}),
-//		SchemaTypes: cms.DefaultSchemaTypes(),
-//		Layouts:     []cms.Layout{Promo{}},
-//	})
-//	panel := &admin.Panel{Prefix: "/admin", Packages: []admin.Package{site}}
-//	Packages: []laravel.Package{site, admin.New(panel)}
-//
-// The package serves the site at a fallback route in the web group (so the
-// host's Inertia middleware applies), robots.txt, the sitemap, llms.txt and
-// the markdown twins, and adds its migrations and commands.
 package cms
 
 import (

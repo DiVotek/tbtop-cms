@@ -22,6 +22,7 @@ type RedirectError struct {
 	Field, Key string
 }
 
+// Error implements error.
 func (e *RedirectError) Error() string { return lang.T(lang.Fallback, "redirects.validation."+e.Key) }
 
 // Message is the reason in locale.

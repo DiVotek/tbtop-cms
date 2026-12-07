@@ -7,6 +7,11 @@ stays the spec: `go-demo/tests` replays the golden fixtures of
 
 Needs Go 1.27 (`GOTOOLCHAIN=auto` fetches it). Targets Linux (hosts) and macOS (development); Windows is not supported.
 
+The API reference is the doc comments: `go doc github.com/DiVotek/tbtop-cms/go/cms` starts with
+an overview, every exported name is documented (a test keeps it so) and `cms/example_test.go` is a
+runnable host setup. This README is the long-form guide. For agents,
+[`skills/tbtop-cms-go`](skills) points them at `go doc` for the installed version.
+
 ```go
 cms.New(cms.Config{
 	Blocks:      []cms.Block{blocks.Hero{}, blocks.ContactForm{}, Spotlight{}, Faq{}},

@@ -223,6 +223,7 @@ type EntryRow struct {
 	UpdatedAt   *time.Time `db:"updated_at"`
 }
 
+// The statuses of a collection entry; only published entries reach the site.
 const (
 	EntryPublished = "published"
 	EntryDraft     = "draft"
@@ -410,9 +411,16 @@ const (
 // Phones are the site's phone numbers, in the editor's order.
 type Phones struct{}
 
-func (Phones) Key() string           { return PhonesKey }
-func (Phones) Label() string         { return "Phones" }
+// Key implements [Collection].
+func (Phones) Key() string { return PhonesKey }
+
+// Label implements [Collection].
+func (Phones) Label() string { return "Phones" }
+
+// SingularLabel implements [SingularLabeled].
 func (Phones) SingularLabel() string { return "phone" }
+
+// Fields implements [Collection].
 func (Phones) Fields(s *admin.S) []admin.Node {
 	return []admin.Node{s.Text("number").Label("Number").Placeholder("+380 44 000 00 00").Required().Rules("max:40")}
 }
@@ -420,9 +428,16 @@ func (Phones) Fields(s *admin.S) []admin.Node {
 // Emails are the site's email addresses.
 type Emails struct{}
 
-func (Emails) Key() string           { return EmailsKey }
-func (Emails) Label() string         { return "Emails" }
+// Key implements [Collection].
+func (Emails) Key() string { return EmailsKey }
+
+// Label implements [Collection].
+func (Emails) Label() string { return "Emails" }
+
+// SingularLabel implements [SingularLabeled].
 func (Emails) SingularLabel() string { return "email" }
+
+// Fields implements [Collection].
 func (Emails) Fields(s *admin.S) []admin.Node {
 	return []admin.Node{s.Text("address").Label("Address").Placeholder("hello@example.com").Required().Rules("email", "max:190")}
 }
@@ -430,10 +445,19 @@ func (Emails) Fields(s *admin.S) []admin.Node {
 // Socials are the site's social links (TG → a Telegram channel).
 type Socials struct{}
 
-func (Socials) Key() string           { return SocialsKey }
-func (Socials) Label() string         { return "Social links" }
+// Key implements [Collection].
+func (Socials) Key() string { return SocialsKey }
+
+// Label implements [Collection].
+func (Socials) Label() string { return "Social links" }
+
+// SingularLabel implements [SingularLabeled].
 func (Socials) SingularLabel() string { return "social link" }
-func (Socials) TitleField() string    { return "name" }
+
+// TitleField implements [TitleFielded].
+func (Socials) TitleField() string { return "name" }
+
+// Fields implements [Collection].
 func (Socials) Fields(s *admin.S) []admin.Node {
 	return []admin.Node{
 		s.Text("name").Label("Name").Placeholder("Telegram").Rules("max:40"),

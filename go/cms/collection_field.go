@@ -20,6 +20,8 @@ CollectionValueValidator. */
 // PickMode is how a collection field picks its entries.
 type PickMode string
 
+// The pick modes: every entry, the latest, entries related to the page, or
+// entries the editor picked by hand.
 const (
 	PickAll     PickMode = "all"
 	PickLatest  PickMode = "latest"
@@ -40,8 +42,10 @@ const collectionValueRule = "collection_value"
 // [CollectionPick], which names the collection.
 type CollectionField struct{}
 
+// Kind implements [FieldType].
 func (CollectionField) Kind() string { return "collection" }
 
+// Field implements [FieldType].
 func (CollectionField) Field(_ *admin.S, name string) *CollectionPicker {
 	p := &CollectionPicker{}
 
@@ -181,6 +185,7 @@ func wholeNumber(v any) (int64, bool) {
 	return 0, false
 }
 
+// Resolve implements [FieldType].
 func (CollectionField) Resolve(rc *ResolveContext, v Value, f admin.Field) (any, error) {
 	key := collectionKeyOf(f)
 	entries := rc.Collection(key)

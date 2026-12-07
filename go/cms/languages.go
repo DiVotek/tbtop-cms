@@ -67,6 +67,7 @@ type LanguageError struct {
 	Locale string
 }
 
+// Error implements error.
 func (e *LanguageError) Error() string { return e.Message(lang.Fallback) }
 
 // Message is the reason in locale.

@@ -65,9 +65,13 @@ func objectType(t reflect.Type) bool {
 // layout keyed "shell" replaces it.
 type DefaultShell struct{}
 
-func (DefaultShell) Key() string   { return ShellKey }
+// Key implements [Layout].
+func (DefaultShell) Key() string { return ShellKey }
+
+// Label implements [Layout].
 func (DefaultShell) Label() string { return "Shell" }
 
+// Fields implements [Layout].
 func (DefaultShell) Fields(s *admin.S) []admin.Node {
 	links := func(name, label string) admin.Field {
 		return s.Repeater(name).Label(label).Fields(Field[Link](s, "link").Label("Link"))

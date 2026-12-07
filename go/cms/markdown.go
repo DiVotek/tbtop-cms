@@ -42,7 +42,10 @@ type MarkdownContext struct {
 	markdownLinks bool
 }
 
-func (mc *MarkdownContext) Locale() string        { return mc.Locales.Locale }
+// Locale is the locale the page is rendered in.
+func (mc *MarkdownContext) Locale() string { return mc.Locales.Locale }
+
+// Field is one of the page's resolved type fields; nil when it has none.
 func (mc *MarkdownContext) Field(name string) any { return mc.Fields[name] }
 
 // Text is plain text as escaped paragraphs.

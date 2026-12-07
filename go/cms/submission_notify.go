@@ -65,10 +65,15 @@ type SubmittedField struct {
 // views a host may override (see views.go).
 type FormSubmissionType struct{}
 
+// Key implements [NotificationType].
 func (FormSubmissionType) Key() string { return FormSubmission }
+
+// Label implements [NotificationType].
 func (FormSubmissionType) Label(locale string) string {
 	return lang.T(locale, "notifications.mail.subject")
 }
+
+// DefaultChannels implements [DefaultChannels].
 func (FormSubmissionType) DefaultChannels() []string { return []string{"bell"} }
 
 // FormSubmissionNotification is form.submission as laravel-go sends it: a

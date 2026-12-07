@@ -25,6 +25,7 @@ type ContactRequest struct {
 	Message string `json:"message"`
 }
 
+// Rules are the form's validation rules.
 func (f *ContactRequest) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(200)),
@@ -55,13 +56,21 @@ var contactFields = []ContactField{
 	{Name: "message", Type: "textarea", Required: true},
 }
 
-func (ContactForm) Kind() string     { return "ContactForm" }
-func (ContactForm) Label() string    { return "Contact form" }
+// Kind implements [cms.Block].
+func (ContactForm) Kind() string { return "ContactForm" }
+
+// Label implements [cms.Labeled].
+func (ContactForm) Label() string { return "Contact form" }
+
+// Category implements [cms.Categorized].
 func (ContactForm) Category() string { return "forms" }
+
+// Description implements [cms.Described].
 func (ContactForm) Description() string {
 	return "Anonymous contact form. You edit the copy; the name, email, and message fields are built in. Submissions mail the global notification recipients."
 }
 
+// Form implements [cms.Block].
 func (ContactForm) Form(s *admin.S) []admin.Node {
 	return []admin.Node{
 		s.Text("heading").Label("Heading").Translatable(),
@@ -70,6 +79,7 @@ func (ContactForm) Form(s *admin.S) []admin.Node {
 	}
 }
 
+// Resolve implements [cms.Block]: the props the site renders.
 func (ContactForm) Resolve(rc *cms.ResolveContext, in cms.Input) (ContactFormProps, error) {
 	locale := rc.Locale()
 	copyOr := func(key, fallback string) string {
@@ -109,6 +119,7 @@ func FieldLabels(locale string) []ContactField {
 	return out
 }
 
+// Markdown implements [cms.MarkdownBlock].
 func (ContactForm) Markdown(props cms.Props, mc *cms.MarkdownContext) (string, bool) {
 	md := mc.Heading(props.String("heading"), 2) + "\n\n" + mc.Text(lang.T(mc.Locale(), "llms.markdown.form"))
 

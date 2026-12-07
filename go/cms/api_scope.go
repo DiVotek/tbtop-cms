@@ -22,6 +22,7 @@ one by one: "*" and pages:write grant none. */
 // action but read.
 type TokenAction string
 
+// The token actions on pages.
 const (
 	ActionRead    TokenAction = "read"
 	ActionCreate  TokenAction = "create"
@@ -38,6 +39,7 @@ var TokenActions = []TokenAction{ActionRead, ActionCreate, ActionUpdate, ActionP
 // them writes every field.
 type FieldGroup string
 
+// The page field groups a token may be limited to.
 const (
 	FieldsSeo     FieldGroup = "seo"
 	FieldsHeading FieldGroup = "heading"
@@ -54,6 +56,7 @@ var FieldGroups = []FieldGroup{FieldsSeo, FieldsHeading, FieldsText, FieldsURL, 
 // implied by "*".
 type SiteAbility string
 
+// The site abilities: reading and writing the 404 log and redirects.
 const (
 	NotFoundRead   SiteAbility = "notfound:read"
 	NotFoundWrite  SiteAbility = "notfound:write"

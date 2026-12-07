@@ -24,13 +24,23 @@ type Nesting interface {
 	MaxDepth() int
 }
 
+// AllowedChildren implements [Nesting].
 func (CategoryType) AllowedChildren() []string { return []string{categoryType, articleType} }
-func (CategoryType) RequiresParent() bool      { return false }
-func (CategoryType) MaxDepth() int             { return 3 }
 
+// RequiresParent implements [Nesting].
+func (CategoryType) RequiresParent() bool { return false }
+
+// MaxDepth implements [Nesting].
+func (CategoryType) MaxDepth() int { return 3 }
+
+// AllowedChildren implements [Nesting].
 func (ArticleType) AllowedChildren() []string { return nil }
-func (ArticleType) RequiresParent() bool      { return true }
-func (ArticleType) MaxDepth() int             { return 1 }
+
+// RequiresParent implements [Nesting].
+func (ArticleType) RequiresParent() bool { return true }
+
+// MaxDepth implements [Nesting].
+func (ArticleType) MaxDepth() int { return 1 }
 
 // nesting is the type's Nesting, the PHP base type's defaults without one.
 func (c *CMS) nesting(typ string) (allowed []string, requiresParent bool, maxDepth int) {

@@ -28,6 +28,7 @@ types; schema type keys, subtype pairs and bases: Go refuses them at boot). */
 // HealthStatus is a check's outcome.
 type HealthStatus string
 
+// The health check outcomes.
 const (
 	HealthOK      HealthStatus = "ok"
 	HealthWarning HealthStatus = "warning"

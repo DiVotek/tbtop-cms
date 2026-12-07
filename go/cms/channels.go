@@ -34,6 +34,7 @@ type ChannelError struct {
 	Err     error
 }
 
+// Error implements error.
 func (e *ChannelError) Error() string {
 	if e.Channel == "bell" {
 		return "Bell notification failed: " + e.Err.Error()
@@ -42,6 +43,7 @@ func (e *ChannelError) Error() string {
 	return "Telegram delivery failed: " + e.Err.Error()
 }
 
+// Unwrap returns the underlying delivery error.
 func (e *ChannelError) Unwrap() error { return e.Err }
 
 // shortText is a short form's text: Body, else its view rendered with Data.

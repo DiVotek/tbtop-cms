@@ -28,13 +28,21 @@ type Cta struct {
 	Href  string `json:"href"`
 }
 
-func (Hero) Kind() string     { return "Hero" }
-func (Hero) Label() string    { return "Hero" }
+// Kind implements [cms.Block].
+func (Hero) Kind() string { return "Hero" }
+
+// Label implements [cms.Labeled].
+func (Hero) Label() string { return "Hero" }
+
+// Category implements [cms.Categorized].
 func (Hero) Category() string { return "content" }
+
+// Description implements [cms.Described].
 func (Hero) Description() string {
 	return "Full-width intro section: a headline, optional subtitle, image, and a call-to-action button."
 }
 
+// Form implements [cms.Block].
 func (Hero) Form(s *admin.S) []admin.Node {
 	return []admin.Node{
 		s.Text("title").Label("Title").Translatable().Required(),
@@ -45,6 +53,7 @@ func (Hero) Form(s *admin.S) []admin.Node {
 	}
 }
 
+// Resolve implements [cms.Block]: the props the site renders.
 func (Hero) Resolve(_ *cms.ResolveContext, in cms.Input) (HeroProps, error) {
 	props := HeroProps{
 		Title:    in.Text("title"),
@@ -59,6 +68,7 @@ func (Hero) Resolve(_ *cms.ResolveContext, in cms.Input) (HeroProps, error) {
 	return props, nil
 }
 
+// Markdown implements [cms.MarkdownBlock].
 func (Hero) Markdown(props cms.Props, mc *cms.MarkdownContext) (string, bool) {
 	cta := ""
 	if c := props.Map("cta"); c != nil {

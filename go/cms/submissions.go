@@ -22,6 +22,7 @@ HandlesFormSubmission, FormSubmission and LeadIdentity. */
 // SubmissionStatus is where a submission's delivery stands.
 type SubmissionStatus string
 
+// The delivery statuses of a submission.
 const (
 	SubmissionPending    SubmissionStatus = "pending"
 	SubmissionProcessing SubmissionStatus = "processing"
@@ -33,6 +34,7 @@ const (
 // LeadNew counts as unread.
 type LeadStatus string
 
+// The lead statuses, in workflow order.
 const (
 	LeadNew       LeadStatus = "new"
 	LeadRead      LeadStatus = "read"

@@ -84,6 +84,7 @@ type NotificationChannel struct {
 // Audience is who a notification is for.
 type Audience string
 
+// The audiences: the person who acted on the site, or the site's staff.
 const (
 	AudienceCustomer Audience = "customer"
 	AudienceStaff    Audience = "staff"
@@ -189,7 +190,10 @@ type SendError struct {
 	Err error
 }
 
+// Error implements error.
 func (e *SendError) Error() string { return e.Err.Error() }
+
+// Unwrap returns the underlying delivery error.
 func (e *SendError) Unwrap() error { return e.Err }
 
 // Notify sends notification key, n, to each recipient on its own with

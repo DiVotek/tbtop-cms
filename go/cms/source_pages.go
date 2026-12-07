@@ -111,6 +111,7 @@ type SourcePageError struct {
 	Type, SourceID, Reason string
 }
 
+// Error implements error.
 func (e *SourcePageError) Error() string {
 	return fmt.Sprintf("cms: source page %s:%s: %s", e.Type, e.SourceID, e.Reason)
 }

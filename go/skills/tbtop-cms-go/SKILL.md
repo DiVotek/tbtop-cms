@@ -1,0 +1,48 @@
+---
+name: tbtop-cms-go
+description: Builds sites on tbtop cms for Go (github.com/DiVotek/tbtop-cms/go/cms) from the installed module's doc comments. Use when adding or changing blocks, Resolve, field types, page types, layouts, settings groups, collections, system pages, form blocks, notifications or the cms wiring in bootstrap.
+---
+
+# tbtop cms for Go
+
+The cms sits on the tbtop admin (`github.com/DiVotek/tbtop/packages/go/admin`): its editor screens are admin pages, so admin questions (fields, forms, `S`) go to the `tbtop-admin-go` skill when the app has it, else `go doc` of the admin.
+
+## 1. Read the installed version first
+
+The doc comments of the version this app depends on are the reference; the PHP package differs.
+
+```sh
+go doc github.com/DiVotek/tbtop-cms/go/cms                  # overview: blocks, resolving, types, layouts, settings…
+go doc github.com/DiVotek/tbtop-cms/go/cms Config           # everything a host declares
+go doc github.com/DiVotek/tbtop-cms/go/cms ResolveContext   # what a Resolve can read
+```
+
+The module directory holds `README.md` (the long-form host guide), `cms/example_test.go` (a runnable host setup) and the stock blocks in `cms/blocks`:
+
+```sh
+.agents/skills/tbtop-cms-go/scripts/source-path.sh
+```
+
+Done when the API you are about to call is in `go doc` output for the installed version.
+
+## 2. Concepts
+
+- **Config** — explicit registration: every block, page type, layout, field type, settings group, collection and system page is listed. A bad declaration fails the start.
+- **Block** — `Kind()` + `Form(s)`. Props are the form's values unless a typed `Resolve(rc, in Fields) (Props, error)` exists (found by reflection at start).
+- **Kind** — stored in every page: renaming it orphans those blocks.
+- **ResolveContext** — the page, locale, settings, host strings, request query and page lookups during a resolve.
+- **Source** — `cms.NewSource` + `rc.Load`/`rc.LoadMany`: one query per source per wave, however many blocks ask.
+- **FieldType** — a stored value with its own admin field and resolve; `cms.Field[T](s, name)` builds it typed.
+- **PageType / Layout / SystemPage** — kinds of page, what wraps a page ("shell" wraps all), pages that must always exist.
+- **Form block** — embeds `cms.Accepts[Request]`; the submit is validated into the laravel-go request, then `Handle` or the inbox.
+
+## 3. Practices
+
+- Start page types and schema types from `cms.DefaultPageTypes()` and `cms.DefaultSchemaTypes()`: the cms registers none itself.
+- `Resolve` runs concurrently with the page's other blocks: guard shared state. Call `rc.Load` on the goroutine the cms runs `Resolve` on; for several keys use `rc.LoadMany` instead of starting goroutines.
+- Return `[]T{}` from a resolve, never a nil slice: nil is `null` on the wire and fails the generated schema. `nil` props leave the block out silently.
+- Read `Secret()` settings with `cms.Secret(ctx, key)`; `rc.Setting` returns nil for them.
+- React to cms writes with laravel-go model events on the cms row models; the cms has no events of its own.
+- After changing a block's props, a page type's fields or a layout, run `cms:blocks:types` and commit the generated TS; CI runs it with `--check`.
+- The site's Inertia client needs `createInertiaApp({ serverHead: true, … })` so the cms's server-rendered SEO head wins.
+- Upgrade in dependency order: admin, then cms, then anything built on the cms.

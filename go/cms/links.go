@@ -17,12 +17,15 @@ import (
 //	cms.Field[cms.Link](s, "cta").Label("Button")
 type Link struct{}
 
+// Kind implements [FieldType].
 func (Link) Kind() string { return "link" }
 
+// Field implements [FieldType].
 func (Link) Field(_ *admin.S, name string) *admin.CustomField {
 	return admin.NewCustomField("link", name)
 }
 
+// Resolve implements [FieldType].
 func (Link) Resolve(rc *ResolveContext, v Value, _ admin.Field) (*LinkProp, error) {
 	link, ok := ParseLink(v.Raw())
 	if !ok {
