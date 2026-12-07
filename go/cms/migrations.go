@@ -18,7 +18,7 @@ import (
 func (c *CMS) Migrations() []db.Migration {
 	key := c.cfg.UserKey
 
-	return []db.Migration{
+	list := []db.Migration{
 		{Name: "2026_12_02_000001_create_tbtop_site_tables", Run: func(ctx context.Context) error { return createSiteTables(ctx, key) }},
 		{Name: "2026_12_02_000002_create_tbtop_redirects_table", Run: func(ctx context.Context) error { return createRedirects(ctx, key) }},
 		{Name: "2026_12_02_000003_create_tbtop_form_submissions_table", Run: createSubmissions},
@@ -49,8 +49,12 @@ func (c *CMS) Migrations() []db.Migration {
 		// tbtop/admin's media key column, which Panel.AddMedia's Key lives in.
 		{Name: "2026_12_04_000002_add_source_key_to_tbtop_media", Run: admin.MediaKeyMigration.Run},
 		{Name: "2026_12_07_000001_add_external_id_to_tbtop_pages", Run: addPageExternalID},
-		{Name: "2026_12_07_000002_create_tbtop_webhook_tables", Run: createWebhookTables},
 	}
+	if c.cfg.Webhooks {
+		list = append(list, db.Migration{Name: "2026_12_07_000002_create_tbtop_webhook_tables", Run: createWebhookTables})
+	}
+
+	return list
 }
 
 // allowNegativeSortOrderAndExactPaths is for MySQL and MariaDB only (SQLite and

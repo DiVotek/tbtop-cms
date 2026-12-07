@@ -15,7 +15,7 @@ import (
 	"go.laravel.com/web"
 )
 
-/* Code mode (experiment, branch go-agent-lab): the cms_run MCP tool runs a
+/* Code mode (opt-in, Config.API.CodeMode): the cms_run MCP tool runs a
 JavaScript snippet in QuickJS compiled to WebAssembly (wazero, no cgo), with
 the cms tools as plain synchronous functions on a `cms` object. An agent that
 builds ten pages writes one loop instead of thirty tool calls, and only what

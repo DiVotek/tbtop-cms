@@ -35,6 +35,8 @@ func TestAPublishIsSentToItsWebhook(t *testing.T) {
 	}
 	client.Command("cms:webhook:add https://hooks.example.com/forms --events=form.submitted").AssertSuccessful()
 	client.Command("cms:webhook:add https://hooks.example.com/x --events=page.nope").AssertFailed()
+	client.Command("cms:webhook:add http://127.0.0.1:8080/hook").AssertFailed()
+	client.Command("cms:webhook:add http://localhost/hook").AssertFailed()
 
 	status(t, client.WithToken(goldenToken).PatchJSON(api+"/pages/13", map[string]any{
 		"translations": map[string]any{"uk": map[string]any{"name": "Чернетка"}},

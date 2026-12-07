@@ -11,6 +11,8 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net/netip"
+	neturl "net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,17 +29,17 @@ import (
 	"go.laravel.com/str"
 )
 
-/* Webhooks (experiment, branch go-agent-lab): the cms tells other systems
+/* Webhooks (opt-in, Config.Webhooks): the cms tells other systems
 what changed, signed the Standard Webhooks way (webhook-id,
 webhook-timestamp, webhook-signature "v1,{base64 HMAC-SHA256 of
 id.timestamp.body}" with the whsec_ secret). Events come from the model events
 the cms's writes fire, after the commit; each one is a row in
 tbtop_webhook_deliveries, sent by a queued job with backoff. The body is thin
 ({type, timestamp, data: {id, ...}}): a receiver that needs the page reads it
-through the API. Delivery is at least once: a retry after a lost answer
-sends the same webhook-id again, and a receiver dedupes by it. The tables'
-migration is registered for every install while this is a lab: before a
-merge it moves behind Config.Webhooks. */
+through the API. Sends dial public addresses only (webhook_dial.go).
+Delivery is at least once: a retry after a lost answer sends the same
+webhook-id again, and a receiver dedupes by it. The tables'
+migration is registered only with Config.Webhooks. */
 
 const (
 	tableWebhooks          = "tbtop_webhooks"
@@ -132,11 +134,30 @@ func SignWebhook(secret, id string, ts int64, body []byte) (string, error) {
 	return "v1," + base64.StdEncoding.EncodeToString(mac.Sum(nil)), nil
 }
 
+// literalPrivateHost catches the obvious mistakes at add time (localhost, a
+// private IP); the send itself is guarded at dial time.
+func literalPrivateHost(raw string) bool {
+	u, err := neturl.Parse(raw)
+	if err != nil {
+		return false
+	}
+	host := u.Hostname()
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return true
+	}
+	ip, err := netip.ParseAddr(host)
+
+	return err == nil && !publicAddr(ip)
+}
+
 // AddWebhook stores a webhook to url for events (nil: all); it returns its
 // id and secret, shown once.
 func (c *CMS) AddWebhook(ctx context.Context, url string, events []string) (int64, string, error) {
 	if !isWebURL(url) {
 		return 0, "", fmt.Errorf("cms: %q is not an http(s) URL", url)
+	}
+	if literalPrivateHost(url) {
+		return 0, "", fmt.Errorf("cms: %q points at a non-public address", url)
 	}
 	if len(events) == 0 {
 		events = []string{"*"}
@@ -273,7 +294,7 @@ func (j DeliverWebhook) Handle(ctx context.Context) error {
 	res, err := httpclient.Body(body, "application/json").Headers(map[string]string{
 		"webhook-id": delivery.MessageID, "webhook-timestamp": strconv.FormatInt(ts, 10), "webhook-signature": signature,
 		"User-Agent": "tbtop-cms-webhooks",
-	}).Timeout(10*time.Second).Post(ctx, hook.URL)
+	}).Transport(webhookTransport).Timeout(10*time.Second).Post(ctx, hook.URL)
 	if err != nil {
 		return j.attempt(ctx, nil, err)
 	}
