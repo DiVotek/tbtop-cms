@@ -64,7 +64,7 @@ func (a *apiCall) describe() (apiAnswer, error) {
 		"notes", []any{
 			"A page's blocks are written whole with PUT pages/{id}/blocks; read the page first and send its ETag as If-Match.",
 			"A media value takes an id or {url, alt}: the file is imported into the library.",
-			"Settings, collections, layouts and shared blocks are edited through the admin's own tools (search, query, execute).",
+			"A draft goes to the trash with DELETE pages/{id} (cms_trash_page) and comes back with POST pages/{id}/restore.",
 		},
 	)), nil
 }

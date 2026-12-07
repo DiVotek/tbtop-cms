@@ -613,6 +613,35 @@ func (a *apiCall) destroy() (apiAnswer, error) {
 	})
 }
 
+// restore is POST /pages/{id}/restore: a page in the trash comes back as it
+// was (a draft), refused while its parent is still in the trash.
+func (a *apiCall) restore() (apiAnswer, error) {
+	id, ok := a.pathID("page")
+	if !ok {
+		return apiNoPage(), nil
+	}
+	p, err := a.c.store.trashedPage(a, id)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	if p == nil {
+		return apiMessage(404, "No page with this id is in the trash."), nil
+	}
+	refusal, err := a.c.restorePage(a, a.translate(), p)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	if refusal != "" {
+		return apiMessage(409, refusal), nil
+	}
+	back, err := a.c.store.page(a, p.ID)
+	if err != nil || back == nil {
+		return apiNoPage(), err
+	}
+
+	return a.pageAnswer(200, back)
+}
+
 // pageWrite are the columns an API write lays the input over.
 type pageWrite struct {
 	page                              *PageRow

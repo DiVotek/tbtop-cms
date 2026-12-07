@@ -188,6 +188,11 @@ type APIConfig struct {
 	CodeMode bool
 	// CodeTimeout bounds one cms_run (20 s when zero).
 	CodeTimeout time.Duration
+	// PanelTools also serves the admin's generic MCP tools (search, query,
+	// execute: every admin page's forms) beside the cms tools. Off by
+	// default: the cms tools cover pages, settings and collections in the
+	// cms's own terms, and the editor's forms are heavy for an agent.
+	PanelTools bool
 }
 
 // DefaultSecurityHeaders are the site's security headers when Config sets

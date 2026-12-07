@@ -12,10 +12,17 @@ import (
 
 /* The site owner's own agent (Claude Desktop and the like) over MCP. The
 agent signs in with a cms API token (cms:api-token) and acts as its user. It
-gets the panel's own tools (search, query, execute: every admin page, so
-settings, collections, layouts and the rest) and the cms's task tools, which
-run the pages API's own handlers: a whole page with its blocks in one call,
-describe, check and markdown. A --read token sees only the tools that read. */
+gets the cms's tools, which run the API's own handlers: a whole page with its
+blocks in one call, describe, check and markdown, settings and collections.
+The panel's generic tools (search, query, execute) are left out unless
+Config.API.PanelTools. A --read token sees only the tools that read. */
+
+// mcpInstructions tell the agent how the cms tools fit together.
+const mcpInstructions = "This is a website's CMS. Start with cms_describe: page types and their fields, " +
+	"block kinds, locales, settings groups and collections. Pages: cms_list_pages, cms_get_page, " +
+	"cms_create_page, cms_update_page, cms_set_blocks (the whole block list), cms_publish_page. " +
+	"Pass the lock_version you read to every write. Translatable values are objects by locale. " +
+	"A media value takes an id or {url, alt}."
 
 // MCP is the panel's MCP config for the site owner's agent: base with the
 // token sign-in, the read-only rule and the cms tools added. user loads the
@@ -38,6 +45,10 @@ func (c *CMS) MCP(user func(ctx context.Context, id string) any, base mcp.Config
 		token, err := c.lookupToken(r.Context(), r.BearerToken(), false)
 
 		return err != nil || token == nil || !token.access.writes()
+	}
+	cfg.NoPanelTools = cfg.NoPanelTools || !c.cfg.API.PanelTools
+	if cfg.Instructions == "" && cfg.NoPanelTools {
+		cfg.Instructions = mcpInstructions
 	}
 	cfg.Tools = c.mcpTools()
 	if c.cfg.API.CodeMode {
@@ -218,6 +229,10 @@ func cmsTools() []mcpTool {
 		{name: "cms_update_page", writes: true, page: true, versioned: true, run: (*apiCall).update,
 			description: "Change a page's texts, fields, images or external_id: only the keys sent are written. On a published page the change goes live.",
 			properties:  toolPageBody},
+		{name: "cms_trash_page", writes: true, page: true, versioned: true, run: (*apiCall).destroy,
+			description: "Move a draft page to the trash (unpublish a published one first). It keeps its slugs and comes back with cms_restore_page. Not for system pages or pages with children."},
+		{name: "cms_restore_page", writes: true, page: true, run: (*apiCall).restore,
+			description: "Bring a page back from the trash, as a draft, under its parent (refused while the parent is in the trash)."},
 		{name: "cms_set_blocks", writes: true, page: true, versioned: true, run: (*apiCall).putBlocks,
 			description: `Replace a page's whole block list, in order. Keep a block by its id (data is laid over its values), add one with {kind, data}, leave one out to remove it. {"shared": id} places a shared block. Block kinds and fields: cms_describe.`,
 			properties: map[string]any{"blocks": map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{

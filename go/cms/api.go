@@ -21,6 +21,7 @@ reaches everything that admin sees.
 	| GET not-found, redirects                                 | read   |
 	| POST pages, PATCH pages/{id}, DELETE pages/{id}          | write  |
 	| POST pages/{id}/publish, pages/{id}/unpublish            | write  |
+	| POST pages/{id}/restore (out of the trash)               | write  |
 	| PUT pages/{id}/blocks                                    | write  |
 	| POST media, not-found/{id}/ignore|unignore               | write  |
 	| POST redirects, DELETE redirects/{id} (its own)          | write  |
@@ -76,6 +77,7 @@ func (c *CMS) apiRoutes(route *routing.Router) {
 		route.Get("/pages/{page}", c.apiHandler((*apiCall).show)).Name("tbtop-cms.api.pages.show")
 		route.Patch("/pages/{page}", c.apiHandler((*apiCall).update)).Name("tbtop-cms.api.pages.update")
 		route.Delete("/pages/{page}", c.apiHandler((*apiCall).destroy)).Name("tbtop-cms.api.pages.destroy")
+		route.Post("/pages/{page}/restore", c.apiHandler((*apiCall).restore)).Name("tbtop-cms.api.pages.restore")
 		route.Post("/pages/{page}/publish", c.apiHandler((*apiCall).publish)).Name("tbtop-cms.api.pages.publish")
 		route.Put("/pages/{page}/blocks", c.apiHandler((*apiCall).putBlocks)).Name("tbtop-cms.api.pages.blocks")
 		route.Post("/pages/{page}/unpublish", c.apiHandler((*apiCall).unpublish)).Name("tbtop-cms.api.pages.unpublish")

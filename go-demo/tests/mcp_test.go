@@ -9,6 +9,8 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"demo/bootstrap"
+
+	"github.com/DiVotek/tbtop-cms/go/cms"
 )
 
 const mcpPath = "/api/admin/mcp"
@@ -67,7 +69,7 @@ func TestAnAgentBuildsAPageOverMCP(t *testing.T) {
 	client.PostJSON(mcpPath, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"}).AssertUnauthorized()
 	bearer := issue(t, client, "agent@example.test", "")
 
-	if names := toolNames(t, client, bearer); !strings.Contains(names, "search,query,execute,cms_describe") || !strings.Contains(names, "cms_set_blocks") {
+	if names := toolNames(t, client, bearer); !strings.HasPrefix(names, "cms_describe,") || strings.Contains(names, "search") || !strings.Contains(names, "cms_set_blocks") {
 		t.Errorf("tools = %s", names)
 	}
 	site, _ := toolCall(t, client, bearer, "cms_describe", nil)
@@ -153,5 +155,54 @@ func TestDescribeLabelsPageFieldsInThePanelLocale(t *testing.T) {
 	text := asJSON(site["page_types"])
 	if !strings.Contains(text, `"key":"name","kind":"text","label":"Назва"`) || !strings.Contains(text, `"label":"Контент"`) {
 		t.Errorf("page fields are not in Ukrainian: %s", truncate(text))
+	}
+}
+
+// Config.API.PanelTools brings the admin's generic tools back beside the
+// cms's.
+func TestPanelToolsAreOptIn(t *testing.T) {
+	client := newTestClient(t,
+		bootstrap.OptionsWith(func(c *cms.Config) { c.API.PanelTools = true }, nil),
+		testEnv(t),
+		laraveltest.RefreshDatabase,
+	)
+	seedScenario(t, client, "blog")
+	bearer := issue(t, client, "agent@example.test", "")
+	if names := toolNames(t, client, bearer); !strings.HasPrefix(names, "search,query,execute,cms_describe") {
+		t.Errorf("tools = %s", names)
+	}
+}
+
+// The agent moves a draft to the trash and brings it back; a published
+// page must be unpublished first, and a read token can't trash.
+func TestAnAgentTrashesAndRestoresAPage(t *testing.T) {
+	client := blogClient(t)
+	bearer := issue(t, client, "agent@example.test", "")
+	page, _ := toolCall(t, client, bearer, "cms_create_page", map[string]any{
+		"parent_id": 10, "translations": map[string]any{"en": map[string]any{"name": "Scratch"}, "uk": map[string]any{"name": "Чернетка"}},
+	})
+	id := page["id"]
+	if got, isErr := toolCall(t, client, bearer, "cms_trash_page", map[string]any{"id": id}); isErr {
+		t.Fatalf("trash = %v", got)
+	}
+	if got, isErr := toolCall(t, client, bearer, "cms_get_page", map[string]any{"id": id}); !isErr {
+		t.Errorf("a trashed page still reads: %v", got)
+	}
+	back, isErr := toolCall(t, client, bearer, "cms_restore_page", map[string]any{"id": id})
+	if isErr || back["status"] != "draft" {
+		t.Errorf("restore = %v", back)
+	}
+	if got, isErr := toolCall(t, client, bearer, "cms_restore_page", map[string]any{"id": id}); !isErr || !strings.Contains(asJSON(got), "not in the trash") && !strings.Contains(asJSON(got), "No page") {
+		t.Errorf("restoring a live page = %v", got)
+	}
+	if got, isErr := toolCall(t, client, bearer, "cms_publish_page", map[string]any{"id": id}); isErr {
+		t.Fatalf("publish = %v", got)
+	}
+	if got, isErr := toolCall(t, client, bearer, "cms_trash_page", map[string]any{"id": id}); !isErr || !strings.Contains(asJSON(got), "Unpublish") {
+		t.Errorf("trashing a published page = %v", got)
+	}
+	reader := issue(t, client, "reader@example.test", "--read")
+	if names := toolNames(t, client, reader); strings.Contains(names, "cms_trash_page") {
+		t.Errorf("a reader sees cms_trash_page")
 	}
 }
