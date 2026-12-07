@@ -159,7 +159,7 @@ func replay(t *testing.T, scenario string, withCMS func(*cms.Config)) {
 	}
 }
 
-func readJSON(t *testing.T, path string, into any) {
+func readJSON(t testing.TB, path string, into any) {
 	t.Helper()
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -172,7 +172,7 @@ func readJSON(t *testing.T, path string, into any) {
 
 // seed inserts the scenario's rows as SQLite stored them; columns a Go table
 // lacks are left out. users go first: the profiles reference them.
-func seed(t *testing.T, client *laraveltest.Client, input goldenInput) {
+func seed(t testing.TB, client *laraveltest.Client, input goldenInput) {
 	ctx := client.Context()
 	tables := slices.Sorted(maps.Keys(input.Tables))
 	if i := slices.Index(tables, "users"); i > 0 {

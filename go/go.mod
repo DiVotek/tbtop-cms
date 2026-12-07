@@ -4,6 +4,7 @@ go 1.27.1
 
 require (
 	github.com/DiVotek/tbtop/packages/go v0.0.0-20261207125206-a53f35924710
+	github.com/fastschema/qjs v0.0.6
 	github.com/google/uuid v1.6.0
 	go.laravel.com v0.2.0
 	golang.org/x/net v0.63.0
@@ -30,6 +31,7 @@ require (
 	github.com/redis/go-redis/v9 v9.23.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/rs/cors v1.11.1 // indirect
+	github.com/tetratelabs/wazero v1.9.0 // indirect
 	github.com/yuin/goldmark v1.8.7 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.1 // indirect
 	go.opentelemetry.io/otel v1.47.0 // indirect

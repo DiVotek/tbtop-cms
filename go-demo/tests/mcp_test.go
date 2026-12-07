@@ -12,7 +12,7 @@ const mcpPath = "/api/admin/mcp"
 
 // toolCall runs one MCP tool as bearer: its decoded result text and whether
 // the tool answered an error.
-func toolCall(t *testing.T, client *laraveltest.Client, bearer, name string, args map[string]any) (map[string]any, bool) {
+func toolCall(t testing.TB, client *laraveltest.Client, bearer, name string, args map[string]any) (map[string]any, bool) {
 	t.Helper()
 	res := client.WithToken(bearer).PostJSON(mcpPath, map[string]any{
 		"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": name, "arguments": args},
@@ -38,7 +38,7 @@ func toolCall(t *testing.T, client *laraveltest.Client, bearer, name string, arg
 	return out, rpc.Result.IsError
 }
 
-func toolNames(t *testing.T, client *laraveltest.Client, bearer string) string {
+func toolNames(t testing.TB, client *laraveltest.Client, bearer string) string {
 	t.Helper()
 	body := client.WithToken(bearer).PostJSON(mcpPath, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).AssertOK().Body
 	var rpc struct {

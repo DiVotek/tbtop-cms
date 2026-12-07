@@ -181,6 +181,11 @@ type APIConfig struct {
 	// authenticate. The cms's default bell store writes it as
 	// notifications.notifiable_type too.
 	TokenableType string
+	// CodeMode adds cms_run to the MCP server: the agent's JavaScript runs
+	// in a sandbox with the cms tools as functions. Experimental.
+	CodeMode bool
+	// CodeTimeout bounds one cms_run (20 s when zero).
+	CodeTimeout time.Duration
 }
 
 // DefaultSecurityHeaders are the site's security headers when Config sets

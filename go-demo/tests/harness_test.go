@@ -35,7 +35,7 @@ func testEnv(t testing.TB, kv ...string) laraveltest.Option {
 
 // seedScenario loads a golden scenario's input (blog, landing…) into
 // client's database and travels to the scenario's now.
-func seedScenario(t *testing.T, client *laraveltest.Client, scenario string) {
+func seedScenario(t testing.TB, client *laraveltest.Client, scenario string) {
 	t.Helper()
 	var input goldenInput
 	readJSON(t, fixtures+"/"+scenario+"/input.json", &input)
