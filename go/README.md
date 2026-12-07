@@ -291,9 +291,13 @@ editors' media fields) and changes or deletes them only with `AbilityMedia`,
 as PHP `AuthorizeMediaApi`. An ability the panel does not define is
 denied. Off (the default), every cms admin sees every section.
 
-Dates in the admin use the app timezone: `APP_TIMEZONE` (an IANA name, as
-Laravel's `config('app.timezone')`, default UTC); `Panel.Timezone` overrides
-it. Tables show dates in it, submitted datetimes are read in it.
+Every date shown to a person is in the app timezone: `APP_TIMEZONE` (an IANA
+name, as Laravel's `config('app.timezone')`, default UTC); a panel has no zone
+of its own. Admin tables and pages, the submission mail and notifications, the
+audit log, the dashboard's days and SEO snapshots use it, and submitted
+datetimes are read in it. Stored times stay UTC. Host code outside a request
+reads it with `admin.Timezone(ctx)`.
+
 The host's sign-in handler calls `cms.SignIn`, which does what PHP's
 `LoginPage` does: 5 failures a minute per email and IP (a success clears
 them), and a user without access gets the wrong-password error and stays a

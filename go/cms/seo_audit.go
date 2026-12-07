@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/schema"
 
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
+	"github.com/DiVotek/tbtop/packages/go/admin"
 )
 
 /* The site-wide SEO audit behind Content → SEO report: every live page (no
@@ -289,7 +290,7 @@ func writeSeoSnapshot(ctx context.Context, issues []SeoIssue, scanned int) (seoS
 	}
 	fails := countFails(issues)
 	snap := seoSnapshot{
-		CapturedOn: now(ctx).Format(time.DateOnly), PagesScanned: int64(scanned),
+		CapturedOn: now(ctx).In(admin.Timezone(ctx)).Format(time.DateOnly), PagesScanned: int64(scanned),
 		PagesWithIssues: int64(pagesWithIssues(issues)), FailCount: int64(fails), WarnCount: int64(len(issues) - fails),
 	}
 	at := now(ctx)

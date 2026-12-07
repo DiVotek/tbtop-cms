@@ -140,7 +140,7 @@ func seoHistoryChart(s *admin.S, ctx *admin.Ctx) admin.Node {
 			map[string]any{"dataKey": "pages_with_issues", "label": t("stats.pages_with_issues")},
 		).
 		Query(func(actx *admin.Ctx, _ map[string]any) ([]map[string]any, error) {
-			since := now(actx).AddDate(0, 0, -89).Format(time.DateOnly)
+			since := now(actx).In(zone(actx.Timezone)).AddDate(0, 0, -89).Format(time.DateOnly)
 			rows, err := seoSnapshots(actx, since, 1000)
 			out := make([]map[string]any, len(rows))
 			for i, r := range rows {

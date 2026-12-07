@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
+	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/db"
 	"go.laravel.com/mail"
 	"go.laravel.com/notification"
@@ -46,7 +47,9 @@ type FormSubmissionPayload struct {
 	Locale string
 	// ReaderLocale is the recipients' admin locale, the one cmsT reads in.
 	ReaderLocale string
-	SubmittedAt  string
+	// SubmittedAt is when it was sent, in the app's zone (APP_TIMEZONE, as
+	// the admin shows it) and the reader's date format.
+	SubmittedAt string
 	// Fields are each submitted value in the form's order, with its label.
 	Fields      []SubmittedField
 	ActionURL   string
@@ -416,7 +419,7 @@ func (c *CMS) submissionPayload(ctx context.Context, row *SubmissionRow, locale 
 		p.LeadIdentity = lang.T(locale, "form-submissions.values.lead_unknown")
 	}
 	if row.CreatedAt != nil {
-		p.SubmittedAt = formatPHPDate(row.CreatedAt.UTC(), lang.T(locale, "form-submissions.date_format"))
+		p.SubmittedAt = formatPHPDate(row.CreatedAt.In(admin.Timezone(ctx)), lang.T(locale, "form-submissions.date_format"))
 	}
 	for _, key := range payload.Keys() {
 		label := key
