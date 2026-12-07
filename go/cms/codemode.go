@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -128,7 +129,7 @@ func (c *CMS) runCode(r *web.Request, args map[string]any) (any, error) {
 		}
 		value, err := c.runTool(r.WithContext(deadline), t, callArgs)
 		if err != nil {
-			return reply(codeFailure(err))
+			return reply(codeFailure(deadline, t.name, err))
 		}
 
 		return reply(map[string]any{"value": value})
@@ -187,7 +188,7 @@ func evalCode(ctx *qjs.Context, src string) (result *qjs.Value, err error) {
 }
 
 // codeFailure is a tool error as the script sees it.
-func codeFailure(err error) map[string]any {
+func codeFailure(ctx context.Context, tool string, err error) map[string]any {
 	var httpErr *admin.HTTPError
 	if errors.As(err, &httpErr) {
 		return map[string]any{"error": httpErr.Message, "errors": httpErr.Body["errors"]}
@@ -196,6 +197,8 @@ func codeFailure(err error) map[string]any {
 	if errors.As(err, &msg) {
 		return map[string]any{"error": string(msg)}
 	}
+
+	slog.ErrorContext(ctx, "cms.code_call_failed", "tool", tool, "error", err)
 
 	return map[string]any{"error": "Server error; see the application log."}
 }
