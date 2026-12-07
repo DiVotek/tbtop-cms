@@ -181,7 +181,9 @@ func (c *CMS) webhookListeners() []laravel.Listener {
 	}
 }
 
-// pageEvent names a page update: a status or trash move, else updated.
+// pageEvent names a page update, one event per write: a trash move wins
+// over a status change in the same write (the cms never does both at once;
+// a receiver reads the page for its status), else updated.
 func pageEvent(e model.Updated[PageRow]) string {
 	if _, ok := e.Changed("deleted_at"); ok {
 		if e.Model.DeletedAt != nil {

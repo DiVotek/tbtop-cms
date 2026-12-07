@@ -59,12 +59,21 @@ func (c *CMS) codeTool() mcp.Tool {
 		Description: "Run JavaScript (ES2023, synchronous) against the cms, for work that takes many calls: loops, bulk edits, reading many pages. " +
 			"The cms tools are functions on `cms` taking the tool's arguments; a refusal throws an Error whose message holds the answer. " +
 			"`return` a value to get it back; console.log lines come back too. Fresh sandbox each run, no network or files, " +
-			fmt.Sprintf("%d s and %d calls at most.\n\n", codeLimits.seconds, codeLimits.calls) + codeTypes(),
+			fmt.Sprintf("%s and %d calls at most.\n\n", c.codeTimeout(), codeLimits.calls) + codeTypes(),
 		InputSchema: map[string]any{"type": "object", "required": []string{"code"}, "properties": map[string]any{
 			"code": toolStr("The body of a function: statements, ending with `return …`."),
 		}},
 		Call: c.runCode,
 	}
+}
+
+// codeTimeout is how long one cms_run may take.
+func (c *CMS) codeTimeout() time.Duration {
+	if c.cfg.API.CodeTimeout > 0 {
+		return c.cfg.API.CodeTimeout
+	}
+
+	return time.Duration(codeLimits.seconds) * time.Second
 }
 
 // runCode is cms_run: code in a fresh VM, every cms call through runTool.
@@ -80,10 +89,7 @@ func (c *CMS) runCode(r *web.Request, args map[string]any) (any, error) {
 	// qjs's MaxExecutionTime does not stop a loop; a closed context does.
 	// qjs keeps the first runtime's wazero config for the whole process, so
 	// every runtime here is made with CloseOnContextDone.
-	limit := c.cfg.API.CodeTimeout
-	if limit <= 0 {
-		limit = time.Duration(codeLimits.seconds) * time.Second
-	}
+	limit := c.codeTimeout()
 	deadline, cancel := context.WithTimeout(r.Context(), limit)
 	defer cancel()
 	rt, err := qjs.New(qjs.Option{MemoryLimit: codeLimits.memory, Context: deadline, CloseOnContextDone: true})
@@ -146,7 +152,7 @@ func (c *CMS) runCode(r *web.Request, args map[string]any) (any, error) {
 		err = fmt.Errorf("the run took more than %s and was stopped", limit)
 	}
 	if err != nil {
-		return map[string]any{"error": err.Error(), "logs": logs, "calls": calls}, nil
+		return nil, codeError(err, logs, calls)
 	}
 	defer result.Free()
 	var value any
@@ -157,6 +163,15 @@ func (c *CMS) runCode(r *web.Request, args map[string]any) (any, error) {
 	}
 
 	return map[string]any{"result": value, "logs": logs, "calls": calls, "ms": time.Since(started).Milliseconds()}, nil
+}
+
+// codeError fails the tool (isError) with the script's error; the logs and
+// the count of cms calls made before it ride in the message, since a
+// failed MCP result carries only text.
+func codeError(err error, logs []string, calls int) error {
+	raw, _ := json.Marshal(logs)
+
+	return toolMessage(fmt.Sprintf("%s\nlogs: %s\ncalls made before it: %d", err, raw, calls))
 }
 
 // evalCode evaluates src; a module closed by the deadline panics, which is

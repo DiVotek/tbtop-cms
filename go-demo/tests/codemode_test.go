@@ -54,12 +54,12 @@ func TestCodeModeBuildsPagesInOneCall(t *testing.T) {
 		t.Errorf("logs %v, calls %v", got["logs"], got["calls"])
 	}
 
-	broken, _ := toolCall(t, client, bearer, "cms_run", map[string]any{"code": "return cms.nope()"})
-	if !strings.Contains(asJSON(broken["error"]), "not a function") {
+	broken, isErr := toolCall(t, client, bearer, "cms_run", map[string]any{"code": "console.log('before'); return cms.nope()"})
+	if !isErr || !strings.Contains(asJSON(broken), "not a function") || !strings.Contains(asJSON(broken), "before") {
 		t.Errorf("broken = %v", broken)
 	}
-	loop, _ := toolCall(t, client, bearer, "cms_run", map[string]any{"code": "while (true) {}"})
-	if !strings.Contains(asJSON(loop["error"]), "was stopped") {
+	loop, isErr := toolCall(t, client, bearer, "cms_run", map[string]any{"code": "while (true) {}"})
+	if !isErr || !strings.Contains(asJSON(loop), "2s") {
 		t.Errorf("an endless loop = %v", loop)
 	}
 	reader := issue(t, client, "reader@example.test", "--read")
