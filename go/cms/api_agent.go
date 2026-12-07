@@ -21,13 +21,27 @@ func (a *apiCall) describe() (apiAnswer, error) {
 		return apiAnswer{}, err
 	}
 	types := []any{}
-	for _, key := range a.c.typeOrder {
+	for _, key := range a.c.baseTypeOrder() {
 		entry := a.c.pageTypes[key]
 		allowed, requiresParent, maxDepth := a.c.nesting(key)
+		subtypes := []any{}
+		for _, sub := range a.c.subtypesOf(key) {
+			own := []any{}
+			for _, f := range a.c.apiFieldsOf(s, sub.key) {
+				d := f.describe()
+				d.Set("key", "fields."+f.key)
+				own = append(own, d)
+			}
+			subtypes = append(subtypes, Obj("key", sub.key, "label", s.Ctx().Text(sub.label()), "fields", own))
+		}
 		item := Obj("key", key, "label", s.Ctx().Text(entry.label()),
 			"allowed_children", orEmpty(allowed), "requires_parent", requiresParent, "max_depth", maxDepth,
 			"source_backed", a.c.sourceTypeRefusal(a.translate(), key) != "",
-			"fields", describeFields(a.c.apiFieldsOf(s, key), a.translate()))
+			"fields", describeFields(a.c.apiFieldsOf(s, key), a.translate()),
+			// A subtype's fields come on top of the type's (one it declares
+			// again replaces the type's); create with "subtype" or type set
+			// to the subtype's key.
+			"subtypes", subtypes)
 		types = append(types, item)
 	}
 	blocks, err := a.blockKinds()

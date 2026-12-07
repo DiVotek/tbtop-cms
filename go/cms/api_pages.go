@@ -43,7 +43,7 @@ func (a *apiCall) pageJSON(p *PageRow) (*Object, error) {
 		return nil, err
 	}
 
-	return a.c.apiPage(a, p, slugs, a.c.apiFieldsOf(a.s(), p.Type), a.locales, now(a))
+	return a.c.apiPage(a, p, slugs, a.c.apiFieldsFor(a.s(), p.Type, p.subtype()), a.locales, now(a))
 }
 
 func orEmpty[T any](list []T) []T {
@@ -71,7 +71,45 @@ func (a *apiCall) typeFields() (apiAnswer, error) {
 		return apiMessage(404, "No such page type."), nil
 	}
 
-	return apiJSON(200, describeFields(a.c.apiFieldsOf(a.s(), key), a.translate())), nil
+	entry := a.c.pageTypes[key]
+
+	return apiJSON(200, describeFields(a.c.apiFieldsFor(a.s(), entry.base(), key), a.translate())), nil
+}
+
+// createSubtype is the type and subtype a POST makes: type may name a
+// subtype itself (type "case" is an article with subtype case), or the body
+// sends subtype, which must be one of the type's; none leaves the default.
+func (a *apiCall) createSubtype(typ string, errs *apiErrors) (string, string) {
+	sub := ""
+	if e, ok := a.c.pageTypes[typ]; ok && e.isSubtype() {
+		typ, sub = e.base(), typ
+	}
+	value, present := a.input["subtype"]
+	if !present || value == nil {
+		return typ, sub
+	}
+	text, ok := value.(string)
+	if !ok {
+		errs.add("subtype", msgNotString("subtype"))
+
+		return typ, sub
+	}
+	if sub != "" && text != sub {
+		errs.add("subtype", fmt.Sprintf("type [%s] is already the subtype; leave subtype out or send it the same.", sub))
+
+		return typ, sub
+	}
+	picked, refusal := a.c.subtypeValue(a.translate(), nil, map[string]any{"subtype": text}, typ)
+	if refusal != "" || (picked == nil && text != "") {
+		if refusal == "" {
+			refusal = fmt.Sprintf("Page type [%s] has no subtype [%s].", typ, text)
+		}
+		errs.add("subtype", refusal)
+
+		return typ, sub
+	}
+
+	return typ, text
 }
 
 // perPage is per_page (1 to 100), into errs when wrong.
@@ -192,10 +230,11 @@ func (a *apiCall) index() (apiAnswer, error) {
 	data := []any{}
 	for i := range window {
 		p := &window[i]
-		if _, ok := fields[p.Type]; !ok {
-			fields[p.Type] = a.c.apiFieldsOf(a.s(), p.Type)
+		shape := p.Type + "/" + p.subtype()
+		if _, ok := fields[shape]; !ok {
+			fields[shape] = a.c.apiFieldsFor(a.s(), p.Type, p.subtype())
 		}
-		row, err := a.c.apiPage(a, p, slugs, fields[p.Type], a.locales, now(a))
+		row, err := a.c.apiPage(a, p, slugs, fields[shape], a.locales, now(a))
 		if err != nil {
 			return apiAnswer{}, err
 		}
@@ -263,6 +302,7 @@ func (a *apiCall) create() (apiAnswer, error) {
 	} else if msg := a.c.sourceTypeRefusal(a.translate(), typ); msg != "" {
 		errs.add("type", msg)
 	}
+	typ, sub := a.createSubtype(typ, &errs)
 	var parentID *int64
 	value, present := a.input["parent_id"]
 	_, requiresParent, _ := a.c.nesting(typ)
@@ -284,7 +324,7 @@ func (a *apiCall) create() (apiAnswer, error) {
 			errs.add("parent_id", msg)
 		}
 	}
-	fields := a.c.apiFieldsOf(a.s(), typ)
+	fields := a.c.apiFieldsFor(a.s(), typ, sub)
 	pageRules{locales: a.locales, typeFields: fields, isCreate: true}.check(a.input, &errs)
 	unknownKeys(a.input, createKeys, &errs)
 	if errs.empty() {
@@ -295,9 +335,11 @@ func (a *apiCall) create() (apiAnswer, error) {
 	if !errs.empty() {
 		return apiInvalid(&errs), nil
 	}
-	sub, err := a.c.defaultSubtype(a, "", typ, parentID, "")
-	if err != nil {
-		return apiAnswer{}, err
+	var err error
+	if sub == "" {
+		if sub, err = a.c.defaultSubtype(a, "", typ, parentID, ""); err != nil {
+			return apiAnswer{}, err
+		}
 	}
 	w := newPageWrite(&PageRow{Type: typ, Subtype: optionalString(sub), ParentID: parentID, Status: "draft", IsIndexable: true})
 	slugs := w.overlay(a.input, fields)
@@ -393,7 +435,7 @@ func (a *apiCall) update() (apiAnswer, error) {
 	if refusal != nil {
 		return *refusal, nil
 	}
-	fields := a.c.apiFieldsOf(a.s(), p.Type)
+	fields := a.c.apiFieldsFor(a.s(), p.Type, p.subtype())
 	var errs apiErrors
 	pageRules{locales: a.locales, typeFields: fields, isSystem: p.IsSystem}.check(a.input, &errs)
 	unknownKeys(a.input, updateKeys, &errs)

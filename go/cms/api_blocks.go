@@ -108,22 +108,33 @@ func (c *CMS) apiBlockFields(s *admin.S, kind string) (apiTypeFields, bool) {
 	}
 	out := apiTypeFields{}
 	for _, field := range formFields(entry.fields(s)) {
-		f, ok := toAPIField(field)
-		if !ok {
-			info := infoOf(field, false)
-			label := access(field).LabelText()
-			if label == "" {
-				label = info.name
-			}
-			f = apiField{
-				key: info.name, label: label, kind: "json", required: isRequired(field),
-				translatable: info.translatable && len(info.children) == 0,
-			}
-		}
-		out = append(out, f.translated(s.Ctx()))
+		out = append(out, looseAPIField(field).translated(s.Ctx()))
 	}
 
 	return out, true
+}
+
+// looseAPIField is a block field as the API describes it: one it cannot
+// check is kind json, and a repeater of those still lists its row's fields,
+// so an agent knows what a row holds.
+func looseAPIField(field admin.Field) apiField {
+	if f, ok := toAPIField(field); ok {
+		return f
+	}
+	info := infoOf(field, false)
+	label := access(field).LabelText()
+	if label == "" {
+		label = info.name
+	}
+	f := apiField{
+		key: info.name, label: label, kind: "json", required: isRequired(field),
+		translatable: info.translatable && len(info.children) == 0,
+	}
+	for _, child := range info.children {
+		f.children = append(f.children, looseAPIField(child))
+	}
+
+	return f
 }
 
 // blockKinds is GET /blocks: every registered kind with its fields.

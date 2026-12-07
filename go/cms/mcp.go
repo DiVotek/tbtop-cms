@@ -211,7 +211,9 @@ func cmsTools() []mcpTool {
 		{name: "cms_create_page", writes: true, run: (*apiCall).create,
 			description: "Create a draft page of a type (default article) under parent_id where the tree allows it. Then set its blocks with cms_set_blocks and publish with cms_publish_page.",
 			properties: withBody(map[string]any{
-				"type": toolStr("A page type key from cms_describe."), "parent_id": map[string]any{"type": "integer"},
+				"type":      toolStr("A page type key from cms_describe, or a subtype's key (then the page is its base type with that subtype)."),
+				"subtype":   toolStr("A subtype of type from cms_describe; its fields go under fields beside the type's."),
+				"parent_id": map[string]any{"type": "integer"},
 			}), required: []string{"translations"}},
 		{name: "cms_update_page", writes: true, page: true, versioned: true, run: (*apiCall).update,
 			description: "Change a page's texts, fields, images or external_id: only the keys sent are written. On a published page the change goes live.",

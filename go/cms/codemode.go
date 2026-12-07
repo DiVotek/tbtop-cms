@@ -62,6 +62,8 @@ func (c *CMS) codeTool() mcp.Tool {
 		Description: "Run JavaScript (ES2023, synchronous) against the cms, for work that takes many calls: loops, bulk edits, reading many pages. " +
 			"The cms tools are functions on `cms` taking the tool's arguments; a refusal throws an Error whose message holds the answer. " +
 			"`return` a value to get it back; console.log lines come back too. Fresh sandbox each run, no network or files, " +
+			"and no transaction: each call is saved as it returns, so when the script stops on an error the earlier calls stay done " +
+			"(the error names how many ran; read the pages before retrying). " +
 			fmt.Sprintf("%s and %d calls at most.\n\n", c.codeTimeout(), codeLimits.calls) + codeTypes(),
 		InputSchema: map[string]any{"type": "object", "required": []string{"code"}, "properties": map[string]any{
 			"code": toolStr("The body of a function: statements, ending with `return …`."),

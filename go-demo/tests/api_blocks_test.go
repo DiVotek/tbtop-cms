@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -230,4 +231,71 @@ func TestTheAgentReadsOverHTTP(t *testing.T) {
 		t.Errorf("markdown = %v", md["markdown"])
 	}
 	status(t, as.GetJSON(api+"/pages/13/markdown?locale=xx"), 422)
+}
+
+// A subtype's fields are writable through the API: POST with subtype (or
+// type set to the subtype), PATCH on a page that has it, and describe lists
+// them under the base type.
+func TestTheAPIWritesSubtypeFields(t *testing.T) {
+	client := blogClient(t)
+	as := client.WithToken(goldenToken)
+	made := status(t, as.PostJSON(api+"/pages", map[string]any{
+		"type": "article", "subtype": "service", "parent_id": 10,
+		"translations": map[string]any{"en": map[string]any{"name": "Audit"}},
+		"fields":       map[string]any{"price": "From 100 EUR"},
+	}), 201)
+	if made["subtype"] != "service" || asJSON(made["fields"]) != `{"price":"From 100 EUR"}` {
+		t.Errorf("made = %v %v", made["subtype"], made["fields"])
+	}
+	short := status(t, as.PostJSON(api+"/pages", map[string]any{
+		"type": "service", "parent_id": 10,
+		"translations": map[string]any{"en": map[string]any{"name": "Review"}},
+		"fields":       map[string]any{"price": "50 EUR"},
+	}), 201)
+	if short["type"] != "article" || short["subtype"] != "service" {
+		t.Errorf("type service = %v / %v", short["type"], short["subtype"])
+	}
+	patched := status(t, as.PatchJSON(api+fmt.Sprintf("/pages/%v", made["id"]), map[string]any{"fields": map[string]any{"price": "From 120 EUR"}}), 200)
+	if asJSON(patched["fields"]) != `{"price":"From 120 EUR"}` {
+		t.Errorf("patched = %v", patched["fields"])
+	}
+	bad := status(t, as.PostJSON(api+"/pages", map[string]any{
+		"type": "article", "subtype": "nope", "parent_id": 10,
+		"translations": map[string]any{"en": map[string]any{"name": "X"}},
+	}), 422)
+	if _, ok := bad["errors"].(map[string]any)["subtype"]; !ok {
+		t.Errorf("an unknown subtype = %v", bad)
+	}
+	site := status(t, as.GetJSON(api+"/describe"), 200)
+	subtypes := ""
+	for _, item := range site["page_types"].([]any) {
+		typ := item.(map[string]any)
+		if typ["key"] == "service" {
+			t.Errorf("describe lists the subtype as a type of its own")
+		}
+		if typ["key"] == "article" {
+			subtypes = asJSON(typ["subtypes"])
+		}
+	}
+	if !strings.Contains(subtypes, `"key":"service"`) || !strings.Contains(subtypes, `"key":"fields.price"`) {
+		t.Errorf("article subtypes = %s", subtypes)
+	}
+}
+
+// A repeater the API can't check whole still lists its row's fields.
+func TestDescribeListsTheRowFieldsOfEveryRepeater(t *testing.T) {
+	client := blogClient(t)
+	site := status(t, client.WithToken(goldenToken).GetJSON(api+"/describe"), 200)
+	for _, b := range site["blocks"].([]any) {
+		block := b.(map[string]any)
+		if block["kind"] != "productGrid" {
+			continue
+		}
+		if text := asJSON(block["fields"]); !strings.Contains(text, `"children":[{"key":"title"`) || !strings.Contains(text, `"key":"products"`) {
+			t.Errorf("productGrid fields = %s", text)
+		}
+
+		return
+	}
+	t.Fatal("no productGrid block")
 }

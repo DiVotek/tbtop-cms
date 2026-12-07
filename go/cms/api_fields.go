@@ -41,7 +41,7 @@ var commonFields = []commonField{
 const requiredText = "name"
 
 var (
-	createKeys = []string{"type", "parent_id", "external_id", "translations", "image", "og_image", "fields"}
+	createKeys = []string{"type", "subtype", "parent_id", "external_id", "translations", "image", "og_image", "fields"}
 	updateKeys = []string{"external_id", "translations", "image", "og_image", "fields"}
 )
 
@@ -142,6 +142,25 @@ func (c *CMS) apiFieldsOf(s *admin.S, key string) apiTypeFields {
 	for _, field := range formFields(entry.pageType.Fields(s)) {
 		if f, ok := toAPIField(field); ok {
 			out = append(out, f.translated(s.Ctx()))
+		}
+	}
+
+	return out
+}
+
+// apiFieldsFor are what a page of typ with subtype sub stores under fields:
+// the base type's, then the subtype's, which wins a key both declare (as the
+// editor saves them).
+func (c *CMS) apiFieldsFor(s *admin.S, typ, sub string) apiTypeFields {
+	out := c.apiFieldsOf(s, typ)
+	if sub == "" || sub == typ {
+		return out
+	}
+	for _, f := range c.apiFieldsOf(s, sub) {
+		if i := slices.IndexFunc(out, func(g apiField) bool { return g.key == f.key }); i >= 0 {
+			out[i] = f
+		} else {
+			out = append(out, f)
 		}
 	}
 
@@ -254,10 +273,12 @@ func (fs apiTypeFields) overlay(stored, input map[string]any) map[string]any {
 func (fs apiTypeFields) present(stored map[string]any) map[string]any {
 	out := make(map[string]any, len(stored))
 	for key, value := range stored {
+		// A key no field declares (an old field's, a migration's
+		// _linksBefore…) stays stored but is not shown: an agent would send
+		// it back and be refused.
 		if f, ok := fs.get(key); ok {
-			value = mapLocales(f, value, toWire)
+			out[key] = mapLocales(f, value, toWire)
 		}
-		out[key] = value
 	}
 
 	return out
