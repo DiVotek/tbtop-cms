@@ -55,8 +55,8 @@ func pngImage(t *testing.T) []byte {
 
 // POST media imports a public file into the library, as PHP MediaController:
 // 201 with its id and absolute URL; a refused file is a 422 with the
-// library's message, a bad request a 422 on its field, and a token without
-// the media action or reaching no page a 403.
+// library's message, a bad request a 422 on its field, and a read-only
+// token a 403.
 func TestTheAPIImportsMediaFromAURL(t *testing.T) {
 	client := mediaAPIClient(t, map[string][]byte{
 		"https://cdn.example.com/cat.png": pngImage(t),
@@ -84,7 +84,7 @@ func TestTheAPIImportsMediaFromAURL(t *testing.T) {
 		t.Errorf("errors = %v, want alt", errs)
 	}
 
-	reader := issue(t, client, "reader@example.com", "--parents=10 --actions=read")
+	reader := issue(t, client, "reader@example.com", "--read")
 	status(t, client.WithToken(reader).PostJSON(api+"/media", map[string]any{"url": "https://cdn.example.com/cat.png"}), 403)
 	client.AssertDatabaseCount("tbtop_media", 1)
 }

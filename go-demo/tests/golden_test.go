@@ -31,8 +31,14 @@ import (
 
 const fixtures = "../../tests/Golden/fixtures"
 
-// pending are cases a later slice ports, by prefix.
-var pending = map[string]string{}
+// pending are cases a later slice ports, by prefix, or where Go parts from
+// PHP on purpose.
+var pending = map[string]string{
+	// Go token = its user's admin rights + read or write (Max 2026-12-07):
+	// /token has no scopes and the list is not cut to a category.
+	"api-token": "no scopes in Go",
+	"api-pages": "no scopes in Go",
+}
 
 // comparedHeaders are the response headers a case pins (cache-control is
 // Laravel's own default and not the cms's).
@@ -131,7 +137,7 @@ func replay(t *testing.T, scenario string, withCMS func(*cms.Config)) {
 		t.Run(name, func(t *testing.T) {
 			for prefix, slice := range pending {
 				if strings.HasPrefix(name, prefix) {
-					t.Skip("ported in " + slice)
+					t.Skip("skipped: " + slice)
 				}
 			}
 			var c goldenCase

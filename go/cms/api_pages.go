@@ -13,18 +13,18 @@ import (
 	"github.com/DiVotek/tbtop-cms/go/cms/richtext"
 )
 
-/* The pages routes' work: read the pages a token reaches, create and change
-them, publish and delete. Every write is followed by the slug writer. */
+/* The pages routes' work: list and read pages, create and change them,
+publish, unpublish and delete. Every write is followed by the slug writer. */
 
 const (
 	apiPerPage = 50
-	// articleType is what v1 creates; categoryType is the built-in section type.
+	// articleType is what POST pages creates without a type; categoryType is
+	// the built-in section type.
 	articleType  = "article"
 	categoryType = "category"
 )
 
-func apiNoPage() apiAnswer     { return apiMessage(404, "No such page.") }
-func apiOutOfScope() apiAnswer { return apiMessage(403, "This token may not reach this page.") }
+func apiNoPage() apiAnswer { return apiMessage(404, "No such page.") }
 
 // s builds in the panel's default UI locale: a token request has no admin
 // user's language.
@@ -45,15 +45,6 @@ func (a *apiCall) pageJSON(p *PageRow) (*Object, error) {
 	return a.c.apiPage(a, p, slugs, a.c.apiFieldsOf(a.s(), p.Type), a.locales, now(a))
 }
 
-func stringsOf[T ~string](list []T) []string {
-	out := make([]string, len(list))
-	for i, v := range list {
-		out[i] = string(v)
-	}
-
-	return out
-}
-
 func orEmpty[T any](list []T) []T {
 	if list == nil {
 		return []T{}
@@ -62,15 +53,9 @@ func orEmpty[T any](list []T) []T {
 	return list
 }
 
-// token is GET /token: what the calling token reaches. Empty fields means every field.
+// token is GET /token: the token's name and access.
 func (a *apiCall) tokenInfo() (apiAnswer, error) {
-	s := a.token.scope
-
-	return apiJSON(200, Obj(
-		"pages", orEmpty(s.PageIDs), "trees", orEmpty(s.TreeIDs), "parents", orEmpty(s.ParentIDs),
-		"types", orEmpty(s.ChildTypes), "actions", stringsOf(s.Actions), "fields", stringsOf(s.FieldGroups),
-		"site", stringsOf(s.Site),
-	)), nil
+	return apiJSON(200, Obj("name", a.token.row.Name, "access", string(a.token.access))), nil
 }
 
 // locales is GET /locales: the default locale and the ones the site shows.
@@ -83,9 +68,6 @@ func (a *apiCall) typeFields() (apiAnswer, error) {
 	key := a.r.PathValue("type")
 	if _, ok := a.c.pageTypes[key]; !ok {
 		return apiMessage(404, "No such page type."), nil
-	}
-	if s := a.token.scope; !s.reachesAnything() || !s.allowsType(key) {
-		return apiOutOfScope(), nil
 	}
 
 	return apiJSON(200, describeFields(a.c.apiFieldsOf(a.s(), key))), nil
@@ -126,48 +108,70 @@ func pageMeta(page, per, total int64) *Object {
 	return Obj("current_page", page, "last_page", last, "per_page", per, "total", total)
 }
 
-// index is GET /pages: the pages in reach, by sort_order then id, 50 a page.
+// index is GET /pages: every page, by sort_order then id, 50 a page.
+// parent_id, type and status filter; updated_since keeps pages changed at or
+// after a date; q matches the name or heading in any locale, any case.
 func (a *apiCall) index() (apiAnswer, error) {
 	var errs apiErrors
-	var parentID *int64
+	q := db.Table(tablePages).WhereNull("deleted_at")
 	if v, ok := a.input["parent_id"]; ok {
 		if n, ok := asInteger(v); ok {
-			parentID = &n
+			q = q.WhereEq("parent_id", n)
 		} else {
 			errs.add("parent_id", msgNotInteger("parent_id"))
 		}
 	}
 	per := perPage(a.input, &errs)
-	kind, hasKind := a.input["type"]
-	if _, isString := kind.(string); hasKind && !isString {
-		errs.add("type", msgNotString("type"))
+	if kind, ok := a.input["type"]; ok {
+		if text, isString := kind.(string); isString {
+			q = q.WhereEq("type", text)
+		} else {
+			errs.add("type", msgNotString("type"))
+		}
 	}
-	status, hasStatus := a.input["status"]
-	if hasStatus && status != "draft" && status != "published" {
-		errs.add("status", msgInvalid("status"))
+	if status, ok := a.input["status"]; ok {
+		if status != "draft" && status != "published" {
+			errs.add("status", msgInvalid("status"))
+		} else {
+			q = q.WhereEq("status", status)
+		}
+	}
+	if v, ok := a.input["updated_since"]; ok {
+		text, _ := v.(string)
+		if at, ok := parseAPIDate(text, true); ok {
+			q = q.Where("updated_at", ">=", at)
+		} else {
+			errs.add("updated_since", "The updated since field must be a valid date.")
+		}
+	}
+	if v, ok := a.input["q"]; ok {
+		text, isString := v.(string)
+		switch text = strings.TrimSpace(text); {
+		case !isString:
+			errs.add("q", msgNotString("q"))
+		case text != "":
+			pattern := "%" + text + "%"
+			q = q.WhereGroup(func(g *db.Query) *db.Query {
+				for _, locale := range a.locales.writable {
+					g = g.OrWhereLike("name->"+locale, pattern, false).OrWhereLike("heading->"+locale, pattern, false)
+				}
+
+				return g
+			})
+		}
 	}
 	if !errs.empty() {
 		return apiInvalid(&errs), nil
 	}
-	pages, err := a.reachable()
+	total, err := q.Count(a)
 	if err != nil {
 		return apiAnswer{}, err
 	}
-	pages = slices.DeleteFunc(pages, func(p PageRow) bool {
-		return (parentID != nil && (p.ParentID == nil || *p.ParentID != *parentID)) ||
-			(hasKind && p.Type != kind) || (hasStatus && p.Status != status)
-	})
-	slices.SortFunc(pages, func(x, y PageRow) int {
-		if x.SortOrder != y.SortOrder {
-			return int(x.SortOrder - y.SortOrder)
-		}
-
-		return int(x.ID - y.ID)
-	})
 	page := pageNumber(a.input)
-	total := int64(len(pages))
-	from := min((page-1)*per, total)
-	window := pages[from:min(from+per, total)]
+	window, err := q.OrderBy("sort_order").OrderBy("id").ForPage(int(page), int(per)).Get[PageRow](a)
+	if err != nil {
+		return apiAnswer{}, err
+	}
 	ids := make([]int64, len(window))
 	for i, p := range window {
 		ids[i] = p.ID
@@ -190,38 +194,11 @@ func (a *apiCall) index() (apiAnswer, error) {
 		data = append(data, row)
 	}
 
-	return apiJSON(200, Obj("data", data, "meta", pageMeta(page, per, total))), nil
+	return apiJSON(200, Obj("data", data, "meta", pageMeta(page, per, int64(total)))), nil
 }
 
-// reachable are the pages the token lists: the named ones, its parents and
-// trees, and the parents' children of its types.
-func (a *apiCall) reachable() ([]PageRow, error) {
-	s := a.token.scope
-	ids := slices.Concat(s.PageIDs, s.ParentIDs, s.treeMembers)
-	pages, err := a.c.store.pages(a, ids)
-	if err != nil {
-		return nil, err
-	}
-	for _, parent := range s.ParentIDs {
-		children, err := a.c.store.children(a, parent)
-		if err != nil {
-			return nil, err
-		}
-		pages = append(pages, children...)
-	}
-	seen := map[int64]bool{}
-
-	return slices.DeleteFunc(pages, func(p PageRow) bool {
-		drop := seen[p.ID] || !s.lists(&p)
-		seen[p.ID] = true
-
-		return drop
-	}), nil
-}
-
-// find is the page the route names, held to the token's scope: 404 when
-// there is none, 403 out of reach.
-func (a *apiCall) find(write bool) (*PageRow, *apiAnswer, error) {
+// find is the page the route names: 404 when there is none.
+func (a *apiCall) find() (*PageRow, *apiAnswer, error) {
 	id, ok := a.pathID("page")
 	if !ok {
 		no := apiNoPage()
@@ -234,17 +211,12 @@ func (a *apiCall) find(write bool) (*PageRow, *apiAnswer, error) {
 
 		return nil, &no, err
 	}
-	if (write && !a.token.scope.writes(p)) || (!write && !a.token.scope.reads(p)) {
-		out := apiOutOfScope()
-
-		return nil, &out, nil
-	}
 
 	return p, nil, nil
 }
 
 func (a *apiCall) show() (apiAnswer, error) {
-	p, refused, err := a.find(false)
+	p, refused, err := a.find()
 	if refused != nil || err != nil {
 		return deref(refused), err
 	}
@@ -261,56 +233,60 @@ func deref(a *apiAnswer) apiAnswer {
 	return *a
 }
 
-// create is POST /pages: a draft article under a parent in reach whose type
-// allows articles (a category, or a host type whose AllowedChildren name
-// "article"). A parent that is missing or takes no article is a 422 on parent_id; a
-// parent out of reach a 403.
+// create is POST /pages: a draft page of type (article when left out). A
+// parent_id must name a page whose type takes that type; a type that requires
+// a parent needs one. Source-backed types are refused: their pages come from
+// the host. The new page takes its parent's ChildSubtype and starter, as in
+// the admin.
 func (a *apiCall) create() (apiAnswer, error) {
-	fields := a.c.apiFieldsOf(a.s(), articleType)
-	if denied := a.denied(fields); denied != nil {
-		return *denied, nil
-	}
 	var errs apiErrors
-	var parentID int64
+	typ := articleType
+	if v, ok := a.input["type"]; ok && !isNullish(v) {
+		if text, isString := v.(string); isString {
+			typ = text
+		} else {
+			errs.add("type", msgNotString("type"))
+		}
+	}
+	if _, ok := a.c.pageTypes[typ]; !ok && errs.empty() {
+		errs.add("type", fmt.Sprintf("Page type [%s] is not registered.", typ))
+	} else if msg := a.c.sourceTypeRefusal(a.translate(), typ); msg != "" {
+		errs.add("type", msg)
+	}
+	var parentID *int64
 	value, present := a.input["parent_id"]
+	_, requiresParent, _ := a.c.nesting(typ)
 	switch n, isInt := asInteger(value); {
 	case isMissing(value, present):
-		errs.add("parent_id", msgRequired("parent_id"))
+		if requiresParent {
+			errs.add("parent_id", msgRequired("parent_id"))
+		}
 	case !isInt:
 		errs.add("parent_id", msgNotInteger("parent_id"))
 	default:
-		parentID = n
+		parentID = &n
 	}
-	if parentID != 0 {
-		if !a.token.scope.reachesParent(parentID) {
-			return apiOutOfScope(), nil
-		}
-		parent, err := a.c.store.page(a, parentID)
-		if err != nil {
-			return apiAnswer{}, err
-		}
-		if parent == nil {
-			errs.add("parent_id", fmt.Sprintf("Parent page [%d] is missing or trashed.", parentID))
-		} else if allowed, _, _ := a.c.nesting(parent.Type); !slices.Contains(allowed, articleType) {
-			errs.add("parent_id", fmt.Sprintf("Page type [%s] cannot contain a [%s] child.", parent.Type, articleType))
+	if parentID != nil && errs.empty() {
+		if msg, err := a.parentRefusal(*parentID, typ); err != nil || msg != "" {
+			if err != nil {
+				return apiAnswer{}, err
+			}
+			errs.add("parent_id", msg)
 		}
 	}
+	fields := a.c.apiFieldsOf(a.s(), typ)
 	pageRules{locales: a.locales, typeFields: fields, isCreate: true}.check(a.input, &errs)
 	unknownKeys(a.input, createKeys, &errs)
 	if !errs.empty() {
 		return apiInvalid(&errs), nil
 	}
-	if !a.token.scope.allowsChild(parentID, articleType) {
-		return apiOutOfScope(), nil
-	}
-	// A new article takes its category's ChildSubtype and starter, as in the admin.
-	sub, err := a.c.defaultSubtype(a, "", articleType, &parentID, "")
+	sub, err := a.c.defaultSubtype(a, "", typ, parentID, "")
 	if err != nil {
 		return apiAnswer{}, err
 	}
-	w := newPageWrite(&PageRow{Type: articleType, Subtype: optionalString(sub), ParentID: &parentID, Status: "draft", IsIndexable: true})
+	w := newPageWrite(&PageRow{Type: typ, Subtype: optionalString(sub), ParentID: parentID, Status: "draft", IsIndexable: true})
 	slugs := w.overlay(a.input, fields)
-	if w.content, err = a.c.starterContent(a, articleType, &parentID); err != nil {
+	if w.content, err = a.c.starterContent(a, typ, parentID); err != nil {
 		return apiAnswer{}, err
 	}
 	if len(w.content) == 0 {
@@ -334,6 +310,31 @@ func (a *apiCall) create() (apiAnswer, error) {
 	return answer, err
 }
 
+// parentRefusal is why a new page of typ may not sit under parentID ("" when
+// it may): a missing parent, a parent type that does not take typ, or the
+// admin's depth rule.
+func (a *apiCall) parentRefusal(parentID int64, typ string) (string, error) {
+	parent, err := a.c.store.page(a, parentID)
+	if err != nil {
+		return "", err
+	}
+	if parent == nil {
+		return fmt.Sprintf("Parent page [%d] is missing or trashed.", parentID), nil
+	}
+	if allowed, _, _ := a.c.nesting(parent.Type); !slices.Contains(allowed, typ) {
+		return fmt.Sprintf("Page type [%s] cannot contain a [%s] child.", parent.Type, typ), nil
+	}
+
+	return a.c.checkPlacement(a, a.translate(), placement{typ: typ, parentID: &parentID})
+}
+
+// translate looks the cms's strings up in the panel's default UI locale.
+func (a *apiCall) translate() translate {
+	ctx := a.s().Ctx()
+
+	return func(key string, pairs ...string) string { return tr(ctx, key, pairs...) }
+}
+
 // saved writes the slugs of page id and answers with it.
 func (a *apiCall) saved(id int64, slugs map[string]string, status int) (apiAnswer, error) {
 	p, err := a.c.store.page(a, id)
@@ -350,14 +351,11 @@ func (a *apiCall) saved(id int64, slugs map[string]string, status int) (apiAnswe
 
 // update is PATCH /pages/{id}: only the keys sent are checked, and only they are written.
 func (a *apiCall) update() (apiAnswer, error) {
-	p, refused, err := a.find(true)
+	p, refused, err := a.find()
 	if refused != nil || err != nil {
 		return deref(refused), err
 	}
 	fields := a.c.apiFieldsOf(a.s(), p.Type)
-	if denied := a.denied(fields); denied != nil {
-		return *denied, nil
-	}
 	var errs apiErrors
 	pageRules{locales: a.locales, typeFields: fields, isSystem: p.IsSystem}.check(a.input, &errs)
 	unknownKeys(a.input, updateKeys, &errs)
@@ -402,7 +400,7 @@ func (a *apiCall) publish() (apiAnswer, error) {
 		}
 		at = &parsed
 	}
-	p, refused, err := a.find(true)
+	p, refused, err := a.find()
 	if refused != nil || err != nil {
 		return deref(refused), err
 	}
@@ -445,9 +443,33 @@ func (a *apiCall) publish() (apiAnswer, error) {
 	return a.saved(p.ID, nil, 200)
 }
 
+// unpublish is POST /pages/{id}/unpublish: the page goes back to draft and
+// keeps its publish date, so a later publish without one keeps it too.
+// Refuses a draft and a system page.
+func (a *apiCall) unpublish() (apiAnswer, error) {
+	p, refused, err := a.find()
+	if refused != nil || err != nil {
+		return deref(refused), err
+	}
+	switch {
+	case p.Status != "published":
+		return apiMessage(409, "The page is not published."), nil
+	case p.IsSystem:
+		return apiMessage(409, "System pages cannot be unpublished."), nil
+	}
+	err = audited(a, auditPage, p.ID, "unpublished", nil, func() error {
+		return a.c.store.updatePage(a, p.ID, db.Values{"status": "draft"}, a.token.userID)
+	})
+	if err != nil {
+		return apiAnswer{}, err
+	}
+
+	return a.saved(p.ID, nil, 200)
+}
+
 // destroy is DELETE /pages/{id}: drafts only; a published page is taken down in the admin.
 func (a *apiCall) destroy() (apiAnswer, error) {
-	p, refused, err := a.find(true)
+	p, refused, err := a.find()
 	if refused != nil || err != nil {
 		return deref(refused), err
 	}
@@ -468,62 +490,6 @@ func (a *apiCall) destroy() (apiAnswer, error) {
 	return apiAnswer{status: 204}, audited(a, auditPage, p.ID, "deleted", nil, func() error {
 		return a.c.store.trashPage(a, p.ID, a.token.userID)
 	})
-}
-
-// denied: a body key outside the token's field groups is a 403 listing the
-// paths, before anything is checked or written. A token with no group
-// writes every field.
-func (a *apiCall) denied(fields apiTypeFields) *apiAnswer {
-	scope := a.token.scope
-	if len(scope.FieldGroups) == 0 {
-		return nil
-	}
-	var paths []string
-	deny := func(path string, g FieldGroup) {
-		if !scope.allowsGroup(g) {
-			paths = append(paths, path)
-		}
-	}
-	seo := seoKeys()
-	translations := asMap(a.input["translations"])
-	for _, locale := range sortedKeys(translations) {
-		texts := asMap(translations[locale])
-		for _, key := range sortedKeys(texts) {
-			path := "translations." + locale + "." + key
-			if key == "seo" {
-				for _, seoKey := range sortedKeys(asMap(texts[key])) {
-					if slices.Contains(seo, seoKey) {
-						deny(path+"."+seoKey, FieldsSeo)
-					}
-				}
-			} else if g := fieldGroupOfText(key); g != "" {
-				deny(path, g)
-			}
-		}
-	}
-	if _, ok := a.input["og_image"]; ok {
-		deny("og_image", FieldsSeo)
-	}
-	if _, ok := a.input["image"]; ok {
-		deny("image", FieldsMedia)
-	}
-	if value, ok := a.input["fields"]; ok {
-		if m, isMap := value.(map[string]any); isMap {
-			for _, key := range sortedKeys(m) {
-				if _, known := fields.get(key); known {
-					deny("fields."+key, FieldsType)
-				}
-			}
-		} else {
-			deny("fields", FieldsType)
-		}
-	}
-	if len(paths) == 0 {
-		return nil
-	}
-	answer := apiJSON(403, Obj("message", "This token may not write these fields.", "fields", paths))
-
-	return &answer
 }
 
 // pageWrite are the columns an API write lays the input over.

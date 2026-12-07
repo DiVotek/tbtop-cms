@@ -54,7 +54,7 @@ func TestTheNotFoundLogAndRedirectsListInPHPsOrder(t *testing.T) {
 			"created_at": "2025-06-01 10:00:00", "updated_at": "2025-06-01 10:00:00",
 		})
 	})
-	as := client.WithToken(issue(t, client, "seo@example.test", "--site=notfound:read,redirects:read"))
+	as := client.WithToken(issue(t, client, "seo@example.test", ""))
 
 	hits := status(t, as.GetJSON(api+"/not-found"), 200)["data"].([]any)
 	if first := hits[0].(map[string]any)["path"]; first != "rare-but-recent" {
@@ -77,7 +77,7 @@ func TestAnAPIWriteGivesAnErrorPageNoSlug(t *testing.T) {
 			"lock_version": 0, "published_at": "2026-01-10 09:00:00", "created_at": "2026-01-15 10:00:00", "updated_at": "2026-01-15 10:00:00",
 		})
 	})
-	as := client.WithToken(issue(t, client, "seo@example.test", "--pages=50 --actions=read,update"))
+	as := client.WithToken(issue(t, client, "seo@example.test", ""))
 
 	status(t, as.PatchJSON(api+"/pages/50", map[string]any{"translations": map[string]any{"en": map[string]any{"heading": "Lost?"}}}), 200)
 	if n, err := db.Table("tbtop_page_slugs").WhereEq("page_id", 50).Count(client.Context()); err != nil || n != 0 {
@@ -94,7 +94,7 @@ func TestAMovedChildFallsBackToItsDefaultLocaleName(t *testing.T) {
 
 		return err
 	})
-	as := client.WithToken(issue(t, client, "editor@example.test", "--pages=10 --actions=read,update"))
+	as := client.WithToken(issue(t, client, "editor@example.test", ""))
 
 	status(t, as.PatchJSON(api+"/pages/10", map[string]any{"translations": map[string]any{"uk": map[string]any{"slug": "blogg"}}}), 200)
 	if path := column(t, client, "tbtop_page_slugs", "path", "page_id", 14, "locale", "uk"); path != "blogg/future-post" {
@@ -120,20 +120,3 @@ func TestPublishingWithoutANameReportsOnlyTheName(t *testing.T) {
 	}
 }
 
-// cms:api-token refuses pages that do not exist, a system page as a tree
-// and unknown types; a site-only token stores no pages abilities.
-func TestTheTokenCommandChecksWhatItNames(t *testing.T) {
-	client := blogClient(t)
-	adminUser(t, client, "editor@example.test")
-	client.Command("cms:api-token editor@example.test --pages=999").
-		AssertFailed().AssertErrorOutputContains("These ids in --pages are not valid pages: 999.")
-	client.Command("cms:api-token editor@example.test --trees=1").
-		AssertFailed().AssertErrorOutputContains("These ids in --trees are not valid pages: 1.")
-	client.Command("cms:api-token editor@example.test --parents=10 --types=nope").
-		AssertFailed().AssertErrorOutputContains("Unknown value in --types: nope.")
-
-	as := client.WithToken(issue(t, client, "seo@example.test", "--site=redirects:read"))
-	if got := status(t, as.GetJSON(api+"/token"), 200); asJSON(got["types"]) != "[]" {
-		t.Errorf("a site-only token's types = %v, want none", got["types"])
-	}
-}

@@ -44,9 +44,12 @@ type auditKind struct {
 // auditUserKey carries the user an API token acts as.
 type auditUserKey struct{}
 
-// actingAs makes ctx's writes logged as userID's.
-func actingAs(ctx context.Context, userID string) context.Context {
-	return context.WithValue(ctx, auditUserKey{}, userID)
+// acting is the user a token acts as and the channel it came through.
+type acting struct{ userID, via string }
+
+// actingAs makes ctx's writes logged as userID's, made via the channel (api).
+func actingAs(ctx context.Context, userID, via string) context.Context {
+	return context.WithValue(ctx, auditUserKey{}, acting{userID, via})
 }
 
 // auditUser is who ctx's writes are logged as: the signed-in user, else the
@@ -55,9 +58,25 @@ func auditUser(ctx context.Context) string {
 	if id := auth.ID(ctx); id != "" {
 		return id
 	}
-	id, _ := ctx.Value(auditUserKey{}).(string)
+	a, _ := ctx.Value(auditUserKey{}).(acting)
 
-	return id
+	return a.userID
+}
+
+// auditVia is the channel a token's write came through ("api"); "" for the admin.
+func auditVia(ctx context.Context) string {
+	a, _ := ctx.Value(auditUserKey{}).(acting)
+
+	return a.via
+}
+
+// auditProps are an entry's properties, with via when a token wrote it.
+func auditProps(ctx context.Context, props map[string]any) map[string]any {
+	if via := auditVia(ctx); via != "" {
+		props["via"] = via
+	}
+
+	return props
 }
 
 // auditing reports whether ctx's writes are logged: a signed-in user's.
@@ -165,7 +184,7 @@ func auditChange(ctx context.Context, kind *auditKind, id any, event string, bef
 
 	return activitylog.Log(ctx, event).In(auditLog).Description("tbtop-cms.audit.events."+event).
 		On(kind.typ, id).By("user", auditUser(ctx)).Changes(old, attrs).
-		WithAll(map[string]any{"subject_label": label, "changed_fields": changed, "context": ctxProps}).Save()
+		WithAll(auditProps(ctx, map[string]any{"subject_label": label, "changed_fields": changed, "context": ctxProps})).Save()
 }
 
 // auditEvent logs event on a record with no diff (a password change, a
@@ -193,7 +212,7 @@ func auditEvent(ctx context.Context, typ string, id any, event, label string, ch
 		context = map[string]any{}
 	}
 	entry := activitylog.Log(ctx, event).In(auditLog).Description("tbtop-cms.audit.events."+event).On(typ, id).
-		WithAll(map[string]any{"subject_label": label, "changed_fields": changed, "context": context})
+		WithAll(auditProps(ctx, map[string]any{"subject_label": label, "changed_fields": changed, "context": context}))
 	if old != nil || attrs != nil {
 		entry = entry.Changes(old, attrs)
 	}

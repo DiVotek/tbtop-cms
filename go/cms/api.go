@@ -11,30 +11,23 @@ import (
 	"go.laravel.com/web"
 )
 
-/* The pages API under /api/cms/v1: a token reads and writes the pages its
-abilities name.
+/* The cms API under /api/cms/v1: a token acts as its user, a CMS admin, and
+reaches everything that admin sees.
 
-	| Route                                                   | Ability          |
-	|---------------------------------------------------------|------------------|
-	| GET token                                               | any              |
-	| GET pages, pages/{id}, types/{type}/fields, locales     | pages:read       |
-	| POST pages                                              | pages:create     |
-	| PATCH pages/{id}                                        | pages:update     |
-	| POST pages/{id}/publish                                 | pages:publish    |
-	| DELETE pages/{id}                                       | pages:delete     |
-	| GET not-found                                           | notfound:read    |
-	| POST not-found/{id}/ignore, not-found/{id}/unignore     | notfound:write   |
-	| GET redirects                                           | redirects:read   |
-	| POST redirects, DELETE redirects/{id} (its own)         | redirects:write  |
+	| Route                                                    | Access |
+	|----------------------------------------------------------|--------|
+	| GET token, locales, pages, pages/{id}, types/{type}/fields | read   |
+	| GET not-found, redirects                                 | read   |
+	| POST pages, PATCH pages/{id}, DELETE pages/{id}          | write  |
+	| POST pages/{id}/publish, pages/{id}/unpublish            | write  |
+	| POST media, not-found/{id}/ignore|unignore               | write  |
+	| POST redirects, DELETE redirects/{id} (its own)          | write  |
 
-Every write action on pages also takes pages:write; the site abilities are
-named one by one. A token belongs to a host user who must still be a CMS
-admin; created_by and updated_by name that user. Config.API.Enabled mounts
-the routes, limited to Config.API.PerMinute calls a minute per user.
-cms:api-token issues a token.
-
-POST media imports a file from a URL into the admin's media library. Not
-ported: the audit log. */
+A read token calls only the GET routes (see [TokenAccess]). The token's user
+must still be a CMS admin; created_by and updated_by name that user, and the
+audit log marks the change via "api". Config.API.Enabled mounts the routes,
+limited to Config.API.PerMinute calls a minute per user. cms:api-token issues
+a token. */
 
 // APIPrefix is the path every API route sits under.
 const APIPrefix = "/api/cms/v1"
@@ -75,6 +68,7 @@ func (c *CMS) apiRoutes(route *routing.Router) {
 		route.Patch("/pages/{page}", c.apiHandler((*apiCall).update)).Name("tbtop-cms.api.pages.update")
 		route.Delete("/pages/{page}", c.apiHandler((*apiCall).destroy)).Name("tbtop-cms.api.pages.destroy")
 		route.Post("/pages/{page}/publish", c.apiHandler((*apiCall).publish)).Name("tbtop-cms.api.pages.publish")
+		route.Post("/pages/{page}/unpublish", c.apiHandler((*apiCall).unpublish)).Name("tbtop-cms.api.pages.unpublish")
 		route.Post("/media", c.apiHandler((*apiCall).importMedia)).Name("tbtop-cms.api.media.store")
 		route.Get("/types/{type}/fields", c.apiHandler((*apiCall).typeFields)).Name("tbtop-cms.api.types.fields")
 		route.Get("/not-found", c.apiHandler((*apiCall).notFound)).Name("tbtop-cms.api.not-found.index")
@@ -94,28 +88,6 @@ type apiCall struct {
 	token   *apiToken
 	input   map[string]any
 	locales apiLocales
-}
-
-// apiNeeds are the abilities each handler needs.
-var apiNeeds = map[string]struct {
-	action TokenAction
-	site   SiteAbility
-}{
-	"tbtop-cms.api.locales":            {action: ActionRead},
-	"tbtop-cms.api.pages.index":        {action: ActionRead},
-	"tbtop-cms.api.pages.show":         {action: ActionRead},
-	"tbtop-cms.api.types.fields":       {action: ActionRead},
-	"tbtop-cms.api.pages.store":        {action: ActionCreate},
-	"tbtop-cms.api.pages.update":       {action: ActionUpdate},
-	"tbtop-cms.api.pages.publish":      {action: ActionPublish},
-	"tbtop-cms.api.pages.destroy":      {action: ActionDelete},
-	"tbtop-cms.api.media.store":        {action: ActionMedia},
-	"tbtop-cms.api.not-found.index":    {site: NotFoundRead},
-	"tbtop-cms.api.not-found.ignore":   {site: NotFoundWrite},
-	"tbtop-cms.api.not-found.unignore": {site: NotFoundWrite},
-	"tbtop-cms.api.redirects.index":    {site: RedirectsRead},
-	"tbtop-cms.api.redirects.store":    {site: RedirectsWrite},
-	"tbtop-cms.api.redirects.destroy":  {site: RedirectsWrite},
 }
 
 // apiHandler checks the bearer, the user, the limit and the abilities, then
@@ -145,12 +117,8 @@ func (c *CMS) apiServe(r *web.Request, work func(*apiCall) (apiAnswer, error)) (
 			return apiAnswer{}, err
 		}
 	}
-	need := apiNeeds[r.Route().Name]
-	if need.action != "" && !token.scope.can(need.action) {
-		return apiMessage(403, "Invalid ability provided."), nil
-	}
-	if need.site != "" && !token.scope.canSite(need.site) {
-		return apiMessage(403, "This token lacks the ability this endpoint needs."), nil
+	if r.Method != http.MethodGet && !token.access.writes() {
+		return apiMessage(403, "This token is read-only."), nil
 	}
 	languages, err := c.store.languages(ctx)
 	if err != nil {
@@ -160,7 +128,7 @@ func (c *CMS) apiServe(r *web.Request, work func(*apiCall) (apiAnswer, error)) (
 	if bad != nil {
 		return *bad, nil
 	}
-	ctx = actingAs(ctx, token.userID)
+	ctx = actingAs(ctx, token.userID, "api")
 	call := &apiCall{Context: ctx, c: c, r: r, token: token, input: input, locales: newAPILocales(languages)}
 
 	return work(call)
