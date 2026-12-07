@@ -17,7 +17,7 @@ reaches everything that admin sees.
 	| Route                                                    | Access |
 	|----------------------------------------------------------|--------|
 	| GET token, locales, pages, pages/{id}, types/{type}/fields | read   |
-	| GET blocks                                               | read   |
+	| GET blocks, describe, pages/{id}/check, pages/{id}/markdown | read |
 	| GET not-found, redirects                                 | read   |
 	| POST pages, PATCH pages/{id}, DELETE pages/{id}          | write  |
 	| POST pages/{id}/publish, pages/{id}/unpublish            | write  |
@@ -81,6 +81,9 @@ func (c *CMS) apiRoutes(route *routing.Router) {
 		route.Post("/pages/{page}/unpublish", c.apiHandler((*apiCall).unpublish)).Name("tbtop-cms.api.pages.unpublish")
 		route.Post("/media", c.apiHandler((*apiCall).importMedia)).Name("tbtop-cms.api.media.store")
 		route.Get("/blocks", c.apiHandler((*apiCall).blockKinds)).Name("tbtop-cms.api.blocks")
+		route.Get("/describe", c.apiHandler((*apiCall).describe)).Name("tbtop-cms.api.describe")
+		route.Get("/pages/{page}/check", c.apiHandler((*apiCall).checkPage)).Name("tbtop-cms.api.pages.check")
+		route.Get("/pages/{page}/markdown", c.apiHandler((*apiCall).pageMarkdown)).Name("tbtop-cms.api.pages.markdown")
 		route.Get("/types/{type}/fields", c.apiHandler((*apiCall).typeFields)).Name("tbtop-cms.api.types.fields")
 		route.Get("/not-found", c.apiHandler((*apiCall).notFound)).Name("tbtop-cms.api.not-found.index")
 		route.Post("/not-found/{hit}/ignore", c.apiHandler((*apiCall).ignore)).Name("tbtop-cms.api.not-found.ignore")
@@ -99,6 +102,10 @@ type apiCall struct {
 	token   *apiToken
 	input   map[string]any
 	locales apiLocales
+	// params are the route parameters of an MCP call, which has no route.
+	params map[string]string
+	// version is the If-Match an MCP call names in its arguments.
+	version string
 }
 
 // apiHandler checks the bearer, the user, the limit and the abilities, then
@@ -115,34 +122,53 @@ func (c *CMS) apiHandler(work func(*apiCall) (apiAnswer, error)) web.Handler {
 }
 
 func (c *CMS) apiServe(r *web.Request, work func(*apiCall) (apiAnswer, error)) (apiAnswer, error) {
-	ctx := r.Context()
-	token, err := c.apiToken(ctx, r.BearerToken())
+	token, err := c.apiToken(r.Context(), r.BearerToken())
 	if err != nil || token == nil {
 		return apiMessage(401, "Unauthenticated."), err
-	}
-	if ok, err := c.IsAdmin(ctx, token.userID); err != nil || !ok {
-		return apiMessage(403, "The token's user has no access to the CMS."), err
-	}
-	if c.cfg.API.PerMinute > 0 {
-		if _, err := rate.Attempt(ctx, "tbtop-cms.api:"+token.userID, rate.PerMinute(c.cfg.API.PerMinute)); err != nil {
-			return apiAnswer{}, err
-		}
-	}
-	if r.Method != http.MethodGet && !token.access.writes() {
-		return apiMessage(403, "This token is read-only."), nil
-	}
-	languages, err := c.store.languages(ctx)
-	if err != nil {
-		return apiAnswer{}, err
 	}
 	input, bad := apiInput(r)
 	if bad != nil {
 		return *bad, nil
 	}
-	ctx = actingAs(ctx, token.userID, "api")
-	call := &apiCall{Context: ctx, c: c, r: r, token: token, input: input, locales: newAPILocales(languages)}
+	call, refused, err := c.apiStart(r, token, input, r.Method != http.MethodGet, "api")
+	if refused != nil || err != nil {
+		return deref(refused), err
+	}
 
 	return work(call)
+}
+
+// apiStart opens a call of token: its user must be a CMS admin, within the
+// limit, and a write needs a token that writes. via marks the audit entries.
+func (c *CMS) apiStart(r *web.Request, token *apiToken, input map[string]any, writes bool, via string) (*apiCall, *apiAnswer, error) {
+	ctx := r.Context()
+	refuse := func(status int, message string) (*apiCall, *apiAnswer, error) {
+		answer := apiMessage(status, message)
+
+		return nil, &answer, nil
+	}
+	if ok, err := c.IsAdmin(ctx, token.userID); err != nil || !ok {
+		if err != nil {
+			return nil, nil, err
+		}
+
+		return refuse(403, "The token's user has no access to the CMS.")
+	}
+	if c.cfg.API.PerMinute > 0 {
+		if _, err := rate.Attempt(ctx, "tbtop-cms.api:"+token.userID, rate.PerMinute(c.cfg.API.PerMinute)); err != nil {
+			return nil, nil, err
+		}
+	}
+	if writes && !token.access.writes() {
+		return refuse(403, "This token is read-only.")
+	}
+	languages, err := c.store.languages(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	ctx = actingAs(ctx, token.userID, via)
+
+	return &apiCall{Context: ctx, c: c, r: r, token: token, input: input, locales: newAPILocales(languages)}, nil, nil
 }
 
 // apiInput is the query and the JSON body together, as Laravel's
@@ -181,7 +207,21 @@ func apiInput(r *web.Request) (map[string]any, *apiAnswer) {
 
 // pathID is the numeric route parameter name; ok false for anything else.
 func (a *apiCall) pathID(name string) (int64, bool) {
+	if a.params != nil {
+		id, ok := asInteger(a.params[name])
+
+		return id, ok && id > 0
+	}
 	id, err := a.r.PathInt(name)
 
 	return id, err == nil && id > 0
+}
+
+// param is the route parameter name.
+func (a *apiCall) param(name string) string {
+	if a.params != nil {
+		return a.params[name]
+	}
+
+	return a.r.PathValue(name)
 }

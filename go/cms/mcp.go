@@ -1,0 +1,232 @@
+package cms
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"github.com/DiVotek/tbtop/packages/go/admin"
+	"github.com/DiVotek/tbtop/packages/go/admin/mcp"
+	"go.laravel.com/web"
+)
+
+/* The site owner's own agent (Claude Desktop and the like) over MCP. The
+agent signs in with a cms API token (cms:api-token) and acts as its user. It
+gets the panel's own tools (search, query, execute: every admin page, so
+settings, collections, layouts and the rest) and the cms's task tools, which
+run the pages API's own handlers: a whole page with its blocks in one call,
+describe, check and markdown. A --read token sees only the tools that read. */
+
+// MCP is the panel's MCP config for the site owner's agent: base with the
+// token sign-in, the read-only rule and the cms tools added. user loads the
+// host user a token names (the value Panel.User gives); base carries the
+// rest (WithUser, FetchRemote, AllowedOrigins, more Tools). Serve it beside
+// the panel:
+//
+//	mcp.New(panel, site.MCP(models.UserByID, mcp.Config{WithUser: withUser}))
+func (c *CMS) MCP(user func(ctx context.Context, id string) any, base mcp.Config) mcp.Config {
+	cfg := base
+	cfg.Authenticate = func(r *web.Request) any {
+		token, err := c.lookupToken(r.Context(), r.BearerToken(), true)
+		if err != nil || token == nil {
+			return nil
+		}
+
+		return user(r.Context(), token.userID)
+	}
+	cfg.ReadOnly = func(r *web.Request, _ any) bool {
+		token, err := c.lookupToken(r.Context(), r.BearerToken(), false)
+
+		return err != nil || token == nil || !token.access.writes()
+	}
+	cfg.Tools = append(c.mcpTools(), base.Tools...)
+
+	return cfg
+}
+
+// mcpTool is a cms tool: a pages API handler run with the tool's arguments.
+type mcpTool struct {
+	name, description string
+	writes            bool
+	// page: the tool names a page by "id"; versioned: it takes "lock_version".
+	page, versioned bool
+	properties      map[string]any
+	required        []string
+	run             func(*apiCall) (apiAnswer, error)
+}
+
+func (c *CMS) mcpTools() []mcp.Tool {
+	var out []mcp.Tool
+	for _, t := range cmsTools() {
+		properties := map[string]any{}
+		required := append([]string(nil), t.required...)
+		if t.page {
+			properties["id"] = map[string]any{"type": "integer", "description": "The page id."}
+			required = append([]string{"id"}, required...)
+		}
+		if t.versioned {
+			properties["lock_version"] = map[string]any{"type": "integer",
+				"description": "The lock_version you read: the write is refused when the page changed since. Leave out to write regardless."}
+		}
+		for k, v := range t.properties {
+			properties[k] = v
+		}
+		schema := map[string]any{"type": "object", "properties": properties}
+		if len(required) > 0 {
+			schema["required"] = required
+		}
+		out = append(out, mcp.Tool{
+			Name: t.name, Description: t.description, InputSchema: schema, ReadOnly: !t.writes,
+			Call: func(r *web.Request, args map[string]any) (any, error) { return c.runTool(r, t, args) },
+		})
+	}
+
+	return out
+}
+
+// runTool opens an API call of the request's token and runs t on args.
+func (c *CMS) runTool(r *web.Request, t mcpTool, args map[string]any) (any, error) {
+	token, err := c.lookupToken(r.Context(), r.BearerToken(), false)
+	if err != nil {
+		return nil, err
+	}
+	if token == nil {
+		return nil, &admin.HTTPError{Status: 401, Message: "Unauthenticated."}
+	}
+	input := map[string]any{}
+	params := map[string]string{}
+	version := ""
+	for k, v := range args {
+		switch {
+		case t.page && k == "id":
+			params["page"], _ = PHPString(v)
+		case t.versioned && k == "lock_version":
+			if v != nil {
+				version, _ = PHPString(v)
+			}
+		default:
+			input[k] = v
+		}
+	}
+	call, refused, err := c.apiStart(r, token, input, t.writes, "mcp")
+	if err != nil {
+		return nil, err
+	}
+	answer := deref(refused)
+	if refused == nil {
+		call.params, call.version = params, version
+		if answer, err = t.run(call); err != nil {
+			return nil, err
+		}
+	}
+
+	return toolResult(answer)
+}
+
+// toolResult is an API answer as a tool's result: the body, or an error the
+// agent can act on.
+func toolResult(answer apiAnswer) (any, error) {
+	if answer.status < 400 {
+		if answer.body == nil {
+			return map[string]any{"ok": true}, nil
+		}
+
+		return answer.body, nil
+	}
+	raw, err := marshal(answer.body)
+	if err != nil {
+		return nil, err
+	}
+	var body map[string]any
+	if err := json.Unmarshal(raw, &body); err != nil {
+		return nil, err
+	}
+	message, _ := body["message"].(string)
+	switch answer.status {
+	case 422:
+		return nil, &admin.HTTPError{Status: 422, Message: message, Body: map[string]any{"errors": body["errors"]}}
+	case 412:
+		message = fmt.Sprintf("%s The page's lock_version is now %v.", message, body["lock_version"])
+	}
+
+	return nil, toolMessage(message)
+}
+
+// toolMessage is a refusal the agent can act on; it goes back verbatim.
+type toolMessage string
+
+func (m toolMessage) Error() string        { return string(m) }
+func (m toolMessage) AgentMessage() string { return string(m) }
+
+func toolStr(description string) map[string]any {
+	return map[string]any{"type": "string", "description": description}
+}
+
+func toolObj(description string) map[string]any {
+	return map[string]any{"type": "object", "description": description}
+}
+
+var toolPageBody = map[string]any{
+	"translations": toolObj(`By locale: {"en": {"name", "heading", "summary", "body" (HTML: p, h2-h4, ul, ol, li, strong, em, a, blockquote), "slug", "seo": {"title", "description", ...}}}.`),
+	"fields":       toolObj("The page type's own fields, as cms_describe lists them under fields.*."),
+	"image":        map[string]any{"description": "A media id, or {url, alt} to import the file."},
+	"og_image":     map[string]any{"description": "A media id, or {url, alt} to import the file."},
+	"external_id":  toolStr("Your own id for the page (e.g. from the system you import from): a create with an id a page holds returns that page."),
+}
+
+func withBody(extra map[string]any) map[string]any {
+	out := map[string]any{}
+	for k, v := range toolPageBody {
+		out[k] = v
+	}
+	for k, v := range extra {
+		out[k] = v
+	}
+
+	return out
+}
+
+func cmsTools() []mcpTool {
+	return []mcpTool{
+		{name: "cms_describe", run: (*apiCall).describe,
+			description: "Start here. What the site is made of: locales, page types (fields, which children they take), block kinds and their fields, page counts."},
+		{name: "cms_list_pages", run: (*apiCall).index,
+			description: "List pages, 50 a page, in tree order. Filters: parent_id, type, status (draft|published), q (name or heading), updated_since (date), external_id.",
+			properties: map[string]any{
+				"parent_id": map[string]any{"type": "integer"}, "type": toolStr("A page type key."), "status": toolStr("draft or published."),
+				"q": toolStr("Text in the name or heading."), "updated_since": toolStr("A date or date-time."), "external_id": toolStr("Your own id."),
+				"page": map[string]any{"type": "integer"}, "per_page": map[string]any{"type": "integer"},
+			}},
+		{name: "cms_get_page", page: true, run: (*apiCall).show,
+			description: "One page: its texts by locale, fields, blocks (in order, with data), URLs, preview_url for a draft and lock_version."},
+		{name: "cms_check_page", page: true, run: (*apiCall).checkPage,
+			description: "What is wrong with a page: missing names, addresses or SEO texts in the shown locales, blocks without required values or of a kind the site lacks. Run it after a change and before publishing."},
+		{name: "cms_page_markdown", page: true, run: (*apiCall).pageMarkdown,
+			description: "The page as markdown, the way an agent or a search engine reads it, a draft too. Read it back after a change.",
+			properties:  map[string]any{"locale": toolStr("A site locale; default the default one.")}},
+		{name: "cms_create_page", writes: true, run: (*apiCall).create,
+			description: "Create a draft page of a type (default article) under parent_id where the tree allows it. Then set its blocks with cms_set_blocks and publish with cms_publish_page.",
+			properties: withBody(map[string]any{
+				"type": toolStr("A page type key from cms_describe."), "parent_id": map[string]any{"type": "integer"},
+			}), required: []string{"translations"}},
+		{name: "cms_update_page", writes: true, page: true, versioned: true, run: (*apiCall).update,
+			description: "Change a page's texts, fields, images or external_id: only the keys sent are written. On a published page the change goes live.",
+			properties:  toolPageBody},
+		{name: "cms_set_blocks", writes: true, page: true, versioned: true, run: (*apiCall).putBlocks,
+			description: `Replace a page's whole block list, in order. Keep a block by its id (data is laid over its values), add one with {kind, data}, leave one out to remove it. {"shared": id} places a shared block. Block kinds and fields: cms_describe.`,
+			properties: map[string]any{"blocks": map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{
+				"id": toolStr("A block the page holds."), "kind": toolStr("A block kind, for a new block."),
+				"active": map[string]any{"type": "boolean"}, "data": toolObj("Field values; translatable ones by locale."),
+				"shared": map[string]any{"type": "integer", "description": "A shared block of the same kind."},
+			}}}}, required: []string{"blocks"}},
+		{name: "cms_publish_page", writes: true, page: true, versioned: true, run: (*apiCall).publish,
+			description: "Publish a draft now, or at published_at. Refused while a shown locale has no name.",
+			properties:  map[string]any{"published_at": toolStr("A date or date-time; default now.")}},
+		{name: "cms_unpublish_page", writes: true, page: true, versioned: true, run: (*apiCall).unpublish,
+			description: "Take a published page back to draft."},
+		{name: "cms_import_media", writes: true, run: (*apiCall).importMedia,
+			description: "Import a public file into the media library; returns its id and URL. A media value in a page or block also takes {url, alt} directly.",
+			properties:  map[string]any{"url": toolStr("A public http(s) URL."), "alt": toolStr("Alt text."), "name": toolStr("A name in the library.")},
+			required:    []string{"url"}},
+	}
+}

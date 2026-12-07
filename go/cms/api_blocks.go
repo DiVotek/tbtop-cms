@@ -36,7 +36,11 @@ func pageETag(version int64) string { return `"` + strconv.FormatInt(version, 10
 // ifMatch is the version If-Match names, -1 when none; false when the
 // header is not a page ETag.
 func (a *apiCall) ifMatch() (int64, bool) {
-	raw := strings.TrimSpace(a.r.Header.Get("If-Match"))
+	raw := a.version
+	if a.params == nil {
+		raw = a.r.Header.Get("If-Match")
+	}
+	raw = strings.TrimSpace(raw)
 	if raw == "" || raw == "*" {
 		return -1, true
 	}

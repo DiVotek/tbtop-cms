@@ -66,7 +66,7 @@ func (a *apiCall) localeList() (apiAnswer, error) {
 
 // typeFields is GET /types/{type}/fields, for the types the token may create.
 func (a *apiCall) typeFields() (apiAnswer, error) {
-	key := a.r.PathValue("type")
+	key := a.param("type")
 	if _, ok := a.c.pageTypes[key]; !ok {
 		return apiMessage(404, "No such page type."), nil
 	}

@@ -60,6 +60,11 @@ func sha256Hex(text string) string {
 // another model (a customer's, say) never stands for the user with its id, as
 // Sanctum's guard checks the tokenable is the provider's model.
 func (c *CMS) apiToken(ctx context.Context, bearer string) (*apiToken, error) {
+	return c.lookupToken(ctx, bearer, true)
+}
+
+// lookupToken is the token bearer names; touch stamps its last use.
+func (c *CMS) lookupToken(ctx context.Context, bearer string, touch bool) (*apiToken, error) {
 	rawID, plain, ok := strings.Cut(bearer, "|")
 	id, err := strconv.ParseInt(rawID, 10, 64)
 	if !ok || err != nil {
@@ -73,6 +78,9 @@ func (c *CMS) apiToken(ctx context.Context, bearer string) (*apiToken, error) {
 	at := now(ctx)
 	if subtle.ConstantTimeCompare([]byte(row.Token), []byte(sha256Hex(plain))) != 1 || (row.ExpiresAt != nil && !row.ExpiresAt.After(at)) {
 		return nil, nil
+	}
+	if !touch {
+		return &apiToken{row: row, userID: strconv.FormatInt(row.TokenableID, 10), access: accessOf(row.abilities())}, nil
 	}
 	if _, err := db.Table(tableTokens).WhereEq("id", id).Update(ctx, db.Values{"last_used_at": at, "updated_at": at}); err != nil {
 		return nil, err

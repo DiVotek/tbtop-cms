@@ -1,7 +1,10 @@
 package bootstrap
 
 import (
+	"context"
+
 	"github.com/DiVotek/tbtop/packages/go/admin"
+	"github.com/DiVotek/tbtop/packages/go/admin/mcp"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -83,7 +86,9 @@ func OptionsWith(withCMS func(*cms.Config), withPanel func(*admin.Panel)) larave
 	}
 
 	return laravel.Options{
-		Packages: []laravel.Package{site, admin.New(full)},
+		Packages: []laravel.Package{site, admin.New(full), mcp.New(full, site.MCP(models.UserByID, mcp.Config{
+			WithUser: func(ctx context.Context, user any) context.Context { return auth.WithUser(ctx, user.(*models.User)) },
+		}))},
 		Configure: func(cfg *config.Config, env *config.Env) {
 			// Sessions live in the database unless the host picks a store:
 			// a cookie session would outlive sign-out in a copied cookie.

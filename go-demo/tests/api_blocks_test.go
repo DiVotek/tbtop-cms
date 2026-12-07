@@ -209,3 +209,22 @@ func TestAMediaValueTakesAURL(t *testing.T) {
 		t.Errorf("refused = %v", refused)
 	}
 }
+
+// describe, check and markdown answer over HTTP as over MCP.
+func TestTheAgentReadsOverHTTP(t *testing.T) {
+	client := blogClient(t)
+	as := client.WithToken(goldenToken)
+	site := status(t, as.GetJSON(api+"/describe"), 200)
+	if !strings.Contains(asJSON(site["pages"]), `"type":"article"`) {
+		t.Errorf("describe = %v", site["pages"])
+	}
+	check := status(t, as.GetJSON(api+"/pages/13/check"), 200)
+	if check["ok"] != false || !strings.Contains(asJSON(check["issues"]), `"translations.uk.name"`) {
+		t.Errorf("check = %v", check)
+	}
+	md := status(t, as.GetJSON(api+"/pages/13/markdown?locale=en"), 200)
+	if !strings.Contains(md["markdown"].(string), "Draft post") {
+		t.Errorf("markdown = %v", md["markdown"])
+	}
+	status(t, as.GetJSON(api+"/pages/13/markdown?locale=xx"), 422)
+}

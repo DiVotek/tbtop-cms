@@ -1,0 +1,137 @@
+package tests
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"go.laravel.com/laraveltest"
+)
+
+const mcpPath = "/api/admin/mcp"
+
+// toolCall runs one MCP tool as bearer: its decoded result text and whether
+// the tool answered an error.
+func toolCall(t *testing.T, client *laraveltest.Client, bearer, name string, args map[string]any) (map[string]any, bool) {
+	t.Helper()
+	res := client.WithToken(bearer).PostJSON(mcpPath, map[string]any{
+		"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": name, "arguments": args},
+	})
+	if res.Status != 200 {
+		t.Fatalf("%s: status %d: %s", name, res.Status, truncate(res.Body))
+	}
+	var rpc struct {
+		Result struct {
+			Content []struct{ Text string } `json:"content"`
+			IsError bool                    `json:"isError"`
+		} `json:"result"`
+		Error any `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(res.Body), &rpc); err != nil || rpc.Error != nil || len(rpc.Result.Content) == 0 {
+		t.Fatalf("%s: %s", name, truncate(res.Body))
+	}
+	var out map[string]any
+	if err := json.Unmarshal([]byte(rpc.Result.Content[0].Text), &out); err != nil {
+		t.Fatalf("%s: result %s", name, rpc.Result.Content[0].Text)
+	}
+
+	return out, rpc.Result.IsError
+}
+
+func toolNames(t *testing.T, client *laraveltest.Client, bearer string) string {
+	t.Helper()
+	body := client.WithToken(bearer).PostJSON(mcpPath, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).AssertOK().Body
+	var rpc struct {
+		Result struct {
+			Tools []struct{ Name string } `json:"tools"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal([]byte(body), &rpc); err != nil {
+		t.Fatal(err)
+	}
+	names := make([]string, len(rpc.Result.Tools))
+	for i, tool := range rpc.Result.Tools {
+		names[i] = tool.Name
+	}
+
+	return strings.Join(names, ",")
+}
+
+// The owner's agent signs in to MCP with a cms API token and builds a page
+// with the cms tools: describe, create, blocks, check, markdown, publish.
+func TestAnAgentBuildsAPageOverMCP(t *testing.T) {
+	client := blogClient(t)
+	client.PostJSON(mcpPath, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"}).AssertUnauthorized()
+	bearer := issue(t, client, "agent@example.test", "")
+
+	if names := toolNames(t, client, bearer); !strings.Contains(names, "search,query,execute,cms_describe") || !strings.Contains(names, "cms_set_blocks") {
+		t.Errorf("tools = %s", names)
+	}
+	site, _ := toolCall(t, client, bearer, "cms_describe", nil)
+	if !strings.Contains(asJSON(site["page_types"]), `"key":"article"`) || !strings.Contains(asJSON(site["blocks"]), `"kind":"Hero"`) {
+		t.Errorf("describe = %v", truncate(asJSON(site)))
+	}
+
+	page, isErr := toolCall(t, client, bearer, "cms_create_page", map[string]any{
+		"parent_id": 10, "translations": map[string]any{"en": map[string]any{"name": "Agent post"}},
+	})
+	if isErr {
+		t.Fatalf("create: %v", page)
+	}
+	id := page["id"]
+	bad, isErr := toolCall(t, client, bearer, "cms_set_blocks", map[string]any{"id": id, "blocks": []any{map[string]any{"kind": "Hero"}}})
+	if !isErr || !strings.Contains(asJSON(bad), "blocks.0.data.title") {
+		t.Errorf("a Hero without title: %v", bad)
+	}
+	stale, isErr := toolCall(t, client, bearer, "cms_set_blocks", map[string]any{"id": id, "lock_version": 99, "blocks": []any{}})
+	if !isErr || !strings.Contains(asJSON(stale), "lock_version is now") {
+		t.Errorf("a stale write: %v", stale)
+	}
+	set, isErr := toolCall(t, client, bearer, "cms_set_blocks", map[string]any{"id": id, "lock_version": page["lock_version"], "blocks": []any{
+		map[string]any{"kind": "Hero", "data": map[string]any{"title": map[string]any{"en": "Hello from the agent"}}},
+	}})
+	if isErr || len(set["blocks"].([]any)) != 1 {
+		t.Fatalf("set blocks: %v", set)
+	}
+
+	check, _ := toolCall(t, client, bearer, "cms_check_page", map[string]any{"id": id})
+	if check["ok"] != false || !strings.Contains(asJSON(check["issues"]), "translations.uk.name") {
+		t.Errorf("check = %v", check)
+	}
+	md, _ := toolCall(t, client, bearer, "cms_page_markdown", map[string]any{"id": id})
+	if !strings.Contains(md["markdown"].(string), "Hello from the agent") {
+		t.Errorf("markdown = %v", md["markdown"])
+	}
+	refused, isErr := toolCall(t, client, bearer, "cms_publish_page", map[string]any{"id": id})
+	if !isErr || !strings.Contains(asJSON(refused), "translations.uk.name") {
+		t.Errorf("publish without a uk name: %v", refused)
+	}
+	toolCall(t, client, bearer, "cms_update_page", map[string]any{"id": id, "translations": map[string]any{"uk": map[string]any{"name": "Допис агента"}}})
+	published, isErr := toolCall(t, client, bearer, "cms_publish_page", map[string]any{"id": id})
+	if isErr || published["status"] != "published" {
+		t.Errorf("publish = %v", published)
+	}
+	rows := auditRows(t, client)
+	if last := rows[len(rows)-1]; last.event() != "published" || last.props()["via"] != "mcp" {
+		t.Errorf("audit = %s %v", last.event(), last.props())
+	}
+}
+
+// A --read token sees only the tools that read, and a write is refused.
+func TestAReadTokenOnMCPOnlyReads(t *testing.T) {
+	client := blogClient(t)
+	bearer := issue(t, client, "reader@example.test", "--read")
+
+	names := toolNames(t, client, bearer)
+	if strings.Contains(names, "execute") || strings.Contains(names, "cms_create_page") || !strings.Contains(names, "cms_get_page") {
+		t.Errorf("tools = %s", names)
+	}
+	got, isErr := toolCall(t, client, bearer, "cms_unpublish_page", map[string]any{"id": 11})
+	if !isErr || !strings.Contains(asJSON(got), "may only read") {
+		t.Errorf("unpublish = %v", got)
+	}
+	page, isErr := toolCall(t, client, bearer, "cms_get_page", map[string]any{"id": 11})
+	if isErr || page["status"] != "published" {
+		t.Errorf("get = %v", page)
+	}
+}

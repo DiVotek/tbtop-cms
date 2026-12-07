@@ -726,3 +726,31 @@ and `GET pages?external_id=` finds it. Any media value (`image`, `og_image`, a
 media field of the type or a block) also takes `{"url", "alt", "name"}`: the
 file is imported into the library first, as `POST media` does.
 
+For an agent working on the site alone: `GET describe` (locales, page types
+with their fields and allowed children, block kinds, page counts in one call),
+`GET pages/{id}/check` (missing names, addresses or SEO texts in a shown
+locale, blocks without required values or of a kind the site lacks; `ok` is
+false on any error) and `GET pages/{id}/markdown?locale=` (the page as its
+markdown twin shows it, a draft too).
+
+### MCP for the owner's agent
+
+`site.MCP(userByID, mcp.Config{...})` is the panel's MCP config (tbtop
+`admin/mcp`) for the site owner's own agent, such as Claude Desktop. The agent
+signs in with a cms API token and acts as its user. It gets the panel's
+tools (`search`, `query`, `execute`: every admin page, so settings,
+collections, layouts and shared blocks) and the cms task tools, which run the
+handlers above: `cms_describe`, `cms_list_pages`, `cms_get_page`,
+`cms_check_page`, `cms_page_markdown`, `cms_create_page`, `cms_update_page`,
+`cms_set_blocks`, `cms_publish_page`, `cms_unpublish_page`, `cms_import_media`.
+A write tool takes `lock_version` as the HTTP API takes If-Match. A `--read`
+token sees only the tools that read. Audit entries carry `via: "mcp"`.
+
+```go
+mcp.New(panel, site.MCP(models.UserByID, mcp.Config{
+	WithUser: func(ctx context.Context, u any) context.Context { return auth.WithUser(ctx, u.(*models.User)) },
+}))
+```
+
+The endpoint is `POST /api/admin/mcp` (the panel's prefix).
+
