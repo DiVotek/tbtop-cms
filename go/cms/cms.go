@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
+	"go.laravel.com/web"
 )
 
 // Config is what a host declares. Every list is explicit: there is no init()
@@ -232,6 +233,11 @@ type FormsConfig struct {
 	// Discard keeps no submissions: SubmitContext.Save stores nothing, so
 	// there is nothing to deliver or retry.
 	Discard bool
+	// Limits are the submit route's request body limits, as laravel-go's
+	// Route.Limits takes them: Uploads caps a multipart submit, files
+	// included (laravel-go's default 16 MiB). Zero fields keep the default,
+	// web.NoLimit removes one.
+	Limits web.Limits
 }
 
 func (f FormsConfig) honeypot() string {

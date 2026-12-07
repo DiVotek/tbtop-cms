@@ -2,6 +2,7 @@ package tests
 
 import (
 	"encoding/json"
+	"net/http"
 	"net/url"
 	"strings"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"go.laravel.com/eventtest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/web"
 	"go.laravel.com/webtest"
 )
 
@@ -193,4 +195,29 @@ func TestASharedFormReadsTheSharedValues(t *testing.T) {
 	addBlocks(t, client, 1, map[string]any{"id": "cb2", "kind": "callback", "shared": id, "data": map[string]any{}})
 	post(client, "cb2", url.Values{"phone": {"777"}}).AssertInvalid("phone")
 	post(client, "cb2", url.Values{"phone": {"555"}}).AssertRedirectBackWithoutErrors()
+}
+
+// A host raises the submit route's upload limit with Config.Forms.Limits:
+// an 18 MB file is over laravel-go's default 16 MiB, under the host's 20 MB.
+func TestFormsLimitsSetTheSubmitUploadLimit(t *testing.T) {
+	file := webtest.File{Field: "cv", Name: "cv.pdf", Content: make([]byte, 18<<20)}
+	for _, tc := range []struct {
+		name     string
+		limits   web.Limits
+		tooLarge bool
+	}{
+		{"default", web.Limits{}, true},
+		{"20 MB", web.Limits{Uploads: 20 << 20}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := newClientOn(t, "storage/testing.sqlite", func(c *cms.Config) { c.Forms.Limits = tc.limits })
+			seedScenario(t, client, "blog")
+			addBlocks(t, client, 1, map[string]any{"id": "cb1", "kind": "callback", "data": map[string]any{"blocked": "555"}})
+			res := client.WithoutRedirects().From("http://localhost/blog/first-post").
+				Upload("/_cms/forms/en/1/cb1", url.Values{"phone": {"123"}}, file)
+			if got := res.Status == http.StatusRequestEntityTooLarge; got != tc.tooLarge {
+				t.Errorf("status %d, want 413: %v", res.Status, tc.tooLarge)
+			}
+		})
+	}
 }

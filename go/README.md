@@ -352,6 +352,18 @@ the form behaves the same wherever it posts from. Copy an editor writes (a
 heading, a consent text) goes on a block that renders the form with
 `rc.FormProps[T]()` in its own `Resolve`.
 
+The submit route takes laravel-go's request body limits: a multipart submit,
+files included, is capped at 16 MiB and answers 413 above it. A host changes
+them with `cms.Config.Forms.Limits`, the `web.Limits` that `Route.Limits`
+takes (zero fields keep the default, `web.NoLimit` removes one):
+
+```go
+env := config.ReadEnv(config.Root())
+cms.Config{Forms: cms.FormsConfig{
+    Limits: web.Limits{Uploads: int64(env.Int("FORM_UPLOAD_MB", 20)) << 20},
+}}
+```
+
 A saved submission rings the bell of every cms admin, and mails or sends to
 Telegram as set on Settings → Notifications (the bot token is stored encrypted
 with the app key). The submit route queues a `cms.DeliverSubmission` job
