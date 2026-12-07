@@ -87,10 +87,11 @@ func TestCodeModeBuildsPagesInOneCall(t *testing.T) {
 func BenchmarkTenPagesByToolCalls(b *testing.B) {
 	client := codeClient(b)
 	bearer := issue(b, client, "agent@example.test", "")
-	bytes := 0
+	bytes, trips := 0, 0
 	b.ResetTimer()
 	for b.Loop() {
 		for i := range 10 {
+			trips += 3
 			page, _ := toolCall(b, client, bearer, "cms_create_page", map[string]any{
 				"parent_id": 10, "translations": map[string]any{"en": map[string]any{"name": fmt.Sprintf("P%d", i)}},
 			})
@@ -102,7 +103,7 @@ func BenchmarkTenPagesByToolCalls(b *testing.B) {
 		}
 	}
 	b.ReportMetric(float64(bytes)/float64(b.N), "result-bytes/op")
-	b.ReportMetric(30, "round-trips/op")
+	b.ReportMetric(float64(trips)/float64(b.N), "round-trips/op")
 }
 
 func BenchmarkTenPagesByCodeMode(b *testing.B) {
