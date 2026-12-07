@@ -288,7 +288,7 @@ func (c *CMS) submissionMeta(s *admin.S, ctx *admin.PageCtx, row *SubmissionRow)
 	}
 	submitted := ""
 	if row.CreatedAt != nil {
-		submitted = row.CreatedAt.UTC().Format("2006-01-02 15:04 UTC")
+		submitted = row.CreatedAt.In(zone(ctx.Timezone)).Format("2006-01-02 15:04")
 	}
 	delivery := admin.Badges{}
 	for status, color := range map[SubmissionStatus]admin.Color{

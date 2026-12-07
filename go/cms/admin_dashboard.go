@@ -173,18 +173,19 @@ type dayCount struct {
 	count int
 }
 
-// countByDay counts q's rows by the UTC day they were created on, for the
-// last n days including today.
+// countByDay counts q's rows by the day, in the app's zone, they were created
+// on, for the last n days including today.
 func countByDay(ctx context.Context, q *db.Query, n int) ([]dayCount, error) {
-	today := now(ctx).Truncate(24 * time.Hour)
-	since := today.AddDate(0, 0, -(n - 1))
-	stamps, err := q.WhereGe("created_at", since).Pluck[time.Time](ctx, "created_at")
+	tz := admin.Timezone(ctx)
+	today := now(ctx).In(tz)
+	since := time.Date(today.Year(), today.Month(), today.Day()-(n-1), 0, 0, 0, 0, tz)
+	stamps, err := q.WhereGe("created_at", since.UTC()).Pluck[time.Time](ctx, "created_at")
 	if err != nil {
 		return nil, err
 	}
 	byDay := map[string]int{}
 	for _, at := range stamps {
-		byDay[at.UTC().Format(time.DateOnly)]++
+		byDay[at.In(tz).Format(time.DateOnly)]++
 	}
 	out := make([]dayCount, n)
 	for i := range n {

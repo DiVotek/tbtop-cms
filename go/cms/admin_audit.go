@@ -225,7 +225,7 @@ func (c *CMS) auditActivityView(s *admin.S, ctx *admin.PageCtx) (admin.Node, err
 	}
 	at := ""
 	if row.CreatedAt != nil {
-		at = row.CreatedAt.UTC().Format("02.01.2006 15:04:05")
+		at = row.CreatedAt.In(zone(ctx.Timezone)).Format("02.01.2006 15:04:05")
 	}
 	props := jsonObject(optionalText(row.Properties))
 	changes := jsonObject(optionalText(row.AttributeChanges))
