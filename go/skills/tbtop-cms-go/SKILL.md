@@ -38,6 +38,7 @@ Done when the API you are about to call is in `go doc` output for the installed 
 
 ## 3. Practices
 
+- Deciding whether content is a page field, a type field, a block or a layout part: read the `tbtop-cms-content` skill first.
 - Start page types and schema types from `cms.DefaultPageTypes()` and `cms.DefaultSchemaTypes()`: the cms registers none itself.
 - `Resolve` runs concurrently with the page's other blocks: guard shared state. Call `rc.Load` on the goroutine the cms runs `Resolve` on; for several keys use `rc.LoadMany` instead of starting goroutines.
 - Return `[]T{}` from a resolve, never a nil slice: nil is `null` on the wire and fails the generated schema. `nil` props leave the block out silently.

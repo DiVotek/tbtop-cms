@@ -5,7 +5,8 @@ package skills
 
 import "embed"
 
-// FS holds one folder per skill (tbtop-cms-go/SKILL.md and its files).
+// FS holds one folder per skill (tbtop-cms-go, tbtop-cms-content), each with
+// its SKILL.md.
 //
-//go:embed all:tbtop-cms-go
+//go:embed all:tbtop-cms-go all:tbtop-cms-content
 var FS embed.FS

@@ -12,7 +12,7 @@ func TestSkillsInstallWritesTheCmsSkill(t *testing.T) {
 	dir := t.TempDir()
 	newClient(t).CommandArgs([]string{"skills:install", "--dir", dir}).AssertSuccessful()
 
-	for _, skill := range []string{"tbtop-admin-go", "tbtop-cms-go"} {
+	for _, skill := range []string{"tbtop-admin-go", "tbtop-cms-go", "tbtop-cms-content"} {
 		if _, err := os.Stat(filepath.Join(dir, skill, "SKILL.md")); err != nil {
 			t.Errorf("%s is not installed: %v", skill, err)
 		}
