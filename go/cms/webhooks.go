@@ -34,7 +34,10 @@ id.timestamp.body}" with the whsec_ secret). Events come from the model events
 the cms's writes fire, after the commit; each one is a row in
 tbtop_webhook_deliveries, sent by a queued job with backoff. The body is thin
 ({type, timestamp, data: {id, ...}}): a receiver that needs the page reads it
-through the API. */
+through the API. Delivery is at least once: a retry after a lost answer
+sends the same webhook-id again, and a receiver dedupes by it. The tables'
+migration is registered for every install while this is a lab: before a
+merge it moves behind Config.Webhooks. */
 
 const (
 	tableWebhooks          = "tbtop_webhooks"

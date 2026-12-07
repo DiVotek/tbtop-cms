@@ -3,8 +3,8 @@ package tests
 import (
 	"fmt"
 	"strings"
-	"time"
 	"testing"
+	"time"
 
 	"go.laravel.com/laraveltest"
 
@@ -65,6 +65,20 @@ func TestCodeModeBuildsPagesInOneCall(t *testing.T) {
 	reader := issue(t, client, "reader@example.test", "--read")
 	if names := toolNames(t, client, reader); strings.Contains(names, "cms_run") {
 		t.Errorf("a read token sees cms_run: %s", names)
+	}
+	if denied, isErr := toolCall(t, client, reader, "cms_run", map[string]any{"code": "return 1"}); !isErr {
+		t.Errorf("a read token ran cms_run: %v", denied)
+	}
+
+	big, _ := toolCall(t, client, bearer, "cms_run", map[string]any{"code": `
+		for (let i = 0; i < 2000; i++) console.log("x".repeat(100));
+		return "y".repeat(200000);
+	`})
+	if cut := big["result"].(map[string]any); cut["truncated"] != true || cut["bytes"] != float64(200002) {
+		t.Errorf("a big result = %v", cut["bytes"])
+	}
+	if logs := big["logs"].([]any); len(logs) > 170 || !strings.Contains(asJSON(logs[len(logs)-1]), "logs cut") {
+		t.Errorf("logs not cut: %d lines", len(logs))
 	}
 }
 

@@ -27,7 +27,9 @@ var codeLimits = struct {
 	memory  int
 	seconds int
 	calls   int
-}{memory: 64 << 20, seconds: 20, calls: 500}
+	result  int
+	logs    int
+}{memory: 64 << 20, seconds: 20, calls: 500, result: 64 << 10, logs: 16 << 10}
 
 // jsName is a tool's function name in code mode: cms_list_pages → listPages.
 func jsName(tool string) string {
@@ -95,7 +97,7 @@ func (c *CMS) runCode(r *web.Request, args map[string]any) (any, error) {
 	}()
 	ctx := rt.Context()
 	var logs []string
-	calls := 0
+	logBytes, calls := 0, 0
 	ctx.SetFunc("__call", func(this *qjs.This) (*qjs.Value, error) {
 		in := this.Args()
 		name, raw := in[0].String(), in[1].String()
@@ -118,7 +120,7 @@ func (c *CMS) runCode(r *web.Request, args map[string]any) (any, error) {
 		if err := json.Unmarshal([]byte(raw), &callArgs); err != nil {
 			return reply(map[string]any{"error": "Arguments must be an object."})
 		}
-		value, err := c.runTool(r, t, callArgs)
+		value, err := c.runTool(r.WithContext(deadline), t, callArgs)
 		if err != nil {
 			return reply(codeFailure(err))
 		}
@@ -126,7 +128,15 @@ func (c *CMS) runCode(r *web.Request, args map[string]any) (any, error) {
 		return reply(map[string]any{"value": value})
 	})
 	ctx.SetFunc("__log", func(this *qjs.This) (*qjs.Value, error) {
-		logs = append(logs, this.Args()[0].String())
+		line := this.Args()[0].String()
+		if logBytes += len(line); logBytes > codeLimits.logs {
+			if logBytes-len(line) <= codeLimits.logs {
+				logs = append(logs, fmt.Sprintf("[logs cut at %d bytes]", codeLimits.logs))
+			}
+
+			return this.Context().NewUndefined(), nil
+		}
+		logs = append(logs, line)
 
 		return this.Context().NewUndefined(), nil
 	})
@@ -140,8 +150,10 @@ func (c *CMS) runCode(r *web.Request, args map[string]any) (any, error) {
 	}
 	defer result.Free()
 	var value any
-	if err := json.Unmarshal([]byte(result.String()), &value); err != nil {
-		value = result.String()
+	if out := result.String(); len(out) > codeLimits.result {
+		value = map[string]any{"truncated": true, "bytes": len(out), "head": out[:codeLimits.result]}
+	} else if err := json.Unmarshal([]byte(out), &value); err != nil {
+		value = out
 	}
 
 	return map[string]any{"result": value, "logs": logs, "calls": calls, "ms": time.Since(started).Milliseconds()}, nil
