@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"github.com/DiVotek/tbtop/packages/go/admin/mcp"
@@ -66,9 +67,11 @@ type mcpTool struct {
 	writes            bool
 	// page: the tool names a page by "id"; versioned: it takes "lock_version".
 	page, versioned bool
-	properties      map[string]any
-	required        []string
-	run             func(*apiCall) (apiAnswer, error)
+	// args are arguments that are route parameters of the same name.
+	args       []string
+	properties map[string]any
+	required   []string
+	run        func(*apiCall) (apiAnswer, error)
 }
 
 func (c *CMS) mcpTools() []mcp.Tool {
@@ -122,6 +125,8 @@ func (c *CMS) runTool(r *web.Request, t mcpTool, args map[string]any) (any, erro
 			whole = v == "page"
 		case t.page && k == "id":
 			params["page"], _ = PHPString(v)
+		case slices.Contains(t.args, k):
+			params[k], _ = PHPString(v)
 		case t.versioned && k == "lock_version":
 			if v != nil {
 				version, _ = PHPString(v)
@@ -285,6 +290,14 @@ func cmsTools() []mcpTool {
 			properties:  map[string]any{"published_at": toolStr("A date or date-time; default now.")}},
 		{name: "cms_unpublish_page", writes: true, page: true, versioned: true, run: (*apiCall).unpublish,
 			description: "Take a published page back to draft."},
+		{name: "cms_get_settings", run: (*apiCall).settingsGroupOrList, args: []string{"group"},
+			description: "Site settings (site name and logo, SEO, notifications, the site's own groups). Without group: the groups. With group: its fields and current values; a secret shows only whether it is set.",
+			properties:  map[string]any{"group": toolStr("A group key from the list.")}},
+		{name: "cms_set_settings", writes: true, run: (*apiCall).saveSettings, args: []string{"group"},
+			description: "Change settings of one group: only the keys sent change, checked by the settings page's own rules. A media value takes an id or {url, alt}; null or \"\" clears a secret.",
+			properties: map[string]any{"group": toolStr("A group key from cms_get_settings."),
+				"values": toolObj("Field values by key, as cms_get_settings lists them; translatable ones by locale.")},
+			required: []string{"group", "values"}},
 		{name: "cms_import_media", writes: true, run: (*apiCall).importMedia,
 			description: "Import a public file into the media library; returns its id and URL. A media value in a page or block also takes {url, alt} directly.",
 			properties:  map[string]any{"url": toolStr("A public http(s) URL."), "alt": toolStr("Alt text."), "name": toolStr("A name in the library.")},

@@ -43,6 +43,14 @@ func (a *apiCall) describe() (apiAnswer, error) {
 		types = append(types, item)
 	}
 	blockList := a.blockBriefs(s)
+	specs, err := a.c.settingsSpecs(s, s.Ctx())
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	groups := make([]any, len(specs))
+	for i, spec := range specs {
+		groups[i] = Obj("key", spec.key, "label", spec.label)
+	}
 	counts, err := a.pageCounts()
 	if err != nil {
 		return apiAnswer{}, err
@@ -55,12 +63,14 @@ func (a *apiCall) describe() (apiAnswer, error) {
 		"page_types", types,
 		"blocks", blockList,
 		"pages", counts,
+		"settings", groups,
 		"access", string(a.token.access),
 		"notes", []any{
 			"Fields read `key (label): kind, flags`. A page has page_fields plus its type's fields (under fields.*).",
 			"Blocks list kind and label; describe with blocks: [\"hero\"] (or \"all\") adds their fields.",
 			"A page's blocks are written whole with PUT pages/{id}/blocks; read the page first and send its ETag as If-Match.",
 			"A media value takes an id or {url, alt}: the file is imported into the library.",
+			"Settings groups: read one with GET settings/{key} (cms_get_settings), change only the keys sent with PATCH settings/{key} (cms_set_settings).",
 			"A draft goes to the trash with DELETE pages/{id} (cms_trash_page) and comes back with POST pages/{id}/restore.",
 		},
 	)), nil

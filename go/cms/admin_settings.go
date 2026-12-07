@@ -1,6 +1,7 @@
 package cms
 
 import (
+	"context"
 	"slices"
 	"strings"
 
@@ -30,42 +31,14 @@ func (f settingsForm) view(s *admin.S, ctx *admin.PageCtx, name string, fields a
 	if err != nil {
 		return nil, err
 	}
-	record := map[string]any{}
-	for _, pair := range f.fields {
-		if v, ok := stored[pair[1]]; ok {
-			// A secret's sealed value only tells the field it is set: the
-			// form strips it before the record reaches the browser.
-			record[pair[0]] = v
-		} else if v, ok := f.defaults[pair[0]]; ok {
-			record[pair[0]] = v
-		}
-	}
+	// A secret's sealed value only tells the field it is set: the form
+	// strips it before the record reaches the browser.
+	record := f.record(stored)
 	save := s.Action("save").Label(tr(ctx.Ctx, "settings.common.save")).Color(admin.ColorPrimary).Keybinding("mod+s").Submit()
 
 	return s.Form(name, fields, s.ActionsRow(save)).Record(record).
 		OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
-			values, cleared := map[string]any{}, []string{}
-			for _, pair := range f.fields {
-				v, ok := in[pair[0]]
-				if !ok {
-					continue
-				}
-				if slices.Contains(f.secrets, pair[0]) {
-					plain, _ := v.(string)
-					if plain == "" {
-						cleared = append(cleared, pair[1])
-
-						continue
-					}
-					sealed, err := crypt.EncryptString(actx, plain)
-					if err != nil {
-						return nil, err
-					}
-					v = sealed
-				}
-				values[pair[1]] = v
-			}
-			if err := f.c.saveSettingsAudited(actx, values, cleared, f.secretKeys()); err != nil {
+			if err := f.save(actx, in); err != nil {
 				return nil, err
 			}
 
@@ -73,22 +46,92 @@ func (f settingsForm) view(s *admin.S, ctx *admin.PageCtx, name string, fields a
 		}), nil
 }
 
+// save stores the submitted fields under their keys: a secret is sealed, an
+// empty one cleared.
+func (f settingsForm) save(ctx context.Context, in map[string]any) error {
+	values, cleared := map[string]any{}, []string{}
+	for _, pair := range f.fields {
+		v, ok := in[pair[0]]
+		if !ok {
+			continue
+		}
+		if slices.Contains(f.secrets, pair[0]) {
+			plain, _ := v.(string)
+			if plain == "" {
+				cleared = append(cleared, pair[1])
+
+				continue
+			}
+			sealed, err := crypt.EncryptString(ctx, plain)
+			if err != nil {
+				return err
+			}
+			v = sealed
+		}
+		values[pair[1]] = v
+	}
+
+	return f.c.saveSettingsAudited(ctx, values, cleared, f.secretKeys())
+}
+
+// record is what the form shows: each field's stored value, else its default.
+func (f settingsForm) record(stored map[string]any) map[string]any {
+	record := map[string]any{}
+	for _, pair := range f.fields {
+		if v, ok := stored[pair[1]]; ok {
+			record[pair[0]] = v
+		} else if v, ok := f.defaults[pair[0]]; ok {
+			record[pair[0]] = v
+		}
+	}
+
+	return record
+}
+
+// settingsSpec is one settings page: its form and body, for the page and
+// for the API's settings calls alike.
+type settingsSpec struct {
+	key, label, formName string
+	form                 settingsForm
+	body                 admin.Node
+}
+
+// settingsSpecs are every settings page the site has, built in ctx.
+func (c *CMS) settingsSpecs(s *admin.S, ctx *admin.Ctx) ([]settingsSpec, error) {
+	out := []settingsSpec{c.siteSettingsSpec(s, ctx), c.seoSettingsSpec(s, ctx), c.notificationSettingsSpec(s, ctx)}
+	for _, g := range c.groups {
+		spec, err := c.groupSettingsSpec(s, ctx, g)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, spec)
+	}
+
+	return out, nil
+}
+
 func (c *CMS) siteSettingsPage() *admin.Page {
 	return &admin.Page{
 		Path: "cms/site-settings", Name: "cms.site-settings", Title: "Site", TitleFn: trFn("settings.site.title"),
 		Nav: &admin.NavEntry{Label: "Site", LabelFn: navFn("nav.items.site_settings"), Group: "Settings", Icon: "settings", Order: 20},
 		View: func(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
-			form := settingsForm{c: c, fields: [][2]string{
-				{"site_name", "site.name"}, {"site_logo", "site.logo"}, {"site_favicon", "site.favicon"},
-			}}
+			spec := c.siteSettingsSpec(s, ctx.Ctx)
 
-			return form.view(s, ctx, "siteSettings", s.Stack(
-				s.Text("site_name").Label(tr(ctx.Ctx, "settings.site.fields.site_name")).Required().Rules("max:255"),
-				s.Media("site_logo").Label(tr(ctx.Ctx, "settings.site.fields.logo")).Accept("image/*"),
-				s.Media("site_favicon").Label(tr(ctx.Ctx, "settings.site.fields.favicon")).Accept("image/*"),
-			))
+			return spec.form.view(s, ctx, spec.formName, spec.body)
 		},
 	}
+}
+
+func (c *CMS) siteSettingsSpec(s *admin.S, ctx *admin.Ctx) settingsSpec {
+	form := settingsForm{c: c, fields: [][2]string{
+		{"site_name", "site.name"}, {"site_logo", "site.logo"}, {"site_favicon", "site.favicon"},
+	}}
+
+	return settingsSpec{key: "site", label: tr(ctx, "settings.site.title"), formName: "siteSettings", form: form, body: s.Stack(
+		s.Text("site_name").Label(tr(ctx, "settings.site.fields.site_name")).Required().Rules("max:255"),
+		s.Media("site_logo").Label(tr(ctx, "settings.site.fields.logo")).Accept("image/*"),
+		s.Media("site_favicon").Label(tr(ctx, "settings.site.fields.favicon")).Accept("image/*"),
+	)}
 }
 
 func (c *CMS) settingsGroupPage(g SettingsGroup, index int) *admin.Page {
@@ -96,29 +139,39 @@ func (c *CMS) settingsGroupPage(g SettingsGroup, index int) *admin.Page {
 		Path: "cms/settings/" + g.Key(), Name: "cms.settings." + g.Key(), Title: g.Label(),
 		Nav: &admin.NavEntry{Label: g.Label(), Group: "Settings", Icon: "sliders-horizontal", Order: 100 + index},
 		View: func(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
-			ec, err := c.editorContext(ctx.Ctx)
+			spec, err := c.groupSettingsSpec(s, ctx.Ctx, g)
 			if err != nil {
 				return nil, err
 			}
-			nodes := c.renamedForm(g.Fields(s), func(name string) string { return name }, ec)
-			form := settingsForm{c: c, defaults: map[string]any{}}
-			for _, f := range formFields(nodes) {
-				form.fields = append(form.fields, [2]string{f.FieldName(), g.Key() + "." + f.FieldName()})
-				if isSecretField(f) {
-					form.secrets = append(form.secrets, f.FieldName())
-				}
-				if d := access(f).DefaultValue(); d != nil {
-					form.defaults[f.FieldName()] = d
-				}
-			}
-			var children []admin.Node
-			if d, ok := g.(Described); ok && d.Description() != "" {
-				children = append(children, muted(s, ctx.Text(d.Description())))
-			}
 
-			return form.view(s, ctx, "settingsGroup", s.Stack(append(children, nodes...)...))
+			return spec.form.view(s, ctx, spec.formName, spec.body)
 		},
 	}
+}
+
+func (c *CMS) groupSettingsSpec(s *admin.S, ctx *admin.Ctx, g SettingsGroup) (settingsSpec, error) {
+	ec, err := c.editorContext(ctx)
+	if err != nil {
+		return settingsSpec{}, err
+	}
+	nodes := c.renamedForm(g.Fields(s), func(name string) string { return name }, ec)
+	form := settingsForm{c: c, defaults: map[string]any{}}
+	for _, f := range formFields(nodes) {
+		form.fields = append(form.fields, [2]string{f.FieldName(), g.Key() + "." + f.FieldName()})
+		if isSecretField(f) {
+			form.secrets = append(form.secrets, f.FieldName())
+		}
+		if d := access(f).DefaultValue(); d != nil {
+			form.defaults[f.FieldName()] = d
+		}
+	}
+	var children []admin.Node
+	if d, ok := g.(Described); ok && d.Description() != "" {
+		children = append(children, muted(s, ctx.Text(d.Description())))
+	}
+
+	return settingsSpec{key: g.Key(), label: ctx.Text(g.Label()), formName: "settingsGroup", form: form,
+		body: s.Stack(append(children, nodes...)...)}, nil
 }
 
 func (c *CMS) notificationSettingsPage() *admin.Page {
@@ -128,7 +181,11 @@ func (c *CMS) notificationSettingsPage() *admin.Page {
 		Nav: &admin.NavEntry{
 			Label: "Notifications", LabelFn: navFn("nav.items.notification_settings"), Group: "Settings", Icon: "bell", Order: 40,
 		},
-		View: c.notificationSettingsView,
+		View: func(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
+			spec := c.notificationSettingsSpec(s, ctx.Ctx)
+
+			return spec.form.view(s, ctx, spec.formName, spec.body)
+		},
 	}
 }
 
@@ -137,9 +194,9 @@ func channelsField(typeKey string) string {
 	return "channels_" + strings.ReplaceAll(typeKey, ".", "_")
 }
 
-// notificationSettingsView is which channels each type uses, the mail
+// notificationSettingsSpec is which channels each type uses, the mail
 // recipients and the Telegram bot.
-func (c *CMS) notificationSettingsView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
+func (c *CMS) notificationSettingsSpec(s *admin.S, ctx *admin.Ctx) settingsSpec {
 	var options []admin.Choice
 	for _, key := range c.channelKeys {
 		options = append(options, admin.Opt(key, c.channelNames[key]))
@@ -155,21 +212,22 @@ func (c *CMS) notificationSettingsView(s *admin.S, ctx *admin.PageCtx) (admin.No
 		field := channelsField(key)
 		form.fields = append(form.fields, [2]string{field, "notifications." + key + ".channels"})
 		form.defaults[field] = typeDefaultChannels(t)
-		typeFields = append(typeFields, s.CheckboxList(field).Label(t.Label(ui(ctx.Ctx))).Options(options...))
+		typeFields = append(typeFields, s.CheckboxList(field).Label(t.Label(ui(ctx))).Options(options...))
 	}
-	types := s.Section(typeFields...).Title(tr(ctx.Ctx, "settings.notifications.fields.channels")).Variant("card")
+	types := s.Section(typeFields...).Title(tr(ctx, "settings.notifications.fields.channels")).Variant("card")
 	mail := s.Section(
-		s.Tags("mail_recipients").Label(tr(ctx.Ctx, "settings.notifications.fields.recipients")).
-			HelperText(tr(ctx.Ctx, "settings.notifications.helpers.recipients")),
-	).Title(tr(ctx.Ctx, "settings.port.mail")).Variant("card")
+		s.Tags("mail_recipients").Label(tr(ctx, "settings.notifications.fields.recipients")).
+			HelperText(tr(ctx, "settings.notifications.helpers.recipients")),
+	).Title(tr(ctx, "settings.port.mail")).Variant("card")
 	telegram := s.Section(
-		s.Password("telegram_bot_token").Secret().Clearable().Label(tr(ctx.Ctx, "settings.notifications.fields.telegram_bot_token")).
-			Rules("max:255").HelperText(tr(ctx.Ctx, "settings.port.token_from_botfather_stored_encrypted")),
-		s.Tags("telegram_chat_ids").Label(tr(ctx.Ctx, "settings.notifications.fields.telegram_chat_ids")).
-			HelperText(tr(ctx.Ctx, "settings.port.chat_ids_helper")),
-	).Title(tr(ctx.Ctx, "settings.notifications.sections.telegram")).Variant("card")
+		s.Password("telegram_bot_token").Secret().Clearable().Label(tr(ctx, "settings.notifications.fields.telegram_bot_token")).
+			Rules("max:255").HelperText(tr(ctx, "settings.port.token_from_botfather_stored_encrypted")),
+		s.Tags("telegram_chat_ids").Label(tr(ctx, "settings.notifications.fields.telegram_chat_ids")).
+			HelperText(tr(ctx, "settings.port.chat_ids_helper")),
+	).Title(tr(ctx, "settings.notifications.sections.telegram")).Variant("card")
 
-	return form.view(s, ctx, "notificationSettings", s.Stack(types, mail, telegram))
+	return settingsSpec{key: "notifications", label: tr(ctx, "settings.notifications.title"), formName: "notificationSettings",
+		form: form, body: s.Stack(types, mail, telegram)}
 }
 
 // secretKeys are the store keys of the secret fields.

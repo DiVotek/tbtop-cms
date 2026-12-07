@@ -49,25 +49,31 @@ func (c *CMS) seoSettingsPage() *admin.Page {
 		Path: "cms/seo-settings", Name: "cms.seo-settings", Title: "SEO", TitleFn: trFn("settings.seo.title"),
 		Nav: &admin.NavEntry{Label: "SEO", LabelFn: navFn("nav.items.seo_settings"), Group: "Settings", Icon: "search", Order: 30},
 		View: func(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
-			form := settingsForm{c: c, fields: append([][2]string{}, seoSettingKeys...), defaults: seoDefaults}
-			for _, key := range c.typeOrder {
-				for _, slot := range []string{"title", "description"} {
-					form.fields = append(form.fields, [2]string{typeTemplateField(key, slot), "seo.type_templates." + key + "." + slot})
-				}
-			}
-			t := func(key string) string { return tr(ctx.Ctx, key) }
-			tabs := s.Tabs(
-				s.Tab(t("settings.seo.tabs.indexing")).Name("indexing").Children(seoIndexing(s, t)),
-				s.Tab(t("settings.port.titles")).Name("titles").Children(seoTitles(s, t)),
-				s.Tab(t("settings.port.page_types")).Name("types").Children(c.seoTypeTemplates(s, ctx.Ctx, t)),
-				s.Tab(t("settings.port.social")).Name("social").Children(seoSocial(s, t)),
-				s.Tab(t("settings.port.ai")).Name("ai").Children(c.seoAI(s, ctx.Ctx, t)),
-				s.Tab(t("settings.seo.tabs.not_found")).Name("not_found").Children(seoNotFound(s, t)),
-			)
+			spec := c.seoSettingsSpec(s, ctx.Ctx)
 
-			return form.view(s, ctx, "seoSettings", tabs)
+			return spec.form.view(s, ctx, spec.formName, spec.body)
 		},
 	}
+}
+
+func (c *CMS) seoSettingsSpec(s *admin.S, ctx *admin.Ctx) settingsSpec {
+	form := settingsForm{c: c, fields: append([][2]string{}, seoSettingKeys...), defaults: seoDefaults}
+	for _, key := range c.typeOrder {
+		for _, slot := range []string{"title", "description"} {
+			form.fields = append(form.fields, [2]string{typeTemplateField(key, slot), "seo.type_templates." + key + "." + slot})
+		}
+	}
+	t := func(key string) string { return tr(ctx, key) }
+	tabs := s.Tabs(
+		s.Tab(t("settings.seo.tabs.indexing")).Name("indexing").Children(seoIndexing(s, t)),
+		s.Tab(t("settings.port.titles")).Name("titles").Children(seoTitles(s, t)),
+		s.Tab(t("settings.port.page_types")).Name("types").Children(c.seoTypeTemplates(s, ctx, t)),
+		s.Tab(t("settings.port.social")).Name("social").Children(seoSocial(s, t)),
+		s.Tab(t("settings.port.ai")).Name("ai").Children(c.seoAI(s, ctx, t)),
+		s.Tab(t("settings.seo.tabs.not_found")).Name("not_found").Children(seoNotFound(s, t)),
+	)
+
+	return settingsSpec{key: "seo", label: t("settings.seo.title"), formName: "seoSettings", form: form, body: tabs}
 }
 
 func seoIndexing(s *admin.S, t func(string) string) admin.Node {

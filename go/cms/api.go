@@ -18,13 +18,14 @@ reaches everything that admin sees.
 	|----------------------------------------------------------|--------|
 	| GET token, locales, pages, pages/{id}, types/{type}/fields | read   |
 	| GET blocks, describe, pages/{id}/check, pages/{id}/markdown | read |
-	| GET not-found, redirects                                 | read   |
+	| GET not-found, redirects, settings, settings/{group}     | read   |
 	| POST pages, PATCH pages/{id}, DELETE pages/{id}          | write  |
 	| POST pages/{id}/publish, pages/{id}/unpublish            | write  |
 	| POST pages/{id}/restore (out of the trash)               | write  |
 	| PUT pages/{id}/blocks                                    | write  |
 	| POST media, not-found/{id}/ignore|unignore               | write  |
 	| POST redirects, DELETE redirects/{id} (its own)          | write  |
+	| PATCH settings/{group} ({values}: only the keys sent)    | write  |
 
 A read token calls only the GET routes (see [TokenAccess]). The token's user
 must still be a CMS admin; created_by and updated_by name that user, and the
@@ -87,6 +88,9 @@ func (c *CMS) apiRoutes(route *routing.Router) {
 		route.Get("/pages/{page}/check", c.apiHandler((*apiCall).checkPage)).Name("tbtop-cms.api.pages.check")
 		route.Get("/pages/{page}/markdown", c.apiHandler((*apiCall).pageMarkdown)).Name("tbtop-cms.api.pages.markdown")
 		route.Get("/types/{type}/fields", c.apiHandler((*apiCall).typeFields)).Name("tbtop-cms.api.types.fields")
+		route.Get("/settings", c.apiHandler((*apiCall).settingsGroups)).Name("tbtop-cms.api.settings.index")
+		route.Get("/settings/{group}", c.apiHandler((*apiCall).settings)).Name("tbtop-cms.api.settings.show")
+		route.Patch("/settings/{group}", c.apiHandler((*apiCall).saveSettings)).Name("tbtop-cms.api.settings.update")
 		route.Get("/not-found", c.apiHandler((*apiCall).notFound)).Name("tbtop-cms.api.not-found.index")
 		route.Post("/not-found/{hit}/ignore", c.apiHandler((*apiCall).ignore)).Name("tbtop-cms.api.not-found.ignore")
 		route.Post("/not-found/{hit}/unignore", c.apiHandler((*apiCall).unignore)).Name("tbtop-cms.api.not-found.unignore")

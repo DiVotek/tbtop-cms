@@ -229,3 +229,56 @@ func TestAWriteAnswersCompactly(t *testing.T) {
 		t.Errorf(`return "page" answered %v`, full)
 	}
 }
+
+// An agent reads and changes settings through the settings pages' own
+// fields and rules: unknown keys and rule failures are named, a secret only
+// says whether it is set.
+func TestAnAgentChangesSettings(t *testing.T) {
+	client := blogClient(t)
+	bearer := issue(t, client, "agent@example.test", "")
+	groups, _ := toolCall(t, client, bearer, "cms_get_settings", map[string]any{})
+	if described, _ := toolCall(t, client, bearer, "cms_describe", map[string]any{}); !strings.Contains(asJSON(described["settings"]), `"shop"`) {
+		t.Errorf("describe settings = %v", described["settings"])
+	}
+	for _, key := range []string{`"site"`, `"seo"`, `"notifications"`, `"shop"`} {
+		if !strings.Contains(asJSON(groups), key) {
+			t.Errorf("groups lack %s: %s", key, asJSON(groups))
+		}
+	}
+	shop, _ := toolCall(t, client, bearer, "cms_get_settings", map[string]any{"group": "shop"})
+	if fields := asJSON(shop["fields"]); !strings.Contains(fields, "api_key (Payment API key): secret") || !strings.Contains(fields, `"currency: text, required"`) {
+		t.Errorf("shop fields = %s", fields)
+	}
+	if values := asJSON(shop["values"]); !strings.Contains(values, `"currency":"EUR"`) || !strings.Contains(values, `"api_key":false`) {
+		t.Errorf("shop values = %s", values)
+	}
+	bad, isErr := toolCall(t, client, bearer, "cms_set_settings", map[string]any{"group": "shop", "values": map[string]any{"nope": 1}})
+	if !isErr || !strings.Contains(asJSON(bad), "values has no key [nope]") {
+		t.Errorf("unknown key = %v", bad)
+	}
+	bad, isErr = toolCall(t, client, bearer, "cms_set_settings", map[string]any{"group": "shop", "values": map[string]any{"currency": ""}})
+	if !isErr || !strings.Contains(asJSON(bad), "values.currency") {
+		t.Errorf("empty required = %v", bad)
+	}
+	set, isErr := toolCall(t, client, bearer, "cms_set_settings", map[string]any{"group": "shop", "values": map[string]any{
+		"currency": "USD", "api_key": "k-secret", "banner": map[string]any{"en": "Sale"},
+	}})
+	if values := asJSON(set["values"]); isErr || !strings.Contains(values, `"currency":"USD"`) || !strings.Contains(values, `"api_key":true`) ||
+		strings.Contains(values, "k-secret") || !strings.Contains(values, `"Sale"`) {
+		t.Errorf("set = %s", asJSON(set))
+	}
+	// A write leaves the keys it does not name: the secret stays set.
+	set, _ = toolCall(t, client, bearer, "cms_set_settings", map[string]any{"group": "site", "values": map[string]any{"site_name": "Agent's site"}})
+	if !strings.Contains(asJSON(set), "Agent's site") {
+		t.Errorf("site = %s", asJSON(set))
+	}
+	again := client.WithToken(bearer).GetJSON(cms.APIPrefix + "/settings/shop").AssertOK().Body
+	if !strings.Contains(again, `"api_key":true`) || !strings.Contains(again, `"currency":"USD"`) {
+		t.Errorf("GET settings/shop = %s", again)
+	}
+	client.WithToken(bearer).GetJSON(cms.APIPrefix + "/settings/nope").AssertStatus(404)
+	reader := issue(t, client, "reader@example.test", "--read")
+	if names := toolNames(t, client, reader); strings.Contains(names, "cms_set_settings") || !strings.Contains(names, "cms_get_settings") {
+		t.Errorf("reader tools = %s", names)
+	}
+}
