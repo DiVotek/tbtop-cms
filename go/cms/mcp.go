@@ -20,8 +20,10 @@ Config.API.PanelTools. A --read token sees only the tools that read. */
 
 // mcpInstructions tell the agent how the cms tools fit together.
 const mcpInstructions = "This is a website's CMS. Start with cms_describe: page types and their fields, " +
-	"block kinds, locales, settings groups and collections. Settings: cms_get_settings, cms_set_settings. " +
-	"Collections: cms_list_entries, cms_save_entry, cms_delete_entry. Pages: cms_list_pages, cms_get_page, " +
+	"block kinds, locales, layouts, settings groups and collections. Settings: cms_get_settings, cms_set_settings. " +
+	"Collections: cms_list_entries, cms_save_entry, cms_delete_entry. " +
+	"Layouts (header, footer): cms_get_layout, cms_update_layout, cms_set_layout_blocks. " +
+	"Shared blocks: cms_get_shared_blocks, cms_save_shared_block, cms_delete_shared_block. Pages: cms_list_pages, cms_get_page, " +
 	"cms_create_page, cms_update_page, cms_set_blocks (the whole block list), cms_publish_page. " +
 	"Pass the lock_version you read to every write. Translatable values are objects by locale. " +
 	"A write answers with id, status, lock_version, url and block ids; add return: \"page\" for the whole page. " +
@@ -311,6 +313,29 @@ func cmsTools() []mcpTool {
 			description: "Delete an entry for good; pages and blocks that picked it stop showing it.",
 			properties:  map[string]any{"collection": toolStr("A collection key."), "entry": map[string]any{"type": "integer"}},
 			required:    []string{"collection", "entry"}},
+		{name: "cms_get_layout", run: (*apiCall).layout, args: []string{"layout"},
+			description: "A layout (shell: header and footer around every page; others cms_describe lists): its own values and each area's blocks, with ids.",
+			properties:  map[string]any{"layout": toolStr("A layout key from cms_describe.")}, required: []string{"layout"}},
+		{name: "cms_update_layout", writes: true, run: (*apiCall).updateLayout, args: []string{"layout"},
+			description: "Change a layout's own values (not its areas): only the keys sent change.",
+			properties:  map[string]any{"layout": toolStr("A layout key."), "values": toolObj("Field values by key; translatable ones by locale.")},
+			required:    []string{"layout", "values"}},
+		{name: "cms_set_layout_blocks", writes: true, run: (*apiCall).putLayoutBlocks, args: []string{"layout", "area"},
+			description: "Replace the whole block list of a layout area, as cms_set_blocks does for a page: keep a block by id, add {kind, data}, place {\"shared\": id}.",
+			properties: map[string]any{"layout": toolStr("A layout key."), "area": toolStr("An area from cms_describe."),
+				"blocks": map[string]any{"type": "array", "items": map[string]any{"type": "object"}}},
+			required: []string{"layout", "area", "blocks"}},
+		{name: "cms_get_shared_blocks", run: (*apiCall).sharedOrList, args: []string{"id"},
+			description: "Shared blocks (one block placed on many pages and layouts). Without id: all, with kind, name and how many places use each. With id: one with its data.",
+			properties:  map[string]any{"id": map[string]any{"type": "integer"}}},
+		{name: "cms_save_shared_block", writes: true, versioned: true, run: (*apiCall).saveShared, args: []string{"id"},
+			description: "Create a shared block (no id: kind, name, data) or change one (id: name and data, only the fields sent); every place that uses it shows the change. Place it with {\"shared\": id} in a block list.",
+			properties: map[string]any{"id": map[string]any{"type": "integer", "description": "Leave out to create."},
+				"kind": toolStr("A block kind, to create."), "name": toolStr("Its name in the admin."),
+				"data": toolObj("Field values of the kind; translatable ones by locale.")}},
+		{name: "cms_delete_shared_block", writes: true, run: (*apiCall).deleteShared, args: []string{"id"},
+			description: "Delete a shared block that no page or layout places.",
+			properties:  map[string]any{"id": map[string]any{"type": "integer"}}, required: []string{"id"}},
 		{name: "cms_import_media", writes: true, run: (*apiCall).importMedia,
 			description: "Import a public file into the media library; returns its id and URL. A media value in a page or block also takes {url, alt} directly.",
 			properties:  map[string]any{"url": toolStr("A public http(s) URL."), "alt": toolStr("Alt text."), "name": toolStr("A name in the library.")},

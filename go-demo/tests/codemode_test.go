@@ -55,7 +55,7 @@ func TestCodeModeBuildsPagesInOneCall(t *testing.T) {
 	}
 
 	broken, isErr := toolCall(t, client, bearer, "cms_run", map[string]any{"code": "console.log('before'); return cms.cms_list_pages()"})
-	if text := asJSON(broken); !isErr || !strings.Contains(text, "Did you mean cms.listPages?") || !strings.Contains(text, "createPage, deleteEntry, describe") || !strings.Contains(text, "before") {
+	if text := asJSON(broken); !isErr || !strings.Contains(text, "Did you mean cms.listPages?") || !strings.Contains(text, "createPage, deleteEntry") || !strings.Contains(text, "before") {
 		t.Errorf("broken = %v", broken)
 	}
 	loop, isErr := toolCall(t, client, bearer, "cms_run", map[string]any{"code": "while (true) {}"})

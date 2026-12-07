@@ -90,7 +90,7 @@ func TestAWrongBlockListIs422(t *testing.T) {
 	errs := got["errors"].(map[string]any)
 	for key, want := range map[string]string{
 		"blocks.0.kind":                  "Block kind [Nope] is not registered.",
-		"blocks.1.id":                    "The page has no block [missing]; leave id out for a new block.",
+		"blocks.1.id":                    "The list has no block [missing]; leave id out for a new block.",
 		"blocks.2.data.title":            "The blocks.2.data.title field is required.",
 		"blocks.4.kind":                  "A block keeps its kind: leave id out to add a block of another kind.",
 		"blocks.5.data.color":            "blocks.5.data has no key [color]; it takes: heading, items.",

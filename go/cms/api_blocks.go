@@ -159,11 +159,11 @@ func (a *apiCall) blockKinds() (apiAnswer, error) {
 	return apiJSON(200, Obj("data", data)), nil
 }
 
-// blocksJSON are page p's blocks as the API gives them.
-func (a *apiCall) blocksJSON(p *PageRow) []any {
+// blocksJSON are a block list (a page's, a layout area's) as the API gives it.
+func (a *apiCall) blocksJSON(content []any) []any {
 	s := a.s()
 	out := []any{}
-	for _, row := range blockRows(p.Content()) {
+	for _, row := range blockRows(content) {
 		kind := rowKind(row)
 		item := Obj("id", rowID(row), "kind", kind, "active", row["active"] != false)
 		fields, registered := a.c.apiBlockFields(s, kind)
@@ -194,7 +194,7 @@ func (a *apiCall) pageAnswer(status int, p *PageRow) (apiAnswer, error) {
 	if err != nil {
 		return apiAnswer{}, err
 	}
-	body.Set("blocks", a.blocksJSON(p))
+	body.Set("blocks", a.blocksJSON(p.Content()))
 
 	return apiAnswer{status: status, body: body, etag: pageETag(p.LockVersion)}, nil
 }
@@ -225,27 +225,39 @@ func (a *apiCall) putBlocks() (apiAnswer, error) {
 	if refusal != nil {
 		return *refusal, nil
 	}
+	content, invalid, err := a.blocksInput(p.Content())
+	if invalid != nil || err != nil {
+		return deref(invalid), err
+	}
+
+	return a.writePage(p, db.Values{"content": jsonColumn(content)}, expected, nil)
+}
+
+// blocksInput is the {blocks} sent, checked against the list held now: the
+// new list to store, or 422.
+func (a *apiCall) blocksInput(held []any) ([]any, *apiAnswer, error) {
 	var errs apiErrors
 	unknownKeys(a.input, []string{"blocks"}, &errs)
 	list, isList := a.input["blocks"].([]any)
-	if v, present := a.input["blocks"]; isMissing(v, present) {
+	// An empty list is a list: it removes every block.
+	if v, present := a.input["blocks"]; !present || v == nil {
 		errs.add("blocks", msgRequired("blocks"))
 	} else if !isList {
 		errs.add("blocks", msgNotArray("blocks"))
 	}
-	rows, items, err := a.blockList(p, list, &errs)
+	rows, items, err := a.blockList(held, list, &errs)
 	if err != nil {
-		return apiAnswer{}, err
+		return nil, nil, err
 	}
 	if errs.empty() {
 		for _, item := range items {
-			if err := a.importURLs(item.fields, item.values, item.key+".data", &errs); err != nil {
-				return apiAnswer{}, err
+			if err := a.importURLs(item.fields, item.values, dataKey(item.key), &errs); err != nil {
+				return nil, nil, err
 			}
 		}
 	}
 	if !errs.empty() {
-		return apiInvalid(&errs), nil
+		return nil, ptr(apiInvalid(&errs)), nil
 	}
 	for _, item := range items {
 		item.row["data"] = item.fields.overlay(item.stored, item.values)
@@ -255,7 +267,17 @@ func (a *apiCall) putBlocks() (apiAnswer, error) {
 		content[i] = row
 	}
 
-	return a.writePage(p, db.Values{"content": jsonColumn(content)}, expected, nil)
+	return content, nil, nil
+}
+
+// dataKey is where an item's data errors go: blocks.0.data, or data for a
+// block sent alone.
+func dataKey(key string) string {
+	if key == "" {
+		return "data"
+	}
+
+	return key + ".data"
 }
 
 // writePage writes values to p at version expected (-1 for any) and answers
@@ -290,9 +312,9 @@ func (a *apiCall) writePage(p *PageRow, values db.Values, expected int64, slugs 
 // blockList checks the items of a PUT blocks list against the page's blocks:
 // the rows to store, in order, and the inline items whose data is still to
 // be written.
-func (a *apiCall) blockList(p *PageRow, list []any, errs *apiErrors) ([]map[string]any, []*blockItem, error) {
+func (a *apiCall) blockList(content []any, list []any, errs *apiErrors) ([]map[string]any, []*blockItem, error) {
 	held := map[string]map[string]any{}
-	for _, row := range blockRows(p.Content()) {
+	for _, row := range blockRows(content) {
 		held[rowID(row)] = row
 	}
 	seen := map[string]bool{}
@@ -358,7 +380,7 @@ func (a *apiCall) heldBlock(item map[string]any, key string, held map[string]map
 	case !ok:
 		errs.add(key+".id", msgNotString(key+".id"))
 	case held[id] == nil:
-		errs.add(key+".id", fmt.Sprintf("The page has no block [%s]; leave id out for a new block.", id))
+		errs.add(key+".id", fmt.Sprintf("The list has no block [%s]; leave id out for a new block.", id))
 	case seen[id]:
 		errs.add(key+".id", fmt.Sprintf("The block [%s] is listed twice.", id))
 	default:
@@ -479,7 +501,7 @@ func (a *apiCall) heldSharedData(base map[string]any) (map[string]any, error) {
 // inlineBlock checks an inline item's data against its kind's fields.
 func (a *apiCall) inlineBlock(item map[string]any, key string, row map[string]any, fields apiTypeFields, errs *apiErrors) *blockItem {
 	data, present := item["data"]
-	if present && data != nil && !fitsArrayOf(errs, key+".data", data, fields.keys()) {
+	if present && data != nil && !fitsArrayOf(errs, dataKey(key), data, fields.keys()) {
 		return nil
 	}
 	values := asMap(data)
@@ -489,7 +511,7 @@ func (a *apiCall) inlineBlock(item map[string]any, key string, row map[string]an
 	stored := cloneMap(asMap(row["data"]))
 	rules := pageRules{locales: a.locales}
 	for _, f := range fields {
-		fieldKey := key + ".data." + f.key
+		fieldKey := dataKey(key) + "." + f.key
 		value, has := values[f.key]
 		if has {
 			rules.fieldValue(f, fieldKey, value, errs)

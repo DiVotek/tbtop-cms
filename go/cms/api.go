@@ -28,6 +28,9 @@ reaches everything that admin sees.
 	| PATCH settings/{group} ({values}: only the keys sent)    | write  |
 	| GET collections/{key}/entries                            | read   |
 	| POST collections/{key}/entries, PATCH|DELETE …/{id}      | write  |
+	| GET layouts/{key}, shared-blocks, shared-blocks/{id}     | read   |
+	| PATCH layouts/{key} ({values}), PUT layouts/{key}/areas/{area} | write |
+	| POST shared-blocks, PATCH|DELETE shared-blocks/{id}      | write  |
 
 A read token calls only the GET routes (see [TokenAccess]). The token's user
 must still be a CMS admin; created_by and updated_by name that user, and the
@@ -97,6 +100,14 @@ func (c *CMS) apiRoutes(route *routing.Router) {
 		route.Post("/collections/{collection}/entries", c.apiHandler((*apiCall).createEntry)).Name("tbtop-cms.api.entries.store")
 		route.Patch("/collections/{collection}/entries/{entry}", c.apiHandler((*apiCall).updateEntry)).Name("tbtop-cms.api.entries.update")
 		route.Delete("/collections/{collection}/entries/{entry}", c.apiHandler((*apiCall).deleteEntry)).Name("tbtop-cms.api.entries.destroy")
+		route.Get("/layouts/{layout}", c.apiHandler((*apiCall).layout)).Name("tbtop-cms.api.layouts.show")
+		route.Patch("/layouts/{layout}", c.apiHandler((*apiCall).updateLayout)).Name("tbtop-cms.api.layouts.update")
+		route.Put("/layouts/{layout}/areas/{area}", c.apiHandler((*apiCall).putLayoutBlocks)).Name("tbtop-cms.api.layouts.area")
+		route.Get("/shared-blocks", c.apiHandler((*apiCall).sharedBlocks)).Name("tbtop-cms.api.shared-blocks.index")
+		route.Post("/shared-blocks", c.apiHandler((*apiCall).createShared)).Name("tbtop-cms.api.shared-blocks.store")
+		route.Get("/shared-blocks/{id}", c.apiHandler((*apiCall).sharedBlock)).Name("tbtop-cms.api.shared-blocks.show")
+		route.Patch("/shared-blocks/{id}", c.apiHandler((*apiCall).updateShared)).Name("tbtop-cms.api.shared-blocks.update")
+		route.Delete("/shared-blocks/{id}", c.apiHandler((*apiCall).deleteShared)).Name("tbtop-cms.api.shared-blocks.destroy")
 		route.Get("/not-found", c.apiHandler((*apiCall).notFound)).Name("tbtop-cms.api.not-found.index")
 		route.Post("/not-found/{hit}/ignore", c.apiHandler((*apiCall).ignore)).Name("tbtop-cms.api.not-found.ignore")
 		route.Post("/not-found/{hit}/unignore", c.apiHandler((*apiCall).unignore)).Name("tbtop-cms.api.not-found.unignore")

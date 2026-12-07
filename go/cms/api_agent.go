@@ -67,6 +67,7 @@ func (a *apiCall) describe() (apiAnswer, error) {
 		"page_types", types,
 		"blocks", blockList,
 		"pages", counts,
+		"layouts", a.layoutBriefs(),
 		"settings", groups,
 		"collections", collections,
 		"access", string(a.token.access),
@@ -77,6 +78,7 @@ func (a *apiCall) describe() (apiAnswer, error) {
 			"A media value takes an id or {url, alt}: the file is imported into the library.",
 			"Settings groups: read one with GET settings/{key} (cms_get_settings), change only the keys sent with PATCH settings/{key} (cms_set_settings).",
 			"Collections (phones, emails, social links, the site's lists): GET collections/{key}/entries (cms_list_entries); POST, PATCH or DELETE an entry (cms_save_entry, cms_delete_entry).",
+			"Layouts: GET layouts/{key} (cms_get_layout); own values with PATCH layouts/{key}, an area's blocks with PUT layouts/{key}/areas/{area}. Shared blocks: GET/POST shared-blocks, PATCH/DELETE shared-blocks/{id}.",
 			"A draft goes to the trash with DELETE pages/{id} (cms_trash_page) and comes back with POST pages/{id}/restore.",
 		},
 	)), nil

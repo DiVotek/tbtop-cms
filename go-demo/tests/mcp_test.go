@@ -328,3 +328,61 @@ func TestAnAgentKeepsCollections(t *testing.T) {
 	}
 	client.WithToken(bearer).GetJSON(cms.APIPrefix + "/collections/socials/entries").AssertOK().AssertJSONPath("data", []any{})
 }
+
+// An agent edits a layout's own values and an area's blocks, and keeps a
+// shared block placed in that area.
+func TestAnAgentEditsLayoutsAndSharedBlocks(t *testing.T) {
+	client := blogClient(t)
+	bearer := issue(t, client, "agent@example.test", "")
+	described, _ := toolCall(t, client, bearer, "cms_describe", map[string]any{})
+	if got := asJSON(described["layouts"]); !strings.Contains(got, `"key":"promo"`) || !strings.Contains(got, `"areas":["banner"]`) || !strings.Contains(got, "copyright") {
+		t.Errorf("describe layouts = %s", got)
+	}
+	if got, isErr := toolCall(t, client, bearer, "cms_update_layout", map[string]any{"layout": "shell", "values": map[string]any{"copyrite": "x"}}); !isErr ||
+		!strings.Contains(asJSON(got), "values has no key [copyrite]") {
+		t.Errorf("unknown layout key = %v", got)
+	}
+	shell, isErr := toolCall(t, client, bearer, "cms_update_layout", map[string]any{"layout": "shell", "values": map[string]any{
+		"copyright": map[string]any{"en": "© Acme"},
+	}})
+	if isErr || !strings.Contains(asJSON(shell["values"]), "© Acme") {
+		t.Fatalf("update shell = %v", shell)
+	}
+	shared, isErr := toolCall(t, client, bearer, "cms_save_shared_block", map[string]any{"kind": "Hero", "name": "Sale banner",
+		"data": map[string]any{"title": map[string]any{"en": "Sale"}}})
+	if isErr || shared["id"] == nil {
+		t.Fatalf("create shared = %v", shared)
+	}
+	if got, isErr := toolCall(t, client, bearer, "cms_save_shared_block", map[string]any{"kind": "Hero", "name": "No title"}); !isErr || !strings.Contains(asJSON(got), "data.title") {
+		t.Errorf("shared without its required title = %v", got)
+	}
+	area, isErr := toolCall(t, client, bearer, "cms_set_layout_blocks", map[string]any{"layout": "promo", "area": "banner", "blocks": []any{
+		map[string]any{"kind": "Hero", "shared": shared["id"]},
+	}})
+	if isErr || !strings.Contains(asJSON(area), `"shared":`) {
+		t.Fatalf("set area = %v", area)
+	}
+	if got, isErr := toolCall(t, client, bearer, "cms_set_layout_blocks", map[string]any{"layout": "promo", "area": "footer", "blocks": []any{}}); !isErr || !strings.Contains(asJSON(got), "it has: banner") {
+		t.Errorf("unknown area = %v", got)
+	}
+	changed, isErr := toolCall(t, client, bearer, "cms_save_shared_block", map[string]any{"id": shared["id"], "lock_version": 0,
+		"data": map[string]any{"title": map[string]any{"en": "Big sale"}}})
+	if isErr || changed["lock_version"] != float64(1) {
+		t.Fatalf("update shared = %v", changed)
+	}
+	one, _ := toolCall(t, client, bearer, "cms_get_shared_blocks", map[string]any{"id": shared["id"]})
+	if one["uses"] != float64(1) || !strings.Contains(asJSON(one["data"]), "Big sale") || one["name"] != "Sale banner" {
+		t.Errorf("shared = %v", one)
+	}
+	if got, isErr := toolCall(t, client, bearer, "cms_delete_shared_block", map[string]any{"id": shared["id"]}); !isErr || !strings.Contains(asJSON(got), "placed in 1") {
+		t.Errorf("delete placed = %v", got)
+	}
+	toolCall(t, client, bearer, "cms_set_layout_blocks", map[string]any{"layout": "promo", "area": "banner", "blocks": []any{}})
+	if got, isErr := toolCall(t, client, bearer, "cms_delete_shared_block", map[string]any{"id": shared["id"]}); isErr {
+		t.Errorf("delete = %v", got)
+	}
+	promo := client.WithToken(bearer).GetJSON(cms.APIPrefix + "/layouts/promo").AssertOK().Body
+	if !strings.Contains(promo, `"banner":[]`) {
+		t.Errorf("GET layouts/promo = %s", promo)
+	}
+}
