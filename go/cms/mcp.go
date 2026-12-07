@@ -242,7 +242,9 @@ func withBody(extra map[string]any) map[string]any {
 func cmsTools() []mcpTool {
 	return []mcpTool{
 		{name: "cms_describe", run: (*apiCall).describe,
-			description: "Start here. What the site is made of: locales, page types (fields, which children they take), block kinds and their fields, page counts."},
+			description: "Start here. What the site is made of: locales, page fields, page types and subtypes (their fields, which children they take), block kinds, page counts. Pass blocks to get the fields of those block kinds.",
+			properties: map[string]any{"blocks": map[string]any{"type": "array", "items": map[string]any{"type": "string"},
+				"description": `Block kinds whose fields to include, or ["all"].`}}},
 		{name: "cms_list_pages", run: (*apiCall).index,
 			description: "List pages, 50 a page, in tree order. Filters: parent_id, type, status (draft|published), q (name or heading), updated_since (date), external_id.",
 			properties: map[string]any{
