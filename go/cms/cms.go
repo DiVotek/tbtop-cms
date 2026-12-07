@@ -111,6 +111,8 @@ type Config struct {
 	SecurityHeaders map[string]string
 	// API configures the token pages API under /api/cms/v1.
 	API APIConfig
+	// Webhooks turns on signed event webhooks (cms:webhook:add). Experimental.
+	Webhooks bool
 	// Profile configures the admin's profile page.
 	Profile ProfileConfig
 	// Revisions configures the page editor's content snapshots.
@@ -181,6 +183,11 @@ type APIConfig struct {
 	// authenticate. The cms's default bell store writes it as
 	// notifications.notifiable_type too.
 	TokenableType string
+	// CodeMode adds cms_run to the MCP server: the agent's JavaScript runs
+	// in a sandbox with the cms tools as functions. Experimental.
+	CodeMode bool
+	// CodeTimeout bounds one cms_run (20 s when zero).
+	CodeTimeout time.Duration
 }
 
 // DefaultSecurityHeaders are the site's security headers when Config sets
@@ -523,7 +530,11 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 	app.Views(ViewNamespace, packageViews())
 	app.ViewFuncs(c.viewFuncs)
 	app.NotificationChannels(notificationChannels()...)
-	app.Jobs(DeliverSubmission{})
+	app.Jobs(DeliverSubmission{}, DeliverWebhook{})
+	if c.cfg.Webhooks {
+		app.Listeners(c.webhookListeners()...)
+		app.Commands(&webhookAddCommand{})
+	}
 	app.Commands(&adminCreateCommand{}, adminGrantCommand{}, adminRevokeCommand{}, adminPasswordCommand{}, &apiTokenCommand{}, notFoundPruneCommand{}, pageRefsRebuildCommand{}, &installCommand{}, systemPagesCommand{}, doctorCommand{}, &blockTypesCommand{}, seoSnapshotCommand{})
 	app.Schedule(c.schedule)
 	if c.cfg.API.Enabled {

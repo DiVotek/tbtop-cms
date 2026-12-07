@@ -17,7 +17,7 @@ const goldenToken = "1|golden-token"
 const api = "/api/cms/v1"
 
 // issue runs cms:api-token for a new admin and returns the bearer.
-func issue(t *testing.T, client *laraveltest.Client, email, options string) string {
+func issue(t testing.TB, client *laraveltest.Client, email, options string) string {
 	t.Helper()
 	adminUser(t, client, email)
 	res := client.Command("cms:api-token " + email + " " + options).AssertSuccessful()

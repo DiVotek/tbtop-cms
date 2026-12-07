@@ -29,14 +29,14 @@ func landingAdmin(t *testing.T) (*laraveltest.Client, *admintest.Panel) {
 }
 
 // adminUser creates a user with cms admin access through cms:admin:create.
-func adminUser(t *testing.T, client *laraveltest.Client, email string) *models.User {
+func adminUser(t testing.TB, client *laraveltest.Client, email string) *models.User {
 	t.Helper()
 	client.Command("cms:admin:create " + email + " --password=secret-password").AssertSuccessful()
 
 	return user(t, client, email)
 }
 
-func user(t *testing.T, client *laraveltest.Client, email string) *models.User {
+func user(t testing.TB, client *laraveltest.Client, email string) *models.User {
 	t.Helper()
 	u, err := model.Query[models.User]().WhereEq("email", email).First(client.Context())
 	if err != nil {

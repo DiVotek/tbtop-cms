@@ -39,7 +39,11 @@ func (c *CMS) MCP(user func(ctx context.Context, id string) any, base mcp.Config
 
 		return err != nil || token == nil || !token.access.writes()
 	}
-	cfg.Tools = append(c.mcpTools(), base.Tools...)
+	cfg.Tools = c.mcpTools()
+	if c.cfg.API.CodeMode {
+		cfg.Tools = append(cfg.Tools, c.codeTool())
+	}
+	cfg.Tools = append(cfg.Tools, base.Tools...)
 
 	return cfg
 }
