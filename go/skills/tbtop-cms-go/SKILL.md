@@ -48,3 +48,15 @@ Done when the API you are about to call is in `go doc` output for the installed 
 - The site's Inertia client needs `createInertiaApp({ serverHead: true, … })` so the cms's server-rendered SEO head wins.
 - Upgrade in dependency order: admin, then cms, then anything built on the cms.
 - This skill is installed by `skills:install`; rerun it after upgrading the module, never edit the installed copy.
+
+## 4. Check a page in development
+
+The cms ships no browser. Check how a page looks with a browser MCP server the agent already has (Playwright MCP or Chrome DevTools MCP). If none is connected, ask for one rather than installing a browser into the app.
+
+1. **Content first.** Run `cms_check_page` (missing names, URLs, SEO texts, required block values, unknown kinds), then `cms_page_markdown` to read the page as text.
+2. **Open it.** A live page opens at its URL. A draft opens at the `preview_url` from `cms_get_page`: a signed link that needs no admin session.
+3. **Look.** Take a screenshot at a desktop and a phone width. Compare it with the design, and with the page before the change when there was one.
+4. **Accessibility.** Run axe-core on the open page: inject `axe.min.js`, then `await axe.run()`. Fix every `serious` and `critical` violation. Run Lighthouse (`npx lighthouse <url>`) when performance or SEO scores matter.
+5. **Console.** Read the browser console: a block whose props fail its generated schema is dropped and logs an error only in preview or debug mode.
+
+Done when `cms_check_page` is clean, the screenshots match the design, and axe reports no serious or critical violations.
