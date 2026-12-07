@@ -414,6 +414,65 @@ func (f commonField) labelKey() string {
 	return "pages.fields." + strings.ReplaceAll(f.key, ".", "_")
 }
 
+// commonAPIFields are the fields every page has, labelled in the panel's
+// UI locale.
+func commonAPIFields(t translate) apiTypeFields {
+	out := make(apiTypeFields, 0, len(commonFields))
+	for _, f := range commonFields {
+		label := t(f.labelKey())
+		if label == "" || label == f.labelKey() {
+			label = f.label
+		}
+		out = append(out, apiField{key: f.key, label: label, kind: f.kind, required: f.key == requiredText, translatable: f.translatable})
+	}
+
+	return out
+}
+
+// brief is the field in one line for an agent: `key (label): kind, flags`,
+// a select's values and a repeater's row inline.
+func (f apiField) brief(prefix string) string {
+	var b strings.Builder
+	b.WriteString(prefix + f.key)
+	if f.label != "" && !strings.EqualFold(f.label, f.key) {
+		b.WriteString(" (" + f.label + ")")
+	}
+	b.WriteString(": " + f.kind)
+	if len(f.options) > 0 {
+		values := make([]string, len(f.options))
+		for i, o := range f.options {
+			values[i] = o.value
+		}
+		b.WriteString(" [" + strings.Join(values, "|") + "]")
+	}
+	if len(f.children) > 0 {
+		rows := make([]string, len(f.children))
+		for i, c := range f.children {
+			rows[i] = c.brief("")
+		}
+		b.WriteString(" of {" + strings.Join(rows, "; ") + "}")
+	}
+	for _, flag := range []struct {
+		on   bool
+		name string
+	}{{f.required, "required"}, {f.translatable, "translatable"}, {f.multiple, "multiple"}} {
+		if flag.on {
+			b.WriteString(", " + flag.name)
+		}
+	}
+
+	return b.String()
+}
+
+func briefFields(fs apiTypeFields, prefix string) []any {
+	out := make([]any, len(fs))
+	for i, f := range fs {
+		out[i] = f.brief(prefix)
+	}
+
+	return out
+}
+
 // describeFields is GET /types/{type}/fields: the common fields, labelled in
 // the panel's UI locale like the page editor, then the type's under fields.
 func describeFields(fs apiTypeFields, t translate) []any {

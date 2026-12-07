@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/db"
 )
 
@@ -26,29 +27,22 @@ func (a *apiCall) describe() (apiAnswer, error) {
 		allowed, requiresParent, maxDepth := a.c.nesting(key)
 		subtypes := []any{}
 		for _, sub := range a.c.subtypesOf(key) {
-			own := []any{}
-			for _, f := range a.c.apiFieldsOf(s, sub.key) {
-				d := f.describe()
-				d.Set("key", "fields."+f.key)
-				own = append(own, d)
-			}
-			subtypes = append(subtypes, Obj("key", sub.key, "label", s.Ctx().Text(sub.label()), "fields", own))
+			subtypes = append(subtypes, Obj("key", sub.key, "label", s.Ctx().Text(sub.label()),
+				"fields", briefFields(a.c.apiFieldsOf(s, sub.key), "fields.")))
 		}
 		item := Obj("key", key, "label", s.Ctx().Text(entry.label()),
 			"allowed_children", orEmpty(allowed), "requires_parent", requiresParent, "max_depth", maxDepth,
 			"source_backed", a.c.sourceTypeRefusal(a.translate(), key) != "",
-			"fields", describeFields(a.c.apiFieldsOf(s, key), a.translate()),
+			"fields", briefFields(a.c.apiFieldsOf(s, key), "fields."))
+		if len(subtypes) > 0 {
 			// A subtype's fields come on top of the type's (one it declares
 			// again replaces the type's); create with "subtype" or type set
 			// to the subtype's key.
-			"subtypes", subtypes)
+			item.Set("subtypes", subtypes)
+		}
 		types = append(types, item)
 	}
-	blocks, err := a.blockKinds()
-	if err != nil {
-		return apiAnswer{}, err
-	}
-	blockList, _ := blocks.body.(*Object).Get("data")
+	blockList := a.blockBriefs(s)
 	counts, err := a.pageCounts()
 	if err != nil {
 		return apiAnswer{}, err
@@ -57,11 +51,14 @@ func (a *apiCall) describe() (apiAnswer, error) {
 	return apiJSON(200, Obj(
 		"site", Obj("name", settings["site.name"], "url", a.c.absolute("/")),
 		"locales", Obj("default", a.locales.def, "active", orEmpty(a.locales.active), "writable", orEmpty(a.locales.writable)),
+		"page_fields", briefFields(commonAPIFields(a.translate()), ""),
 		"page_types", types,
 		"blocks", blockList,
 		"pages", counts,
 		"access", string(a.token.access),
 		"notes", []any{
+			"Fields read `key (label): kind, flags`. A page has page_fields plus its type's fields (under fields.*).",
+			"Blocks list kind and label; describe with blocks: [\"hero\"] (or \"all\") adds their fields.",
 			"A page's blocks are written whole with PUT pages/{id}/blocks; read the page first and send its ETag as If-Match.",
 			"A media value takes an id or {url, alt}: the file is imported into the library.",
 			"A draft goes to the trash with DELETE pages/{id} (cms_trash_page) and comes back with POST pages/{id}/restore.",
@@ -287,4 +284,37 @@ func containsLocale(languages []LanguageRow, locale string) bool {
 	}
 
 	return false
+}
+
+// blockBriefs are the block kinds, with their fields for the kinds the call
+// asks for (blocks: a list, a comma list or "all").
+func (a *apiCall) blockBriefs(s *admin.S) []any {
+	asked := map[string]bool{}
+	switch v := a.input["blocks"].(type) {
+	case string:
+		for _, k := range strings.Split(v, ",") {
+			asked[strings.TrimSpace(k)] = true
+		}
+	case []any:
+		for _, k := range v {
+			if text, ok := k.(string); ok {
+				asked[text] = true
+			}
+		}
+	}
+	out := []any{}
+	for _, kind := range a.c.blockOrder {
+		entry := a.c.blocks[kind]
+		item := Obj("kind", entry.kind, "label", s.Ctx().Text(entry.label()))
+		if d, ok := entry.block.(Described); ok {
+			item.Set("description", s.Ctx().Text(d.Description()))
+		}
+		if asked["all"] || asked[entry.kind] {
+			fields, _ := a.c.apiBlockFields(s, entry.kind)
+			item.Set("fields", briefFields(fields, ""))
+		}
+		out = append(out, item)
+	}
+
+	return out
 }

@@ -22,6 +22,7 @@ const mcpInstructions = "This is a website's CMS. Start with cms_describe: page 
 	"block kinds, locales, settings groups and collections. Pages: cms_list_pages, cms_get_page, " +
 	"cms_create_page, cms_update_page, cms_set_blocks (the whole block list), cms_publish_page. " +
 	"Pass the lock_version you read to every write. Translatable values are objects by locale. " +
+	"A write answers with id, status, lock_version, url and block ids; add return: \"page\" for the whole page. " +
 	"A media value takes an id or {url, alt}."
 
 // MCP is the panel's MCP config for the site owner's agent: base with the
@@ -81,7 +82,11 @@ func (c *CMS) mcpTools() []mcp.Tool {
 		}
 		if t.versioned {
 			properties["lock_version"] = map[string]any{"type": "integer",
-				"description": "The lock_version you read: the write is refused when the page changed since. Leave out to write regardless."}
+				"description": "The lock_version you read; refused if the page changed since."}
+		}
+		if t.writes {
+			properties["return"] = map[string]any{"type": "string", "enum": []string{"page"},
+				"description": `"page": answer with the whole page.`}
 		}
 		for k, v := range t.properties {
 			properties[k] = v
@@ -110,9 +115,11 @@ func (c *CMS) runTool(r *web.Request, t mcpTool, args map[string]any) (any, erro
 	}
 	input := map[string]any{}
 	params := map[string]string{}
-	version := ""
+	version, whole := "", false
 	for k, v := range args {
 		switch {
+		case t.writes && k == "return":
+			whole = v == "page"
 		case t.page && k == "id":
 			params["page"], _ = PHPString(v)
 		case t.versioned && k == "lock_version":
@@ -134,8 +141,39 @@ func (c *CMS) runTool(r *web.Request, t mcpTool, args map[string]any) (any, erro
 			return nil, err
 		}
 	}
+	if page, ok := answer.body.(*Object); ok && t.writes && !whole && answer.status < 400 {
+		answer.body = compactPage(page)
+	}
 
 	return toolResult(answer)
+}
+
+// compactPage is a write's answer to an agent: what it needs for the next
+// call (id, lock_version, the block ids), not the whole page it just sent.
+// {"return": "page"} asks for the whole page.
+func compactPage(page *Object) *Object {
+	if _, isPage := page.Get("lock_version"); !isPage {
+		return page
+	}
+	out := &Object{}
+	for _, key := range []string{"id", "type", "subtype", "status", "display_state", "lock_version", "url", "preview_url"} {
+		if v, ok := page.Get(key); ok {
+			out.Set(key, v)
+		}
+	}
+	if list, ok := page.Get("blocks"); ok {
+		blocks := []any{}
+		for _, item := range anyList(list) {
+			if b, ok := item.(*Object); ok {
+				id, _ := b.Get("id")
+				kind, _ := b.Get("kind")
+				blocks = append(blocks, Obj("id", id, "kind", kind))
+			}
+		}
+		out.Set("blocks", blocks)
+	}
+
+	return out
 }
 
 // toolResult is an API answer as a tool's result: the body, or an error the

@@ -277,7 +277,7 @@ func TestTheAPIWritesSubtypeFields(t *testing.T) {
 			subtypes = asJSON(typ["subtypes"])
 		}
 	}
-	if !strings.Contains(subtypes, `"key":"service"`) || !strings.Contains(subtypes, `"key":"fields.price"`) {
+	if !strings.Contains(subtypes, `"key":"service"`) || !strings.Contains(subtypes, `"fields.price: text, required"`) {
 		t.Errorf("article subtypes = %s", subtypes)
 	}
 }
@@ -285,13 +285,13 @@ func TestTheAPIWritesSubtypeFields(t *testing.T) {
 // A repeater the API can't check whole still lists its row's fields.
 func TestDescribeListsTheRowFieldsOfEveryRepeater(t *testing.T) {
 	client := blogClient(t)
-	site := status(t, client.WithToken(goldenToken).GetJSON(api+"/describe"), 200)
+	site := status(t, client.WithToken(goldenToken).GetJSON(api+"/describe?blocks=productGrid"), 200)
 	for _, b := range site["blocks"].([]any) {
 		block := b.(map[string]any)
 		if block["kind"] != "productGrid" {
 			continue
 		}
-		if text := asJSON(block["fields"]); !strings.Contains(text, `"children":[{"key":"title"`) || !strings.Contains(text, `"key":"products"`) {
+		if text := asJSON(block["fields"]); !strings.Contains(text, `rows: json of {title: text, translatable; products: json, required}`) {
 			t.Errorf("productGrid fields = %s", text)
 		}
 

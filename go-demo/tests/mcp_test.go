@@ -152,8 +152,8 @@ func TestDescribeLabelsPageFieldsInThePanelLocale(t *testing.T) {
 	seedScenario(t, client, "blog")
 	bearer := issue(t, client, "agent@example.test", "")
 	site, _ := toolCall(t, client, bearer, "cms_describe", nil)
-	text := asJSON(site["page_types"])
-	if !strings.Contains(text, `"key":"name","kind":"text","label":"Назва"`) || !strings.Contains(text, `"label":"Контент"`) {
+	text := asJSON(site["page_fields"])
+	if !strings.Contains(text, `"name (Назва): text, required, translatable"`) || !strings.Contains(text, `body (Контент): richtext`) {
 		t.Errorf("page fields are not in Ukrainian: %s", truncate(text))
 	}
 }
@@ -204,5 +204,28 @@ func TestAnAgentTrashesAndRestoresAPage(t *testing.T) {
 	reader := issue(t, client, "reader@example.test", "--read")
 	if names := toolNames(t, client, reader); strings.Contains(names, "cms_trash_page") {
 		t.Errorf("a reader sees cms_trash_page")
+	}
+}
+
+// A write answers with what the next call needs, not the whole page.
+func TestAWriteAnswersCompactly(t *testing.T) {
+	client := blogClient(t)
+	bearer := issue(t, client, "agent@example.test", "")
+	page, _ := toolCall(t, client, bearer, "cms_create_page", map[string]any{
+		"parent_id": 10, "translations": map[string]any{"en": map[string]any{"name": "Short"}},
+	})
+	if _, whole := page["translations"]; whole || page["lock_version"] == nil || page["id"] == nil {
+		t.Errorf("create answered %v", page)
+	}
+	set, _ := toolCall(t, client, bearer, "cms_set_blocks", map[string]any{"id": page["id"], "blocks": []any{
+		map[string]any{"kind": "Hero", "data": map[string]any{"title": map[string]any{"en": "Hi"}}},
+	}})
+	if blocks := asJSON(set["blocks"]); !strings.Contains(blocks, `"kind":"Hero"`) || strings.Contains(blocks, "data") || len(asJSON(set)) > 600 {
+		t.Errorf("set_blocks answered %s", asJSON(set))
+	}
+	full, _ := toolCall(t, client, bearer, "cms_update_page", map[string]any{"id": page["id"], "return": "page",
+		"translations": map[string]any{"en": map[string]any{"summary": "S"}}})
+	if _, whole := full["translations"]; !whole {
+		t.Errorf(`return "page" answered %v`, full)
 	}
 }
