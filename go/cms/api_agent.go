@@ -27,7 +27,7 @@ func (a *apiCall) describe() (apiAnswer, error) {
 		item := Obj("key", key, "label", s.Ctx().Text(entry.label()),
 			"allowed_children", orEmpty(allowed), "requires_parent", requiresParent, "max_depth", maxDepth,
 			"source_backed", a.c.sourceTypeRefusal(a.translate(), key) != "",
-			"fields", describeFields(a.c.apiFieldsOf(s, key)))
+			"fields", describeFields(a.c.apiFieldsOf(s, key), a.translate()))
 		types = append(types, item)
 	}
 	blocks, err := a.blockKinds()

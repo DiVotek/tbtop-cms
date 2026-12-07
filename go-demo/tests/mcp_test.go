@@ -5,7 +5,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/laraveltest"
+
+	"demo/bootstrap"
 )
 
 const mcpPath = "/api/admin/mcp"
@@ -133,5 +136,22 @@ func TestAReadTokenOnMCPOnlyReads(t *testing.T) {
 	page, isErr := toolCall(t, client, bearer, "cms_get_page", map[string]any{"id": 11})
 	if isErr || page["status"] != "published" {
 		t.Errorf("get = %v", page)
+	}
+}
+
+// describe labels the page's own fields in the panel's language, as the
+// page editor does, not in English.
+func TestDescribeLabelsPageFieldsInThePanelLocale(t *testing.T) {
+	client := newTestClient(t,
+		bootstrap.OptionsWith(nil, func(p *admin.Panel) { p.Locale = "uk" }),
+		testEnv(t),
+		laraveltest.RefreshDatabase,
+	)
+	seedScenario(t, client, "blog")
+	bearer := issue(t, client, "agent@example.test", "")
+	site, _ := toolCall(t, client, bearer, "cms_describe", nil)
+	text := asJSON(site["page_types"])
+	if !strings.Contains(text, `"key":"name","kind":"text","label":"Назва"`) || !strings.Contains(text, `"label":"Контент"`) {
+		t.Errorf("page fields are not in Ukrainian: %s", truncate(text))
 	}
 }

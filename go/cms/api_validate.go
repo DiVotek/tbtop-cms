@@ -125,6 +125,31 @@ func isArrayOf(value any, allowed []string) bool {
 	return false
 }
 
+// fitsArrayOf is isArrayOf that, on a miss, says why: an object with keys
+// outside allowed gets one error per unknown key naming the allowed ones (an
+// agent can fix that), anything else the plain Laravel array message.
+func fitsArrayOf(errs *apiErrors, key string, value any, allowed []string) bool {
+	if isArrayOf(value, allowed) {
+		return true
+	}
+	if m, ok := value.(map[string]any); ok {
+		known := "none"
+		if len(allowed) > 0 {
+			known = strings.Join(allowed, ", ")
+		}
+		for _, k := range sortedKeys(m) {
+			if !slices.Contains(allowed, k) {
+				errs.add(key+"."+k, fmt.Sprintf("%s has no key [%s]; it takes: %s.", key, k, known))
+			}
+		}
+
+		return false
+	}
+	errs.add(key, msgNotArray(key))
+
+	return false
+}
+
 // isMediaValue is a media id, or {url, alt, name} to import.
 func isMediaValue(value any) bool {
 	_, isID := asInteger(value)
@@ -178,20 +203,20 @@ func (r pageRules) translations(input map[string]any, errs *apiErrors) {
 	translations, present := input["translations"]
 	if r.isCreate && isMissing(translations, present) {
 		errs.add("translations", msgRequired("translations"))
-	} else if present && !isArrayOf(translations, r.locales.writable) {
-		errs.add("translations", msgNotArray("translations"))
+	} else if present {
+		fitsArrayOf(errs, "translations", translations, r.locales.writable)
 	}
 	byLocale := asMap(translations)
 	textKeys, seoKeys := translationKeys(), seoKeys()
 	for _, locale := range r.locales.writable {
 		base := "translations." + locale
 		texts, hasTexts := byLocale[locale]
-		if hasTexts && !isNullish(texts) && !isArrayOf(texts, textKeys) {
-			errs.add(base, msgNotArray(base))
+		if hasTexts && !isNullish(texts) {
+			fitsArrayOf(errs, base, texts, textKeys)
 		}
 		textMap := asMap(texts)
-		if seo, ok := textMap["seo"]; ok && !isNullish(seo) && !isArrayOf(seo, seoKeys) {
-			errs.add(base+".seo", msgNotArray(base+".seo"))
+		if seo, ok := textMap["seo"]; ok && !isNullish(seo) {
+			fitsArrayOf(errs, base+".seo", seo, seoKeys)
 		}
 		for _, field := range commonFields {
 			if field.translatable {
@@ -252,12 +277,12 @@ func (r pageRules) fields(input map[string]any, errs *apiErrors) {
 		if isObj && len(known) == 0 {
 			fits = len(obj) == 0
 		}
-		if !fits {
-			message := msgNotArray("fields")
-			if len(known) == 0 && isObj {
-				message = "The fields field must contain 0 items."
-			}
-			errs.add("fields", message)
+		switch {
+		case fits:
+		case len(known) == 0 && isObj:
+			errs.add("fields", "The fields field must contain 0 items: this page type has no fields of its own.")
+		default:
+			fitsArrayOf(errs, "fields", fields, known)
 		}
 	}
 	values := asMap(fields)
@@ -281,9 +306,7 @@ func (r pageRules) fieldValue(f apiField, key string, value any, errs *apiErrors
 
 		return
 	}
-	if !isArrayOf(value, r.locales.writable) {
-		errs.add(key, msgNotArray(key))
-
+	if !fitsArrayOf(errs, key, value, r.locales.writable) {
 		return
 	}
 	m := asMap(value)
@@ -379,9 +402,7 @@ func shapeOf(f apiField, key string, value any, errs *apiErrors) {
 		}
 		for i, row := range rows {
 			rowKey := fmt.Sprintf("%s.%d", key, i)
-			if !isArrayOf(row, names) {
-				errs.add(rowKey, msgNotArray(rowKey))
-
+			if !fitsArrayOf(errs, rowKey, row, names) {
 				continue
 			}
 			for _, child := range f.children {

@@ -84,15 +84,18 @@ func TestAWrongBlockListIs422(t *testing.T) {
 		map[string]any{"kind": "Hero", "active": false},
 		map[string]any{"id": "01JGOLDEN00000000000HERO02", "kind": "faq"},
 		map[string]any{"kind": "faq", "data": map[string]any{"color": "red"}, "extra": 1},
+		map[string]any{"kind": "faq", "data": map[string]any{"items": []any{map[string]any{"bogus": 1}, map[string]any{"question": 5}}}},
 	}}), 422)
 	errs := got["errors"].(map[string]any)
 	for key, want := range map[string]string{
-		"blocks.0.kind":       "Block kind [Nope] is not registered.",
-		"blocks.1.id":         "The page has no block [missing]; leave id out for a new block.",
-		"blocks.2.data.title": "The blocks.2.data.title field is required.",
-		"blocks.4.kind":       "A block keeps its kind: leave id out to add a block of another kind.",
-		"blocks.5.data":       "The blocks.5.data field must be an array.",
-		"blocks.5.extra":      "The API does not accept blocks.5.extra.",
+		"blocks.0.kind":                  "Block kind [Nope] is not registered.",
+		"blocks.1.id":                    "The page has no block [missing]; leave id out for a new block.",
+		"blocks.2.data.title":            "The blocks.2.data.title field is required.",
+		"blocks.4.kind":                  "A block keeps its kind: leave id out to add a block of another kind.",
+		"blocks.5.data.color":            "blocks.5.data has no key [color]; it takes: heading, items.",
+		"blocks.5.extra":                 "The API does not accept blocks.5.extra.",
+		"blocks.6.data.items.0.bogus":    "blocks.6.data.items.0 has no key [bogus]; it takes: question, answer.",
+		"blocks.6.data.items.1.question": "The blocks.6.data.items.1.question field must be a string.",
 	} {
 		if list, _ := errs[key].([]any); len(list) == 0 || list[0] != want {
 			t.Errorf("%s: %v, want %q", key, errs[key], want)

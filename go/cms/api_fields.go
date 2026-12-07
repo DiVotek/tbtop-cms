@@ -382,13 +382,28 @@ func mediaID(value any) any {
 	return value
 }
 
-// describeFields is GET /types/{type}/fields: the common fields, then the
-// type's under fields.
-func describeFields(fs apiTypeFields) []any {
+// labelKey is the field's label in the cms's lang files, the one the page
+// editor shows: pages.fields.seo_title, pages.fields.og_title, ….
+func (f commonField) labelKey() string {
+	key := strings.TrimPrefix(f.key, "seo.og_")
+	if key != f.key {
+		return "pages.fields.og_" + key
+	}
+
+	return "pages.fields." + strings.ReplaceAll(f.key, ".", "_")
+}
+
+// describeFields is GET /types/{type}/fields: the common fields, labelled in
+// the panel's UI locale like the page editor, then the type's under fields.
+func describeFields(fs apiTypeFields, t translate) []any {
 	var out []any
 	for _, f := range commonFields {
+		label := t(f.labelKey())
+		if label == "" || label == f.labelKey() {
+			label = f.label
+		}
 		out = append(out, apiField{
-			key: f.key, label: f.label, kind: f.kind, required: f.key == requiredText, translatable: f.translatable,
+			key: f.key, label: label, kind: f.kind, required: f.key == requiredText, translatable: f.translatable,
 		}.describe())
 	}
 	for _, f := range fs {

@@ -468,9 +468,7 @@ func (a *apiCall) heldSharedData(base map[string]any) (map[string]any, error) {
 // inlineBlock checks an inline item's data against its kind's fields.
 func (a *apiCall) inlineBlock(item map[string]any, key string, row map[string]any, fields apiTypeFields, errs *apiErrors) *blockItem {
 	data, present := item["data"]
-	if present && data != nil && !isArrayOf(data, fields.keys()) {
-		errs.add(key+".data", msgNotArray(key+".data"))
-
+	if present && data != nil && !fitsArrayOf(errs, key+".data", data, fields.keys()) {
 		return nil
 	}
 	values := asMap(data)

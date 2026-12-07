@@ -71,7 +71,7 @@ func (a *apiCall) typeFields() (apiAnswer, error) {
 		return apiMessage(404, "No such page type."), nil
 	}
 
-	return apiJSON(200, describeFields(a.c.apiFieldsOf(a.s(), key))), nil
+	return apiJSON(200, describeFields(a.c.apiFieldsOf(a.s(), key), a.translate())), nil
 }
 
 // perPage is per_page (1 to 100), into errs when wrong.

@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -209,11 +211,22 @@ func codePrelude(tools map[string]mcpTool) string {
   if (r.error !== undefined) { const e = new Error(r.errors ? r.error + " " + JSON.stringify(r.errors) : r.error); e.errors = r.errors; throw e; }
   return r.value; };
 const console = { log: (...v) => __log(v.map(x => typeof x === "string" ? x : JSON.stringify(x)).join(" ")) };
-const cms = {`)
-	for name := range tools {
+const cms = new Proxy({`)
+	names := slices.Sorted(maps.Keys(tools))
+	for _, name := range names {
 		fmt.Fprintf(&b, "%s: a => __c(%q, a), ", name, name)
 	}
-	b.WriteString("};\n")
+	known, _ := json.Marshal(strings.Join(names, ", "))
+	// An unknown name throws with the list (and the camelCase form of a
+	// tool's own name, cms.cms_list_pages → cms.listPages) instead of
+	// QuickJS's bare "not a function".
+	fmt.Fprintf(&b, `}, { get(t, k) {
+  if (typeof k !== "string" || k in t) return t[k];
+  const camel = k.replace(/^cms_/, "").replace(/_([a-z])/g, (_, c) => c.toUpperCase());
+  const hint = camel !== k && camel in t ? " Did you mean cms." + camel + "?" : "";
+  return () => { throw new Error("cms." + k + " is not a function." + hint + " The functions are: " + %s + "."); };
+} });
+`, known)
 
 	return b.String()
 }
