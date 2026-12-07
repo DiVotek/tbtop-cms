@@ -124,6 +124,7 @@ func (c *CMS) apiPage(ctx context.Context, p *PageRow, slugs []SlugRow, fields a
 		"is_indexable", p.IsIndexable, "image", image, "og_image", numericID(seo["og_image"]),
 		"translations", translations, "fields", typeFields, "url", urls, "preview_url", previews,
 		"created_at", isoTime(p.CreatedAt), "updated_at", isoTime(p.UpdatedAt),
+		"external_id", p.ExternalID, "lock_version", p.LockVersion,
 	), nil
 }
 

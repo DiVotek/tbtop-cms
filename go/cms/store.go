@@ -71,6 +71,8 @@ type PageRow struct {
 	RawStarter *string `db:"starter_blocks"`
 	CreatedBy  *string `db:"created_by"`
 	UpdatedBy  *string `db:"updated_by"`
+	// ExternalID is the page's id in the system an API client syncs from.
+	ExternalID *string `db:"external_id"`
 
 	decoded map[string]any
 }
@@ -78,7 +80,7 @@ type PageRow struct {
 var pageColumns = []string{
 	"id", "type", "subtype", "source_id", "parent_id", "status", "published_at", "unpublish_at", "created_at", "updated_at",
 	"deleted_at", "is_indexable", "is_system", "system_key", "sort_order", "lock_version", "image", "content",
-	"fields", "name", "title", "heading", "summary", "body", "seo", "starter_blocks", "created_by", "updated_by",
+	"fields", "name", "title", "heading", "summary", "body", "seo", "starter_blocks", "created_by", "updated_by", "external_id",
 }
 
 // IsLive reports published, past published_at and before unpublish_at.

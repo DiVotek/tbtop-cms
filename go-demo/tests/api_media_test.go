@@ -20,7 +20,22 @@ import (
 // mediaAPIClient is the blog whose media library downloads from canned answers.
 func mediaAPIClient(t *testing.T, files map[string][]byte) *laraveltest.Client {
 	t.Helper()
-	fetch := func(_ context.Context, url string) (*http.Response, error) {
+	fetch := fakeFetch(files)
+	client := newTestClient(t,
+		bootstrap.OptionsWith(nil, func(p *admin.Panel) { p.Media = &admin.Media{Fetch: fetch} }),
+		testEnv(t),
+		laraveltest.RefreshDatabase,
+		laraveltest.FakeDisk("public"),
+	)
+	seedScenario(t, client, "blog")
+
+	return client
+}
+
+// fakeFetch serves files by URL: HTML for a body that starts with <, a PNG
+// otherwise; any other URL is unreachable.
+func fakeFetch(files map[string][]byte) func(context.Context, string) (*http.Response, error) {
+	return func(_ context.Context, url string) (*http.Response, error) {
 		body, ok := files[url]
 		if !ok {
 			return nil, errors.New("unreachable")
@@ -32,15 +47,6 @@ func mediaAPIClient(t *testing.T, files map[string][]byte) *laraveltest.Client {
 
 		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {kind}}, Body: io.NopCloser(bytes.NewReader(body)), ContentLength: int64(len(body))}, nil
 	}
-	client := newTestClient(t,
-		bootstrap.OptionsWith(nil, func(p *admin.Panel) { p.Media = &admin.Media{Fetch: fetch} }),
-		testEnv(t),
-		laraveltest.RefreshDatabase,
-		laraveltest.FakeDisk("public"),
-	)
-	seedScenario(t, client, "blog")
-
-	return client
 }
 
 func pngImage(t *testing.T) []byte {

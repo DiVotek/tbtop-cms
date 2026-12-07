@@ -48,6 +48,7 @@ func (c *CMS) Migrations() []db.Migration {
 		{Name: "2026_12_04_000001_unique_source_page_per_object", Run: uniqueSourcePagePerObject},
 		// tbtop/admin's media key column, which Panel.AddMedia's Key lives in.
 		{Name: "2026_12_04_000002_add_source_key_to_tbtop_media", Run: admin.MediaKeyMigration.Run},
+		{Name: "2026_12_07_000001_add_external_id_to_tbtop_pages", Run: addPageExternalID},
 	}
 }
 
@@ -321,6 +322,19 @@ func createNotFound(ctx context.Context) error {
 		t.Unique("locale", "path_hash")
 		t.Index("last_seen_at")
 		t.Index("is_ignored")
+	})
+}
+
+// addPageExternalID: the id a page has in the system an API client syncs
+// from, unique, so a POST repeated with it finds the page it made.
+func addPageExternalID(ctx context.Context) error {
+	exists, err := schema.HasColumn(ctx, tablePages, "external_id")
+	if err != nil || exists {
+		return err
+	}
+
+	return schema.Alter(ctx, tablePages, func(t *schema.Blueprint) {
+		t.String("external_id").Length(191).Nullable().Unique()
 	})
 }
 

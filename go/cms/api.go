@@ -17,9 +17,11 @@ reaches everything that admin sees.
 	| Route                                                    | Access |
 	|----------------------------------------------------------|--------|
 	| GET token, locales, pages, pages/{id}, types/{type}/fields | read   |
+	| GET blocks                                               | read   |
 	| GET not-found, redirects                                 | read   |
 	| POST pages, PATCH pages/{id}, DELETE pages/{id}          | write  |
 	| POST pages/{id}/publish, pages/{id}/unpublish            | write  |
+	| PUT pages/{id}/blocks                                    | write  |
 	| POST media, not-found/{id}/ignore|unignore               | write  |
 	| POST redirects, DELETE redirects/{id} (its own)          | write  |
 
@@ -36,15 +38,17 @@ const APIPrefix = "/api/cms/v1"
 type apiAnswer struct {
 	status int
 	body   any
+	// etag is the page's version the answer shows, sent as ETag.
+	etag string
 }
 
-func apiJSON(status int, body any) apiAnswer { return apiAnswer{status, body} }
+func apiJSON(status int, body any) apiAnswer { return apiAnswer{status: status, body: body} }
 
 func apiMessage(status int, message string) apiAnswer {
-	return apiAnswer{status, Obj("message", message)}
+	return apiAnswer{status: status, body: Obj("message", message)}
 }
 
-func apiInvalid(errs *apiErrors) apiAnswer { return apiAnswer{422, errs.body()} }
+func apiInvalid(errs *apiErrors) apiAnswer { return apiAnswer{status: 422, body: errs.body()} }
 
 func (a apiAnswer) response() *web.Response {
 	if a.status == http.StatusNoContent {
@@ -55,7 +59,12 @@ func (a apiAnswer) response() *web.Response {
 		return web.JSON(map[string]any{"message": "Server Error"}).WithStatus(500)
 	}
 
-	return web.JSON(json.RawMessage(raw)).WithStatus(a.status)
+	res := web.JSON(json.RawMessage(raw)).WithStatus(a.status)
+	if a.etag != "" {
+		res = res.WithHeader("ETag", a.etag)
+	}
+
+	return res
 }
 
 func (c *CMS) apiRoutes(route *routing.Router) {
@@ -68,8 +77,10 @@ func (c *CMS) apiRoutes(route *routing.Router) {
 		route.Patch("/pages/{page}", c.apiHandler((*apiCall).update)).Name("tbtop-cms.api.pages.update")
 		route.Delete("/pages/{page}", c.apiHandler((*apiCall).destroy)).Name("tbtop-cms.api.pages.destroy")
 		route.Post("/pages/{page}/publish", c.apiHandler((*apiCall).publish)).Name("tbtop-cms.api.pages.publish")
+		route.Put("/pages/{page}/blocks", c.apiHandler((*apiCall).putBlocks)).Name("tbtop-cms.api.pages.blocks")
 		route.Post("/pages/{page}/unpublish", c.apiHandler((*apiCall).unpublish)).Name("tbtop-cms.api.pages.unpublish")
 		route.Post("/media", c.apiHandler((*apiCall).importMedia)).Name("tbtop-cms.api.media.store")
+		route.Get("/blocks", c.apiHandler((*apiCall).blockKinds)).Name("tbtop-cms.api.blocks")
 		route.Get("/types/{type}/fields", c.apiHandler((*apiCall).typeFields)).Name("tbtop-cms.api.types.fields")
 		route.Get("/not-found", c.apiHandler((*apiCall).notFound)).Name("tbtop-cms.api.not-found.index")
 		route.Post("/not-found/{hit}/ignore", c.apiHandler((*apiCall).ignore)).Name("tbtop-cms.api.not-found.ignore")

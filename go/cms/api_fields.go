@@ -41,8 +41,8 @@ var commonFields = []commonField{
 const requiredText = "name"
 
 var (
-	createKeys = []string{"type", "parent_id", "translations", "image", "og_image", "fields"}
-	updateKeys = []string{"translations", "image", "og_image", "fields"}
+	createKeys = []string{"type", "parent_id", "external_id", "translations", "image", "og_image", "fields"}
+	updateKeys = []string{"external_id", "translations", "image", "og_image", "fields"}
 )
 
 // translationKeys are the keys under translations.{locale}: name, slug, …, seo.
@@ -167,10 +167,7 @@ func toAPIField(field admin.Field) (apiField, bool) {
 			children = append(children, c)
 		}
 	}
-	required := access(field).Option("required") == true
-	if rules, ok := field.(interface{ RuleList() []string }); ok && slices.Contains(rules.RuleList(), "required") {
-		required = true
-	}
+	required := isRequired(field)
 	label := access(field).LabelText()
 	if label == "" {
 		label = info.name

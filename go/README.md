@@ -712,3 +712,17 @@ the site owner's own agent). It reads and writes by default; `--read` issues
 one that only reads (every non-GET route answers 403). Its writes go to the
 audit log as the user, with `via: "api"` in the entry's properties.
 
+A page answer lists its blocks in order (`{id, kind, active, data}`, or
+`shared` for a placed shared block) and carries `lock_version`, the ETag
+`"{lock_version}"` and `external_id`. `PUT pages/{id}/blocks` with
+`{"blocks": [...]}` replaces the list: an item with the id of a block the page
+holds keeps it and lays `data` over its values, an item with only `kind` adds
+one (active unless `"active": false`); a required field needs a value while
+the block is active. `GET blocks` describes every kind and its fields. A write
+sent with `If-Match` is refused with 412 when the page moved on since (PATCH,
+PUT blocks, publish, unpublish, DELETE). `POST pages` with an `external_id`
+that a page holds answers 200 with that page instead of making another one,
+and `GET pages?external_id=` finds it. Any media value (`image`, `og_image`, a
+media field of the type or a block) also takes `{"url", "alt", "name"}`: the
+file is imported into the library first, as `POST media` does.
+

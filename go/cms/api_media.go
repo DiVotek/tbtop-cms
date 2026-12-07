@@ -21,20 +21,34 @@ func (a *apiCall) importMedia() (apiAnswer, error) {
 	if !errs.empty() {
 		return apiInvalid(&errs), nil
 	}
+	if p := a.c.panel; p == nil || p.Media == nil {
+		return apiMessage(404, "Not Found."), nil
+	}
+	item, refusal, err := a.importFile(link, name, alt)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	if refusal != "" {
+		return apiMessage(422, refusal), nil
+	}
+
+	return apiJSON(201, Obj("id", item.ID, "url", a.c.absoluteMediaURL(item.URL))), nil
+}
+
+// importFile imports the file at link into the library; refusal is the
+// library's message when it refuses the file.
+func (a *apiCall) importFile(link, name, alt string) (admin.MediaItem, string, error) {
 	p := a.c.panel
 	if p == nil || p.Media == nil {
-		return apiMessage(404, "Not Found."), nil
+		return admin.MediaItem{}, "The site has no media library.", nil
 	}
 	item, err := p.ImportMedia(a, admin.MediaImport{URL: link, Name: name, Alt: alt})
 	var refusal *admin.MediaRefusal
 	if errors.As(err, &refusal) {
-		return apiMessage(422, (&admin.Ctx{Locale: "en"}).Trans("media.errors."+refusal.Reason)), nil
-	}
-	if err != nil {
-		return apiAnswer{}, err
+		return item, (&admin.Ctx{Locale: "en"}).Trans("media.errors." + refusal.Reason), nil
 	}
 
-	return apiJSON(201, Obj("id", item.ID, "url", a.c.absoluteMediaURL(item.URL))), nil
+	return item, "", err
 }
 
 // mediaString is a string field of POST media: required or nullable, at

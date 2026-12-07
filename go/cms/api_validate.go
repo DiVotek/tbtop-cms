@@ -125,6 +125,13 @@ func isArrayOf(value any, allowed []string) bool {
 	return false
 }
 
+// isMediaValue is a media id, or {url, alt, name} to import.
+func isMediaValue(value any) bool {
+	_, isID := asInteger(value)
+
+	return isID || isMediaURL(value)
+}
+
 // isNullish is null or "" (Laravel's nullable passes both).
 func isNullish(value any) bool { return value == nil || value == "" }
 
@@ -149,10 +156,19 @@ type pageRules struct {
 func (r pageRules) check(input map[string]any, errs *apiErrors) {
 	r.translations(input, errs)
 	for _, key := range []string{"image", "og_image"} {
-		if v, ok := input[key]; ok && !isNullish(v) {
-			if _, ok := asInteger(v); !ok {
-				errs.add(key, msgNotInteger(key))
-			}
+		if v, ok := input[key]; ok && !isNullish(v) && !isMediaValue(v) {
+			errs.add(key, msgNotInteger(key))
+		}
+	}
+	if v, ok := input["external_id"]; ok && v != nil {
+		text, isString := v.(string)
+		switch {
+		case !isString:
+			errs.add("external_id", msgNotString("external_id"))
+		case strings.TrimSpace(text) == "":
+			errs.add("external_id", msgRequired("external_id"))
+		case utf8.RuneCountInString(text) > 191:
+			errs.add("external_id", msgMax("external_id", 191))
 		}
 	}
 	r.fields(input, errs)
@@ -341,13 +357,13 @@ func shapeOf(f apiField, key string, value any, errs *apiErrors) {
 	case "media":
 		if f.multiple {
 			each(func(item any) string {
-				if _, ok := asInteger(item); !ok {
+				if !isMediaValue(item) {
 					return msgNotInteger(key)
 				}
 
 				return ""
 			})
-		} else if _, ok := asInteger(value); !ok {
+		} else if !isMediaValue(value) {
 			errs.add(key, msgNotInteger(key))
 		}
 	case "repeater":
@@ -370,11 +386,24 @@ func shapeOf(f apiField, key string, value any, errs *apiErrors) {
 			}
 			for _, child := range f.children {
 				if v, ok := asMap(row)[child.key]; ok {
-					shapeOf(child, rowKey+"."+child.key, v, errs)
+					childShape(child, rowKey+"."+child.key, v, errs)
 				}
 			}
 		}
 	}
+}
+
+// childShape checks a repeater row's value: per locale for a translatable
+// row field.
+func childShape(f apiField, key string, value any, errs *apiErrors) {
+	if locales, ok := value.(map[string]any); f.translatable && ok && !isMediaURL(value) {
+		for _, locale := range sortedKeys(locales) {
+			shapeOf(f, key+"."+locale, locales[locale], errs)
+		}
+
+		return
+	}
+	shapeOf(f, key, value, errs)
 }
 
 // isWebURL is Laravel's url:http,https.

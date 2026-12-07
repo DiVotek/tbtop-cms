@@ -2,6 +2,7 @@ package cms
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -136,6 +137,13 @@ func (a *apiCall) index() (apiAnswer, error) {
 			q = q.WhereEq("status", status)
 		}
 	}
+	if v, ok := a.input["external_id"]; ok {
+		if text, isString := v.(string); isString {
+			q = q.WhereEq("external_id", text)
+		} else {
+			errs.add("external_id", msgNotString("external_id"))
+		}
+	}
 	if v, ok := a.input["updated_since"]; ok {
 		text, _ := v.(string)
 		if at, ok := parseAPIDate(text, true); ok {
@@ -220,9 +228,8 @@ func (a *apiCall) show() (apiAnswer, error) {
 	if refused != nil || err != nil {
 		return deref(refused), err
 	}
-	body, err := a.pageJSON(p)
 
-	return apiJSON(200, body), err
+	return a.pageAnswer(200, p)
 }
 
 func deref(a *apiAnswer) apiAnswer {
@@ -239,6 +246,9 @@ func deref(a *apiAnswer) apiAnswer {
 // the host. The new page takes its parent's ChildSubtype and starter, as in
 // the admin.
 func (a *apiCall) create() (apiAnswer, error) {
+	if answer, done, err := a.createdBefore(); done || err != nil {
+		return answer, err
+	}
 	var errs apiErrors
 	typ := articleType
 	if v, ok := a.input["type"]; ok && !isNullish(v) {
@@ -277,6 +287,11 @@ func (a *apiCall) create() (apiAnswer, error) {
 	fields := a.c.apiFieldsOf(a.s(), typ)
 	pageRules{locales: a.locales, typeFields: fields, isCreate: true}.check(a.input, &errs)
 	unknownKeys(a.input, createKeys, &errs)
+	if errs.empty() {
+		if err := a.importPageMedia(fields, &errs); err != nil {
+			return apiAnswer{}, err
+		}
+	}
 	if !errs.empty() {
 		return apiInvalid(&errs), nil
 	}
@@ -308,6 +323,26 @@ func (a *apiCall) create() (apiAnswer, error) {
 	}
 
 	return answer, err
+}
+
+// createdBefore answers a POST whose external_id a page already holds: that
+// page (200), so a client that resends after a lost answer makes no second
+// page; 409 when the page is in the trash.
+func (a *apiCall) createdBefore() (apiAnswer, bool, error) {
+	text, ok := a.input["external_id"].(string)
+	if !ok || strings.TrimSpace(text) == "" {
+		return apiAnswer{}, false, nil
+	}
+	held, err := firstRow[PageRow](a, db.Table(tablePages).Select(pageColumns...).WhereEq("external_id", text))
+	if err != nil || held == nil {
+		return apiAnswer{}, false, err
+	}
+	if held.DeletedAt != nil {
+		return apiMessage(409, fmt.Sprintf("Page %d in the trash holds this external_id: restore it in the admin, or send another id.", held.ID)), true, nil
+	}
+	answer, err := a.pageAnswer(200, held)
+
+	return answer, true, err
 }
 
 // parentRefusal is why a new page of typ may not sit under parentID ("" when
@@ -344,9 +379,8 @@ func (a *apiCall) saved(id int64, slugs map[string]string, status int) (apiAnswe
 	if err := (slugWriter{c: a.c, frontend: a.locales.active, def: a.locales.def}).sync(a, p, slugs); err != nil {
 		return apiAnswer{}, err
 	}
-	body, err := a.pageJSON(p)
 
-	return apiJSON(status, body), err
+	return a.pageAnswer(status, p)
 }
 
 // update is PATCH /pages/{id}: only the keys sent are checked, and only they are written.
@@ -355,34 +389,62 @@ func (a *apiCall) update() (apiAnswer, error) {
 	if refused != nil || err != nil {
 		return deref(refused), err
 	}
+	refusal, expected := a.guard(p)
+	if refusal != nil {
+		return *refusal, nil
+	}
 	fields := a.c.apiFieldsOf(a.s(), p.Type)
 	var errs apiErrors
 	pageRules{locales: a.locales, typeFields: fields, isSystem: p.IsSystem}.check(a.input, &errs)
 	unknownKeys(a.input, updateKeys, &errs)
+	if err := a.externalIDTaken(p.ID, &errs); err != nil {
+		return apiAnswer{}, err
+	}
+	if errs.empty() {
+		if err := a.importPageMedia(fields, &errs); err != nil {
+			return apiAnswer{}, err
+		}
+	}
 	if !errs.empty() {
 		return apiInvalid(&errs), nil
 	}
 	w := newPageWrite(p)
 	slugs := w.overlay(a.input, fields)
-	values := w.values()
-	var answer apiAnswer
-	err = audited(a, auditPage, p.ID, statusEvent(p.Status, asString(values["status"])), nil, func() error {
-		if err := a.c.store.updatePage(a, p.ID, values, a.token.userID); err != nil {
-			return err
-		}
-		if err := a.c.writePageRefs(a, p.ID); err != nil {
-			return err
-		}
-		if err := a.c.recordSave(a, p, a.token.userID); err != nil {
-			return err
-		}
-		var err error
-		answer, err = a.saved(p.ID, slugs, 200)
 
-		return err
-	})
+	return a.writePage(p, w.values(), expected, slugs)
+}
 
-	return answer, err
+// importPageMedia imports every {url, alt, name} the input gives a media
+// value: image, og_image and the type's media fields.
+func (a *apiCall) importPageMedia(fields apiTypeFields, errs *apiErrors) error {
+	for _, key := range []string{"image", "og_image"} {
+		if v, ok := a.input[key]; ok {
+			next, err := a.importOne(key, v, errs)
+			if err != nil {
+				return err
+			}
+			a.input[key] = next
+		}
+	}
+	if values, ok := a.input["fields"].(map[string]any); ok {
+		return a.importURLs(fields, values, "fields", errs)
+	}
+
+	return nil
+}
+
+// externalIDTaken: the input's external_id is held by a page other than id.
+func (a *apiCall) externalIDTaken(id int64, errs *apiErrors) error {
+	text, ok := a.input["external_id"].(string)
+	if !ok || strings.TrimSpace(text) == "" {
+		return nil
+	}
+	n, err := db.Table(tablePages).WhereEq("external_id", text).Where("id", "!=", id).Count(a)
+	if err == nil && n > 0 {
+		errs.add("external_id", "The external id has already been taken.")
+	}
+
+	return err
 }
 
 // publish is POST /pages/{id}/publish: now, or at published_at. Refuses a
@@ -406,6 +468,10 @@ func (a *apiCall) publish() (apiAnswer, error) {
 	}
 	if p.Status == "published" {
 		return apiMessage(409, "The page is already published."), nil
+	}
+	refusal, expected := a.guard(p)
+	if refusal != nil {
+		return *refusal, nil
 	}
 	var errs apiErrors
 	names := p.Translations(requiredText)
@@ -432,10 +498,22 @@ func (a *apiCall) publish() (apiAnswer, error) {
 	if !errs.empty() {
 		return apiInvalid(&errs), nil
 	}
-	values := db.Values{"status": "published", "published_at": *at}
-	err = audited(a, auditPage, p.ID, "published", nil, func() error {
-		return a.c.store.updatePage(a, p.ID, values, a.token.userID)
+	return a.switchStatus(p, "published", db.Values{"status": "published", "published_at": *at}, expected)
+}
+
+// switchStatus writes a publish or unpublish at version expected.
+func (a *apiCall) switchStatus(p *PageRow, event string, values db.Values, expected int64) (apiAnswer, error) {
+	err := audited(a, auditPage, p.ID, event, nil, func() error {
+		written, err := a.c.store.updatePageIf(a, p.ID, values, a.token.userID, expected)
+		if err == nil && !written {
+			err = errAPIStale
+		}
+
+		return err
 	})
+	if errors.Is(err, errAPIStale) {
+		return a.staleNow(p.ID)
+	}
 	if err != nil {
 		return apiAnswer{}, err
 	}
@@ -457,14 +535,12 @@ func (a *apiCall) unpublish() (apiAnswer, error) {
 	case p.IsSystem:
 		return apiMessage(409, "System pages cannot be unpublished."), nil
 	}
-	err = audited(a, auditPage, p.ID, "unpublished", nil, func() error {
-		return a.c.store.updatePage(a, p.ID, db.Values{"status": "draft"}, a.token.userID)
-	})
-	if err != nil {
-		return apiAnswer{}, err
+	refusal, expected := a.guard(p)
+	if refusal != nil {
+		return *refusal, nil
 	}
 
-	return a.saved(p.ID, nil, 200)
+	return a.switchStatus(p, "unpublished", db.Values{"status": "draft"}, expected)
 }
 
 // destroy is DELETE /pages/{id}: drafts only; a published page is taken down in the admin.
@@ -486,6 +562,9 @@ func (a *apiCall) destroy() (apiAnswer, error) {
 	if len(children) > 0 {
 		return apiMessage(409, "This page has child pages — move or delete them first."), nil
 	}
+	if refusal, _ := a.guard(p); refusal != nil {
+		return *refusal, nil
+	}
 
 	return apiAnswer{status: 204}, audited(a, auditPage, p.ID, "deleted", nil, func() error {
 		return a.c.store.trashPage(a, p.ID, a.token.userID)
@@ -498,6 +577,7 @@ type pageWrite struct {
 	name, heading, summary, body, seo map[string]any
 	fields                            map[string]any
 	image                             *string
+	externalID                        *string
 	touched                           map[string]bool
 	// content is a new page's blocks; nil starts it empty.
 	content []any
@@ -560,6 +640,13 @@ func (w *pageWrite) overlay(input map[string]any, fields apiTypeFields) map[stri
 		}
 		w.touched["image"] = true
 	}
+	if v, ok := input["external_id"]; ok {
+		w.externalID = nil
+		if text, isString := v.(string); isString {
+			w.externalID = &text
+		}
+		w.touched["external_id"] = true
+	}
 	if v, ok := input["og_image"]; ok {
 		w.seo["og_image"] = ""
 		if v != nil {
@@ -613,6 +700,9 @@ func (w *pageWrite) values() db.Values {
 	if w.touched["image"] {
 		out["image"] = w.image
 	}
+	if w.touched["external_id"] {
+		out["external_id"] = w.externalID
+	}
 
 	return out
 }
@@ -638,12 +728,20 @@ func (s store) insertPage(ctx context.Context, w *pageWrite, userID string) (int
 }
 
 func (s store) updatePage(ctx context.Context, id int64, values db.Values, userID string) error {
+	_, err := s.updatePageIf(ctx, id, values, userID, -1)
+
+	return err
+}
+
+// updatePageIf writes values to page id when it is still at version
+// expected (-1 for any); false when it moved on.
+func (s store) updatePageIf(ctx context.Context, id int64, values db.Values, userID string, expected int64) (bool, error) {
 	values["updated_by"] = userKeyValue(userID)
 	values["updated_at"] = now(ctx)
 	values["lock_version"] = db.Raw("lock_version + 1")
-	_, err := s.updatePageRow(ctx, id, values)
+	written, err := s.updatePageAt(ctx, id, values, expected)
 
-	return s.bumped(ctx, err)
+	return written, s.bumped(ctx, err)
 }
 
 // trashPage soft-deletes a page, as the admin's delete does. Its slugs stay:
