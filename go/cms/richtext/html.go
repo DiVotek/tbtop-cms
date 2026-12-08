@@ -11,7 +11,10 @@ var htmlFormats = []struct {
 	tag string
 }{{1, "strong"}, {2, "em"}, {16, "code"}, {8, "u"}, {4, "s"}, {32, "sub"}, {64, "sup"}}
 
-type htmlRenderer struct{ nodes int }
+type htmlRenderer struct {
+	nodes  int
+	images Images
+}
 
 func (r *htmlRenderer) children(node map[string]any, depth int) string {
 	if depth >= maxDepth {
@@ -56,6 +59,8 @@ func (r *htmlRenderer) node(node map[string]any, depth int) string {
 		return htmlText(node)
 	case "link", "autolink":
 		return htmlLink(node, r.children(node, depth))
+	case "image":
+		return htmlImage(node, r.images)
 	}
 
 	return r.children(node, depth)

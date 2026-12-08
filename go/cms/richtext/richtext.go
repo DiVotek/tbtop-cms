@@ -17,16 +17,9 @@ const (
 )
 
 // ToHTML is the HTML of a stored richtext value: an editor state ({root}), its
-// JSON text or plain text (one paragraph); "" for anything else.
-func ToHTML(value any) string {
-	root, ok := Root(value)
-	if !ok {
-		return ""
-	}
-	r := &htmlRenderer{}
-
-	return r.children(root, 0)
-}
+// JSON text or plain text (one paragraph); "" for anything else. Pictures
+// are left out; see [ToHTMLWith].
+func ToHTML(value any) string { return ToHTMLWith(value, nil) }
 
 // ToMarkdown is the markdown of a stored richtext value; "" when there is
 // nothing to render. Links keep their stored URLs; see [ToMarkdownAt].
@@ -34,15 +27,8 @@ func ToMarkdown(value any) string { return ToMarkdownAt(value, "") }
 
 // ToMarkdownAt is [ToMarkdown] with every relative link made absolute against
 // base, the site URL (mdtext.Absolute), as a page's markdown twin needs.
-func ToMarkdownAt(value any, base string) string {
-	root, ok := Root(value)
-	if !ok {
-		return ""
-	}
-	m := &markdownRenderer{base: base}
-
-	return strings.TrimSpace(m.blocks(root, 0))
-}
+// Pictures are left out; see [ToMarkdownWith].
+func ToMarkdownAt(value any, base string) string { return ToMarkdownWith(value, base, nil) }
 
 // Root is the editor state's root node of a stored value.
 func Root(value any) (map[string]any, bool) {

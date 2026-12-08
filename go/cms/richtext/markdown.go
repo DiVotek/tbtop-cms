@@ -13,6 +13,8 @@ type markdownRenderer struct {
 	nodes int
 	// base makes relative links absolute; "" keeps them.
 	base string
+	// images finds the pictures' media items; nil drops them.
+	images Images
 }
 
 // mdFormats are the format bits and their markers; code (16) wraps alone.
@@ -46,6 +48,8 @@ func (m *markdownRenderer) block(node map[string]any, depth int) string {
 		return m.list(node, depth, 0)
 	case "code":
 		return m.code(node, depth)
+	case "image":
+		return markdownImage(node, m.base, m.images)
 	}
 
 	return m.node(node, depth)

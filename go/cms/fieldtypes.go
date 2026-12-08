@@ -4,8 +4,6 @@ import (
 	"reflect"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
-
-	"github.com/DiVotek/tbtop-cms/go/cms/richtext"
 )
 
 func builtInFieldTypes() []FieldType {
@@ -87,11 +85,11 @@ func (Richtext) Kind() string { return "richtext" }
 func (Richtext) Field(s *admin.S, name string) *admin.RichtextField { return s.Richtext(name) }
 
 // Resolve implements [FieldType].
-func (Richtext) Resolve(_ *ResolveContext, v Value, _ admin.Field) (*string, error) {
+func (Richtext) Resolve(rc *ResolveContext, v Value, _ admin.Field) (*string, error) {
 	if v.IsBlank() {
 		return nil, nil
 	}
-	html := richtext.ToHTML(v.Raw())
+	html := rc.RichtextHTML(v.Raw())
 	if html == "" {
 		return nil, nil
 	}

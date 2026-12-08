@@ -207,7 +207,7 @@ func (c *CMS) generalTab(s *admin.S, ctx *admin.Ctx, page *PageRow, ec *EditorCo
 	fields = append(fields,
 		s.Text("heading").Label(tr(ctx, "pages.fields.heading")).Translatable().HelperText(tr(ctx, "pages.fields.heading_hint")),
 		s.Textarea("summary").Label(tr(ctx, "pages.fields.summary")).Translatable(),
-		s.Richtext("body").Label(tr(ctx, "pages.fields.body")).Translatable(),
+		s.Richtext("body").Label(tr(ctx, "pages.fields.body")).Translatable().Images(),
 	)
 	fields = append(fields, c.typeFieldNodes(s, ctx, page, ec)...)
 	if starter := c.starterSection(s, ctx, page); starter != nil {

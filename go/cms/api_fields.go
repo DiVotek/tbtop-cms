@@ -334,7 +334,7 @@ func toWire(f apiField, value any) any {
 			return nil
 		}
 
-		return richtext.ToHTML(value)
+		return richtext.ToHTMLWith(value, richtext.StoredImages)
 	case "media":
 		if list, ok := value.([]any); ok {
 			out := make([]any, len(list))

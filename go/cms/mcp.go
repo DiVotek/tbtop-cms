@@ -228,7 +228,7 @@ func toolObj(description string) map[string]any {
 }
 
 var toolPageBody = map[string]any{
-	"translations": toolObj(`By locale: {"en": {"name", "heading", "summary", "body" (HTML: p, h2-h4, ul, ol, li, strong, em, a, blockquote), "slug", "seo": {"title", "description", ...}}}.`),
+	"translations": toolObj(`By locale: {"en": {"name", "heading", "summary", "body" (HTML: p, h2-h4, ul, ol, li, strong, em, a, blockquote; a picture is <img data-media-id="12" alt="...">, the id from the media library), "slug", "seo": {"title", "description", ...}}}.`),
 	"fields":       toolObj("The page type's own fields, as cms_describe lists them under fields.*."),
 	"image":        map[string]any{"description": "A media id, or {url, alt} to import the file."},
 	"og_image":     map[string]any{"description": "A media id, or {url, alt} to import the file."},

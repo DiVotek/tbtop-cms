@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -442,8 +443,13 @@ func isWebURL(text string) bool {
 	return (scheme == "http" || scheme == "https") && host != "" && !strings.ContainsAny(text, " \t\r\n")
 }
 
-// HTMLTags are the tags a richtext value sent to the API may use.
-var HTMLTags = []string{"p", "h2", "h3", "h4", "ul", "ol", "li", "strong", "em", "a", "blockquote"}
+// HTMLTags are the tags a richtext value sent to the API may use. An img
+// is a media library picture: data-media-id names the item, alt is kept.
+var HTMLTags = []string{"p", "h2", "h3", "h4", "ul", "ol", "li", "strong", "em", "a", "blockquote", "figure", "img"}
+
+// imgAttributes are what an img may carry; only data-media-id and alt are
+// read, the rest is what the API itself writes.
+var imgAttributes = []string{"data-media-id", "alt", "src", "srcset", "width", "height", "loading", "decoding"}
 
 // restrictedHTML is what is wrong with a richtext value: tags outside
 // HTMLTags, any attribute but a link's href, a link off the allowed schemes,
@@ -457,7 +463,7 @@ func restrictedHTML(text string) []string {
 	if frag.HasHead {
 		return []string{"The HTML must be body content only: no title, meta, style or other head elements."}
 	}
-	var tags, attributes, links []string
+	var tags, attributes, links, pictures []string
 	var walk func(nodes []*html.Node)
 	walk = func(nodes []*html.Node) {
 		for _, n := range nodes {
@@ -474,10 +480,16 @@ func restrictedHTML(text string) []string {
 
 					continue
 				}
+				if n.Data == "img" && slices.Contains(imgAttributes, a.Key) {
+					continue
+				}
 				attributes = appendUnique(attributes, n.Data+"["+a.Key+"]")
 			}
 			if n.Data == "a" && !allowedHref(href) {
 				links = appendUnique(links, href)
+			}
+			if n.Data == "img" && !namesMedia(n) {
+				pictures = appendUnique(pictures, "<img src=\""+imgSrc(n)+"\">")
 			}
 			var kids []*html.Node
 			for c := n.FirstChild; c != nil; c = c.NextSibling {
@@ -492,7 +504,10 @@ func restrictedHTML(text string) []string {
 		out = append(out, fmt.Sprintf("The HTML may use only %s; found: %s.", strings.Join(HTMLTags, ", "), strings.Join(tags, ", ")))
 	}
 	if len(attributes) > 0 {
-		out = append(out, "The HTML may carry no attributes but a link's href; found: "+strings.Join(attributes, ", ")+".")
+		out = append(out, "The HTML may carry no attributes but a link's href and an img's data-media-id and alt; found: "+strings.Join(attributes, ", ")+".")
+	}
+	if len(pictures) > 0 {
+		out = append(out, "An img must name its media library item in data-media-id (upload the file to the media library first); found: "+strings.Join(pictures, ", ")+".")
 	}
 	if len(links) > 0 {
 		out = append(out, "A link may point only to an http, https, mailto or tel URL or a path on the site; found: "+strings.Join(links, ", ")+".")
@@ -517,4 +532,27 @@ func allowedHref(href string) bool {
 	}
 
 	return richtext.SafeURL(href)
+}
+
+// namesMedia is an img whose data-media-id is a positive integer.
+func namesMedia(n *html.Node) bool {
+	for _, a := range n.Attr {
+		if a.Key == "data-media-id" {
+			id, err := strconv.ParseInt(strings.TrimSpace(a.Val), 10, 64)
+
+			return err == nil && id > 0
+		}
+	}
+
+	return false
+}
+
+func imgSrc(n *html.Node) string {
+	for _, a := range n.Attr {
+		if a.Key == "src" {
+			return a.Val
+		}
+	}
+
+	return ""
 }

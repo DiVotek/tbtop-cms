@@ -82,7 +82,11 @@ func (mc *MarkdownContext) List(items []string) string { return mdtext.List(item
 // Richtext is a stored richtext value (a document or HTML) as markdown, its
 // relative links made absolute against the site.
 func (mc *MarkdownContext) Richtext(value any) string {
-	return richtext.ToMarkdownAt(value, mc.base())
+	if mc.rc == nil {
+		return richtext.ToMarkdownAt(value, mc.base())
+	}
+
+	return richtext.ToMarkdownWith(value, mc.base(), mc.rc.richtextImages(value))
 }
 
 // Children are the page's live, indexable children with a path in the

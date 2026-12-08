@@ -191,7 +191,7 @@ func TestAWriteWithWrongInputIs422(t *testing.T) {
 	for key, want := range map[string]string{
 		"parent_id":            "The parent id field is required.",
 		"translations.en.name": "The translations.en.name field is required.",
-		"translations.en.body": "The HTML may use only p, h2, h3, h4, ul, ol, li, strong, em, a, blockquote; found: div.",
+		"translations.en.body": "The HTML may use only p, h2, h3, h4, ul, ol, li, strong, em, a, blockquote, figure, img; found: div.",
 		"author":               "The API does not accept author.",
 	} {
 		if list, _ := errs[key].([]any); len(list) == 0 || list[0] != want {

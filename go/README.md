@@ -126,7 +126,17 @@ block, a field type or a type's `ResolveFields` reads:
 - `rc.PageText("heading")`: a translatable text of the rendered page (name,
   title, heading, summary) in the locale, else the default locale; false
   when blank or on a layout. `rc.PageBodyHTML()` is its Body as HTML, with
-  the same fallback.
+  the same fallback. `rc.RichtextHTML(value)` is any stored richtext as
+  HTML (a `cms.Richtext` field resolves through it).
+- Pictures in rich text: the page Body inserts them from the media library
+  (toolbar Image, `/image`, drop or paste); a host field opts in with
+  `s.Richtext("text").Images()`. A picture is stored as
+  `{"type":"image","mediaId":12,"alt":"…"}` and renders as
+  `<figure><img src srcset width height alt loading="lazy" data-media-id></figure>`
+  from the media item as it is now; the item's alt when the node has none.
+  The pictures of every richtext a request renders load in one media query
+  with the blocks' own media. The API reads and writes them as
+  `<img data-media-id="12" alt="…">`.
 - `rc.RequestedPage()` and `rc.Paginate(page, pages)` page a list that is
   not pages (entries a block reads from its own tables): `?page=` as a
   positive integer, else 1, and the page of how many the rendered page
@@ -680,7 +690,7 @@ the host can use for its own models.
 |---|---|
 | `cms` | registries, migrations, the site route (pages, markdown twins, robots.txt, sitemap, llms.txt), SEO |
 | `cms/blocks` | the stock Hero and ContactForm blocks |
-| `cms/richtext` | Lexical JSON ↔ HTML ↔ markdown |
+| `cms/richtext` | Lexical JSON ↔ HTML ↔ markdown, pictures by media id (`MediaIDs`, `ToHTMLWith`) |
 | `cms/mdtext` | markdown escaping helpers |
 | `activitylog` | spatie/laravel-activitylog for laravel-go: model events and manual entries, the cms audit log writes through it |
 | `cms/lang` | the package strings (synced from `resources/lang` by `bin/sync-lang`) |

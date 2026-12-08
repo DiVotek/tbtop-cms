@@ -18,6 +18,7 @@ type resolvedPage struct {
 	// ctx is the page's context: the page and its type fields set.
 	ctx    *ResolveContext
 	blocks []resolvedBlock
+	body   string
 	trail  []any
 	seo    map[string]any
 }
@@ -28,7 +29,7 @@ func (c *CMS) resolvePage(rc *ResolveContext, page *PageRow, languages []Languag
 	if types := c.typesOf(page); len(types) > 0 {
 		ctx.Fields = c.pageFields(ctx, types, page)
 	}
-	blocks := ctx.resolveBlockList(c.renderedContent(page))
+	blocks, body := c.blocksAndBody(ctx, page)
 	c.bindActions(blocks, rc.Locales.Locale, page.ID)
 	trail, err := c.breadcrumbs(rc, page)
 	if err != nil {
@@ -50,7 +51,27 @@ func (c *CMS) resolvePage(rc *ResolveContext, page *PageRow, languages []Languag
 		return nil, err
 	}
 
-	return &resolvedPage{ctx: ctx, blocks: blocks, trail: trail, seo: seo}, nil
+	return &resolvedPage{ctx: ctx, blocks: blocks, body: body, trail: trail, seo: seo}, nil
+}
+
+// blocksAndBody resolves the page's blocks and its body's HTML; a body with
+// pictures resolves beside the blocks, so its media load in their wave.
+func (c *CMS) blocksAndBody(ctx *ResolveContext, page *PageRow) ([]resolvedBlock, string) {
+	value, ok := bodyValue(page, ctx.Locales)
+	if !ok || len(richtext.MediaIDs(value)) == 0 {
+		return ctx.resolveBlockList(c.renderedContent(page)), pageBody(ctx, page)
+	}
+	var blocks []resolvedBlock
+	var body string
+	ctx.parallel(2, func(rc *ResolveContext, i int) {
+		if i == 0 {
+			blocks = rc.resolveBlockList(c.renderedContent(page))
+		} else {
+			body = pageBody(rc, page)
+		}
+	})
+
+	return blocks, body
 }
 
 // pageFields are page.fields: the base type's, then the subtype's. A field both
@@ -154,7 +175,7 @@ func (c *CMS) pageProps(rc *ResolveContext, page *PageRow, path string, language
 			"title":   text("title"),
 			"heading": text("heading"),
 			"summary": text("summary"),
-			"body":    pageBody(page, rc.Locales),
+			"body":    resolved.body,
 			"image":   image,
 			"fields":  emptyObject(resolved.ctx.Fields),
 			"layout":  layout,
@@ -176,9 +197,9 @@ func emptyObject(m map[string]any) map[string]any {
 }
 
 // pageBody is the body's HTML in the locale, else the default locale.
-func pageBody(page *PageRow, locales Locales) string {
-	if v, ok := bodyValue(page, locales); ok {
-		return richtext.ToHTML(v)
+func pageBody(rc *ResolveContext, page *PageRow) string {
+	if v, ok := bodyValue(page, rc.Locales); ok {
+		return rc.RichtextHTML(v)
 	}
 
 	return ""
@@ -476,5 +497,5 @@ func (rc *ResolveContext) PageBodyHTML() string {
 		return ""
 	}
 
-	return pageBody(rc.Page, rc.Locales)
+	return pageBody(rc, rc.Page)
 }

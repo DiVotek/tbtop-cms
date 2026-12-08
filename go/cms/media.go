@@ -1,10 +1,13 @@
 package cms
 
 import (
+	"errors"
 	"log/slog"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/DiVotek/tbtop-cms/go/cms/richtext"
 )
 
 // MediaDetails is one media item as SEO reads it: og:image and its alt,
@@ -172,4 +175,58 @@ func (rc *ResolveContext) MediaDetails(value any) (MediaDetails, bool) {
 	}
 
 	return rc.site.mediaDetails(row)
+}
+
+// richtextImages are the media items of value's pictures, read in one wave
+// with the request's other loads (blocks resolving side by side share it).
+// Off the resolving goroutine they are read in one query of their own.
+func (rc *ResolveContext) richtextImages(value any) richtext.Images {
+	ids := richtext.MediaIDs(value)
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := rc.LoadMany(mediaSource, ids)
+	if errors.Is(err, ErrLoadOutsideResolve) {
+		var list []MediaRow
+		list, err = store{}.media(rc, ids)
+		rows = byID(list, func(r *MediaRow) int64 { return r.ID })
+	}
+	if err != nil {
+		slog.WarnContext(rc, "cms.richtext_media_failed", "ids", ids, "error", err)
+	}
+
+	return rc.site.richtextImage(rows)
+}
+
+// richtextImage is a picture's media item as the site shows it: an image
+// with a URL, else left out.
+func (c *CMS) richtextImage(rows map[int64]*MediaRow) richtext.Images {
+	return func(id int64) (richtext.Image, bool) {
+		row := rows[id]
+		if row == nil || row.Mime == nil || !strings.HasPrefix(*row.Mime, "image/") {
+			return richtext.Image{}, false
+		}
+		img, ok := c.mediaImage(row)
+		if !ok {
+			return richtext.Image{}, false
+		}
+		out := richtext.Image{Src: img.Src}
+		if img.Srcset != nil {
+			out.Srcset = *img.Srcset
+		}
+		if img.Width != nil && img.Height != nil {
+			out.Width, out.Height = *img.Width, *img.Height
+		}
+		if img.Alt != nil {
+			out.Alt = *img.Alt
+		}
+
+		return out, true
+	}
+}
+
+// RichtextHTML is a stored richtext value as HTML with its pictures (one
+// batched media read), as the cms renders a page body.
+func (rc *ResolveContext) RichtextHTML(value any) string {
+	return richtext.ToHTMLWith(value, rc.richtextImages(value))
 }

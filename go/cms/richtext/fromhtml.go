@@ -2,6 +2,7 @@ package richtext
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 
 	"golang.org/x/net/html"
@@ -19,7 +20,7 @@ var containers = []string{
 	"details", "summary", "form", "fieldset", "table", "caption", "tr", "td", "th", "dl", "dt", "dd",
 }
 
-var blockTypes = []string{"paragraph", "heading", "quote", "list", "listitem", "code"}
+var blockTypes = []string{"paragraph", "heading", "quote", "list", "listitem", "code", "image"}
 
 func formatBit(tag string) int64 {
 	switch tag {
@@ -74,7 +75,8 @@ func Parse(source string) Fragment {
 
 // FromHTML is the editor state ({root: {children}}) of an HTML fragment, as the
 // admin editor reads pasted HTML. No markup passes through; only a link's href
-// is kept.
+// is kept, and an img with data-media-id (a media library id) becomes a
+// picture node at the top level with its alt; any other img is dropped.
 func FromHTML(source string) map[string]any {
 	c := &converter{}
 	children := c.children(Parse(source).Body, 0, 0)
@@ -134,7 +136,14 @@ func (c *converter) node(node *html.Node, format int64, depth int) []any {
 	}
 	switch tag {
 	case "p":
-		return []any{c.block("paragraph", kids, format, depth)}
+		inner := c.children(kids, format, depth+1)
+		if slices.ContainsFunc(inner, isImage) {
+			return wrapInline(inner, "paragraph")
+		}
+
+		return []any{map[string]any{"type": "paragraph", "children": inner}}
+	case "img":
+		return imageFromHTML(node)
 	case "h1", "h2", "h3", "h4", "h5", "h6":
 		heading := c.block("heading", kids, format, depth)
 		heading["tag"] = tag
@@ -177,8 +186,30 @@ func (c *converter) node(node *html.Node, format int64, depth int) []any {
 	return c.children(kids, format, depth)
 }
 
+// block: a picture lives only at the top level, so one inside is dropped.
 func (c *converter) block(kind string, kids []*html.Node, format int64, depth int) map[string]any {
-	return map[string]any{"type": kind, "children": c.children(kids, format, depth+1)}
+	children := slices.DeleteFunc(c.children(kids, format, depth+1), isImage)
+
+	return map[string]any{"type": kind, "children": children}
+}
+
+// imageFromHTML is the picture node of an img naming its media item.
+func imageFromHTML(node *html.Node) []any {
+	id, err := strconv.ParseInt(strings.TrimSpace(attr(node, "data-media-id")), 10, 64)
+	if err != nil || id < 1 {
+		return nil
+	}
+
+	return []any{map[string]any{
+		"type": "image", "version": float64(1), "mediaId": float64(id),
+		"src": attr(node, "src"), "alt": strings.TrimSpace(attr(node, "alt")),
+	}}
+}
+
+func isImage(node any) bool {
+	m, ok := node.(map[string]any)
+
+	return ok && str(m, "type") == "image"
 }
 
 func attr(n *html.Node, name string) string {
@@ -216,6 +247,9 @@ func linkAround(nodes []any, href string) []any {
 	return groupRuns(nodes,
 		func(run []any) any { return map[string]any{"type": "link", "url": href, "children": run} },
 		func(block map[string]any) any {
+			if str(block, "type") == "image" {
+				return block
+			}
 			kids, _ := block["children"].([]any)
 			block["children"] = linkAround(kids, href)
 

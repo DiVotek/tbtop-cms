@@ -140,7 +140,7 @@ func apiTranslation(p *PageRow, seo map[string]any, locale string, slug *SlugRow
 			out.Set(key, v)
 		case "body":
 			body := p.Translations("body")[locale]
-			out.Set(key, blankAsNull(richtext.ToHTML(body)))
+			out.Set(key, blankAsNull(richtext.ToHTMLWith(body, richtext.StoredImages)))
 		case "seo":
 			s := &Object{}
 			for _, seoKey := range seoKeys() {
