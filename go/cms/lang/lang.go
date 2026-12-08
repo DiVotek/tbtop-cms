@@ -7,11 +7,15 @@ package lang
 import (
 	"embed"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
 	"path"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"unicode"
 	"unicode/utf8"
 )
@@ -72,20 +76,84 @@ func merge(into, from map[string]any) {
 	}
 }
 
-// Locales are the locales with bundled strings, sorted.
+// Messages are a host's strings over the bundled ones, by locale and
+// dotted key: Messages{"pl": {"forms.submit_failed": "Nie udało się wysłać formularza."}}.
+// A locale no file bundles adds a language; its missing keys read en.
+type Messages map[string]map[string]string
+
+var (
+	overrides   atomic.Pointer[Messages]
+	overridesMu sync.Mutex
+)
+
+// Add puts messages over the bundled strings for every later lookup in the
+// process, as Laravel's Lang::addLines does: the cms's Config.Messages. Each
+// call adds to the earlier ones, a key given again takes the later text. It
+// refuses a key that is no bundled string, naming it, and adds none then.
+func Add(messages Messages) error {
+	var errs []string
+	for locale, lines := range messages {
+		for key := range lines {
+			if _, ok := bundled(Fallback, key); !ok {
+				errs = append(errs, fmt.Sprintf("Messages[%q][%q] is not a tbtop-cms string", locale, key))
+			}
+		}
+	}
+	if len(errs) > 0 {
+		slices.Sort(errs)
+
+		return errors.New(strings.Join(errs, "; "))
+	}
+	if len(messages) == 0 {
+		return nil
+	}
+	overridesMu.Lock()
+	defer overridesMu.Unlock()
+	next := Messages{}
+	for locale, lines := range overridden() {
+		next[locale] = maps.Clone(lines)
+	}
+	for locale, lines := range messages {
+		if next[locale] == nil {
+			next[locale] = map[string]string{}
+		}
+		maps.Copy(next[locale], lines)
+	}
+	overrides.Store(&next)
+
+	return nil
+}
+
+func overridden() Messages {
+	if m := overrides.Load(); m != nil {
+		return *m
+	}
+
+	return nil
+}
+
+// Locales are the locales with bundled or host strings, sorted.
 func Locales() []string {
 	var out []string
 	for locale := range catalogs() {
 		out = append(out, locale)
+	}
+	for locale := range overridden() {
+		if !slices.Contains(out, locale) {
+			out = append(out, locale)
+		}
 	}
 	slices.Sort(out)
 
 	return out
 }
 
-// Bundled is locale when it has bundled strings, else Fallback.
+// Bundled is locale when it has bundled or host strings, else Fallback.
 func Bundled(locale string) string {
 	if _, ok := catalogs()[locale]; ok {
+		return locale
+	}
+	if _, ok := overridden()[locale]; ok {
 		return locale
 	}
 
@@ -93,6 +161,14 @@ func Bundled(locale string) string {
 }
 
 func lookup(locale, key string) (string, bool) {
+	if s, ok := overridden()[locale][key]; ok {
+		return s, true
+	}
+
+	return bundled(locale, key)
+}
+
+func bundled(locale, key string) (string, bool) {
 	var node any = catalogs()[locale]
 	for _, part := range strings.Split(key, ".") {
 		m, ok := node.(map[string]any)
@@ -225,24 +301,62 @@ func interval(form string) (func(int64) bool, string, bool) {
 	return func(n int64) bool { return (!hasLow || n >= low) && (!hasHigh || n <= high) }, rest, true
 }
 
-// pluralIndex is Laravel's MessageSelector rule for the bundled locales.
+// pluralIndex is Laravel's MessageSelector rule of locale (its language
+// subtag): one form, two, or the Slavic and Baltic three; any other is en's.
 func pluralIndex(locale string, n int64) int {
 	if n < 0 {
 		n = -n
 	}
-	switch locale {
-	case "uk", "ru", "be":
-		m10, m100 := n%10, n%100
-		switch {
-		case m10 == 1 && m100 != 11:
+	base, _, _ := strings.Cut(strings.ReplaceAll(strings.ToLower(locale), "_", "-"), "-")
+	m10, m100 := n%10, n%100
+	few := m10 >= 2 && m10 <= 4
+	switch base {
+	case "az", "id", "ja", "ka", "km", "ko", "ms", "th", "tr", "vi", "zh":
+		return 0
+	case "am", "fil", "fr", "hi", "hy", "ln", "mg", "ti", "wa":
+		return boolIndex(n > 1)
+	case "be", "bs", "hr", "ru", "sh", "sr", "uk":
+		return threeForms(m10 == 1 && m100 != 11, few && (m100 < 10 || m100 >= 20))
+	case "cs", "sk":
+		return threeForms(n == 1, n >= 2 && n <= 4)
+	case "pl":
+		return threeForms(n == 1, few && (m100 < 12 || m100 > 14))
+	case "lt":
+		return threeForms(m10 == 1 && m100 != 11, m10 >= 2 && (m100 < 10 || m100 >= 20))
+	case "lv":
+		return threeForms(n == 0, m10 == 1 && m100 != 11)
+	case "ro":
+		return threeForms(n == 1, n == 0 || (m100 > 0 && m100 < 20))
+	case "sl":
+		switch m100 {
+		case 1:
 			return 0
-		case m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14):
+		case 2:
 			return 1
+		case 3, 4:
+			return 2
 		}
 
-		return 2
+		return 3
 	}
-	if n != 1 {
+
+	return boolIndex(n != 1)
+}
+
+// threeForms is 0 when one, 1 when few, else 2.
+func threeForms(one, few bool) int {
+	switch {
+	case one:
+		return 0
+	case few:
+		return 1
+	}
+
+	return 2
+}
+
+func boolIndex(b bool) int {
+	if b {
 		return 1
 	}
 

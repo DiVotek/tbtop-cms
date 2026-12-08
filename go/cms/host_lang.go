@@ -38,7 +38,7 @@ func checkLang(langs map[string]Lang) error {
 	var errs []error
 	for _, key := range slices.Sorted(maps.Keys(all)) {
 		if lang.Has(lang.Fallback, key) {
-			errs = append(errs, fmt.Errorf("Lang key %q is a tbtop-cms string: give it a name of your own", key))
+			errs = append(errs, fmt.Errorf("Lang key %q is a tbtop-cms string: give it a name of your own, or change its text in Messages", key))
 
 			continue
 		}

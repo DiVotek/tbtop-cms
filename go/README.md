@@ -479,6 +479,22 @@ differ (it names the key and the language), a key is one of the cms's own or a t
 a language added in the admin without a dictionary falls back. Plain
 tbtop/admin gets the same through `admin.Panel.Strings` and `ctx.Text`.
 
+**The cms's own strings in another language.** The cms bundles en and uk.
+`Config.Messages` changes any of its strings by language and dotted key, the
+way `admin.Panel.Messages` does the admin's, and a language it does not
+bundle is added that way, its missing keys reading en:
+
+```go
+cms.Config{Messages: lang.Messages{ // lang is github.com/DiVotek/tbtop-cms/go/cms/lang
+	"pl": {"forms.submit_failed": "Nie udało się wysłać formularza.", "errors.4xx.heading": "Nie znaleziono strony"},
+}}
+```
+
+The keys are the ones in `cms/lang/en.json` and `cms/lang/go.json`; one that
+is no cms string is a start error. Like Laravel's `Lang::addLines`, they join
+the process's strings. Plural lines (`a|b|c`) pick their form by Laravel's
+rule for the language (Polish, Czech, Lithuanian… included).
+
 Collections are kinds of entries that are not pages (reviews, team members):
 a `cms.Collection` (`Key`, `Label`, `Fields`; optional `SingularLabel`,
 `TitleField`, `RelatedField`, `ResolveEntry`) in `Config.Collections`. Their
