@@ -229,6 +229,14 @@
       "port": {
         "worst_pages": "The :shown worst pages of :total with issues."
       }
+    },
+    "backup": {
+      "port": {
+        "label": "Backups",
+        "backup_failed": "Backup failed",
+        "cleanup_failed": "Old backups were not cleaned up",
+        "unhealthy": "Backups are unhealthy"
+      }
     }
   },
   "uk": {
@@ -460,6 +468,14 @@
     "seo_report": {
       "port": {
         "worst_pages": "Показано :shown найпроблемніших сторінок із :total."
+      }
+    },
+    "backup": {
+      "port": {
+        "label": "Резервні копії",
+        "backup_failed": "Резервну копію не створено",
+        "cleanup_failed": "Старі резервні копії не очищено",
+        "unhealthy": "Резервні копії несправні"
       }
     }
   }

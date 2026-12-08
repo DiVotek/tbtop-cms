@@ -7,6 +7,7 @@ toolchain go1.27.4
 require (
 	github.com/DiVotek/tbtop-cms/go v0.0.0
 	github.com/DiVotek/tbtop/packages/go v0.0.0-20261208115911-45cc3948af63
+	github.com/spatie/laravel-backup-go v0.1.2
 	go.laravel.com v0.2.0
 )
 
@@ -39,7 +40,9 @@ require (
 	github.com/redis/go-redis/v9 v9.23.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/rs/cors v1.11.1 // indirect
+	github.com/spatie/db-dumper-go v0.1.1 // indirect
 	github.com/tetratelabs/wazero v1.9.0 // indirect
+	github.com/yeka/zip v0.0.0-20231116150916-03d6312748a9 // indirect
 	github.com/yuin/goldmark v1.8.7 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.1 // indirect
 	go.opentelemetry.io/otel v1.47.0 // indirect

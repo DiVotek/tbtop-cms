@@ -134,6 +134,9 @@ type Config struct {
 	Preview PreviewConfig
 	// Cache configures the cross-request cache of the site's content reads.
 	Cache CacheConfig
+	// Backup turns on daily backups of the database and the media files
+	// (spatie/laravel-backup-go) and cms:restore; nil leaves them off.
+	Backup *BackupConfig
 }
 
 // RevisionsConfig configures page revisions.
@@ -559,6 +562,11 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 	}
 	app.Commands(&adminCreateCommand{}, adminGrantCommand{}, adminRevokeCommand{}, adminPasswordCommand{}, &apiTokenCommand{}, notFoundPruneCommand{}, pageRefsRebuildCommand{}, &installCommand{}, systemPagesCommand{}, doctorCommand{}, &blockTypesCommand{}, seoSnapshotCommand{})
 	app.Schedule(c.schedule)
+	if c.cfg.Backup != nil {
+		if err := c.registerBackup(app); err != nil {
+			return err
+		}
+	}
 	if c.cfg.API.Enabled {
 		app.Bare(func(route *routing.Router, _ *config.Config) { c.apiRoutes(route) })
 	}

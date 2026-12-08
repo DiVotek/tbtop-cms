@@ -55,6 +55,7 @@ func Config() cms.Config {
 		SettingsGroups: []cms.SettingsGroup{host.Shop{}},
 		Collections:    []cms.Collection{host.Reviews{}},
 		Lang:           map[string]cms.Lang{"en": lang.EN, "uk": lang.UK},
+		Backup:         &cms.BackupConfig{},
 	}
 }
 

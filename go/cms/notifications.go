@@ -38,7 +38,11 @@ Telegram invite flow. */
 // addNotifications registers the built-in and the host's types and channel names.
 func (c *CMS) addNotifications(cfg Config) error {
 	c.notificationTypes = map[string]NotificationType{}
-	for _, t := range append([]NotificationType{FormSubmissionType{}}, cfg.NotificationTypes...) {
+	builtIn := []NotificationType{FormSubmissionType{}}
+	if cfg.Backup != nil {
+		builtIn = append(builtIn, BackupFailedType{})
+	}
+	for _, t := range append(builtIn, cfg.NotificationTypes...) {
 		key := t.Key()
 		if key == "" {
 			return errors.New("a notification type has an empty key")

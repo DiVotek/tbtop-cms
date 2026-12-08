@@ -681,6 +681,29 @@ the Shell no longer declares. The site counts every
 404 past the redirects in the 404 log (Content → 404 log), except scanner
 noise (`Config.NotFoundIgnore`) and while `seo.not_found.enabled` is off.
 
+**Backups.** `Config.Backup` registers
+[spatie/laravel-backup-go](https://github.com/spatie/laravel-backup-go)
+with the site's defaults:
+
+```go
+cms.Config{Backup: &cms.BackupConfig{Disks: []string{"s3"}}}
+```
+
+One zip holds the database and the files of the local media disks (a
+remote media disk keeps its own copies). The scheduler runs `backup:clean`
+at 01:00, `backup:run` at 01:30 (`BackupConfig.At`) and `backup:monitor` at
+03:30; a failed backup, cleanup or health check reaches the staff as
+`backup.failed` (mail and bell, Settings → Notifications). spatie's other
+commands (`backup:list`) and settings (`BACKUP_ARCHIVE_PASSWORD` encrypts the
+zip, `BackupConfig.Configure` changes the retention and the rest) work as
+its docs say. A public disk as the destination refuses the start. SQLite is
+copied with SQLite's online backup and needs no binary; PostgreSQL and MySQL
+need `pg_dump`/`psql` and `mysqldump`/`mysql` on the server.
+`cms:restore [archive] --force` loads the newest archive (or the one named)
+back over the database and the media folders; without `--force` it only
+says what it would replace. Stop the site or put it in maintenance mode
+first. Tables created and files uploaded after the backup stay.
+
 Every admin and API write (pages, redirects, languages, layouts, shared
 blocks, collection entries, submissions, the 404 log, settings, profiles,
 admin access) goes to the `tbtop-cms` log of the `activity_log` table, as
