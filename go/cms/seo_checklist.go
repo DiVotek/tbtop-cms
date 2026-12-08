@@ -212,7 +212,9 @@ func (c *CMS) duplicateChecks(ctx context.Context, page *PageRow, locale string,
 }
 
 // renderedSeoTexts are a page's rendered title and description, as
-// resolveSeo makes them; the breadcrumbs are read only for a {parent}.
+// resolveSeo makes them; the breadcrumbs are read only for a {parent}. A
+// description the page's type writes is left out: it takes the page's object,
+// one by one over every page.
 func (c *CMS) renderedSeoTexts(rc *ResolveContext, page *PageRow, templates seoTemplates, settings map[string]any) (string, string, error) {
 	parent := ""
 	if strings.Contains(templates.template(page, "title", "seo.title_template")+templates.template(page, "description", "seo.description_template"), "{parent}") {
@@ -224,7 +226,12 @@ func (c *CMS) renderedSeoTexts(rc *ResolveContext, page *PageRow, templates seoT
 			parent = asString(asMap(trail[n-2])["label"])
 		}
 	}
-	description := orString(ownSeoDescription(page, rc.Locales), localized(settings["seo.default_description"], rc.Locales.Locale))
+	title := templates.title(page, ownSeoTitle(page, rc.Locales), parent)
+	own := ownSeoDescription(page, rc.Locales)
+	if own == "" && c.seoDescribed(page) != nil {
+		return title, "", nil
+	}
+	description := orString(own, localized(settings["seo.default_description"], rc.Locales.Locale))
 
-	return templates.title(page, ownSeoTitle(page, rc.Locales), parent), templates.description(page, description, parent), nil
+	return title, templates.description(page, description, parent), nil
 }

@@ -1,6 +1,7 @@
 package cms
 
 import (
+	"log/slog"
 	"net/url"
 	"regexp"
 	"strings"
@@ -57,7 +58,7 @@ func (c *CMS) resolveSeo(rc *ResolveContext, page *PageRow, in seoInput) (map[st
 	}
 
 	ownTitle := ownSeoTitle(page, locales)
-	ownDescription := ownSeoDescription(page, locales)
+	ownDescription := c.pageSeoDescription(rc, page)
 	ogTitle := orString(localized(page.Seo()["og_title"], locales.Locale), ownTitle)
 	description := orString(ownDescription, localized(settings["seo.default_description"], locales.Locale))
 	ogDescription := orString(localized(page.Seo()["og_description"], locales.Locale), description)
@@ -381,6 +382,26 @@ func ownSeoTitle(page *PageRow, locales Locales) string {
 // ownSeoDescription is seo.description, else the summary.
 func ownSeoDescription(page *PageRow, locales Locales) string {
 	return orString(localized(page.Seo()["description"], locales.Locale), firstText(page, []string{"summary"}, locales))
+}
+
+// pageSeoDescription is the page's own description, else the one its type
+// writes.
+func (c *CMS) pageSeoDescription(rc *ResolveContext, page *PageRow) string {
+	if own := ownSeoDescription(page, rc.Locales); own != "" {
+		return own
+	}
+	described := c.seoDescribed(page)
+	if described == nil {
+		return ""
+	}
+	text, err := described.SeoDescription(rc, page)
+	if err != nil {
+		slog.WarnContext(rc, "page.seo_description_failed", "page", page.ID, "error", err)
+
+		return ""
+	}
+
+	return text
 }
 
 // seoTemplates render <title> and the description: per-type templates or the

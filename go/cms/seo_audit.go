@@ -142,7 +142,7 @@ func (a *seoAudit) missingTexts() []SeoIssue {
 			if ownSeoTitle(page, a.localesOf(locale)) == "" {
 				out = append(out, a.issue("fail", "missing_title", page, label, locale, a.detail("missing_title")))
 			}
-			if ownSeoDescription(page, a.localesOf(locale)) == "" {
+			if ownSeoDescription(page, a.localesOf(locale)) == "" && a.c.seoDescribed(page) == nil {
 				out = append(out, a.issue("fail", "missing_description", page, label, locale, a.detail("missing_description")))
 			}
 			// The locale's own words: a fallback is another locale's.

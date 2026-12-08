@@ -12,7 +12,7 @@ import (
 // stored on pages.fields and resolved into page.fields.
 //
 // Optional: [Labeled], [InLayout], [SchemaTyped], [PageTypeResolver],
-// [PageTypeMarkdown], [Nesting], [Subtype], [ChildSubtyped], [ArchiveType].
+// [PageTypeMarkdown], [SeoDescribed], [Nesting], [Subtype], [ChildSubtyped], [ArchiveType].
 type PageType interface {
 	Key() string
 	// Fields are the type fields; nil for none.
@@ -42,6 +42,27 @@ const resolveFieldsSignature = "func(rc *cms.ResolveContext, in YourFields) (You
 // blocks; ok false adds nothing.
 type PageTypeMarkdown interface {
 	Markdown(mc *MarkdownContext) (md string, ok bool)
+}
+
+// SeoDescribed writes the meta description of a page whose editor wrote none
+// (a product's, from its name and price); "" leaves the site's default. It runs
+// on the site and in the page editor: rc.Source() is the page's object, rc.Page
+// and rc.Request() may be nil.
+type SeoDescribed interface {
+	SeoDescription(rc *ResolveContext, page *PageRow) (string, error)
+}
+
+// seoDescribed is the page's type that writes its meta description, the
+// subtype before its base; nil without one.
+func (c *CMS) seoDescribed(page *PageRow) SeoDescribed {
+	var out SeoDescribed
+	for _, t := range c.typesOf(page) {
+		if d, ok := t.pageType.(SeoDescribed); ok {
+			out = d
+		}
+	}
+
+	return out
 }
 
 type pageTypeEntry struct {

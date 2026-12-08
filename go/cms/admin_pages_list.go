@@ -114,7 +114,7 @@ func (c *CMS) pagesList(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 				}),
 			admin.Col("seo_state").Label(t("pages.columns.seo")).Computed().Toggleable(true).
 				FormatUsing(func(_ any, row admin.Row) any {
-					if state := rowSeoState(row); state != "" {
+					if state := c.seoState(rowPage(row)); state != "" {
 						return t("pages.seo_state." + state)
 					}
 
@@ -164,7 +164,7 @@ func (c *CMS) pagesList(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			s.Select("seo_state").Label(t("pages.columns.seo")).Options(
 				admin.Opt("fail", t("pages.seo_state.fail")), admin.Opt("warn", t("pages.seo_state.warn")),
 				admin.Opt("pass", t("pages.seo_state.pass")),
-			).FilterUsing(c.pageStateFilter(func(p *PageRow) string { return seoState(p) })),
+			).FilterUsing(c.pageStateFilter(c.seoState)),
 		).
 		Searchable("name").
 		DefaultSort(pageSortKeyColumn, admin.Asc).
@@ -332,7 +332,7 @@ func (c *CMS) typeTabLabel(ctx *admin.Ctx, key string) string {
 func (c *CMS) pageStateFilter(state func(p *PageRow) string) admin.FilterFunc {
 	return func(actx *admin.Ctx, q any, v any) (any, error) {
 		want := asString(v)
-		rows, err := db.Table(tablePages).Select("id", "status", "published_at", "unpublish_at", "name", "title", "summary", "is_indexable", "is_system", "system_key").Get[PageRow](actx)
+		rows, err := db.Table(tablePages).Select("id", "type", "subtype", "status", "published_at", "unpublish_at", "name", "title", "summary", "is_indexable", "is_system", "system_key").Get[PageRow](actx)
 		if err != nil {
 			return nil, err
 		}
@@ -348,15 +348,16 @@ func (c *CMS) pageStateFilter(state func(p *PageRow) string) admin.FilterFunc {
 }
 
 // seoState is the list's SEO badge: fail with no name and no
-// title, warn with no summary or when not indexable, else pass; "" for a
+// title, warn with no summary (unless its type
+// writes the description) or when not indexable, else pass; "" for a
 // service page, which search engines need not see.
-func seoState(p *PageRow) string {
+func (c *CMS) seoState(p *PageRow) string {
 	switch {
 	case p.isService():
 		return ""
 	case !hasText(p.Translations("name")) && !hasText(p.Translations("title")):
 		return "fail"
-	case !hasText(p.Translations("summary")) || !p.IsIndexable:
+	case !hasText(p.Translations("summary")) && c.seoDescribed(p) == nil || !p.IsIndexable:
 		return "warn"
 	}
 
@@ -375,7 +376,7 @@ func hasText(m map[string]any) bool {
 
 // rowPage is a list row as a PageRow, for the state helpers.
 func rowPage(row admin.Row) *PageRow {
-	p := &PageRow{Status: asString(row["status"]), PublishedAt: rowTime(row["published_at"]), UnpublishAt: rowTime(row["unpublish_at"])}
+	p := &PageRow{Type: asString(row["type"]), Status: asString(row["status"]), PublishedAt: rowTime(row["published_at"]), UnpublishAt: rowTime(row["unpublish_at"])}
 	p.IsIndexable = truthy(row["is_indexable"])
 	p.IsSystem = truthy(row["is_system"])
 	if key := asString(row["system_key"]); key != "" {
@@ -391,8 +392,6 @@ func rowPage(row admin.Row) *PageRow {
 }
 
 func rowDisplayState(row admin.Row, at time.Time) string { return displayState(rowPage(row), at) }
-
-func rowSeoState(row admin.Row) string { return seoState(rowPage(row)) }
 
 // rowTime is a timestamp cell as the driver hands it, nil when empty.
 func rowTime(v any) *time.Time {
