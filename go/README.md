@@ -782,6 +782,31 @@ locale, blocks without required values or of a kind the site lacks; `ok` is
 false on any error) and `GET pages/{id}/markdown?locale=` (the page as its
 markdown twin shows it, a draft too).
 
+### From host code
+
+`site.Pages()` runs the same page handlers in process, for a seeder, an
+import or a sync job: `Create(ctx, body)`, `Update(ctx, id, body)`,
+`SetBlocks(ctx, id, blocks)`, `Publish(ctx, id)`. A body is the JSON body of
+the matching call above, so a write gets what an API write gets: the slug rows,
+a revision, page references, the type's fields and the blocks' forms checked,
+the PageRow model events and an audit entry (`via: "host"`, no user). A
+refusal is a `*cms.PageWriteError` with the API's status and its messages by
+input key; `external_id` makes a seeder that runs again find its pages.
+
+```go
+pages := site.Pages()
+p, err := pages.Create(ctx, map[string]any{"type": "article", "parent_id": blogID,
+	"external_id": "seed:hello", "translations": map[string]any{
+		"en": map[string]any{"name": "Hello", "slug": "hello"}}})
+if err == nil {
+	_, err = pages.SetBlocks(ctx, p.ID, []any{map[string]any{"kind": "Hero",
+		"data": map[string]any{"title": map[string]any{"en": "Hello"}}}})
+}
+if err == nil {
+	_, err = pages.Publish(ctx, p.ID)
+}
+```
+
 ### MCP for the owner's agent
 
 `site.MCP(userByID, mcp.Config{...})` is the panel's MCP config (tbtop
