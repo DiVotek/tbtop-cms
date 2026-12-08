@@ -324,7 +324,7 @@ func (c *CMS) userEditAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
 
 			return admin.NewEffects().Notify(tr(actx.Ctx, "users.actions.saved")).CloseModal().RefreshTable(usersTable), nil
 		}, admin.NeedRow, admin.NeedForm)
-	body := s.Form("userEdit", append(userFields(s, ctx, false), modalFooter(s, ctx, "userEditCancel", save))...)
+	body := s.Form("userEdit", append(userFields(s, ctx, false), ModalFooter(s, ctx, "userEditCancel", save))...)
 
 	return s.Action("userEdit").Label(t("actions.edit")).Modal(t("actions.edit_title"), body).
 		Query(func(actx *admin.ActionCtx) (map[string]any, error) {
@@ -383,7 +383,7 @@ func (c *CMS) userCreateAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder 
 
 			return admin.NewEffects().Notify(t("actions.created")).CloseModal().RefreshTable(usersTable), nil
 		}, admin.NeedForm)
-	body := s.Form("userCreate", append(userFields(s, ctx, true), modalFooter(s, ctx, "userCreateCancel", create))...)
+	body := s.Form("userCreate", append(userFields(s, ctx, true), ModalFooter(s, ctx, "userCreateCancel", create))...)
 
 	return s.Action("userCreate").Label(t("actions.new")).Icon("plus").Color(admin.ColorPrimary).
 		Modal(t("actions.create_title"), body)

@@ -119,7 +119,7 @@ func TestAnEntryIsCreatedEditedWithALockAndDeleted(t *testing.T) {
 		AssertNotified("This entry was changed by someone else while you were editing, so your unsaved edits were not applied — the form now shows the latest version.", "error")
 	panel.Page("cms/collections/{collection}/{entry}/edit", admintest.Params{"collection": "phones", "entry": 1}).AssertStatus(404)
 
-	panel.Page("cms/collections").Table("entries_reviews").CallRowAction("entries_reviewsDelete", 1).AssertNotified("Deleted")
+	panel.Page("cms/collections").Table("entries_reviews").OpenRowAction("entries_reviewsDelete", 1).CallAction("entries_reviewsDeleteConfirm").AssertNotified("Deleted")
 	if n, _ := db.Table("tbtop_entries").Count(client.Context()); n != 0 {
 		t.Errorf("%d entries left", n)
 	}

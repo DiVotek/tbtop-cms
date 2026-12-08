@@ -178,7 +178,7 @@ func (c *CMS) pagesList(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			return ctx.URL("cms.pages.edit", row["id"])
 		}).
 		RowActions(
-			s.Action("pageView").Label("").Link().Icon("external-link").Tooltip(t("pages.actions.view_on_site")).
+			RowButton(s.Action("pageView"), "external-link", t("pages.actions.view_on_site")).
 				URL("/{path}").OpenURLInNewTab().
 				HiddenIf(admin.CondAny(admin.CondNotEmpty("deleted_at"), admin.CondEq("path", nil))),
 			c.pageDuplicateAction(s, ctx.Ctx),
@@ -522,7 +522,7 @@ func (c *CMS) pageCreateAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder 
 		s.Section(
 			c.createSettings(s, ctx)...,
 		).Title(tr(ctx, "pages.sections.settings")),
-		modalFooter(s, ctx, "pageCreateCancel", create),
+		ModalFooter(s, ctx, "pageCreateCancel", create),
 	)
 
 	return s.Action("pageCreate").Label(tr(ctx, "pages.actions.new")).Icon("plus").Color(admin.ColorPrimary).
@@ -530,7 +530,7 @@ func (c *CMS) pageCreateAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder 
 }
 
 func (c *CMS) pageDuplicateAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
-	return s.Action("pageDuplicate").Label(tr(ctx, "pages.actions.duplicate")).Icon("copy").
+	return RowButton(s.Action("pageDuplicate"), "copy", tr(ctx, "pages.actions.duplicate")).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			id, ok := clickedID(actx)
 			if !ok {
@@ -553,7 +553,7 @@ func (c *CMS) pageDuplicateAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuild
 }
 
 func (c *CMS) pageRestoreAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
-	return s.Action("pageRestore").Label(tr(ctx, "pages.actions.restore")).Color(admin.ColorGray).
+	return RowButton(s.Action("pageRestore"), "rotate-ccw", tr(ctx, "pages.actions.restore")).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			page, err := c.clickedTrashedPage(actx)
 			if err != nil || page == nil {
@@ -573,9 +573,8 @@ func (c *CMS) pageRestoreAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder
 }
 
 func (c *CMS) pageForceDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
-	return s.Action("pageForceDelete").Label(tr(ctx, "pages.actions.force_delete")).Color(admin.ColorDanger).
-		Confirm(tr(ctx, "pages.actions.force_delete_title"), tr(ctx, "pages.actions.force_delete_confirm")).
-		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
+	return RowDelete(s, ctx, "pageForceDelete", tr(ctx, "pages.actions.force_delete"), tr(ctx, "pages.actions.force_delete_title"), tr(ctx, "pages.actions.force_delete_confirm"),
+		func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			page, err := c.clickedTrashedPage(actx)
 			if err != nil || page == nil {
 				return nil, err
@@ -589,7 +588,7 @@ func (c *CMS) pageForceDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBui
 			}
 
 			return admin.NewEffects().Notify(tr(actx.Ctx, "pages.actions.force_deleted")).RefreshTable(pagesTable), nil
-		}, admin.NeedRow).
+		}).
 		HiddenIf(admin.CondEmpty("deleted_at"))
 }
 

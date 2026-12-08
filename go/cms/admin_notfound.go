@@ -108,10 +108,10 @@ func (c *CMS) notFoundRedirectAction(s *admin.S, ctx *admin.Ctx, locales []admin
 			admin.Opt("301", tr(ctx, "redirects.statuses.301")),
 			admin.Opt("302", tr(ctx, "redirects.statuses.302")),
 		),
-		modalFooter(s, ctx, "notFoundCreateRedirectCancel", save),
+		ModalFooter(s, ctx, "notFoundCreateRedirectCancel", save),
 	)
 
-	return s.Action("notFoundCreateRedirect").Label(tr(ctx, "not-found.actions.create_redirect")).Icon("corner-up-right").
+	return RowButton(s.Action("notFoundCreateRedirect"), "corner-up-right", tr(ctx, "not-found.actions.create_redirect")).
 		Modal(tr(ctx, "not-found.actions.create_redirect_title"), body).
 		Query(func(actx *admin.ActionCtx) (map[string]any, error) {
 			return map[string]any{
@@ -122,12 +122,12 @@ func (c *CMS) notFoundRedirectAction(s *admin.S, ctx *admin.Ctx, locales []admin
 
 // notFoundIgnoreAction is Ignore (or Unignore), shown on the rows it changes.
 func (c *CMS) notFoundIgnoreAction(s *admin.S, ctx *admin.Ctx, ignore bool) *admin.ActionBuilder {
-	name, label, done := "notFoundIgnore", "not-found.actions.ignore", "not-found.actions.ignored"
+	name, icon, label, done := "notFoundIgnore", "eye-off", "not-found.actions.ignore", "not-found.actions.ignored"
 	if !ignore {
-		name, label, done = "notFoundUnignore", "not-found.actions.unignore", "not-found.actions.unignored"
+		name, icon, label, done = "notFoundUnignore", "eye", "not-found.actions.unignore", "not-found.actions.unignored"
 	}
 
-	return s.Action(name).Label(tr(ctx, label)).
+	return RowButton(s.Action(name), icon, tr(ctx, label)).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			id, ok := clickedID(actx)
 			if !ok {
@@ -157,9 +157,8 @@ func ignoredIs(ignore bool) admin.Cond {
 }
 
 func (c *CMS) notFoundDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
-	return s.Action("notFoundDelete").Label(tr(ctx, "not-found.actions.delete")).Icon("trash").Color(admin.ColorDanger).
-		Confirm(tr(ctx, "not-found.actions.delete_title"), tr(ctx, "not-found.actions.delete_confirm")).
-		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
+	return RowDelete(s, ctx, "notFoundDelete", tr(ctx, "not-found.actions.delete"), tr(ctx, "not-found.actions.delete_title"), tr(ctx, "not-found.actions.delete_confirm"),
+		func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			id, ok := clickedID(actx)
 			if !ok {
 				return nil, notFoundError(tr(actx.Ctx, "not-found.port.no_404_row"))
@@ -169,7 +168,7 @@ func (c *CMS) notFoundDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuil
 			}
 
 			return admin.NewEffects().Notify(tr(actx.Ctx, "not-found.actions.deleted")).RefreshTable(notFoundTable), nil
-		}, admin.NeedRow)
+		})
 }
 
 func (c *CMS) notFoundBulkIgnoreAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {

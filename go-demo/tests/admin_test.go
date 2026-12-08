@@ -192,7 +192,7 @@ func TestRedirectsAreCheckedBeforeTheySave(t *testing.T) {
 	table.OpenRowAction("redirectEdit", 1).AssertFormData(admintest.Bag{
 		"from_path": "old", "to_path": "new", "locale": "all", "status_code": "301",
 	})
-	table.CallRowAction("redirectDelete", 1).AssertNotified("Redirect deleted")
+	table.OpenRowAction("redirectDelete", 1).CallAction("redirectDeleteConfirm").AssertNotified("Redirect deleted")
 	if n, _ := db.Table("tbtop_redirects").Count(client.Context()); n != 0 {
 		t.Errorf("%d redirects left", n)
 	}

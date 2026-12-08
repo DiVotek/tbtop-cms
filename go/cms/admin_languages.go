@@ -116,7 +116,7 @@ func (c *CMS) languageCreateAction(s *admin.S, ctx *admin.Ctx) (*admin.ActionBui
 	fields := append([]admin.Node{
 		s.Select("locale").Label(tr(ctx, "languages.fields.language")).Required().Searchable().Options(options...),
 	}, languageFlagFields(s, ctx, false)...)
-	body := s.Form("languageCreate", append(fields, modalFooter(s, ctx, "languageCreateCancel", create))...)
+	body := s.Form("languageCreate", append(fields, ModalFooter(s, ctx, "languageCreateCancel", create))...)
 
 	return s.Action("languageCreate").Label(tr(ctx, "languages.actions.new")).Icon("plus").Color(admin.ColorPrimary).
 		Modal(tr(ctx, "languages.create_title"), body), nil
@@ -158,7 +158,7 @@ func (c *CMS) languageEditAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilde
 		s.Text("og_locale").Label(t("fields.og_locale")).HelperText(t("helpers.og_locale")),
 	}, languageFlagFields(s, ctx, true)...)
 
-	return s.EditAction(admin.EditOpts{
+	edit := s.EditAction(admin.EditOpts{
 		Name: "languageEdit", Title: t("edit_title"), Form: s.Form("languageEdit", fields...),
 		Load: func(actx *admin.ActionCtx) (map[string]any, error) {
 			id, _ := clickedID(actx)
@@ -184,13 +184,15 @@ func (c *CMS) languageEditAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilde
 
 			return c.saveLanguageForm(actx, id)
 		},
-	}).HiddenIf(admin.CondNotEmpty("deleted_at"))
+	})
+
+	return RowButton(edit, "pencil", t("edit_title")).HiddenIf(admin.CondNotEmpty("deleted_at"))
 }
 
-// languageRowAction is a row action on the clicked language; a refusal is
+// languageHandler runs a row action on the clicked language; a refusal is
 // an error toast.
-func (c *CMS) languageRowAction(s *admin.S, name string, run func(ctx context.Context, id int64) error, done string) *admin.ActionBuilder {
-	return s.Action(name).Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
+func languageHandler(run func(ctx context.Context, id int64) error, done string) admin.ActionHandler {
+	return func(actx *admin.ActionCtx) (admin.Outcome, error) {
 		id, ok := clickedID(actx)
 		if !ok {
 			return nil, notFoundError(tr(actx.Ctx, "languages.port.no_language"))
@@ -207,29 +209,27 @@ func (c *CMS) languageRowAction(s *admin.S, name string, run func(ctx context.Co
 		}
 
 		return admin.NewEffects().Notify(tr(actx.Ctx, done)).RefreshTable(languagesTable), nil
-	}, admin.NeedRow)
+	}
 }
 
 func (c *CMS) languageDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
 	t := func(key string) string { return tr(ctx, "languages.actions."+key) }
 
-	return c.languageRowAction(s, "languageDelete", c.DeleteLanguage, "languages.actions.deleted").
-		Label(t("delete")).Color(admin.ColorDanger).
-		Confirm(t("delete_title"), t("delete_confirm")).
+	return RowDelete(s, ctx, "languageDelete", t("delete"), t("delete_title"), t("delete_confirm"),
+		languageHandler(c.DeleteLanguage, "languages.actions.deleted")).
 		HiddenIf(admin.CondAny(admin.CondEq("is_default", true), admin.CondNotEmpty("deleted_at")))
 }
 
 func (c *CMS) languageRestoreAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
-	return c.languageRowAction(s, "languageRestore", c.RestoreLanguage, "languages.actions.restored").
-		Label(tr(ctx, "languages.actions.restore")).Color(admin.ColorGray).
+	return RowButton(s.Action("languageRestore"), "rotate-ccw", tr(ctx, "languages.actions.restore")).
+		Handle(languageHandler(c.RestoreLanguage, "languages.actions.restored"), admin.NeedRow).
 		HiddenIf(admin.CondEmpty("deleted_at"))
 }
 
 func (c *CMS) languageForceDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
 	t := func(key string) string { return tr(ctx, "languages.actions."+key) }
 
-	return c.languageRowAction(s, "languageForceDelete", c.ForceDeleteLanguage, "languages.actions.force_deleted").
-		Label(t("force_delete")).Color(admin.ColorDanger).
-		Confirm(t("force_delete_title"), t("force_delete_confirm")).
+	return RowDelete(s, ctx, "languageForceDelete", t("force_delete"), t("force_delete_title"), t("force_delete_confirm"),
+		languageHandler(c.ForceDeleteLanguage, "languages.actions.force_deleted")).
 		HiddenIf(admin.CondEmpty("deleted_at"))
 }

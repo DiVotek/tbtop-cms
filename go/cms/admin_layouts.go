@@ -228,9 +228,9 @@ func (c *CMS) layoutDataForm(s *admin.S, ctx *admin.PageCtx, key string, own []a
 	}
 	own = c.renamedForm(own, func(name string) string { return name }, ec)
 	reload := ctx.URL("cms.layouts.edit", key)
-	save := s.Action("save").Label(tr(ctx.Ctx, "layout.actions.save")).Color(admin.ColorPrimary).Submit()
+	buttons := EditButtons{Save: tr(ctx.Ctx, "layout.actions.save"), Cancel: ctx.URL("cms.layouts")}
 
-	return s.Form("layoutFields", append(own, s.ActionsRow(save))...).Record(record).
+	return EditForm(s, ctx.Ctx, "layoutFields", buttons, own...).Record(record).
 		OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
 			data := cloneMap(stored)
 			for _, name := range names {
@@ -294,14 +294,11 @@ func (c *CMS) layoutAreaEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, erro
 	if err != nil {
 		return nil, err
 	}
-	save := s.Action("save").Label(tr(ctx.Ctx, "layout.actions.save")).Color(admin.ColorPrimary).Submit()
-	back := s.Action("back").Label(tr(ctx.Ctx, "common.port.back")).URL(ctx.URL("cms.layouts.edit", key))
-	var nodes []admin.Node
+	buttons := EditButtons{Save: tr(ctx.Ctx, "layout.actions.save"), Cancel: ctx.URL("cms.layouts.edit", key)}
 	if problems := editor.problemsAction(s, ctx.Ctx, "layout"); problems != nil {
-		nodes = append(nodes, s.Flex(s.Spacer(), problems))
+		buttons.Actions = append(buttons.Actions, problems)
 	}
-	nodes = append(nodes, s.Tabs(tabs...), s.ActionsRow(back, save))
-	form := s.Form("layoutEditor", nodes...).
+	form := EditForm(s, ctx.Ctx, "layoutEditor", buttons, s.Tabs(tabs...)).
 		Record(c.blocksRecord(blockRows(content))).
 		OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
 			return editor.save(actx, in, nil)

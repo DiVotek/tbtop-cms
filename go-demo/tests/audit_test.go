@@ -108,7 +108,7 @@ func TestAnAdminsPageWritesAreAudited(t *testing.T) {
 	table := panel.Page("cms/pages").Table("cms_pages").Tab("deleted")
 	table.CallRowAction("pageRestore", 14).AssertNotified("Page restored")
 	pageEditor(panel, 14).CallAction("pageEditDelete").AssertHasNoErrors()
-	table.CallRowAction("pageForceDelete", 14).AssertNotified("Page deleted permanently")
+	table.OpenRowAction("pageForceDelete", 14).CallAction("pageForceDeleteConfirm").AssertNotified("Page deleted permanently")
 	var events []string
 	for _, r := range pageRows(t, client)[2:] {
 		events = append(events, r.event()+" "+r.subject())

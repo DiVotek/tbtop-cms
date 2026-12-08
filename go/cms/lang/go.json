@@ -31,7 +31,9 @@
         "back": "Back",
         "deleted": "Deleted.",
         "deleted_page": "Deleted page",
-        "saved": "Saved."
+        "saved": "Saved.",
+        "actions": "Actions",
+        "save": "Save"
       }
     },
     "form-submissions": {
@@ -261,7 +263,9 @@
         "back": "Назад",
         "deleted": "Видалено.",
         "deleted_page": "Видалена сторінка",
-        "saved": "Збережено."
+        "saved": "Збережено.",
+        "actions": "Дії",
+        "save": "Зберегти"
       }
     },
     "form-submissions": {

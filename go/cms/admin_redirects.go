@@ -103,14 +103,6 @@ func redirectFields(s *admin.S, ctx *admin.Ctx, locales []admin.Choice) admin.No
 	)
 }
 
-// modalFooter is Cancel and the submit button, right-aligned.
-func modalFooter(s *admin.S, ctx *admin.Ctx, cancel string, submit *admin.ActionBuilder) admin.Node {
-	close := s.Action(cancel).Label(tr(ctx, "common.actions.cancel")).
-		Handle(func(*admin.ActionCtx) (admin.Outcome, error) { return admin.NewEffects().CloseModal(), nil })
-
-	return s.Flex(s.Spacer(), close, submit).Justify("end").Gap(2)
-}
-
 func redirectInput(form map[string]any) RedirectInput {
 	text := func(key string) string { return strings.TrimSpace(admin.ToString(form[key])) }
 	in := RedirectInput{From: text("from_path"), To: text("to_path"), Status: 301}
@@ -150,7 +142,7 @@ func (c *CMS) redirectCreateAction(s *admin.S, ctx *admin.Ctx, locales []admin.C
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			return c.saveRedirectForm(actx, 0, "redirects.actions.created")
 		}, admin.NeedForm)
-	body := s.Form("redirectCreate", redirectFields(s, ctx, locales), modalFooter(s, ctx, "redirectCreateCancel", create))
+	body := s.Form("redirectCreate", redirectFields(s, ctx, locales), ModalFooter(s, ctx, "redirectCreateCancel", create))
 
 	return s.Action("redirectCreate").Label(tr(ctx, "redirects.actions.new")).Icon("plus").Color(admin.ColorPrimary).
 		Modal(tr(ctx, "redirects.actions.create_title"), body)
@@ -172,7 +164,7 @@ func (c *CMS) redirectEditAction(s *admin.S, ctx *admin.Ctx, locales []admin.Cho
 
 			return c.saveRedirectForm(actx, id, "redirects.actions.saved")
 		}, admin.NeedRow, admin.NeedForm)
-	body := s.Form("redirectEdit", redirectFields(s, ctx, locales), modalFooter(s, ctx, "redirectEditCancel", save))
+	body := s.Form("redirectEdit", redirectFields(s, ctx, locales), ModalFooter(s, ctx, "redirectEditCancel", save))
 
 	return s.Action("redirectEdit").Label(tr(ctx, "redirects.actions.edit")).
 		Modal(tr(ctx, "redirects.actions.edit_title"), body).
@@ -199,9 +191,8 @@ func (c *CMS) redirectEditAction(s *admin.S, ctx *admin.Ctx, locales []admin.Cho
 }
 
 func (c *CMS) redirectDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
-	return s.Action("redirectDelete").Label(tr(ctx, "redirects.actions.delete")).Icon("trash").Color(admin.ColorDanger).
-		Confirm(tr(ctx, "redirects.actions.delete_title"), tr(ctx, "redirects.actions.delete_confirm")).
-		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
+	return RowDelete(s, ctx, "redirectDelete", tr(ctx, "redirects.actions.delete"), tr(ctx, "redirects.actions.delete_title"), tr(ctx, "redirects.actions.delete_confirm"),
+		func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			id, ok := clickedID(actx)
 			if !ok {
 				return nil, notFoundError(tr(actx.Ctx, "redirects.port.no_redirect"))
@@ -211,5 +202,5 @@ func (c *CMS) redirectDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuil
 			}
 
 			return admin.NewEffects().Notify(tr(actx.Ctx, "redirects.actions.deleted")).RefreshTable(redirectsTable), nil
-		}, admin.NeedRow)
+		})
 }

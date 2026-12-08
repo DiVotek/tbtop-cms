@@ -102,7 +102,7 @@ func TestATrashedPageKeepsItsPathAndComesBack(t *testing.T) {
 	}
 
 	pageEditor(panel, 13).CallAction("pageEditDelete")
-	panel.Page("cms/pages").Table("cms_pages").Tab("deleted").CallRowAction("pageForceDelete", 13).
+	panel.Page("cms/pages").Table("cms_pages").Tab("deleted").OpenRowAction("pageForceDelete", 13).CallAction("pageForceDeleteConfirm").
 		AssertNotified("Page deleted permanently")
 	if n, _ := db.Table("tbtop_pages").WhereEq("id", 13).Count(client.Context()); n != 0 {
 		t.Error("the page must be gone")

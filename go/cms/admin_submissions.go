@@ -180,9 +180,8 @@ func selectedIDs(selection []any) []int64 {
 }
 
 func (c *CMS) submissionDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
-	return s.Action("deleteSubmission").Label(tr(ctx, "form-submissions.actions.delete")).Icon("trash").Color(admin.ColorDanger).
-		Confirm(tr(ctx, "form-submissions.actions.delete_title"), tr(ctx, "form-submissions.actions.delete_confirm")).
-		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
+	return RowDelete(s, ctx, "deleteSubmission", tr(ctx, "form-submissions.actions.delete"), tr(ctx, "form-submissions.actions.delete_title"), tr(ctx, "form-submissions.actions.delete_confirm"),
+		func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			id, ok := clickedID(actx)
 			if !ok {
 				return nil, notFoundError(tr(actx.Ctx, "form-submissions.port.no_submission"))
@@ -192,7 +191,7 @@ func (c *CMS) submissionDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBu
 			}
 
 			return admin.NewEffects().Notify(tr(actx.Ctx, "form-submissions.actions.deleted")).RefreshTable(submissionsTable), nil
-		}, admin.NeedRow)
+		})
 }
 
 func (c *CMS) leadBulkAction(s *admin.S, ctx *admin.Ctx, name, label string, status LeadStatus) *admin.ActionBuilder {

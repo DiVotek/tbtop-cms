@@ -111,10 +111,9 @@ func (c *CMS) reorderEntries(key string) admin.ReorderUsing {
 }
 
 func (c *CMS) deleteEntryAction(s *admin.S, ctx *admin.Ctx, key, table string) *admin.ActionBuilder {
-	return s.Action(table+"Delete").Label("").Icon("trash").Color(admin.ColorDanger).
-		Tooltip(tr(ctx, "collections.actions.delete")).
-		Confirm(tr(ctx, "collections.actions.delete_title"), tr(ctx, "collections.actions.delete_confirm")).
-		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
+	return RowDelete(s, ctx, table+"Delete", tr(ctx, "collections.actions.delete"),
+		tr(ctx, "collections.actions.delete_title"), tr(ctx, "collections.actions.delete_confirm"),
+		func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			if id, ok := clickedID(actx); ok {
 				// Scoped to the table's collection: a row of another one is not deleted through it.
 				if _, err := c.store.deleteEntry(actx, key, id); err != nil {
@@ -123,7 +122,7 @@ func (c *CMS) deleteEntryAction(s *admin.S, ctx *admin.Ctx, key, table string) *
 			}
 
 			return admin.NewEffects().Notify(tr(actx.Ctx, "collections.actions.deleted")).RefreshTable(table), nil
-		}, admin.NeedRow)
+		})
 }
 
 // entryFields are the collection's fields as the editor shows them (the
@@ -208,7 +207,7 @@ func (c *CMS) createEntryAction(s *admin.S, ctx *admin.Ctx, col Collection, ec *
 			return admin.NewEffects().CloseModal().Notify(tr(actx.Ctx, "collections.actions.saved")).
 				Redirect(actx.URL("cms.collections.edit", col.Key(), id)), nil
 		}, admin.NeedForm)
-	form := s.Form("entryCreate"+suffix, append(c.entryFields(s, ctx, col, ec), modalFooter(s, ctx, "entryCreateCancel"+suffix, create))...).
+	form := s.Form("entryCreate"+suffix, append(c.entryFields(s, ctx, col, ec), ModalFooter(s, ctx, "entryCreateCancel"+suffix, create))...).
 		Record(map[string]any{"status": EntryPublished})
 
 	return s.Action("entryCreate"+suffix).Label(title).Icon("plus").Color(admin.ColorPrimary).Modal(title, form)
@@ -260,12 +259,10 @@ func (c *CMS) collectionEntryEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node,
 		record[k] = v
 	}
 	reload := ctx.URL("cms.collections.edit", col.Key(), id)
-	save := s.Action("save").Label(tr(ctx.Ctx, "collections.actions.save")).Color(admin.ColorPrimary).Submit()
-	back := s.Action("back").Label(tr(ctx.Ctx, "common.port.back")).URL(collectionListURL(ctx.Ctx, col.Key()))
+	buttons := EditButtons{Save: tr(ctx.Ctx, "collections.actions.save"), Cancel: collectionListURL(ctx.Ctx, col.Key())}
 	children := []admin.Node{s.Number("lock_version").SetMeta("hidden", true)}
 	children = append(children, c.entryFields(s, ctx.Ctx, col, ec)...)
-	children = append(children, s.ActionsRow(back, save))
-	form := s.Form("entryEditor", children...).Record(record).
+	form := EditForm(s, ctx.Ctx, "entryEditor", buttons, children...).Record(record).
 		OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
 			lock, ok := intValue(in["lock_version"])
 			if !ok {

@@ -71,10 +71,10 @@ func TestLanguagesAreCreatedEditedAndDeleted(t *testing.T) {
 	}
 	table.OpenRowAction("languageEdit", de).Fill(admintest.Bag{"is_default": false}).CallAction("languageEditSave").
 		AssertHalted("Language 'de' is the only default and cannot be unset. Assign another default first.")
-	table.CallRowAction("languageDelete", de).AssertNotified("Default language 'de' cannot be deleted. Reassign default first.", "error")
+	table.OpenRowAction("languageDelete", de).CallAction("languageDeleteConfirm").AssertNotified("Default language 'de' cannot be deleted. Reassign default first.", "error")
 
 	uk := column(t, client, "tbtop_languages", "id", "locale", "uk")
-	table.CallRowAction("languageDelete", uk).AssertNotified("Language deleted")
+	table.OpenRowAction("languageDelete", uk).CallAction("languageDeleteConfirm").AssertNotified("Language deleted")
 	panel.Page("cms/languages").Table("languages").Tab("deleted").Fetch().AssertCanSeeRecords(uk).AssertCountRecords(1)
 	// Picked again, the trashed row comes back instead of a second insert.
 	createLanguage(panel, admintest.Bag{"locale": "uk", "is_admin_active": true}).AssertNotified("Language created")
@@ -85,12 +85,12 @@ func TestLanguagesAreCreatedEditedAndDeleted(t *testing.T) {
 		t.Errorf("uk is still trashed: %v", deleted)
 	}
 
-	table.CallRowAction("languageDelete", uk).AssertNotified("Language deleted")
+	table.OpenRowAction("languageDelete", uk).CallAction("languageDeleteConfirm").AssertNotified("Language deleted")
 	panel.Page("cms/languages").Table("languages").Tab("deleted").Fetch().
 		CallRowAction("languageRestore", uk).AssertNotified("Language restored")
-	table.CallRowAction("languageDelete", uk).AssertNotified("Language deleted")
+	table.OpenRowAction("languageDelete", uk).CallAction("languageDeleteConfirm").AssertNotified("Language deleted")
 	panel.Page("cms/languages").Table("languages").Tab("deleted").Fetch().
-		CallRowAction("languageForceDelete", uk).AssertNotified("Language deleted permanently")
+		OpenRowAction("languageForceDelete", uk).CallAction("languageForceDeleteConfirm").AssertNotified("Language deleted permanently")
 	if n, _ := db.Table("tbtop_languages").WhereEq("locale", "uk").Count(client.Context()); n != 0 {
 		t.Error("uk was not deleted")
 	}

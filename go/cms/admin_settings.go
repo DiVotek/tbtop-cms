@@ -34,9 +34,10 @@ func (f settingsForm) view(s *admin.S, ctx *admin.PageCtx, name string, fields a
 	// A secret's sealed value only tells the field it is set: the form
 	// strips it before the record reaches the browser.
 	record := f.record(stored)
-	save := s.Action("save").Label(tr(ctx.Ctx, "settings.common.save")).Color(admin.ColorPrimary).Keybinding("mod+s").Submit()
+	// Cancel opens the page again, as saved.
+	buttons := EditButtons{Save: tr(ctx.Ctx, "settings.common.save"), Cancel: ctx.Request.URL.Path}
 
-	return s.Form(name, fields, s.ActionsRow(save)).Record(record).
+	return EditForm(s, ctx.Ctx, name, buttons, fields).Record(record).
 		OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
 			if err := f.save(actx, in); err != nil {
 				return nil, err

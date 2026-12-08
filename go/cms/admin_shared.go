@@ -93,8 +93,6 @@ func (c *CMS) createSharedAction(s *admin.S, ctx *admin.PageCtx) *admin.ActionBu
 
 			return admin.NewEffects().CloseModal().Redirect(actx.URL("cms.shared-blocks.edit", id)), nil
 		}, admin.NeedForm)
-	cancel := s.Action("sharedBlockCreateCancel").Label(tr(ctx.Ctx, "common.actions.cancel")).
-		Handle(func(*admin.ActionCtx) (admin.Outcome, error) { return admin.NewEffects().CloseModal(), nil })
 	var kinds []admin.Choice
 	for _, kind := range c.blockOrder {
 		kinds = append(kinds, admin.Opt(kind, c.kindLabel(ctx.Ctx, kind)))
@@ -103,7 +101,7 @@ func (c *CMS) createSharedAction(s *admin.S, ctx *admin.PageCtx) *admin.ActionBu
 	body := s.Form("sharedBlockCreate",
 		s.Text("name").Label(tr(ctx.Ctx, "shared-blocks.fields.name")).Required().Rules("max:255"),
 		s.Select("kind").Label(tr(ctx.Ctx, "shared-blocks.fields.kind")).Required().Options(kinds...),
-		s.Flex(s.Spacer(), cancel, create).Justify("end").Gap(2),
+		ModalFooter(s, ctx.Ctx, "sharedBlockCreateCancel", create),
 	)
 
 	return s.Action("sharedBlockCreate").Label(tr(ctx.Ctx, "shared-blocks.actions.new")).Icon("plus").Color(admin.ColorPrimary).
@@ -168,13 +166,11 @@ func (c *CMS) sharedBlockEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, err
 		return nil, err
 	}
 	reload := ctx.URL("cms.shared-blocks.edit", id)
-	save := s.Action("save").Label(tr(ctx.Ctx, "shared-blocks.actions.save")).Color(admin.ColorPrimary).Submit()
-	back := s.Action("back").Label(tr(ctx.Ctx, "common.port.back")).URL(ctx.URL("cms.shared-blocks"))
-	form := s.Form("sharedBlockEditor",
+	buttons := EditButtons{Save: tr(ctx.Ctx, "shared-blocks.actions.save"), Cancel: ctx.URL("cms.shared-blocks")}
+	form := EditForm(s, ctx.Ctx, "sharedBlockEditor", buttons,
 		s.Number("lock_version").SetMeta("hidden", true),
 		s.Text("name").Label(tr(ctx.Ctx, "shared-blocks.fields.name")).Required().Rules("max:255"),
 		s.Stack(fields...),
-		s.ActionsRow(back, save),
 	).Record(c.sharedRecord(block)).OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
 		name := strings.TrimSpace(asString(in["name"]))
 		if name == "" {
