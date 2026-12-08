@@ -90,7 +90,10 @@ func (c *CMS) lookupToken(ctx context.Context, bearer string, touch bool) (*apiT
 
 // IssueAPIToken issues a token named name for the host user userID with
 // access; it returns the bearer, shown once. The user must be a CMS admin when
-// the token is used.
+// the token is used. The token reaches every section the API covers (pages,
+// settings, layouts, shared blocks, collections, redirects, media) whatever
+// Config.Roles grants the user in the admin: section abilities are not checked
+// there yet.
 func (c *CMS) IssueAPIToken(ctx context.Context, userID int64, name string, access TokenAccess) (string, error) {
 	plain := str.Random(40)
 	abilities, err := json.Marshal(access.Abilities())

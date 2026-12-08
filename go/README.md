@@ -757,7 +757,10 @@ into the admin's media library, `admin.Panel.ImportMedia`),
 `cms:api-token admin@example.com` issues a token for a CMS admin; tokens are
 Sanctum rows in `personal_access_tokens`. A token acts as its user with that
 user's admin rights: there are no page, action or field scopes (it is meant for
-the site owner's own agent). It reads and writes by default; `--read` issues
+the site owner's own agent). `Config.Roles` does not reach it yet: the API and
+the cms MCP tools check that the user is a CMS admin, not their section
+abilities, so issue tokens only to users who may change everything the API
+does. It reads and writes by default; `--read` issues
 one that only reads (every non-GET route answers 403). Its writes go to the
 audit log as the user, with `via: "api"` in the entry's properties.
 

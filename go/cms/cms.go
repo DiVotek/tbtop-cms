@@ -110,6 +110,8 @@ type Config struct {
 	// Roles turns on the section abilities (tbtop-cms.pages, …): each cms admin
 	// page asks the panel's Abilities or Can for its section, and the host
 	// answers them. Off, every cms admin sees every section. See Abilities.
+	// The token API and the cms MCP tools don't ask them yet: a token acts
+	// with every section of its user (see IssueAPIToken).
 	Roles bool
 	// UserKey is the shape of the host users' primary key, which the
 	// migrations give created_by, updated_by and user_id: UserKeyInt (the
