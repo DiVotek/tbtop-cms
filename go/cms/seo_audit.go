@@ -17,7 +17,7 @@ import (
 )
 
 /* The site-wide SEO audit behind Content → SEO report: every live page (no
-error page) in every frontend-active locale, checked for a missing title,
+service page) in every frontend-active locale, checked for a missing title,
 description, OG image or translation, duplicate rendered titles and
 descriptions, and noindex. One page query, then plain Go; the title and
 description cascades are the checklist's. Each run upserts today's snapshot, the
@@ -78,7 +78,7 @@ func (c *CMS) newSeoAudit(ctx context.Context, ui string) (*seoAudit, error) {
 		return nil, err
 	}
 	at := now(ctx)
-	rows = slices.DeleteFunc(rows, func(p PageRow) bool { return !p.IsLive(at) || p.isErrorPage() })
+	rows = slices.DeleteFunc(rows, func(p PageRow) bool { return !p.IsLive(at) || p.isErrorPage() || p.isService() })
 	settings, err := c.frontendSettings(ctx)
 	if err != nil {
 		return nil, err
@@ -190,6 +190,10 @@ func (a *seoAudit) duplicates() ([]SeoIssue, error) {
 	return out, nil
 }
 
+// duplicatesNamed is how many of a page's duplicates its issue names: a shop's
+// products may all share one description, and naming them all is quadratic.
+const duplicatesNamed = 5
+
 func (a *seoAudit) duplicateIssues(order []string, groups map[string][]*PageRow, locale, key string) []SeoIssue {
 	var out []SeoIssue
 	for _, value := range order {
@@ -200,9 +204,15 @@ func (a *seoAudit) duplicateIssues(order []string, groups map[string][]*PageRow,
 		for _, page := range group {
 			var others []string
 			for _, other := range group {
+				if len(others) == duplicatesNamed {
+					break
+				}
 				if other.ID != page.ID {
 					others = append(others, a.label(other, locale))
 				}
+			}
+			if rest := len(group) - 1 - len(others); rest > 0 {
+				others = append(others, fmt.Sprintf("+%d", rest))
 			}
 			out = append(out, a.issue("warn", key, page, a.label(page, locale), locale, a.detail(key, "pages", strings.Join(others, ", "))))
 		}

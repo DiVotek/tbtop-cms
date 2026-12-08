@@ -12,7 +12,7 @@ import (
 
 /* Content → SEO report: an Overview tab (summary, four counters with their last
 30 days, issues by severity and type, 90 days of history) and a Details tab (a
-collapsible list of issues per page, failing pages first). Every load runs the
+collapsible list of issues per page, failing pages first, the worst 100). Every load runs the
 audit and upserts today's snapshot. */
 
 func (c *CMS) seoReportPage() *admin.Page {
@@ -151,6 +151,9 @@ func seoHistoryChart(s *admin.S, ctx *admin.Ctx) admin.Node {
 		})
 }
 
+// seoDetailPages is how many pages the Details tab lists.
+const seoDetailPages = 100
+
 // seoDetails: a collapsible per page, failing pages first, then the pages
 // with the most issues.
 func seoDetails(s *admin.S, ctx *admin.Ctx, issues []SeoIssue) admin.Node {
@@ -177,7 +180,11 @@ func seoDetails(s *admin.S, ctx *admin.Ctx, issues []SeoIssue) admin.Node {
 
 		return len(groups[b]) - len(groups[a])
 	})
-	nodes := make([]admin.Node, 0, len(order))
+	nodes := make([]admin.Node, 0, seoDetailPages+1)
+	if total := len(order); total > seoDetailPages {
+		order = order[:seoDetailPages]
+		nodes = append(nodes, muted(s, tr(ctx, "seo_report.port.worst_pages", "shown", strconv.Itoa(seoDetailPages), "total", strconv.Itoa(total))))
+	}
 	for _, id := range order {
 		nodes = append(nodes, seoPageGroup(s, ctx, id, groups[id]))
 	}

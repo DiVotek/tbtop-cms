@@ -222,6 +222,11 @@
       "port": {
         "no_user": "No user."
       }
+    },
+    "seo_report": {
+      "port": {
+        "worst_pages": "The :shown worst pages of :total with issues."
+      }
     }
   },
   "uk": {
@@ -446,6 +451,11 @@
     "users": {
       "port": {
         "no_user": "Користувача не знайдено."
+      }
+    },
+    "seo_report": {
+      "port": {
+        "worst_pages": "Показано :shown найпроблемніших сторінок із :total."
       }
     }
   }
