@@ -137,6 +137,10 @@ block, a field type or a type's `ResolveFields` reads:
   The pictures of every richtext a request renders load in one media query
   with the blocks' own media. The API reads and writes them as
   `<img data-media-id="12" alt="…">`.
+- Away from a page (a JSON route, a mail): `site.MediaImages(ctx, ids)` gives
+  library items as the same `cms.MediaImage` as `rc.MediaImage` (src, srcset
+  of the smaller copies, size, alt) in one query; `site.MediaImage(ctx, id)`
+  for one. `site.MediaFiles(ctx, ids)` is the original's URL and mime only.
 - `rc.RequestedPage()` and `rc.Paginate(page, pages)` page a list that is
   not pages (entries a block reads from its own tables): `?page=` as a
   positive integer, else 1, and the page of how many the rendered page

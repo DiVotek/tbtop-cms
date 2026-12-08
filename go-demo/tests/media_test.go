@@ -4,7 +4,11 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/schema"
+
+	"demo/bootstrap"
 
 	"github.com/DiVotek/tbtop-cms/go/cms"
 )
@@ -48,4 +52,37 @@ func TestRolesLimitTheMediaAPIToPickingForAPageEditor(t *testing.T) {
 	status(t, librarian.DeleteJSON("/admin/api/media/999"), 404)
 	editorAdmin(t, cms.AbilityMedia).Page("media-library").AssertOK()
 	status(t, editorClient(t, cms.AbilityDesign).GetJSON("/admin/api/media"), 200)
+}
+
+// Away from a page (a JSON route, a mail) the host gets a library item as
+// the same <img> a page gets: src, the srcset of its smaller copies, size
+// and alt, many in one query; a missing item is left out.
+func TestMediaImagesGiveTheSrcsetOutsideAPage(t *testing.T) {
+	opts := bootstrap.OptionsWith(nil, nil)
+	site := opts.Packages[0].(*cms.CMS)
+	client := newTestClient(t, opts, testEnv(t), laraveltest.RefreshDatabase)
+	exec(t, client, func() error {
+		return db.Table("tbtop_media").Insert(client.Context(), db.Values{
+			"id": 1, "name": "cat", "disk": "public", "path": "media/cat.jpg", "mime": "image/jpeg", "size": 10,
+			"width": 1200, "height": 800, "alt": "A cat",
+			"sizes": `{"w320":{"path":"media/cat-320.jpg","width":320,"height":213}}`,
+		})
+	})
+
+	images, err := site.MediaImages(client.Context(), []int64{1, 99})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(images) != 1 {
+		t.Fatalf("images = %v, want only id 1", images)
+	}
+	cat := images[1]
+	if cat.Src != "/storage/media/cat.jpg" || cat.Srcset == nil ||
+		*cat.Srcset != "/storage/media/cat-320.jpg 320w, /storage/media/cat.jpg 1200w" ||
+		cat.Alt == nil || *cat.Alt != "A cat" || cat.Width == nil || *cat.Width != 1200 {
+		t.Errorf("image = %+v", cat)
+	}
+	if _, ok, err := site.MediaImage(client.Context(), 99); ok || err != nil {
+		t.Errorf("missing item: ok=%v err=%v", ok, err)
+	}
 }
