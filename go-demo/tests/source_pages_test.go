@@ -265,14 +265,14 @@ func TestTheAdminLeavesSourcePagesToTheirSource(t *testing.T) {
 		"name": map[string]any{"en": "Fake"}, "slug": map[string]any{"en": "fake"}, "type": "item",
 	}).CallAction("pageCreateSave").AssertHasErrors("type")
 
-	rows := list.Table("cms_pages").Fetch().Rows()
-	for _, row := range rows {
-		isItem := formatID(row["id"]) == formatID(page.ID)
-		if row["source_backed"] != isItem {
+	list.Table("cms_pages").Fetch().AssertCanNotSeeRecords(page.ID)
+	items := list.Table("cms_pages").Tab("type_item")
+	for _, row := range items.Fetch().Rows() {
+		if formatID(row["id"]) != formatID(page.ID) || row["source_backed"] != true {
 			t.Errorf("row %v: source_backed = %v", row["id"], row["source_backed"])
 		}
 	}
-	list.Table("cms_pages").CallRowAction("pageDuplicate", page.ID).
+	items.CallRowAction("pageDuplicate", page.ID).
 		AssertNotified("Pages of type item are created by their source, not by hand.", "error")
 
 	edit := panel.Page("cms/pages/{page}/edit", admintest.Params{"page": page.ID}).AssertOK()

@@ -51,6 +51,9 @@ func (c *CMS) pageStatusBar(s *admin.S, ctx *admin.PageCtx, page *PageRow, path 
 		}
 		nodes = append(nodes, revisions)
 	}
+	if source := c.sourceAdminAction(s, ctx.Ctx, page); source != nil {
+		nodes = append(nodes, source)
+	}
 	to := "/"
 	if path != nil {
 		to = "/" + strings.TrimLeft(*path, "/")

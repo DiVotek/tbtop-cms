@@ -13,7 +13,9 @@ import (
 	"go.laravel.com/db"
 )
 
-/* The pages list: a tab per type a page has and one for the trash, filters
+/* The pages list: a tab for the pages people write (and per type, when they
+have several), one per source-backed type, one for the system pages and one
+for the trash, filters
 by parent, status and SEO state, a New modal and the row actions (view on
 site, duplicate, restore, delete for good). Rows are in tree order
 (admin_pages_order.go). */
@@ -85,7 +87,7 @@ func (c *CMS) pagesList(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	table := s.Table(pagesTable).
 		Source(admin.TableSource{Table: tablePages}).
 		Query(func(*admin.Ctx) (any, error) { return db.Table(tablePages), nil }).
-		Selects("id", "parent_id", "status", "published_at", "unpublish_at", "title", "summary", "is_indexable", "updated_by").
+		Selects("id", "parent_id", "status", "published_at", "unpublish_at", "title", "summary", "is_indexable", "is_system", "system_key", "updated_by").
 		Columns(
 			admin.Col("name").Label(t("pages.columns.title")).Translatable().Emphasized().Sortable(),
 			admin.Col("type").Label(t("pages.columns.type")).Muted().Uppercase().
@@ -111,7 +113,13 @@ func (c *CMS) pagesList(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 					t("pages.status.expired"):   {Color: admin.ColorGray},
 				}),
 			admin.Col("seo_state").Label(t("pages.columns.seo")).Computed().Toggleable(true).
-				FormatUsing(func(_ any, row admin.Row) any { return t("pages.seo_state." + rowSeoState(row)) }).
+				FormatUsing(func(_ any, row admin.Row) any {
+					if state := rowSeoState(row); state != "" {
+						return t("pages.seo_state." + state)
+					}
+
+					return nil
+				}).
 				Badge(admin.Badges{
 					t("pages.seo_state.fail"): {Color: admin.ColorDanger},
 					t("pages.seo_state.warn"): {Color: admin.ColorWarning},
@@ -138,6 +146,9 @@ func (c *CMS) pagesList(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			admin.Col("source_backed").Label(t("pages.columns.source_backed")).Computed().Boolean().Toggleable(true, true).
 				FormatUsing(func(_ any, row admin.Row) any { return c.isSourceBacked(asString(row["type"])) }).
 				Visible(func(*admin.Ctx) bool { return len(c.sourceBackedKeys()) > 0 }),
+			// Off by default; projected for the duplicate action, as above.
+			admin.Col("system_page").Label(t("pages.columns.system_page")).Computed().Boolean().Toggleable(true, true).
+				FormatUsing(func(_ any, row admin.Row) any { return rowPage(row).isService() }),
 			admin.Col(pageSortKeyColumn).Computed().Hidden().SortUsing(treeSort),
 		).
 		Tabs(tabs...).
@@ -196,12 +207,13 @@ func (c *CMS) typeLabel(ctx *admin.Ctx, key string) string {
 	return key
 }
 
-// pageTabs: All and a tab per type a live page has (registered ones in order,
-// then the rest by key), a tab per unlisted subtype a live page has, then
-// Deleted. All and a base type's tab leave out the pages of types not
+// pageTabs: Pages, the live pages people write; a tab per type of theirs when
+// there are several (registered ones in order, then the rest by key); a tab
+// per source-backed type a live page has; a tab per unlisted subtype; System;
+// Deleted. Pages and a base type's tab leave out the pages of types not
 // ListedInAll.
 func (c *CMS) pageTabs(adminCtx *admin.Ctx, t translate) ([]*admin.Tab, error) {
-	present, err := db.Table(tablePages).WhereNull("deleted_at").Distinct().Pluck[string](adminCtx, "type")
+	present, err := withoutService(db.Table(tablePages).WhereNull("deleted_at")).Distinct().Pluck[string](adminCtx, "type")
 	if err != nil {
 		return nil, err
 	}
@@ -218,7 +230,10 @@ func (c *CMS) pageTabs(adminCtx *admin.Ctx, t translate) ([]*admin.Tab, error) {
 		})
 	}
 	all := func(_ *admin.Ctx, q any) (any, error) {
-		live := keepListedSubtypes(q.(*db.Query).WhereNull("deleted_at"))
+		live := keepListedSubtypes(withoutService(q.(*db.Query).WhereNull("deleted_at")))
+		if backed := c.sourceBackedKeys(); len(backed) > 0 {
+			live = live.WhereNotIn("type", backed)
+		}
 		if len(unlisted) == 0 {
 			return live, nil
 		}
@@ -228,10 +243,11 @@ func (c *CMS) pageTabs(adminCtx *admin.Ctx, t translate) ([]*admin.Tab, error) {
 			return g.WhereNotIn("type", unlisted).OrWhereGroup(func(g *db.Query) *db.Query { return g.WhereIn("subtype", listed) })
 		}), nil
 	}
-	tab := func(name, label string) *admin.Tab {
-		return admin.NewTab(name).Label(label).Count().Description(t("pages.tab_description", "tab", label))
+	tab := func(name, label string) *admin.Tab { return admin.NewTab(name).Label(label).Count() }
+	written := func(name, label string) *admin.Tab {
+		return tab(name, label).Description(t("pages.tab_description", "tab", label))
 	}
-	tabs := []*admin.Tab{tab("all", t("pages.tabs.all")).Query(all)}
+	tabs := []*admin.Tab{tab("all", t("pages.tabs.pages")).Query(all)}
 	var rest []string
 	for _, typ := range present {
 		if _, ok := c.pageTypes[typ]; !ok {
@@ -239,10 +255,28 @@ func (c *CMS) pageTabs(adminCtx *admin.Ctx, t translate) ([]*admin.Tab, error) {
 		}
 	}
 	slices.Sort(rest)
+	var types, backed []string
 	for _, typ := range append(slices.DeleteFunc(slices.Clone(c.typeOrder), func(k string) bool { return !slices.Contains(present, k) }), rest...) {
-		tabs = append(tabs, tab("type_"+typ, c.typeLabel(adminCtx, typ)).Query(func(_ *admin.Ctx, q any) (any, error) {
-			return keepListedSubtypes(q.(*db.Query).WhereNull("deleted_at").WhereEq("type", typ)), nil
-		}))
+		if c.isSourceBacked(typ) {
+			backed = append(backed, typ)
+		} else {
+			types = append(types, typ)
+		}
+	}
+	// With no other written type, the plain pages' tab would repeat Pages.
+	if len(types) == 1 && types[0] == (BasicPage{}).Key() {
+		types = nil
+	}
+	ofType := func(typ string) admin.TabQuery {
+		return func(_ *admin.Ctx, q any) (any, error) {
+			return keepListedSubtypes(withoutService(q.(*db.Query).WhereNull("deleted_at").WhereEq("type", typ))), nil
+		}
+	}
+	for _, typ := range types {
+		tabs = append(tabs, written("type_"+typ, c.typeTabLabel(adminCtx, typ)).Query(ofType(typ)))
+	}
+	for _, typ := range backed {
+		tabs = append(tabs, tab("type_"+typ, c.typeTabLabel(adminCtx, typ)).Query(ofType(typ)))
 	}
 	var subtypes []string
 	for _, key := range unlisted {
@@ -259,11 +293,15 @@ func (c *CMS) pageTabs(adminCtx *admin.Ctx, t translate) ([]*admin.Tab, error) {
 			if !slices.Contains(presentSubs, sub) {
 				continue
 			}
-			tabs = append(tabs, tab("type_"+sub, c.typeLabel(adminCtx, sub)).Query(func(_ *admin.Ctx, q any) (any, error) {
+			tabs = append(tabs, written("type_"+sub, c.typeTabLabel(adminCtx, sub)).Query(func(_ *admin.Ctx, q any) (any, error) {
 				return q.(*db.Query).WhereNull("deleted_at").WhereEq("subtype", sub), nil
 			}))
 		}
 	}
+	tabs = append(tabs, tab("system", t("pages.tabs.system")).Description(t("pages.tabs_system_description")).
+		Query(func(_ *admin.Ctx, q any) (any, error) {
+			return q.(*db.Query).WhereNull("deleted_at").WhereEq("is_system", true).WhereNe("system_key", "home"), nil
+		}))
 	tabs = append(tabs, admin.NewTab("deleted").Label(t("pages.tabs.deleted")).Count().
 		Description(t("pages.tabs_deleted_description")).
 		Query(func(_ *admin.Ctx, q any) (any, error) { return q.(*db.Query).WhereNotNull("deleted_at"), nil }))
@@ -271,12 +309,30 @@ func (c *CMS) pageTabs(adminCtx *admin.Ctx, t translate) ([]*admin.Tab, error) {
 	return tabs, nil
 }
 
+// withoutService drops the service pages (PageRow.isService).
+func withoutService(q *db.Query) *db.Query {
+	return q.WhereGroup(func(g *db.Query) *db.Query {
+		return g.WhereEq("is_system", false).OrWhereEq("system_key", "home")
+	})
+}
+
+// typeTabLabel is the type's name over a list of its pages.
+func (c *CMS) typeTabLabel(ctx *admin.Ctx, key string) string {
+	if e, ok := c.pageTypes[key]; ok {
+		if l, ok := e.pageType.(PluralLabeled); ok && l.PluralLabel() != "" {
+			return ctx.Text(l.PluralLabel())
+		}
+	}
+
+	return c.typeLabel(ctx, key)
+}
+
 // pageStateFilter keeps the pages whose state (as state reads it) is the
 // picked one: worked out here, not in SQL, so every driver agrees.
 func (c *CMS) pageStateFilter(state func(p *PageRow) string) admin.FilterFunc {
 	return func(actx *admin.Ctx, q any, v any) (any, error) {
 		want := asString(v)
-		rows, err := db.Table(tablePages).Select("id", "status", "published_at", "unpublish_at", "name", "title", "summary", "is_indexable").Get[PageRow](actx)
+		rows, err := db.Table(tablePages).Select("id", "status", "published_at", "unpublish_at", "name", "title", "summary", "is_indexable", "is_system", "system_key").Get[PageRow](actx)
 		if err != nil {
 			return nil, err
 		}
@@ -292,9 +348,12 @@ func (c *CMS) pageStateFilter(state func(p *PageRow) string) admin.FilterFunc {
 }
 
 // seoState is the list's SEO badge: fail with no name and no
-// title, warn with no summary or when not indexable, else pass.
+// title, warn with no summary or when not indexable, else pass; "" for a
+// service page, which search engines need not see.
 func seoState(p *PageRow) string {
 	switch {
+	case p.isService():
+		return ""
 	case !hasText(p.Translations("name")) && !hasText(p.Translations("title")):
 		return "fail"
 	case !hasText(p.Translations("summary")) || !p.IsIndexable:
@@ -318,6 +377,10 @@ func hasText(m map[string]any) bool {
 func rowPage(row admin.Row) *PageRow {
 	p := &PageRow{Status: asString(row["status"]), PublishedAt: rowTime(row["published_at"]), UnpublishAt: rowTime(row["unpublish_at"])}
 	p.IsIndexable = truthy(row["is_indexable"])
+	p.IsSystem = truthy(row["is_system"])
+	if key := asString(row["system_key"]); key != "" {
+		p.SystemKey = &key
+	}
 	for column, raw := range map[string]**string{"name": &p.RawName, "title": &p.RawTitle, "summary": &p.RawSummary} {
 		if s, ok := row[column].(string); ok {
 			*raw = &s
@@ -390,12 +453,16 @@ func pageChoiceLabel(p *PageRow, locale string) string {
 	return "#" + strconv.FormatInt(p.ID, 10)
 }
 
-// typeChoices are the registered page types for a select.
-func (c *CMS) typeChoices(ctx *admin.Ctx) []admin.Choice {
+// typeChoices are the registered page types for a select, current (a page's
+// own type, "" for a new page) always among them.
+func (c *CMS) typeChoices(ctx *admin.Ctx, current string) []admin.Choice {
 	out := make([]admin.Choice, 0, len(c.typeOrder))
 	for _, typ := range c.baseTypeOrder() {
 		// A source-backed page is made by host code, never picked.
 		if c.isSourceBacked(typ) {
+			continue
+		}
+		if o, ok := c.pageTypes[typ].pageType.(SystemOnly); ok && o.SystemOnly() && typ != current {
 			continue
 		}
 		out = append(out, admin.Opt(typ, c.typeLabel(ctx, typ)))
@@ -483,7 +550,7 @@ func (c *CMS) pageDuplicateAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuild
 
 			return admin.NewEffects().Notify(tr(actx.Ctx, "pages.duplicate.notify")).RefreshTable(pagesTable), nil
 		}, admin.NeedRow).
-		HiddenIf(admin.CondAny(admin.CondNotEmpty("deleted_at"), admin.CondEq("source_backed", true)))
+		HiddenIf(admin.CondAny(admin.CondNotEmpty("deleted_at"), admin.CondEq("source_backed", true), admin.CondEq("system_page", true)))
 }
 
 func (c *CMS) pageRestoreAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {

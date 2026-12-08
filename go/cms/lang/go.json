@@ -149,6 +149,17 @@
         "that_shared_block_is_gone": "That shared block is gone.",
         "this_place_gets_its_own": "This place gets its own copy; later edits to the shared block skip it.",
         "unsaved_changes_here_are_saved": "Unsaved changes here are saved with it."
+      },
+      "tabs": {
+        "pages": "Pages",
+        "system": "System"
+      },
+      "tabs_system_description": "Pages the site works on: the error pages, the cart and the like. They are not deleted.",
+      "columns": {
+        "system_page": "System page"
+      },
+      "validation": {
+        "duplicate_system": "A system page cannot be duplicated."
       }
     },
     "redirects": {
@@ -363,6 +374,17 @@
         "that_shared_block_is_gone": "Цього спільного блоку вже немає.",
         "this_place_gets_its_own": "Це місце отримає власну копію; подальші зміни спільного блоку його не торкнуться.",
         "unsaved_changes_here_are_saved": "Незбережені зміни тут збережуться разом із ним."
+      },
+      "tabs": {
+        "pages": "Сторінки",
+        "system": "Службові"
+      },
+      "tabs_system_description": "Сторінки, на яких працює сайт: помилки, кошик тощо. Їх не видаляють.",
+      "columns": {
+        "system_page": "Службова"
+      },
+      "validation": {
+        "duplicate_system": "Системну сторінку не можна дублювати."
       }
     },
     "redirects": {

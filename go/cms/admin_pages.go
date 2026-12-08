@@ -148,7 +148,7 @@ func (c *CMS) pageSidebar(s *admin.S, pctx *admin.PageCtx, page *PageRow) admin.
 	var structure []admin.Node
 	if !sourceBacked {
 		structure = append(structure,
-			s.Select("type").Label(tr(ctx, "pages.fields.type")).Required().Options(c.typeChoices(ctx)...).Disabled(page.IsSystem))
+			s.Select("type").Label(tr(ctx, "pages.fields.type")).Required().Options(c.typeChoices(ctx, page.Type)...).Disabled(page.IsSystem))
 		if sub := c.subtypeSelect(s, ctx, page.Type, "subtype", true); sub != nil && !page.IsSystem {
 			structure = append(structure, sub)
 		}

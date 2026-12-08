@@ -306,7 +306,7 @@ func (c *CMS) defaultSubtype(ctx context.Context, storedType, typ string, parent
 // changes) and the category.
 func (c *CMS) createSettings(s *admin.S, ctx *admin.Ctx) []admin.Node {
 	out := []admin.Node{
-		s.Select("type").Label(tr(ctx, "pages.fields.type")).Required().Options(c.typeChoices(ctx)...).Default(BasicPage{}.Key()),
+		s.Select("type").Label(tr(ctx, "pages.fields.type")).Required().Options(c.typeChoices(ctx, "")...).Default(BasicPage{}.Key()),
 	}
 	for _, base := range c.baseTypeOrder() {
 		if sel := c.subtypeSelect(s, ctx, base, createSubtypePrefix+base, false); sel != nil {

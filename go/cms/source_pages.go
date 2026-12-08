@@ -45,6 +45,33 @@ type SourceBacked interface {
 	Source(rc *ResolveContext, page *PageRow) (source any, ok bool, err error)
 }
 
+// SourceAdmin links a source-backed page's editor to the admin screen of its
+// object (the product's): its URL and the button's label, "" for no button.
+// Optional on a [SourceBacked] type.
+type SourceAdmin interface {
+	SourceAdmin(ctx *admin.Ctx, page *PageRow) (url, label string, err error)
+}
+
+// sourceAdminAction is the editor's button to the page's object; nil without one.
+func (c *CMS) sourceAdminAction(s *admin.S, ctx *admin.Ctx, page *PageRow) *admin.ActionBuilder {
+	backed, _ := c.sourceBacked(page.Type)
+	linked, ok := backed.(SourceAdmin)
+	if !ok || page.SourceID == nil {
+		return nil
+	}
+	url, label, err := linked.SourceAdmin(ctx, page)
+	if err != nil {
+		warnSource(ctx, page, err)
+
+		return nil
+	}
+	if url == "" {
+		return nil
+	}
+
+	return s.Action("pageSource").Label(label).Icon("arrow-left").URL(url)
+}
+
 // sourceBacked is the source-backed base type typ; false for a content-only
 // or unregistered type, since a page outlives its type's registration.
 func (c *CMS) sourceBacked(typ string) (SourceBacked, bool) {

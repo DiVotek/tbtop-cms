@@ -91,6 +91,10 @@ func (c *CMS) duplicatePage(ctx context.Context, t translate, id int64, userID s
 	if msg := c.sourceTypeRefusal(t, src.Type); msg != "" {
 		return 0, msg, nil
 	}
+	// The site has one of each, found by its key: a copy would do nothing.
+	if src.isService() {
+		return 0, t("pages.validation.duplicate_system"), nil
+	}
 	if msg, err := c.checkPlacement(ctx, t, placement{typ: src.Type, parentID: src.ParentID}); msg != "" || err != nil {
 		return 0, msg, err
 	}

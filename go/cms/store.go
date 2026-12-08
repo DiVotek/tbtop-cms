@@ -93,6 +93,10 @@ func (p *PageRow) IsLive(now time.Time) bool {
 // IsHome reports the site root at /, whose slug is always empty.
 func (p *PageRow) IsHome() bool { return p.SystemKey != nil && *p.SystemKey == "home" }
 
+// isService marks a system page the site needs and nobody writes as content:
+// the cart, the error pages; not home.
+func (p *PageRow) isService() bool { return p.IsSystem && !p.IsHome() }
+
 func (p *PageRow) systemKey() string {
 	if p.SystemKey == nil {
 		return ""

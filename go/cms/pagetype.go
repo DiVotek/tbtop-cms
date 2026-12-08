@@ -167,6 +167,16 @@ type ChildSubtyped interface{ ChildSubtype() string }
 // a [PageType]: without it the pages are listed.
 type ListedInAll interface{ ListedInAll() bool }
 
+// PluralLabeled names a type's tab on the pages list ("Products"), through
+// the host's dictionary as [Labeled]. Optional on a [PageType]: without it
+// the tab shows the type's label.
+type PluralLabeled interface{ PluralLabel() string }
+
+// SystemOnly keeps a type out of the admin's type selects when it answers
+// true: its one page is a [SystemPage] (a cart), and an editor's second one
+// would do nothing. Optional on a [PageType].
+type SystemOnly interface{ SystemOnly() bool }
+
 // unlistedInAll are the registered type keys whose ListedInAll is false.
 func (c *CMS) unlistedInAll() []string {
 	var out []string
