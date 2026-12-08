@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# The Go gate: what CI (.github/workflows/go.yml) and go/bin/release run.
+# gofmt, go mod tidy, vet and tests for the module (go/) and the demo that
+# replays the PHP goldens (go-demo/), then a rebuild of the embedded cms admin
+# plugin, which must match the committed bundle.
+#
+#   go/bin/check              everything
+#   go/bin/check --no-bundle  skip the bundle rebuild (needs bun and network)
+#
+# The bundle rebuild needs `bun install` in the repo root first.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+export GOTOOLCHAIN="${GOTOOLCHAIN:-auto}"
+
+step() { printf '\n== %s\n' "$*"; }
+
+# gofmt of the module's own Go version: an older gofmt on PATH rejects newer syntax.
+gofmt="$(cd go && go env GOROOT)/bin/gofmt"
+step gofmt
+unformatted="$("$gofmt" -l go go-demo | grep -v node_modules || true)"
+if [ -n "$unformatted" ]; then
+	echo "$unformatted"
+	echo "check: run gofmt -w on the files above" >&2
+	exit 1
+fi
+
+step "module: tidy, vet, race tests"
+(cd go && go mod tidy -diff && go vet ./... && go test -race ./...)
+
+step "go-demo: tidy, vet, tests"
+(cd go-demo && go mod tidy -diff && go vet ./... && DATABASE_URL="sqlite::memory:" go test ./...)
+
+if [ "${1:-}" != "--no-bundle" ]; then
+	step "cms admin plugin bundle is fresh"
+	go/bin/build-admin-client >/dev/null
+	if [ -n "$(git status --porcelain -- go/cms/client/bundle)" ]; then
+		git status --short -- go/cms/client/bundle
+		echo "check: the committed bundle is stale: commit what go/bin/build-admin-client wrote" >&2
+		exit 1
+	fi
+fi
+
+printf '\ncheck: green\n'

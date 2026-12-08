@@ -326,7 +326,7 @@ func TestAnAgentKeepsCollections(t *testing.T) {
 	if gone, isErr := toolCall(t, client, bearer, "cms_delete_entry", map[string]any{"collection": "socials", "entry": id}); isErr {
 		t.Fatalf("delete = %v", gone)
 	}
-	client.WithToken(bearer).GetJSON(cms.APIPrefix + "/collections/socials/entries").AssertOK().AssertJSONPath("data", []any{})
+	client.WithToken(bearer).GetJSON(cms.APIPrefix+"/collections/socials/entries").AssertOK().AssertJSONPath("data", []any{})
 }
 
 // An agent edits a layout's own values and an area's blocks, and keeps a

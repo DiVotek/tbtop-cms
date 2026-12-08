@@ -1,0 +1,53 @@
+name: Go
+
+# The Go module (go/) and its demo (go-demo/) live on the go branch, which
+# ci.yml does not run on. Release tags go/vX.Y.Z run it too, so every
+# published version has a green run.
+on:
+  push:
+    branches: [go]
+    tags: ["go/v*"]
+    paths:
+      - "go/**"
+      - "go-demo/**"
+      - "resources/js/cms/admin/**"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/go.yml"
+  pull_request:
+    branches: [go]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    name: Go (gofmt + vet + tests + bundle)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: |
+            go/go.sum
+            go-demo/go.sum
+
+      # go/bin/build-admin-client builds the embedded plugin with the root vite.
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install root tooling
+        run: bun install --frozen-lockfile
+
+      - name: Check
+        run: go/bin/check

@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Prepares a release of the Go module github.com/DiVotek/tbtop-cms/go: checks,
+# a section on top of go/CHANGELOG.md, a commit and the tag go/vX.Y.Z. It
+# pushes nothing: it prints the push command, so the tag goes out on purpose.
+#
+#   go/bin/release v0.2.0    release that version
+#   go/bin/release --next    print the version git-cliff proposes and exit
+#
+# The tag has the go/ prefix because the module lives in go/: `go get
+# github.com/DiVotek/tbtop-cms/go@v0.2.0` resolves to the tag go/v0.2.0.
+# Root tags vX.Y.Z stay the PHP and Node package's.
+#
+# Before tagging, every github.com/DiVotek module go/go.mod requires must be a
+# tagged version (release tbtop's packages/go first, bump it here, run
+# go/bin/build-admin-client), and go/go.mod has no replace.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+export GOTOOLCHAIN="${GOTOOLCHAIN:-auto}"
+module=github.com/DiVotek/tbtop-cms/go
+
+die() { echo "release: $*" >&2; exit 1; }
+
+[ -x node_modules/.bin/git-cliff ] || die "run bun install first"
+cliff() {
+	RUST_LOG=error ./node_modules/.bin/git-cliff --tag-pattern '^go/v[0-9]+\.[0-9]+\.[0-9]+$' \
+		--include-path 'go/**' --include-path 'go-demo/**' --include-path 'resources/js/cms/admin/**' "$@"
+}
+
+last="$(git tag --merged HEAD --sort=-v:refname | grep -E '^go/v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
+
+if [ "${1:-}" = "--next" ]; then
+	if [ -z "$last" ]; then echo "v0.1.0"; else cliff --unreleased --bumped-version | sed 's|^go/||'; fi
+	exit 0
+fi
+
+version="${1:-}"
+[[ "$version" =~ ^v[01]\.[0-9]+\.[0-9]+$ ]] ||
+	die "usage: go/bin/release vX.Y.Z (v0 or v1; v2+ needs a /v2 module path first)"
+tag="go/$version"
+
+[ "$(git branch --show-current)" = go ] || die "release from the go branch"
+[ -z "$(git status --porcelain --untracked-files=no)" ] || die "commit or stash your changes first"
+git fetch -q origin go --tags
+[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/go)" ] || die "HEAD is not origin/go: pull or push first"
+git rev-parse -q --verify "refs/tags/$tag" >/dev/null && die "$tag exists"
+[ -f go/LICENSE ] || die "go/LICENSE is missing: pkg.go.dev hides the docs without it"
+
+if grep -qE '^replace|^[[:space:]]*replace ' go/go.mod; then die "go/go.mod has a replace"; fi
+pseudo="$(cd go && go list -m -f '{{if not .Main}}{{.Path}} {{.Version}}{{end}}' all |
+	grep '^github.com/DiVotek/' | grep -E ' v[0-9]+\.[0-9]+\.[0-9]+-([0-9a-z.]+\.)?[0-9]{14}-[0-9a-f]{12}$' || true)"
+[ -z "$pseudo" ] || die "these DiVotek modules are pinned to a commit, release and require a tag:
+$pseudo"
+
+go/bin/check
+
+if [ -z "$last" ]; then
+	section="## $version
+
+- First tagged release of the Go module. Install with \`go get $module@$version\`."
+else
+	section="$(cliff --unreleased --tag "$tag" --strip all | sed "s|^## go/|## |")"
+fi
+[ -f go/CHANGELOG.md ] || printf '# Changelog\n\n' > go/CHANGELOG.md
+{
+	head -n 2 go/CHANGELOG.md
+	printf '%s\n\n' "$section"
+	tail -n +3 go/CHANGELOG.md
+} > go/CHANGELOG.md.tmp
+mv go/CHANGELOG.md.tmp go/CHANGELOG.md
+
+git add go/CHANGELOG.md
+git commit -q -m "chore(go): release $version"
+git tag -a "$tag" -m "$module $version"
+
+cat <<MSG
+release: committed and tagged $tag (since ${last:-the start}).
+Push both, then ask the Go proxy for it so pkg.go.dev lists it:
+
+  git push origin HEAD:go "$tag"
+  GOPROXY=https://proxy.golang.org go list -m $module@$version
+MSG

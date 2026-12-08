@@ -119,4 +119,3 @@ func TestPublishingWithoutANameReportsOnlyTheName(t *testing.T) {
 		t.Errorf("errors = %v, want only translations.uk.name", errs)
 	}
 }
-
