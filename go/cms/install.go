@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"testing"
 
 	"go.laravel.com/console"
 	"go.laravel.com/db"
@@ -223,8 +224,18 @@ func listOrNone(items []string) string {
 }
 
 // migrate runs `migrate --force` in a child process of this binary: a
-// package command has no way to call another command.
+// package command has no way to call another command. Under `go test` the
+// binary is the test binary, which takes `migrate` for an argument and runs
+// every test again, each calling cms:install: so a test skips the step, as
+// laravel-go's scheduler runs no child there either. Its migrations already
+// ran (laraveltest.RefreshDatabase), and in-process migrating can't reach
+// the app's migrations nor run inside the test's transaction.
 func migrate(out *console.Console) bool {
+	if testing.Testing() {
+		out.Warn("Skipped the migrations under go test: the test runs them (laraveltest.RefreshDatabase). Pass --skip-migrations to silence this.")
+
+		return true
+	}
 	binary, err := os.Executable()
 	if err != nil {
 		out.Error(err.Error())
