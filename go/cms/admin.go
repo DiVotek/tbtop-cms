@@ -88,7 +88,7 @@ func (c *CMS) ExtendPanel(p *admin.Panel) error {
 		p.Notifications.Store = c.defaultBell()
 	}
 	c.bellStore = p.Notifications.Store
-	p.Chrome = c.chrome(p.Chrome)
+	p.Chrome = c.chrome(p.Chrome, p.Navigation)
 	p.Middleware = append(p.Middleware, adminSession{c: c, locales: c.uiLocales})
 	p.Gates = append(p.Gates, c.gate)
 	if !slices.ContainsFunc(p.UserMenuItems, func(l admin.NavLink) bool { return strings.TrimRight(l.URL, "/") == c.cfg.AdminPath+"/profile" }) {

@@ -11,13 +11,17 @@ import (
 /* The admin header: the notifications bell, the inbox with
 its unread count, a link to the live site named after it, and the profile
 menu without its language section (the language is a profile preference).
-ExtendPanel sets it when the panel has no header of its own. */
+ExtendPanel sets it when the panel has no header of its own. The sidebar is the
+menu alone under a top bar, which has the brand already. */
 
-// chrome is the cms header over the panel's own chrome, if any.
-func (c *CMS) chrome(own *admin.Chrome) *admin.Chrome {
+// chrome is the cms header and sidebar over the panel's own chrome, if any.
+func (c *CMS) chrome(own *admin.Chrome, navigation admin.Navigation) *admin.Chrome {
 	out := &admin.Chrome{}
 	if own != nil {
 		*out = *own
+	}
+	if navigation == admin.NavTopbarSidebar && out.Sidebar == nil && out.SidebarItems == nil {
+		out.SidebarItems = func(s *admin.S, _ []admin.Node) []admin.Node { return []admin.Node{s.NavMenu()} }
 	}
 	if out.Header != nil || out.HeaderItems != nil {
 		return out
