@@ -400,6 +400,10 @@ func (c *CMS) pageSeoDescription(rc *ResolveContext, page *PageRow) string {
 
 		return ""
 	}
+	if text == "" {
+		// The report counted the page as described: say it was not.
+		slog.WarnContext(rc, "page.seo_description_empty", "page", page.ID, "type", page.Type)
+	}
 
 	return text
 }

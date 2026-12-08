@@ -45,9 +45,12 @@ type PageTypeMarkdown interface {
 }
 
 // SeoDescribed writes the meta description of a page whose editor wrote none
-// (a product's, from its name and price); "" leaves the site's default. It runs
-// on the site and in the page editor: rc.Source() is the page's object, rc.Page
-// and rc.Request() may be nil.
+// (a product's, from its name and price). It runs on the site and in the page
+// editor: rc.Source() is the page's object, rc.Page and rc.Request() may be nil.
+// The SEO report, the checklist and the pages list count such a page as
+// described without calling it (that would load every page's object), so it
+// should always write a text: a "" gets the site's default and a warning in
+// the log.
 type SeoDescribed interface {
 	SeoDescription(rc *ResolveContext, page *PageRow) (string, error)
 }
