@@ -549,6 +549,7 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 	app.Views(ViewNamespace, packageViews())
 	app.ViewFuncs(c.viewFuncs)
 	app.NotificationChannels(notificationChannels()...)
+	app.Mailer("smtp", newSMTPTransport(app.Env()))
 	app.Jobs(DeliverSubmission{}, DeliverWebhook{})
 	if c.cfg.Webhooks {
 		app.Listeners(c.webhookListeners()...)

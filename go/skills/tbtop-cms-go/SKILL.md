@@ -42,6 +42,7 @@ Done when the API you are about to call is in `go doc` output for the installed 
 - Start page types and schema types from `cms.DefaultPageTypes()` and `cms.DefaultSchemaTypes()`: the cms registers none itself.
 - `Resolve` runs concurrently with the page's other blocks: guard shared state. Call `rc.Load` on the goroutine the cms runs `Resolve` on; for several keys use `rc.LoadMany` instead of starting goroutines.
 - Return `[]T{}` from a resolve, never a nil slice: nil is `null` on the wire and fails the generated schema. `nil` props leave the block out silently.
+- Mail goes through laravel-go's mailer (`MAIL_MAILER`); the cms adds `smtp` (`MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SCHEME`) because laravel-go has none yet.
 - Read `Secret()` settings with `cms.Secret(ctx, key)`; `rc.Setting` returns nil for them.
 - React to cms writes with laravel-go model events on the cms row models; the cms has no events of its own.
 - After changing a block's props, a page type's fields or a layout, run `cms:blocks:types` and commit the generated TS; CI runs it with `--check`.

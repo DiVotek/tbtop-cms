@@ -379,6 +379,24 @@ the panel has no store, and writes through the host's own store when it has
 one (its `Send` gets a `cms.BellUser`). Each admin reads the notification in
 their profile's language; a mail address or a chat reads the panel's default.
 
+**Mail over SMTP.** laravel-go (v0.2.0) has the `log`, `resend`, `ses` and
+`failover` mailers but no `smtp` one, so the cms registers `smtp` from
+Laravel's env keys until laravel-go ships its own (a host's `smtp` in
+`laravel.Options.Mailers` replaces it):
+
+```sh
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587             # STARTTLS when the server offers it; 465 or MAIL_SCHEME=smtps is TLS from the start
+MAIL_USERNAME=shop@gmail.com
+MAIL_PASSWORD=abcdefghijklmnop
+MAIL_FROM_ADDRESS=shop@gmail.com
+MAIL_FROM_NAME="My shop"
+```
+
+The password goes out only over TLS (or to localhost). `MAIL_EHLO_DOMAIN`
+names the client in EHLO (default `localhost`).
+
 Notifications are laravel-go's (`go.laravel.com/notification`): the cms adds
 the `telegram` and `bell` channels to the mail one. A host's notification is
 a `notification.Notification[cms.Recipient]`; `cms.Messages` builds its mail
