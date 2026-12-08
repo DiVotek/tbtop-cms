@@ -1,0 +1,59 @@
+---
+name: tbtop-cms-analytics
+description: Wires site analytics on tbtop cms for Go (GA4, Meta Pixel and Conversions API, Google Tag Manager, consent banner). Use when a site needs analytics, a consent banner, server-side events, site.Track, or Config.Analytics.
+---
+
+# Site analytics on tbtop cms for Go
+
+The editor enters the IDs under **Settings → Analytics**; the developer wires three things once and decides what is measured. Read `go doc github.com/DiVotek/tbtop-cms/go/cms AnalyticsConfig` and `go doc … Track` for the installed version first.
+
+## 1. Wire it once
+
+1. Root view (`resources/views/app.html`): `{{cmsAnalytics}}` first in `<head>`, before `{{vite …}}`. It writes the Consent Mode defaults, then gtag.js + the Pixel (mode "directly") or the GTM container (mode "GTM"), and `window.cmsAnalytics`. It writes nothing until the editor enters an ID.
+2. Copy `assets/analytics.ts` into the site (`resources/js/analytics.ts`) and start it next to `createInertiaApp`:
+
+   ```ts
+   import { router } from "@inertiajs/react";
+   import { initAnalytics } from "./analytics";
+
+   initAnalytics(router);
+   ```
+
+   It sends a page_view on every Inertia visit after the first, fires the events the server flashed (`page.flash.cmsAnalytics`) with the server's `event_id`, and in GTM mode sends `file_download`.
+3. A queue worker must run: server events go out from the queue (`SendAnalytics`, 5 attempts).
+
+Done when the page source has `window.cmsAnalytics` once the editor saved a GA4 or Pixel ID, and a test lead shows in GA4 DebugView / Meta Test events (Settings → Analytics → Test event code).
+
+## 2. Consent banner
+
+The site renders the banner; the cms gives the data. With "Ask visitors for consent" on, nothing is measured with cookies until the visitor agrees:
+
+```tsx
+import { consent } from "./analytics";
+
+if (consent.required && !consent.state.decided) {
+    const t = consent.texts(locale); // title, text, accept, reject, policy_url
+    // Accept → consent.update({ analytics: true, marketing: true })
+    // Reject → consent.update({ analytics: false, marketing: false })
+}
+```
+
+`consent.update` writes the `cms_consent` cookie the server reads (server events go only to what the visitor agreed to), updates Consent Mode and the Pixel, and pushes `cms_consent_update` to the dataLayer. Offer a "cookie settings" link that shows the banner again.
+
+## 3. Events
+
+- The cms sends `generate_lead` from the server when a form submission is stored (event_id `lead-{id}`, params `form_id`, `form_name`, `page_id`, `submission_id`).
+- A host's own server event: `site.Track(r, cms.AnalyticsEvent{Name: "sign_up", Params: …, User: cms.AnalyticsUser{Email: …}})`. Pass the request as ctx: the visitor (GA client and session, `_fbp`/`_fbc`, IP, user agent, consent) is read from it, and the next page fires the event in the browser with the same id.
+- A server event without a request (a payment webhook, a job): store `cms.VisitorOf(r)` with the cart or order when the visitor is there, and pass it as `Visitor`; give a stable `ID` (the order id) when the browser fires the same event too.
+- Browser-only events (view_item, add_to_cart from an API response): `track(name, params)` from `analytics.ts`; search results: `trackSearch(term)`.
+- Names and params follow GA4's recommended events; Meta gets its own names (Lead, Purchase, AddToCart…).
+
+## 4. Never counted twice
+
+- Mode "directly": the cms puts GA4 and the Pixel; mode "GTM": only the container, and the marketer adds tags there. Never both.
+- Meta dedupes the browser and the server by `event_id`; GA4 does not, so the browser skips GA4 for an event whose `server` lists `ga4`. In GTM, add `cms_server` (dataLayer variable) does not contain `ga4` to the GA4 event tag's trigger.
+- With a server-side GTM URL the server sends only there (its GA4 Measurement Protocol client at `/mp/collect`); the Meta tag there reads `event_id`, `x-fb-ck-fbp`, `x-fb-ck-fbc`, `ip_override`, `user_agent`.
+
+## 5. The developer's switches
+
+`cms.Config.Analytics`: `Off` (no settings page, no tags, Track drops all), `Skip: []string{"generate_lead"}`, `Edit: func(ctx, e *cms.AnalyticsEvent) bool` to add params, drop user data, or drop the event (false).

@@ -704,6 +704,24 @@ back over the database and the media folders; without `--force` it only
 says what it would replace. Stop the site or put it in maintenance mode
 first. Tables created and files uploaded after the backup stay.
 
+**Analytics.** The editor enters the IDs under Settings → Analytics (GA4
+Measurement ID and Measurement Protocol secret, Meta Pixel ID and
+Conversions API token, GTM container, server-side GTM URL, consent banner
+texts); secrets are stored encrypted. `{{cmsAnalytics}}` first in the root
+view's `<head>` writes the Consent Mode defaults, then gtag.js and the Pixel
+(mode "directly") or only the GTM container (mode "GTM"). A stored form
+submission is sent from the server as `generate_lead` to GA4 and Meta (or
+to the server-side GTM) from the queue, and the next page gets it as
+`page.flash.cmsAnalytics` with the same `event_id`, so Meta counts it once
+and the browser leaves GA4 to the server. `site.Track(r, cms.AnalyticsEvent{…})`
+sends the host's own events the same way; `cms.VisitorOf(r)` is what to
+store with an order to track a later webhook as the same visitor. A site
+that asks for consent sends nothing until the `cms_consent` cookie allows
+it. `Config.Analytics` turns it `Off`, `Skip`s events or `Edit`s them. The
+browser half (page views on Inertia visits, the flashed events, the
+consent banner's `consent.update`) ships as `analytics.ts` in the
+`tbtop-cms-analytics` skill.
+
 Every admin and API write (pages, redirects, languages, layouts, shared
 blocks, collection entries, submissions, the 404 log, settings, profiles,
 admin access) goes to the `tbtop-cms` log of the `activity_log` table, as

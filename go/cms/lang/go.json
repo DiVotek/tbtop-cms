@@ -193,6 +193,43 @@
         "title_placeholders": "Placeholders: {title}, {site_name}, {sep}, {parent}, {date}.",
         "titles": "Titles",
         "token_from_botfather_stored_encrypted": "Token from @BotFather. Stored encrypted; leave empty to keep the saved one."
+      },
+      "analytics": {
+        "title": "Analytics",
+        "subtitle": "Enter the IDs and the site measures: page views in the browser, leads and other key events from the server too.",
+        "sections": {
+          "mode": "How tags get on the site",
+          "consent": "Cookie consent"
+        },
+        "modes": {
+          "direct": "Directly: the cms puts GA4 and the Meta Pixel on the site",
+          "gtm": "Through Google Tag Manager: the cms puts only the container, the tags are set up in GTM"
+        },
+        "fields": {
+          "mode": "Mode",
+          "ga4_id": "Measurement ID",
+          "ga4_api_secret": "Measurement Protocol API secret",
+          "meta_pixel_id": "Pixel ID",
+          "meta_capi_token": "Conversions API access token",
+          "meta_test_code": "Test event code",
+          "gtm_id": "Container ID",
+          "sgtm_url": "Server-side GTM URL",
+          "consent": "Ask visitors for consent",
+          "consent_title": "Banner title",
+          "consent_text": "Banner text",
+          "consent_accept": "Accept button",
+          "consent_reject": "Reject button",
+          "consent_policy_url": "Privacy policy URL"
+        },
+        "helpers": {
+          "mode": "Pick one: with GTM the cms does not add GA4 or the Pixel itself, so nothing is counted twice.",
+          "ga4_api_secret": "GA4 → Admin → Data streams → Measurement Protocol API secrets. Lets the server send leads and purchases. Stored encrypted.",
+          "meta_capi_token": "Events Manager → the pixel → Settings → Conversions API. Lets the server send events; Meta matches them with the browser's. Stored encrypted.",
+          "meta_test_code": "From Events Manager → Test events, to check the server events; clear it afterwards.",
+          "sgtm_url": "Optional. Server events go here instead of straight to GA4 and Meta.",
+          "gtm": "Used only in the GTM mode.",
+          "consent": "Required for visitors from the EU: nothing is measured with cookies until they agree. The site shows the banner with these texts."
+        }
       }
     },
     "shared-blocks": {
@@ -433,6 +470,43 @@
         "title_placeholders": "Підстановки: {title}, {site_name}, {sep}, {parent}, {date}.",
         "titles": "Заголовки",
         "token_from_botfather_stored_encrypted": "Токен від @BotFather. Зберігається зашифрованим; залиште порожнім, щоб не змінювати збережений."
+      },
+      "analytics": {
+        "title": "Аналітика",
+        "subtitle": "Введіть ID, і сайт почне вимірювати: перегляди в браузері, заявки та інші ключові події ще й із сервера.",
+        "sections": {
+          "mode": "Як теги потрапляють на сайт",
+          "consent": "Згода на cookies"
+        },
+        "modes": {
+          "direct": "Напряму: cms ставить GA4 і Meta Pixel на сайт",
+          "gtm": "Через Google Tag Manager: cms ставить лише контейнер, теги налаштовуються в GTM"
+        },
+        "fields": {
+          "mode": "Режим",
+          "ga4_id": "Measurement ID",
+          "ga4_api_secret": "API secret Measurement Protocol",
+          "meta_pixel_id": "ID пікселя",
+          "meta_capi_token": "Токен Conversions API",
+          "meta_test_code": "Код тестових подій",
+          "gtm_id": "ID контейнера",
+          "sgtm_url": "URL серверного GTM",
+          "consent": "Питати згоду відвідувачів",
+          "consent_title": "Заголовок банера",
+          "consent_text": "Текст банера",
+          "consent_accept": "Кнопка «Прийняти»",
+          "consent_reject": "Кнопка «Відхилити»",
+          "consent_policy_url": "URL політики конфіденційності"
+        },
+        "helpers": {
+          "mode": "Оберіть один: з GTM cms сам не ставить GA4 і Pixel, тож нічого не рахується двічі.",
+          "ga4_api_secret": "GA4 → Адміністратор → Потоки даних → Секрети API Measurement Protocol. Дозволяє серверу надсилати заявки й покупки. Зберігається зашифрованим.",
+          "meta_capi_token": "Events Manager → піксель → Налаштування → Conversions API. Дозволяє серверу надсилати події; Meta зводить їх із браузерними. Зберігається зашифрованим.",
+          "meta_test_code": "З Events Manager → Тестові події, щоб перевірити серверні події; потім очистіть.",
+          "sgtm_url": "Необов'язково. Серверні події йдуть сюди замість прямо в GA4 і Meta.",
+          "gtm": "Використовується лише в режимі GTM.",
+          "consent": "Потрібно для відвідувачів з ЄС: нічого не вимірюється з cookies, доки вони не погодяться. Сайт показує банер із цими текстами."
+        }
       }
     },
     "shared-blocks": {

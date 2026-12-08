@@ -102,6 +102,7 @@ func (c *CMS) settle(r *web.Request, sc *SubmitContext, taken error) *web.Respon
 		// The row stays pending: once stale, the inbox retries it.
 		slog.ErrorContext(r, "form.notify.dispatch_failed", "submission", id, "error", err)
 	}
+	c.trackLead(r, sc)
 
 	return c.back(r)
 }

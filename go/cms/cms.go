@@ -134,6 +134,9 @@ type Config struct {
 	Preview PreviewConfig
 	// Cache configures the cross-request cache of the site's content reads.
 	Cache CacheConfig
+	// Analytics are the developer's switches for the site analytics the
+	// editor sets up under Settings → Analytics: Off, events to Skip, Edit.
+	Analytics AnalyticsConfig
 	// Backup turns on daily backups of the database and the media files
 	// (spatie/laravel-backup-go) and cms:restore; nil leaves them off.
 	Backup *BackupConfig
@@ -220,11 +223,11 @@ var DefaultSecurityHeaders = map[string]string{
 	"Referrer-Policy":           "strict-origin-when-cross-origin",
 	"Permissions-Policy":        "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
 	"Content-Security-Policy-Report-Only": "default-src 'self'; " +
-		"script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://*.google-analytics.com; " +
+		"script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://*.google-analytics.com https://connect.facebook.net; " +
 		"style-src 'self' 'unsafe-inline'; " +
 		"img-src 'self' data: blob: https:; " +
 		"font-src 'self' data:; " +
-		"connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; " +
+		"connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://www.facebook.com https://connect.facebook.net; " +
 		"frame-src 'self' https://www.googletagmanager.com; " +
 		"frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'",
 }
@@ -555,7 +558,7 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 	app.ViewFuncs(c.viewFuncs)
 	app.NotificationChannels(notificationChannels()...)
 	app.Mailer("smtp", newSMTPTransport(app.Env()))
-	app.Jobs(DeliverSubmission{}, DeliverWebhook{})
+	app.Jobs(DeliverSubmission{}, DeliverWebhook{}, SendAnalytics{})
 	if c.cfg.Webhooks {
 		app.Listeners(c.webhookListeners()...)
 		app.Commands(&webhookAddCommand{})

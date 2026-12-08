@@ -100,6 +100,13 @@ type settingsSpec struct {
 // settingsSpecs are every settings page the site has, built in ctx.
 func (c *CMS) settingsSpecs(s *admin.S, ctx *admin.Ctx) ([]settingsSpec, error) {
 	out := []settingsSpec{c.siteSettingsSpec(s, ctx), c.seoSettingsSpec(s, ctx), c.notificationSettingsSpec(s, ctx)}
+	if !c.cfg.Analytics.Off {
+		spec, err := c.analyticsSettingsSpec(s, ctx)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, spec)
+	}
 	for _, g := range c.groups {
 		spec, err := c.groupSettingsSpec(s, ctx, g)
 		if err != nil {
@@ -151,14 +158,25 @@ func (c *CMS) settingsGroupPage(g SettingsGroup, index int) *admin.Page {
 }
 
 func (c *CMS) groupSettingsSpec(s *admin.S, ctx *admin.Ctx, g SettingsGroup) (settingsSpec, error) {
+	description := ""
+	if d, ok := g.(Described); ok {
+		description = ctx.Text(d.Description())
+	}
+
+	return c.fieldsSettingsSpec(s, ctx, g.Key(), ctx.Text(g.Label()), "settingsGroup", description, g.Fields(s))
+}
+
+// fieldsSettingsSpec is a settings page whose fields store as "{key}.{field}":
+// a Secret() password sealed, a Translatable one per locale.
+func (c *CMS) fieldsSettingsSpec(s *admin.S, ctx *admin.Ctx, key, label, formName, description string, fields []admin.Node) (settingsSpec, error) {
 	ec, err := c.editorContext(ctx)
 	if err != nil {
 		return settingsSpec{}, err
 	}
-	nodes := c.renamedForm(g.Fields(s), func(name string) string { return name }, ec)
+	nodes := c.renamedForm(fields, func(name string) string { return name }, ec)
 	form := settingsForm{c: c, defaults: map[string]any{}}
 	for _, f := range formFields(nodes) {
-		form.fields = append(form.fields, [2]string{f.FieldName(), g.Key() + "." + f.FieldName()})
+		form.fields = append(form.fields, [2]string{f.FieldName(), key + "." + f.FieldName()})
 		if isSecretField(f) {
 			form.secrets = append(form.secrets, f.FieldName())
 		}
@@ -167,12 +185,11 @@ func (c *CMS) groupSettingsSpec(s *admin.S, ctx *admin.Ctx, g SettingsGroup) (se
 		}
 	}
 	var children []admin.Node
-	if d, ok := g.(Described); ok && d.Description() != "" {
-		children = append(children, muted(s, ctx.Text(d.Description())))
+	if description != "" {
+		children = append(children, muted(s, description))
 	}
 
-	return settingsSpec{key: g.Key(), label: ctx.Text(g.Label()), formName: "settingsGroup", form: form,
-		body: s.Stack(append(children, nodes...)...)}, nil
+	return settingsSpec{key: key, label: label, formName: formName, form: form, body: s.Stack(append(children, nodes...)...)}, nil
 }
 
 func (c *CMS) notificationSettingsPage() *admin.Page {

@@ -27,8 +27,8 @@ import (
 // Optional: [Described] for a line under the title, [PublicSettings] to hand
 // the values to the site.
 type SettingsGroup interface {
-	// Key is [a-z][a-z0-9_]*, at most 64 characters, and not site, seo, mail
-	// or notifications.
+	// Key is [a-z][a-z0-9_]*, at most 64 characters, and not site, seo, mail,
+	// notifications or analytics.
 	Key() string
 	Label() string
 	// Fields are top-level fields; names may not contain dots. A
@@ -44,7 +44,7 @@ type PublicSettings interface {
 }
 
 // reservedSettingsKeys are the prefixes the built-in settings pages store under.
-var reservedSettingsKeys = []string{"site", "seo", "mail", "notifications"}
+var reservedSettingsKeys = []string{"site", "seo", "mail", "notifications", "analytics"}
 
 var settingsKey = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 

@@ -1,0 +1,107 @@
+package cms
+
+import (
+	"context"
+	"encoding/json"
+	"html"
+	"html/template"
+	"log/slog"
+	neturl "net/url"
+	"strings"
+
+	"go.laravel.com/vite"
+)
+
+/* {{cmsAnalytics}}: the root view's tags, first in <head>. Consent Mode
+defaults are set before any tag loads, from the consent cookie, so a visitor
+who has not agreed is never measured with cookies; then gtag.js and the Pixel
+(direct) or the GTM container (gtm). window.cmsAnalytics hands the setup to
+the site's TS helper. */
+
+// analyticsHead is the root view's analytics tags; "" when analytics is off
+// or nothing is set up.
+func (c *CMS) analyticsHead(ctx context.Context) template.HTML {
+	if c.cfg.Analytics.Off {
+		return ""
+	}
+	set, err := c.analyticsSettings(ctx)
+	if err != nil {
+		slog.ErrorContext(ctx, "analytics.head_failed", "error", err)
+
+		return ""
+	}
+	if !set.measures() {
+		return ""
+	}
+
+	return template.HTML(renderAnalyticsHead(set, vite.CSPNonce(ctx), c.cfg.Analytics.Skip))
+}
+
+// analyticsSetup is window.cmsAnalytics: what the TS helper reads.
+type analyticsSetup struct {
+	Mode    string                       `json:"mode"`
+	GA4     string                       `json:"ga4,omitempty"`
+	Pixel   string                       `json:"pixel,omitempty"`
+	GTM     string                       `json:"gtm,omitempty"`
+	Skip    []string                     `json:"skip"`
+	Consent analyticsConsentSetup        `json:"consent"`
+	Texts   map[string]map[string]string `json:"texts"`
+}
+
+type analyticsConsentSetup struct {
+	Required bool   `json:"required"`
+	Cookie   string `json:"cookie"`
+}
+
+func renderAnalyticsHead(set analyticsSettings, nonce string, skip []string) string {
+	setup := analyticsSetup{
+		Mode: set.mode, Skip: nonNil(skip), Texts: set.consentTexts,
+		Consent: analyticsConsentSetup{Required: set.consentRequired, Cookie: ConsentCookie},
+	}
+	if set.mode == AnalyticsGTM {
+		setup.GTM = set.gtmID
+	} else {
+		setup.GA4, setup.Pixel = set.ga4ID, set.pixelID
+	}
+	// json.Marshal escapes <, > and &: safe inside a script.
+	raw, _ := json.Marshal(setup)
+	open := "<script>"
+	if nonce != "" {
+		open = `<script nonce="` + html.EscapeString(nonce) + `">`
+	}
+	var b strings.Builder
+	b.WriteString(open)
+	b.WriteString("window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}")
+	b.WriteString("window.cmsAnalytics=" + string(raw) + ";")
+	// The visitor's choice from the cookie; granted everywhere when the
+	// site does not ask.
+	b.WriteString(`(function(a){var m=document.cookie.match(new RegExp("(?:^|; )"+a.consent.cookie+"=([^;]*)")),v=m?decodeURIComponent(m[1]):"",p=v.split("."),` +
+		`an=!a.consent.required||p.indexOf("analytics")>=0,mk=!a.consent.required||p.indexOf("marketing")>=0,g=function(x){return x?"granted":"denied"};` +
+		`a.state={decided:!a.consent.required||v!=="",analytics:an,marketing:mk};` +
+		`gtag("consent","default",{analytics_storage:g(an),ad_storage:g(mk),ad_user_data:g(mk),ad_personalization:g(mk),wait_for_update:500});})(window.cmsAnalytics);`)
+	b.WriteString("</script>")
+	js := func(s string) string { q, _ := json.Marshal(s); return string(q) }
+	switch {
+	case set.mode == AnalyticsGTM && set.gtmID != "":
+		b.WriteString(open)
+		b.WriteString(`(function(w,d,s,l,i){w[l].push({"gtm.start":new Date().getTime(),event:"gtm.js"});var f=d.getElementsByTagName(s)[0],j=d.createElement(s);` +
+			`j.async=true;j.src="https://www.googletagmanager.com/gtm.js?id="+encodeURIComponent(i);f.parentNode.insertBefore(j,f);})(window,document,"script","dataLayer",` + js(set.gtmID) + ");")
+		b.WriteString("</script>")
+	case set.mode == AnalyticsDirect:
+		if set.ga4ID != "" {
+			src := "https://www.googletagmanager.com/gtag/js?id=" + neturl.QueryEscape(set.ga4ID)
+			b.WriteString(strings.Replace(open, "<script", `<script async src="`+html.EscapeString(src)+`"`, 1) + "</script>")
+			b.WriteString(open + `gtag("js",new Date());gtag("config",` + js(set.ga4ID) + ");</script>")
+		}
+		if set.pixelID != "" {
+			b.WriteString(open)
+			b.WriteString(`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};` +
+				`if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];` +
+				`s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");`)
+			b.WriteString(`if(!window.cmsAnalytics.state.marketing)fbq("consent","revoke");fbq("init",` + js(set.pixelID) + `);fbq("track","PageView");`)
+			b.WriteString("</script>")
+		}
+	}
+
+	return b.String()
+}

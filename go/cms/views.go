@@ -40,10 +40,13 @@ func packageViews() fs.FS {
 }
 
 // viewFuncs are the functions the cms adds to every view.
-func (c *CMS) viewFuncs(context.Context) template.FuncMap {
+func (c *CMS) viewFuncs(ctx context.Context) template.FuncMap {
 	return template.FuncMap{
 		"cmsT":      c.viewText,
 		"cmsBreaks": breaks,
+		// {{cmsAnalytics}} first in the root view's <head>: consent defaults,
+		// then the editor's GA4 and Pixel, or GTM.
+		"cmsAnalytics": func() template.HTML { return c.analyticsHead(ctx) },
 	}
 }
 

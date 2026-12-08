@@ -76,6 +76,9 @@ func (c *CMS) ExtendPanel(p *admin.Panel) error {
 		c.section(c.languagesPage(), AbilityLanguages), c.section(c.usersPage(), AbilityUsers),
 		c.section(c.siteHealthPage(), AbilitySettings), c.section(c.seoReportPage(), AbilityRedirects),
 	)
+	if !c.cfg.Analytics.Off {
+		p.Pages = append(p.Pages, c.section(c.analyticsSettingsPage(), AbilitySettings))
+	}
 	for i, g := range c.groups {
 		p.Pages = append(p.Pages, c.section(c.settingsGroupPage(g, i), AbilitySettings))
 	}
