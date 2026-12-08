@@ -64,3 +64,39 @@ func TestABuiltInSystemPageWithoutItsTypeIsInvalid(t *testing.T) {
 		t.Errorf("invalid = %q", got)
 	}
 }
+
+type cartType struct{ BasicPage }
+
+func (cartType) Key() string { return "cart" }
+
+type sharedCategory struct{ CategoryType }
+
+func (sharedCategory) SystemOnly() bool { return false }
+
+// A type a system page names is kept for it, except "page" and a type that
+// says it is shared; an explicit SystemOnly wins.
+func TestASystemPagesTypeIsSystemOnly(t *testing.T) {
+	types := append(DefaultPageTypes(), cartType{})
+	c, err := build(Config{PageTypes: types, SchemaTypes: DefaultSchemaTypes(), SystemPages: []SystemPage{
+		{Key: "cart", Name: "Cart", Type: "cart"},
+		{Key: "search", Name: "Search"},
+		{Key: "blog", Name: "Blog", Type: "category"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]bool{"cart": true, "page": false, "category": true, "article": false} {
+		if got := c.systemOnly(key); got != want {
+			t.Errorf("systemOnly(%s) = %v, want %v", key, got, want)
+		}
+	}
+
+	types[1] = sharedCategory{}
+	c, err = build(Config{PageTypes: types, SchemaTypes: DefaultSchemaTypes(), SystemPages: []SystemPage{{Key: "blog", Name: "Blog", Type: "category"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.systemOnly("category") {
+		t.Error("a shared category is system-only")
+	}
+}

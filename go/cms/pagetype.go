@@ -196,10 +196,31 @@ type ListedInAll interface{ ListedInAll() bool }
 // the tab shows the type's label.
 type PluralLabeled interface{ PluralLabel() string }
 
-// SystemOnly keeps a type out of the admin's type selects when it answers
-// true: its one page is a [SystemPage] (a cart), and an editor's second one
-// would do nothing. Optional on a [PageType].
+// SystemOnly says whether a type is only for its [SystemPage] (a cart), whose
+// second page an editor makes would do nothing; such a type is kept out of the
+// admin's type selects. Optional on a [PageType]: without it a type that a
+// system page names is system-only, except "page". A type shared with regular
+// pages (a "blog" system page of type "category") answers false.
 type SystemOnly interface{ SystemOnly() bool }
+
+// systemOnly is whether the type key is only for its system page.
+func (c *CMS) systemOnly(key string) bool {
+	if e, ok := c.pageTypes[key]; ok {
+		if o, ok := e.pageType.(SystemOnly); ok {
+			return o.SystemOnly()
+		}
+	}
+	if key == "page" {
+		return false
+	}
+	for _, p := range c.systemPages {
+		if p.Type == key {
+			return true
+		}
+	}
+
+	return false
+}
 
 // unlistedInAll are the registered type keys whose ListedInAll is false.
 func (c *CMS) unlistedInAll() []string {

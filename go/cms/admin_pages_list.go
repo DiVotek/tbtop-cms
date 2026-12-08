@@ -461,7 +461,7 @@ func (c *CMS) typeChoices(ctx *admin.Ctx, current string) []admin.Choice {
 		if c.isSourceBacked(typ) {
 			continue
 		}
-		if o, ok := c.pageTypes[typ].pageType.(SystemOnly); ok && o.SystemOnly() && typ != current {
+		if c.systemOnly(typ) && typ != current {
 			continue
 		}
 		out = append(out, admin.Opt(typ, c.typeLabel(ctx, typ)))
