@@ -71,17 +71,26 @@ func ModalFooter(s *admin.S, ctx *admin.Ctx, cancel string, submit *admin.Action
 }
 
 // RowButton makes action a list row's button: its icon alone, label in the
-// tooltip. An action that asks first is RowDelete's: Confirm would show the
-// blank label on its own button.
+// tooltip. An action that asks first is RowConfirm's or RowDelete's:
+// Confirm would show the blank label on its own button.
 func RowButton(action *admin.ActionBuilder, icon, label string) *admin.ActionBuilder {
 	return action.Label("").Link().Icon(icon).Tooltip(label)
 }
 
-// RowDelete is a list row's delete button, the action name: it opens a dialog
-// titled title (text below it) whose Delete, the action name+"Confirm", runs
-// handle with the row and closes the dialog.
+// RowConfirm is a list row's button that asks first, the action name: it opens
+// a dialog titled title (text below it) whose button, the action
+// name+"Confirm", runs handle with the row and closes the dialog.
+func RowConfirm(s *admin.S, ctx *admin.Ctx, name, icon, label, title, text string, handle admin.ActionHandler) *admin.ActionBuilder {
+	return rowDialog(s, ctx, name, icon, label, title, text, admin.ColorPrimary, handle)
+}
+
+// RowDelete is RowConfirm for a delete: the trash icon, a red button.
 func RowDelete(s *admin.S, ctx *admin.Ctx, name, label, title, text string, handle admin.ActionHandler) *admin.ActionBuilder {
-	confirm := s.Action(name+"Confirm").Label(label).Icon("trash").Color(admin.ColorDanger).
+	return rowDialog(s, ctx, name, "trash", label, title, text, admin.ColorDanger, handle)
+}
+
+func rowDialog(s *admin.S, ctx *admin.Ctx, name, icon, label, title, text string, color admin.Color, handle admin.ActionHandler) *admin.ActionBuilder {
+	confirm := s.Action(name+"Confirm").Label(label).Icon(icon).Color(color).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			out, err := handle(actx)
 			if effects, ok := out.(*admin.Effects); ok && effects != nil && err == nil {
@@ -91,5 +100,5 @@ func RowDelete(s *admin.S, ctx *admin.Ctx, name, label, title, text string, hand
 			return out, err
 		}, admin.NeedRow)
 
-	return RowButton(s.Action(name), "trash", label).Modal(title, ModalFooter(s, ctx, name+"Cancel", confirm), text)
+	return RowButton(s.Action(name), icon, label).Modal(title, ModalFooter(s, ctx, name+"Cancel", confirm), text)
 }

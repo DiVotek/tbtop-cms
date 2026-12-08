@@ -217,7 +217,7 @@ func (c *CMS) languageDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuil
 
 	return RowDelete(s, ctx, "languageDelete", t("delete"), t("delete_title"), t("delete_confirm"),
 		languageHandler(c.DeleteLanguage, "languages.actions.deleted")).
-		HiddenIf(admin.CondAny(admin.CondEq("is_default", true), admin.CondNotEmpty("deleted_at")))
+		HiddenIf(admin.CondAny(admin.CondTruthy("is_default"), admin.CondNotEmpty("deleted_at")))
 }
 
 func (c *CMS) languageRestoreAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
