@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/auth"
@@ -13,6 +14,8 @@ import (
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
 	"go.laravel.com/session"
+	"golang.org/x/text/language"
+	"golang.org/x/text/language/display"
 )
 
 /* The profile page: three tabs, each its own form, so one failing section never
@@ -117,7 +120,7 @@ func (c *CMS) profileView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	}
 	localeOptions := make([]admin.Choice, 0, len(c.uiLocales))
 	for _, l := range c.uiLocales {
-		localeOptions = append(localeOptions, admin.Opt(l, l))
+		localeOptions = append(localeOptions, admin.Opt(l, languageName(l)))
 	}
 	themeOptions := make([]admin.Choice, 0, len(themes))
 	for _, theme := range themes {
@@ -145,6 +148,20 @@ func (c *CMS) profileView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 
 	// A compact column: the panel runs full width.
 	return s.Stack(s.Tabs(tabs...)).Class("mx-auto w-full max-w-2xl"), nil
+}
+
+// languageName is a locale's language in itself ("Українська"), else the code.
+func languageName(locale string) string {
+	tag, err := language.Parse(locale)
+	if err != nil {
+		return locale
+	}
+	name := []rune(display.Self.Name(tag))
+	if len(name) == 0 {
+		return locale
+	}
+
+	return string(unicode.ToUpper(name[0])) + string(name[1:])
 }
 
 // requestTheme is the theme cookie adminSession read, "system" when unset.

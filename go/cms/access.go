@@ -5,6 +5,7 @@ import (
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"log/slog"
 	"net/http"
+	"reflect"
 	"slices"
 
 	"go.laravel.com/auth"
@@ -24,10 +25,11 @@ type profileRow struct {
 	UserID  string  `db:"user_id"`
 	IsOwner bool    `db:"is_owner"`
 	Locale  *string `db:"locale"`
+	Name    *string `db:"display_name"`
 }
 
 func (store) adminProfile(ctx context.Context, userID string) (*profileRow, error) {
-	return firstRow[profileRow](ctx, db.Table(tableProfiles).Select("user_id", "is_owner", "locale").WhereEq("user_id", userKeyValue(userID)))
+	return firstRow[profileRow](ctx, db.Table(tableProfiles).Select("user_id", "is_owner", "locale", "display_name").WhereEq("user_id", userKeyValue(userID)))
 }
 
 // IsAdmin reports whether the host user userID may use the cms admin:
@@ -124,6 +126,46 @@ type adminSession struct {
 type profileKey struct{}
 
 type profileLookup struct{ profile *profileRow }
+
+// namedUser is Panel.User with the name the user set in their admin profile,
+// which the panel's header shows: a copy of the host's user, of its own type.
+// A user with no string Name field, or with its own AdminProps, stays as it is.
+func namedUser(own func(r *web.Request) any) func(r *web.Request) any {
+	if own == nil {
+		return nil
+	}
+
+	return func(r *web.Request) any {
+		user := own(r)
+		lookup, _ := r.Context().Value(profileKey{}).(profileLookup)
+		if lookup.profile == nil || derefString(lookup.profile.Name) == "" {
+			return user
+		}
+		if _, ok := user.(interface{ AdminProps() map[string]any }); ok {
+			return user
+		}
+		value := reflect.ValueOf(user)
+		isPointer := value.Kind() == reflect.Pointer
+		if isPointer {
+			value = value.Elem()
+		}
+		if value.Kind() != reflect.Struct {
+			return user
+		}
+		shown := reflect.New(value.Type())
+		shown.Elem().Set(value)
+		name := shown.Elem().FieldByName("Name")
+		if name.Kind() != reflect.String || !name.CanSet() {
+			return user
+		}
+		name.SetString(*lookup.profile.Name)
+		if isPointer {
+			return shown.Interface()
+		}
+
+		return shown.Elem().Interface()
+	}
+}
 
 func (m adminSession) Handle(r *web.Request, next web.Next) *web.Response {
 	if theme := r.CookieValue(themeCookie); theme != "" {

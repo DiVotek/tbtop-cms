@@ -15,6 +15,10 @@ import (
 	"github.com/DiVotek/tbtop-cms/go/skills"
 )
 
+// adminLocales are the languages the cms's admin is translated to: the panel's
+// when the host sets none.
+var adminLocales = []string{"en", "uk"}
+
 // ExtendPanel makes the cms an admin.Package: list it on the host's panel and
 // admin.New adds the cms admin to it: pages and their editor, redirects,
 // layouts, shared blocks, the media library (Panel.Media on unless the host set
@@ -22,7 +26,9 @@ import (
 // languages, users, site health,
 // the cms field kinds (Panel.Fields), the safe_href rule and the cms gate
 // (Panel.Gates: a signed-in user without cms access gets 403), and the sign-in
-// page at {prefix}/login when the host set no Panel.LoginPath:
+// page at {prefix}/login when the host set no Panel.LoginPath. Staff pick the
+// admin's language, English or Ukrainian, in their profile (Panel.Locales, when
+// set, says which instead), and the header shows the name they set there:
 //
 //	site := cms.New(cms.Config{...})
 //	panel := &admin.Panel{Prefix: "/admin", User: ..., Packages: []admin.Package{site}}
@@ -47,11 +53,15 @@ func (c *CMS) ExtendPanel(p *admin.Panel) error {
 	if p.ContentLocalesFor == nil {
 		p.ContentLocalesFor = c.contentLocales
 	}
+	if len(p.Locales) == 0 {
+		p.Locales = slices.Clone(adminLocales)
+		if p.Locale != "" && !slices.Contains(p.Locales, p.Locale) {
+			p.Locales = append(p.Locales, p.Locale)
+		}
+	}
+	p.User = namedUser(p.User)
 	c.uiLocales, c.uiLocale = p.Locales, p.Locale
 	p.Strings = c.panelStrings(p.Strings)
-	if len(c.uiLocales) == 0 {
-		c.uiLocales = []string{"en"}
-	}
 	p.Pages = append(p.Pages,
 		c.dashboardPage(), c.profilePage(),
 		c.section(c.pagesIndexPage(), AbilityPages), c.section(c.pageEditPage(), AbilityPages),
