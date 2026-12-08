@@ -230,8 +230,9 @@ Where the host leaves them unset, the cms gives the panel PHP's look: the
 "TableTop CMS" brand, `admin.NavTopbarSidebar`, compact density and full
 content width; the host's own `Brand`, `Navigation` and `Appearance` win.
 
-The host owns its users and the sign-in (`auth.Session`, `Panel.User`,
-`Panel.LoginPath`); the cms gate (`Panel.Gates`) lets in only users with a
+The host owns its users (`auth.Session`, `Panel.User`). The cms adds PHP's
+sign-in page at `{prefix}/login` and signs out with `auth.Logout`; a host with
+its own page sets `Panel.LoginPath`. The cms gate (`Panel.Gates`) lets in only users with a
 `tbtop_user_profiles` row and answers 403 to anyone else. `cms:admin:create EMAIL [--name] [--password]`,
 `cms:admin:grant EMAIL` and `cms:admin:revoke EMAIL` manage them on
 `Config.UsersTable`; the first admin is the owner and is never revoked.
@@ -298,8 +299,8 @@ audit log, the dashboard's days and SEO snapshots use it, and submitted
 datetimes are read in it. Stored times stay UTC. Host code outside a request
 reads it with `admin.Timezone(ctx)`.
 
-The host's sign-in handler calls `cms.SignIn`, which does what PHP's
-`LoginPage` does: 5 failures a minute per email and IP (a success clears
+The sign-in page, and the handler of a host with its own, call `cms.SignIn`,
+which does what PHP's `LoginPage` does: 5 failures a minute per email and IP (a success clears
 them), and a user without access gets the wrong-password error and stays a
 guest. A refusal is a validation error on `email`:
 

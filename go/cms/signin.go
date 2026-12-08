@@ -56,7 +56,13 @@ func SignIn(r *web.Request, email, password string, remember bool) error {
 
 // attemptAdmin signs in a user with cms admin access, nobody else.
 func attemptAdmin(r *web.Request, email, password string, remember bool, locale string) error {
+	refused := &web.InputError{Fields: validation.Errors{{Field: "email", Messages: []string{lang.T(locale, "login.errors.failed")}}}}
 	if err := auth.Attempt(r, email, password, remember); err != nil {
+		// The framework words it in English only.
+		if _, mismatch := errors.AsType[*web.InputError](err); mismatch {
+			return refused
+		}
+
 		return err
 	}
 	c := From(r.Context())
@@ -77,7 +83,7 @@ func attemptAdmin(r *web.Request, email, password string, remember bool, locale 
 		return err
 	}
 
-	return &web.InputError{Fields: validation.Errors{{Field: "email", Messages: []string{lang.T(locale, "login.errors.failed")}}}}
+	return refused
 }
 
 // seedLocale gives the fresh session the profile's admin locale, or none so the
@@ -94,7 +100,7 @@ func seedLocale(r *web.Request, profile *profileRow) {
 	r.Session().Forget(sessionLocale)
 }
 
-// signInLocale is the admin locale the session holds, else the fallback.
+// signInLocale is the admin locale the session holds, else the panel's.
 func signInLocale(r *web.Request) string {
 	if r.HasSession() {
 		if locale, ok := r.Session().Get(sessionLocale).(string); ok {
@@ -102,5 +108,5 @@ func signInLocale(r *web.Request) string {
 		}
 	}
 
-	return lang.Fallback
+	return lang.Bundled(From(r.Context()).defaultUILocale())
 }

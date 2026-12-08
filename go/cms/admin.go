@@ -21,7 +21,8 @@ import (
 // it), site and SEO settings and a page per settings group, the SEO report,
 // languages, users, site health,
 // the cms field kinds (Panel.Fields), the safe_href rule and the cms gate
-// (Panel.Gates: a signed-in user without cms access gets 403):
+// (Panel.Gates: a signed-in user without cms access gets 403), and the sign-in
+// page at {prefix}/login when the host set no Panel.LoginPath:
 //
 //	site := cms.New(cms.Config{...})
 //	panel := &admin.Panel{Prefix: "/admin", User: ..., Packages: []admin.Package{site}}
@@ -39,6 +40,7 @@ func (c *CMS) ExtendPanel(p *admin.Panel) error {
 		p.Home = dashboardPath
 	}
 	lookLikePHP(p)
+	c.addLogin(p)
 	if !p.Client.IsHost() {
 		p.ClientPlugins = append(p.ClientPlugins, AdminPlugin())
 	}
@@ -246,7 +248,7 @@ func (c *CMS) contentLocales(r *web.Request) ([]string, string, error) {
 // topbar and sidebar, compact, full width) where the host left it unset.
 func lookLikePHP(p *admin.Panel) {
 	if p.Brand == "" {
-		p.Brand = "TableTop CMS"
+		p.Brand = productBrand
 	}
 	if p.Navigation == "" {
 		p.Navigation = admin.NavTopbarSidebar
