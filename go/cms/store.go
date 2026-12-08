@@ -25,7 +25,6 @@ const (
 	tableSettings      = "tbtop_settings"
 	tableRedirects     = "tbtop_redirects"
 	tableSubmissions   = "tbtop_form_submissions"
-	tableNotifyLog     = "tbtop_notification_log"
 	tableNotifications = "notifications"
 	tableTokens        = "personal_access_tokens"
 	tableEntries       = "tbtop_entries"

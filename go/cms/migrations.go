@@ -22,7 +22,6 @@ func (c *CMS) Migrations() []db.Migration {
 		{Name: "2026_12_02_000001_create_tbtop_site_tables", Run: func(ctx context.Context) error { return createSiteTables(ctx, key) }},
 		{Name: "2026_12_02_000002_create_tbtop_redirects_table", Run: func(ctx context.Context) error { return createRedirects(ctx, key) }},
 		{Name: "2026_12_02_000003_create_tbtop_form_submissions_table", Run: createSubmissions},
-		{Name: "2026_12_02_000004_create_tbtop_notification_tables", Run: createNotificationTables},
 		{Name: "2026_12_02_000005_create_personal_access_tokens_table", Run: createTokens},
 		{Name: "2026_12_02_000006_create_tbtop_entries_table", Run: createEntries},
 		{Name: "2026_12_02_000007_create_tbtop_not_found_hits_table", Run: createNotFound},
@@ -261,21 +260,6 @@ func createSubmissions(ctx context.Context) error {
 		t.String("lead_status").Default("new").Index()
 		t.Text("error").Nullable()
 		t.Timestamp("handled_at").Nullable()
-		t.Timestamps()
-	})
-}
-
-func createNotificationTables(ctx context.Context) error {
-	return createIfMissing(ctx, tableNotifyLog, func(t *schema.Blueprint) {
-		t.ID()
-		t.String("type").Index()
-		t.String("channel")
-		t.String("audience")
-		t.String("recipient")
-		t.String("locale")
-		t.String("status").Index()
-		t.Text("error").Nullable()
-		t.Timestamp("sent_at").Nullable()
 		t.Timestamps()
 	})
 }
