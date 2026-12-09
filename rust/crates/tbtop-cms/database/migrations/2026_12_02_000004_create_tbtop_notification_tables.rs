@@ -1,8 +1,8 @@
 //! `tbtop_notification_log`: every notification to every recipient on every channel, and how
 //! it went. `tbtop_bell_notifications`: the admin header bell's entries.
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("tbtop_notification_log", |t| {
             t.id();

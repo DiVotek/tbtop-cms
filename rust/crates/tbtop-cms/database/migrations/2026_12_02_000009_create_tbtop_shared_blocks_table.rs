@@ -1,8 +1,8 @@
 //! `tbtop_shared_blocks`: block content placed by reference in pages and layouts, in the shape
 //! PHP's migrations leave it. Skipped when the table is already there.
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     if tx.schema().has_table("tbtop_shared_blocks").await? {
         return Ok(());
     }

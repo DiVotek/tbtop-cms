@@ -1,8 +1,8 @@
 //! `tbtop_redirects.created_via_token_id`: the API token that created a redirect, the only
 //! one that may delete it. Skipped when PHP's migration already added it.
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     if tx.schema().has_column("tbtop_redirects", "created_via_token_id").await? {
         return Ok(());
     }

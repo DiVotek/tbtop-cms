@@ -1,8 +1,8 @@
 //! `personal_access_tokens`: the API's tokens, in the shape Laravel Sanctum keeps them, so a
 //! database the PHP cms shares keeps its tokens. Skipped when the table is already there.
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     if tx.schema().has_table("personal_access_tokens").await? {
         return Ok(());
     }

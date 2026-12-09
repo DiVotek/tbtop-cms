@@ -58,12 +58,7 @@ fn store() -> MemoryStore {
 #[tokio::test]
 async fn the_new_entry_modal_offers_pages_like_the_editor() {
     let (app, site) = app().await;
-    let page = app
-        .get("/cp/cms/collections")
-        .header("x-inertia", "true")
-        .header("x-inertia-version", "1")
-        .acting_as(&editor())
-        .await;
+    let page = app.get("/cp/cms/collections").header("x-inertia", "true").acting_as(&editor()).await;
     page.assert_ok();
     let modal =
         find(&page.json()["props"]["structure"], "form", "entryCreate_reviews").expect("the New Review form").clone();

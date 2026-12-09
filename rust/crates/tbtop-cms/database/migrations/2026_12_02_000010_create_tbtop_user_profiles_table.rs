@@ -1,9 +1,9 @@
 //! `tbtop_user_profiles`: who of the host's users may use the cms admin (a row each, the
 //! first one the owner), in the shape PHP's migrations leave it. `user_id` is a string so a
 //! host's integer and uuid keys both fit. Skipped when the table is already there.
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     if tx.schema().has_table("tbtop_user_profiles").await? {
         return Ok(());
     }

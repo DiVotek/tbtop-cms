@@ -1,8 +1,8 @@
 //! The site's tables in their current shape (PHP's 45 migrations folded into one; spike:
 //! the five tables a page render reads).
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("tbtop_languages", |t| {
             t.id();

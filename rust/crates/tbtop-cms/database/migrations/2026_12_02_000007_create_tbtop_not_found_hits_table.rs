@@ -1,8 +1,8 @@
 //! `tbtop_not_found_hits`: the 404 log, a row per locale and path, in the shape PHP's
 //! migration leaves it. Skipped when the table is already there.
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     if tx.schema().has_table("tbtop_not_found_hits").await? {
         return Ok(());
     }

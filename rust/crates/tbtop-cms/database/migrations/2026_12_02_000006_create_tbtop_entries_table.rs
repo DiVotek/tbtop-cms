@@ -1,8 +1,8 @@
 //! `tbtop_entries`: collection entries, in the shape PHP's migration leaves them. Skipped
 //! when the table is already there.
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     if tx.schema().has_table("tbtop_entries").await? {
         return Ok(());
     }

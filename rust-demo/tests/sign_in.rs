@@ -15,7 +15,6 @@ async fn app() -> laravel::Application {
 async fn sign_in(app: &laravel::Application, email: &str, password: &str) -> TestResponse {
     app.post("/admin/login/forms/login")
         .header("x-inertia", "true")
-        .header("x-inertia-version", "1")
         .header("referer", "/admin/login")
         .json(json!({ "email": email, "password": password }))
         .await

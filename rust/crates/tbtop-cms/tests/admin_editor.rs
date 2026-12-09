@@ -57,7 +57,7 @@ async fn app() -> (laravel::Application, tbtop_cms::Site) {
 }
 
 async fn structure(app: &laravel::Application, url: &str) -> Value {
-    let page = app.get(url).header("x-inertia", "true").header("x-inertia-version", "1").acting_as(&editor()).await;
+    let page = app.get(url).header("x-inertia", "true").acting_as(&editor()).await;
     page.assert_ok();
     page.json()["props"]["structure"].clone()
 }
