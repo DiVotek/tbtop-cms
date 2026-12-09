@@ -3,6 +3,7 @@ package models
 
 import (
 	"context"
+	"strconv"
 	"time"
 
 	"go.laravel.com/auth"
@@ -19,6 +20,20 @@ type User struct {
 	RememberToken   *string    `json:"-"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
+}
+
+// AuthIdentifier is the id sessions, remember cookies and auth.ID carry.
+func (u User) AuthIdentifier() string { return strconv.FormatInt(u.ID, 10) }
+
+// AuthPassword is the password hash.
+func (u User) AuthPassword() string { return u.Password }
+
+// AuthRememberToken is the remember token, "" when there is none.
+func (u User) AuthRememberToken() string {
+	if u.RememberToken == nil {
+		return ""
+	}
+	return *u.RememberToken
 }
 
 // CurrentUser is the signed-in user, nil for a guest.

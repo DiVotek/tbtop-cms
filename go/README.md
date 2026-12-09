@@ -244,7 +244,12 @@ Where the host leaves them unset, the cms gives the panel PHP's look: the
 "TableTop CMS" brand, `admin.NavTopbarSidebar`, compact density and full
 content width; the host's own `Brand`, `Navigation` and `Appearance` win.
 
-The host owns its users (`auth.Session`, `Panel.User`). The cms adds PHP's
+The host owns its users (`auth.Session`, `Panel.User`). Since laravel-go v0.3.0 the
+host's user type implements `auth.Authenticatable` (`AuthIdentifier`, `AuthPassword`,
+`AuthRememberToken`, value receivers; see `go-demo/models/user.go`). `AuthIdentifier`
+is the id as text: `strconv.FormatInt(u.ID, 10)` for an integer key, the id itself for
+a UUID or ULID one. Any other text signs everyone out and the cms reads it as the user
+id (`auth.ID`) for profiles, revisions and the audit log. The cms adds PHP's
 sign-in page at `{prefix}/login` and signs out with `auth.Logout`; a host with
 its own page sets `Panel.LoginPath`. The cms gate (`Panel.Gates`) lets in only users with a
 `tbtop_user_profiles` row and answers 403 to anyone else. `cms:admin:create EMAIL [--name] [--password]`,
