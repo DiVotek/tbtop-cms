@@ -3,7 +3,7 @@ module github.com/DiVotek/tbtop-cms/go
 go 1.27.1
 
 require (
-	github.com/DiVotek/tbtop/packages/go v0.0.0-20261209090401-07a5fe2895cd
+	github.com/DiVotek/tbtop/packages/go v0.0.0-20261209111457-fb0d26a1f2d5
 	github.com/fastschema/qjs v0.0.6
 	github.com/google/uuid v1.6.0
 	github.com/spatie/db-dumper-go v0.1.1
