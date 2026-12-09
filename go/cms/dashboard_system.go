@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"fmt"
-	"log/slog"
 	"math"
 	"os"
 	"runtime"
@@ -62,14 +61,14 @@ const metricKeep = time.Hour
 func sample(ctx context.Context, metric string, value float64) []float64 {
 	series, _, err := cache.Get[[]float64](ctx, metricKey(metric))
 	if err != nil {
-		slog.WarnContext(ctx, "tbtop-cms: the system metric history is unreadable", "metric", metric, "error", err)
+		report(ctx, err, "reading the system metric history", "cms.metric", metric)
 	}
 	series = append(series, value)
 	if len(series) > metricsHistory {
 		series = series[len(series)-metricsHistory:]
 	}
 	if err := cache.Put(ctx, metricKey(metric), series, metricKeep); err != nil {
-		slog.WarnContext(ctx, "tbtop-cms: the system metric history was not saved", "metric", metric, "error", err)
+		report(ctx, err, "saving the system metric history", "cms.metric", metric)
 	}
 
 	return series

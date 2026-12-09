@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"slices"
 	"strings"
 
@@ -535,10 +534,10 @@ func (sp SourcePages) loadURLs(rc *ResolveContext, typ string, sourceIDs []strin
 	return out, nil
 }
 
-// warnSource logs a source lookup that failed where the page still renders
-// (the editor's Source card).
+// warnSource reports a source lookup that failed where the page still
+// renders (the editor's Source card).
 func warnSource(ctx context.Context, page *PageRow, err error) {
-	slog.WarnContext(ctx, "cms.page_source_failed", "page", page.ID, "type", page.Type, "error", err)
+	report(ctx, err, "reading a page's source", "cms.page.id", page.ID, "cms.page.type", page.Type)
 }
 
 // sourceCard is the editor's read-only Source card: the type, the source id

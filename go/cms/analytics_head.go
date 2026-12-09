@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"html"
 	"html/template"
-	"log/slog"
 	neturl "net/url"
 	"strings"
 
@@ -26,7 +25,7 @@ func (c *CMS) analyticsHead(ctx context.Context) template.HTML {
 	}
 	set, err := c.analyticsSettings(ctx)
 	if err != nil {
-		slog.ErrorContext(ctx, "analytics.head_failed", "error", err)
+		report(ctx, err, "reading the analytics settings")
 
 		return ""
 	}

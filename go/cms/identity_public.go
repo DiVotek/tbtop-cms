@@ -1,7 +1,5 @@
 package cms
 
-import "log/slog"
-
 // Identity is who runs the site (Settings → SEO → Identity, the
 // seo.identity.* settings), in the locale being rendered: the same values the
 // site's JSON-LD identity node claims, so a contacts block, a map or a
@@ -61,7 +59,7 @@ func (rc *ResolveContext) Identity() Identity {
 	return rc.identity.get(rc, "", func() Identity {
 		settings, err := rc.site.frontendSettings(rc)
 		if err != nil {
-			slog.WarnContext(rc, "cms.identity_settings_failed", "error", err)
+			report(rc, err, "reading the site identity")
 		}
 
 		return newSiteIdentity(rc.site, rc, settings).public(rc.Locales)

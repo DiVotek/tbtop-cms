@@ -772,6 +772,21 @@ status, an entries reorder, the sole-default switch of languages, slugs, page
 references, slug-move redirect rewrites, counters (404 hits, a token's
 last use), revisions, SEO snapshots and the audit log itself.
 
+## Errors and tracing
+
+The cms has no error-tracker setting: it reports through laravel-go, so the
+host wires Sentry or any other tracker once, in its own `Options`
+(`LogHandler` and `Errors.Report`, see laravel-go's `docs/logging.md` and
+`docs/errors.md`). A failure the site reads past (a block whose `Resolve`
+fails or panics, a page or media read, the content cache, a notification
+that was not delivered, a setting that does not decode) goes to
+`laravel.Report`: logged at the error level and passed to `Errors.Report`.
+The context carries `cms.page.id`, `cms.page.type`, `cms.locale`,
+`cms.block.kind` and `cms.block.id` where they apply (`log.Attrs(ctx)` in the
+hook). With `OTEL_EXPORTER_OTLP_ENDPOINT` set, a site page is a `cms.page`
+span and each block a `cms.block` span with the same attributes, under
+laravel-go's request span.
+
 ## Admin client
 
 The admin needs no client build of the host. The panel serves tbtop's

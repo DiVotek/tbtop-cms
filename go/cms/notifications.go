@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"slices"
 	"strings"
 
@@ -212,7 +211,7 @@ func (c *CMS) Notify(ctx context.Context, key string, n notification.Notificatio
 	var errs []error
 	for _, r := range to {
 		if err := notification.Send(ctx, n, r); err != nil {
-			slog.ErrorContext(ctx, "notifications.delivery_failed", "type", key, "error", err)
+			report(ctx, err, "sending a notification", "cms.notification", key)
 			errs = append(errs, &SendError{To: r, Err: err})
 		}
 	}

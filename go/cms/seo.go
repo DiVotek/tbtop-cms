@@ -396,7 +396,7 @@ func (c *CMS) pageSeoDescription(rc *ResolveContext, page *PageRow) string {
 	}
 	text, err := described.SeoDescription(rc, page)
 	if err != nil {
-		slog.WarnContext(rc, "page.seo_description_failed", "page", page.ID, "error", err)
+		report(rc, err, "describing a page for SEO", "cms.page.id", page.ID)
 
 		return ""
 	}

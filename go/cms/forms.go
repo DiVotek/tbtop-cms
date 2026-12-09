@@ -1,7 +1,7 @@
 package cms
 
 import (
-	"log/slog"
+	"fmt"
 	"math"
 	"slices"
 	"strconv"
@@ -174,7 +174,7 @@ func resolveField(rc *ResolveContext, info fieldInfo, value any) any {
 		return resolveFieldType(t, rc, value, info.field)
 	}
 	if info.marked || !isBuiltInKind(info) {
-		slog.WarnContext(rc, "cms.field_kind_unknown", "kind", info.resolver, "field", info.name)
+		report(rc, fmt.Errorf("no FieldType for kind %q", info.resolver), "resolving a field", "cms.field.kind", info.resolver, "cms.field", info.name)
 
 		return nil
 	}

@@ -2,7 +2,6 @@ package cms
 
 import (
 	"context"
-	"log/slog"
 	"reflect"
 	"time"
 
@@ -218,7 +217,7 @@ func (c *CMS) computeLayout(rc *ResolveContext, key string, layout Layout, rows 
 	if r := c.layoutResolvers[key]; r != nil {
 		resolved, err := r.call(ctx, Input(input))
 		if err != nil {
-			slog.WarnContext(rc, "layout.resolve_failed", "layout", key, "error", err)
+			report(rc, err, "resolving a layout", "cms.layout", key)
 		} else if value, err := toJSONValue(resolved); err == nil {
 			data, _ = value.(map[string]any)
 		}

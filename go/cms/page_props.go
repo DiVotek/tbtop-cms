@@ -3,7 +3,6 @@ package cms
 import (
 	"context"
 	"encoding/json"
-	"log/slog"
 	"reflect"
 	"slices"
 	"strings"
@@ -107,7 +106,7 @@ func (c *CMS) typeFields(rc *ResolveContext, t *pageTypeEntry, page *PageRow, st
 				return fields
 			}
 		}
-		slog.WarnContext(rc, "page.fields_resolve_failed", "page", page.ID, "error", err)
+		report(rc, err, "resolving a page's fields", "cms.page.id", page.ID)
 
 		return map[string]any{}
 	}

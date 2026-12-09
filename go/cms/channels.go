@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"log/slog"
 	"strings"
 	"time"
 
@@ -161,7 +160,7 @@ func secret(ctx context.Context, settings map[string]any, key string) string {
 	}
 	plain, err := crypt.DecryptString(ctx, stored)
 	if err != nil {
-		slog.WarnContext(ctx, "settings.secret_unreadable", "key", key, "error", err)
+		report(ctx, err, "decrypting a secret setting", "cms.setting", key)
 
 		return ""
 	}

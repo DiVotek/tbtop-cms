@@ -3,7 +3,6 @@ package cms
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"go.laravel.com/cache"
@@ -70,7 +69,7 @@ func (cc contentCache) bump(ctx context.Context) {
 		return err
 	})
 	if err != nil {
-		slog.WarnContext(ctx, "tbtop-cms: the content cache version did not move", "error", err)
+		report(ctx, err, "moving the content cache version")
 	}
 }
 
@@ -82,7 +81,7 @@ func rememberContent[T any](ctx context.Context, cc contentCache, key string, fn
 	}
 	v, err := cc.version(ctx)
 	if err != nil {
-		slog.WarnContext(ctx, "tbtop-cms: the content cache is unreadable", "error", err)
+		report(ctx, err, "reading the content cache version")
 
 		return fn(ctx)
 	}
@@ -109,7 +108,7 @@ func rememberLive[T any](ctx context.Context, cc contentCache, key string, fn fu
 	}
 	v, err := cc.version(ctx)
 	if err != nil {
-		slog.WarnContext(ctx, "tbtop-cms: the content cache is unreadable", "error", err)
+		report(ctx, err, "reading the content cache version")
 
 		return fn(ctx)
 	}
@@ -123,12 +122,12 @@ func rememberLive[T any](ctx context.Context, cc contentCache, key string, fn fu
 	}
 	ttl := cc.ttl()
 	if next, err := cc.nextTransition(ctx, v); err != nil {
-		slog.WarnContext(ctx, "tbtop-cms: the next schedule transition is unreadable", "error", err)
+		report(ctx, err, "reading the next schedule transition")
 	} else if next != nil {
 		ttl = min(ttl, max(time.Second, next.Sub(now(ctx)).Truncate(time.Second)))
 	}
 	if err := store.Put(ctx, versioned, value, ttl); err != nil {
-		slog.WarnContext(ctx, "tbtop-cms: a content read was not cached", "key", key, "error", err)
+		report(ctx, err, "caching a content read", "cms.cache_key", key)
 	}
 
 	return value, nil

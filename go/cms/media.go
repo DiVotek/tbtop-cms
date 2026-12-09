@@ -144,7 +144,7 @@ func (rc *ResolveContext) mediaItem(value any) *MediaRow {
 	}
 	row, _, err := rc.Load(mediaSource, id)
 	if err != nil {
-		slog.WarnContext(rc, "cms.media_lookup_failed", "id", id, "error", err)
+		report(rc, err, "reading a media item", "cms.media.id", id)
 	}
 
 	return row
@@ -192,7 +192,7 @@ func (rc *ResolveContext) richtextImages(value any) richtext.Images {
 		rows = byID(list, func(r *MediaRow) int64 { return r.ID })
 	}
 	if err != nil {
-		slog.WarnContext(rc, "cms.richtext_media_failed", "ids", ids, "error", err)
+		report(rc, err, "reading richtext images")
 	}
 
 	return rc.site.richtextImage(rows)

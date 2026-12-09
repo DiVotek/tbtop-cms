@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"reflect"
 	"slices"
 	"strings"
@@ -188,7 +187,7 @@ func decodeInput(rc *ResolveContext, in Input, t reflect.Type) reflect.Value {
 			err = json.Unmarshal(one, ptr.Interface())
 		}
 		if err != nil {
-			slog.WarnContext(rc, "block.input_field_invalid", "type", t.String(), "field", key, "error", err)
+			report(rc, err, "decoding a stored block field", "cms.block.input", t.String(), "cms.field", key)
 		}
 	}
 

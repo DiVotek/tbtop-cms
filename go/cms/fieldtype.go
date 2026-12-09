@@ -3,7 +3,6 @@ package cms
 import (
 	"encoding/json"
 	"fmt"
-	"log/slog"
 	"reflect"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
@@ -174,13 +173,13 @@ func (v Value) Bind(dst any) error {
 func resolveFieldType(t *fieldTypeEntry, rc *ResolveContext, value any, field admin.Field) any {
 	prop, err := t.resolve(rc, NewValue(value), field)
 	if err != nil {
-		slog.WarnContext(rc, "cms.field_resolve_failed", "kind", t.t.Kind(), "field", field.FieldName(), "error", err)
+		report(rc, err, "resolving a field", "cms.field.kind", t.t.Kind(), "cms.field", field.FieldName())
 
 		return nil
 	}
 	out, err := toJSONValue(prop)
 	if err != nil {
-		slog.WarnContext(rc, "cms.field_prop_invalid", "kind", t.t.Kind(), "field", field.FieldName(), "error", err)
+		report(rc, err, "encoding a field's prop", "cms.field.kind", t.t.Kind(), "cms.field", field.FieldName())
 
 		return nil
 	}

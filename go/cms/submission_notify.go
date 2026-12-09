@@ -275,7 +275,7 @@ func (c *CMS) RetrySubmission(ctx context.Context, id int64) (RetryOutcome, erro
 	}
 	message, err := c.rerunSubmission(ctx, id)
 	if err != nil {
-		slog.ErrorContext(ctx, "form.retry.failed", "submission", id, "error", err)
+		report(ctx, err, "retrying a submission", "cms.submission", id)
 		message = err.Error()
 	}
 

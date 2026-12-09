@@ -80,7 +80,7 @@ func (j SendAnalytics) Handle(ctx context.Context) error {
 	}
 	err = postAnalytics(ctx, url, body, j.Target == "sgtm")
 	if errors.Is(err, errRefused) {
-		slog.WarnContext(ctx, "analytics.refused", "target", j.Target, "event", j.Event.Name, "error", err)
+		report(ctx, err, "sending an analytics event", "cms.analytics.target", j.Target, "cms.analytics.event", j.Event.Name)
 
 		return nil
 	}

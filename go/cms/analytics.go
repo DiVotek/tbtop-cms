@@ -2,7 +2,6 @@ package cms
 
 import (
 	"context"
-	"log/slog"
 	"maps"
 	"slices"
 	"strconv"
@@ -175,6 +174,6 @@ func hasSession(r *web.Request) (ok bool) {
 func (c *CMS) trackLead(r *web.Request, sc *SubmitContext) {
 	params := map[string]any{"form_id": sc.blockID, "form_name": sc.kind, "page_id": sc.Page.ID, "submission_id": sc.savedID}
 	if err := c.Track(r, AnalyticsEvent{Name: "generate_lead", ID: "lead-" + strconv.FormatInt(sc.savedID, 10), Params: params}); err != nil {
-		slog.ErrorContext(r, "analytics.track_failed", "event", "generate_lead", "error", err)
+		report(r, err, "tracking generate_lead")
 	}
 }

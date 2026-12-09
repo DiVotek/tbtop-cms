@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -14,6 +13,7 @@ import (
 	"go.laravel.com/middleware"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
+	"go.laravel.com/tracing"
 	"go.laravel.com/web"
 
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
@@ -199,6 +199,11 @@ func (c *CMS) answer(ctx context.Context, req siteRequest, at time.Time) (*answe
 			page = nil
 		}
 		rc.source = source
+	}
+	if page != nil {
+		var span tracing.Span
+		rc, span = rc.traced("cms.page", "cms.page.id", page.ID, "cms.page.type", page.Type, "cms.locale", locale)
+		defer span.End()
 	}
 	if page == nil {
 		if redirect, err := c.redirect(ctx, path, locales, req.query()); redirect != nil || err != nil {
@@ -470,7 +475,7 @@ func (c *CMS) frontendSettings(ctx context.Context) (map[string]any, error) {
 		}
 		var v any
 		if err := json.Unmarshal([]byte(*row.Value), &v); err != nil {
-			slog.WarnContext(ctx, "settings.decode_failed", "key", row.Key, "error", err)
+			report(ctx, err, "decoding a setting", "cms.setting", row.Key)
 
 			continue
 		}

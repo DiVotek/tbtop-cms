@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"runtime/debug"
 	"sync"
 	"sync/atomic"
 
 	"go.laravel.com/db"
+	"go.laravel.com/web"
 )
 
 /* Per-request batching. A page's blocks, their fields and repeater rows
@@ -266,8 +266,8 @@ func (st *sourceState[K, V]) take() func(ctx context.Context) func() {
 func (st *sourceState[K, V]) fetchSafe(ctx context.Context, keys []K) (found map[K]V, err error) {
 	defer func() {
 		if p := recover(); p != nil {
-			err = fmt.Errorf("cms: source fetch panicked: %v", p)
-			slog.ErrorContext(ctx, "cms.source_panic", "panic", p, "stack", string(debug.Stack()))
+			// The caller reports it, with the stack.
+			err = fmt.Errorf("cms: source fetch: %w", &web.PanicError{Value: p, Stack: debug.Stack()})
 		}
 	}()
 
@@ -370,6 +370,6 @@ func (m *onceMap[V]) get(rc *ResolveContext, key string, compute func() V) V {
 // recoverResolve logs a panic of one block or field, which leaves it out.
 func recoverResolve(ctx context.Context) {
 	if p := recover(); p != nil {
-		slog.ErrorContext(ctx, "cms.resolve_panic", "panic", p, "stack", string(debug.Stack()))
+		report(ctx, &web.PanicError{Value: p, Stack: debug.Stack()}, "resolving")
 	}
 }

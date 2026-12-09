@@ -1,7 +1,6 @@
 package cms
 
 import (
-	"log/slog"
 	"strings"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
@@ -45,7 +44,7 @@ func (c *CMS) inboxAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
 		Tooltip(tr(ctx, "chrome.inbox.tooltip")).Size(admin.SizeSm).URL(c.cfg.AdminPath + "/cms/submissions")
 	unread, err := db.Table(tableSubmissions).WhereEq("lead_status", string(LeadNew)).Count(ctx)
 	if err != nil {
-		slog.WarnContext(ctx, "cms.inbox_count_failed", "error", err)
+		report(ctx, err, "counting unread submissions")
 	}
 	if unread > 0 {
 		action = action.Badge(unread, admin.ColorDanger)

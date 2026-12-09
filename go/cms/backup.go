@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"html"
-	"log/slog"
 	"maps"
 	"net/url"
 	"path/filepath"
@@ -302,7 +301,7 @@ func deliverBackupNotice(ctx context.Context, notice backup.Notice) error {
 		return err
 	}
 	if err := site.Notify(ctx, BackupFailed, n, staff...); err != nil {
-		slog.ErrorContext(ctx, "backup.notify_failed", "error", err)
+		report(ctx, err, "notifying staff of a failed backup")
 	}
 
 	return nil

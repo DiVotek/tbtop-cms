@@ -177,7 +177,7 @@ func (rc *ResolveContext) LivePage(id int64) *PageRow {
 func (rc *ResolveContext) anyPage(id int64) *PageRow {
 	page, _, err := rc.Load(pageSource, id)
 	if err != nil {
-		slog.WarnContext(rc, "cms.page_lookup_failed", "id", id, "error", err)
+		report(rc, err, "reading a page", "cms.page.id", id)
 	}
 
 	return page
@@ -186,7 +186,7 @@ func (rc *ResolveContext) anyPage(id int64) *PageRow {
 // prime reads the pages among ids that are not read yet, in one wave.
 func (rc *ResolveContext) prime(ids []int64) {
 	if _, err := rc.LoadMany(pageSource, ids); err != nil {
-		slog.WarnContext(rc, "cms.page_lookup_failed", "error", err)
+		report(rc, err, "reading pages")
 	}
 }
 
@@ -194,7 +194,7 @@ func (rc *ResolveContext) prime(ids []int64) {
 func (rc *ResolveContext) path(id int64, locale string) (string, bool) {
 	paths, _, err := rc.Load(pathSource, id)
 	if err != nil {
-		slog.WarnContext(rc, "cms.page_path_lookup_failed", "id", id, "error", err)
+		report(rc, err, "reading a page path", "cms.page.id", id)
 	}
 	p, ok := paths[locale]
 
@@ -204,7 +204,7 @@ func (rc *ResolveContext) path(id int64, locale string) (string, bool) {
 // primePaths reads the paths of the pages among ids not read yet, in one wave.
 func (rc *ResolveContext) primePaths(ids []int64) {
 	if _, err := rc.LoadMany(pathSource, ids); err != nil {
-		slog.WarnContext(rc, "cms.page_path_lookup_failed", "error", err)
+		report(rc, err, "reading page paths")
 	}
 }
 
@@ -225,7 +225,7 @@ func (rc *ResolveContext) primeSystemPages(keys ...string) {
 func (rc *ResolveContext) systemPage(key string) *PageRow {
 	id, ok, err := rc.site.store.systemPageID(rc, key)
 	if err != nil {
-		slog.WarnContext(rc, "cms.system_page_lookup_failed", "key", key, "error", err)
+		report(rc, err, "reading a system page", "cms.system_page", key)
 	}
 	if !ok {
 		return nil
@@ -250,7 +250,7 @@ func (rc *ResolveContext) PageURL(id int64) (string, bool) {
 func (rc *ResolveContext) SharedBlock(id int64) (SharedBlockRow, bool) {
 	row, ok, err := rc.Load(sharedSource, id)
 	if err != nil {
-		slog.WarnContext(rc, "cms.shared_blocks_lookup_failed", "error", err)
+		report(rc, err, "reading shared blocks")
 	}
 
 	return row, ok
@@ -328,6 +328,8 @@ func (rc *ResolveContext) resolveOne(raw map[string]any) (resolvedBlock, bool) {
 	if !ok {
 		return resolvedBlock{}, false
 	}
+	rc, span := rc.traced("cms.block", "cms.block.kind", kind, "cms.block.id", id)
+	defer span.End()
 	data := asMap(raw["data"])
 	if ref, ok := sharedRef(raw); ok {
 		shared, found := rc.SharedBlock(ref)
@@ -346,7 +348,7 @@ func (rc *ResolveContext) resolveOne(raw map[string]any) (resolvedBlock, bool) {
 		return resolvedBlock{}, false
 	}
 	if err != nil {
-		slog.WarnContext(rc, "block.resolve_failed", "kind", kind, "id", id, "error", err)
+		report(rc, err, "resolving a block")
 
 		return resolvedBlock{}, false
 	}

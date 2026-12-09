@@ -80,12 +80,12 @@ func (c *CMS) settle(r *web.Request, sc *SubmitContext, taken error) *web.Respon
 		if failed == nil {
 			return c.back(r)
 		}
-		slog.ErrorContext(r, "form.submit.failed", "page", sc.Page.ID, "block", sc.blockID, "error", failed.err)
+		report(r, failed.err, "handling a form submission", "cms.page.id", sc.Page.ID, "cms.block.id", sc.blockID)
 
 		return c.back(r).WithError("form", lang.T(sc.Locale, "forms.submit_failed"))
 	}
 	if failed != nil {
-		slog.ErrorContext(r, "form.submit.failed_after_save", "page", sc.Page.ID, "block", sc.blockID, "error", failed.err)
+		report(r, failed.err, "handling a saved form submission", "cms.page.id", sc.Page.ID, "cms.block.id", sc.blockID, "cms.submission", sc.savedID)
 		message := failed.err.Error()
 		err := c.store.updateSubmissions(r, []int64{sc.savedID}, db.Values{"status": SubmissionFailed, "error": message})
 		if err != nil {
@@ -100,7 +100,7 @@ func (c *CMS) settle(r *web.Request, sc *SubmitContext, taken error) *web.Respon
 	id := sc.savedID
 	if _, err := queue.Dispatch(r, DeliverSubmission{ID: id}); err != nil {
 		// The row stays pending: once stale, the inbox retries it.
-		slog.ErrorContext(r, "form.notify.dispatch_failed", "submission", id, "error", err)
+		report(r, err, "queueing a submission's notifications", "cms.submission", id)
 	}
 	c.trackLead(r, sc)
 

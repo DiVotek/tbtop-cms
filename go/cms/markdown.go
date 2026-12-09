@@ -2,7 +2,6 @@ package cms
 
 import (
 	"cmp"
-	"log/slog"
 	"net/url"
 	"slices"
 	"strconv"
@@ -94,7 +93,7 @@ func (mc *MarkdownContext) Richtext(value any) string {
 func (mc *MarkdownContext) Children(limit int) []PageRow {
 	children, err := mc.rc.site.store.children(mc.rc, mc.Page.ID)
 	if err != nil {
-		slog.WarnContext(mc.rc, "markdown.children_failed", "page", mc.Page.ID, "error", err)
+		report(mc.rc, err, "reading a page's children", "cms.page.id", mc.Page.ID)
 
 		return nil
 	}

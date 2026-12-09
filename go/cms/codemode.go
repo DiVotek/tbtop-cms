@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"maps"
 	"slices"
 	"strings"
@@ -202,7 +201,7 @@ func codeFailure(ctx context.Context, tool string, err error) map[string]any {
 		return map[string]any{"error": string(msg)}
 	}
 
-	slog.ErrorContext(ctx, "cms.code_call_failed", "tool", tool, "error", err)
+	report(ctx, err, "running a code-mode tool", "cms.tool", tool)
 
 	return map[string]any{"error": "Server error; see the application log."}
 }

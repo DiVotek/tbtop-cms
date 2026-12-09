@@ -3,7 +3,6 @@ package cms
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"regexp"
 	"slices"
 	"strings"
@@ -338,7 +337,7 @@ func (rc *ResolveContext) Collection(key string) []map[string]any {
 	return rc.collections.get(rc, key, func() []map[string]any {
 		col, ok := rc.site.collections[key]
 		if !ok {
-			slog.WarnContext(rc, "cms.collection_unknown", "collection", key)
+			report(rc, fmt.Errorf("no collection %q is registered", key), "reading a collection")
 
 			return []map[string]any{}
 		}
@@ -347,7 +346,7 @@ func (rc *ResolveContext) Collection(key string) []map[string]any {
 			return rc.forPage(nil).loadCollection(col)
 		})
 		if err != nil {
-			slog.WarnContext(rc, "collection.load_failed", "collection", key, "error", err)
+			report(rc, err, "reading a collection", "cms.collection", key)
 
 			return []map[string]any{}
 		}
@@ -377,7 +376,7 @@ func (rc *ResolveContext) loadCollection(col Collection) ([]map[string]any, erro
 				}
 			}
 			if err != nil {
-				slog.WarnContext(rc, "collection.entry_failed", "collection", key, "entry", row.ID, "error", err)
+				report(rc, err, "resolving a collection entry", "cms.collection", key, "cms.entry.id", row.ID)
 
 				continue
 			}
@@ -537,7 +536,7 @@ func (c *CMS) contacts(rc *ResolveContext) map[string]any {
 func (c *CMS) contactLines(rc *ResolveContext) []string {
 	settings, err := c.frontendSettings(rc)
 	if err != nil {
-		slog.WarnContext(rc, "cms.contacts_failed", "error", err)
+		report(rc, err, "reading the contacts")
 
 		return nil
 	}
