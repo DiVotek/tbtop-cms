@@ -445,7 +445,7 @@ func isWebURL(text string) bool {
 
 // HTMLTags are the tags a richtext value sent to the API may use. An img
 // is a media library picture: data-media-id names the item, alt is kept.
-var HTMLTags = []string{"p", "h2", "h3", "h4", "ul", "ol", "li", "strong", "em", "a", "blockquote", "figure", "img"}
+var HTMLTags = []string{"p", "br", "h2", "h3", "h4", "ul", "ol", "li", "strong", "em", "a", "blockquote", "figure", "img"}
 
 // imgAttributes are what an img may carry; only data-media-id and alt are
 // read, the rest is what the API itself writes.

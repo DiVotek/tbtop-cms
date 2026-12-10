@@ -191,7 +191,7 @@ func TestAWriteWithWrongInputIs422(t *testing.T) {
 	for key, want := range map[string]string{
 		"parent_id":            "The parent id field is required.",
 		"translations.en.name": "The translations.en.name field is required.",
-		"translations.en.body": "The HTML may use only p, h2, h3, h4, ul, ol, li, strong, em, a, blockquote, figure, img; found: div.",
+		"translations.en.body": "The HTML may use only p, br, h2, h3, h4, ul, ol, li, strong, em, a, blockquote, figure, img; found: div.",
 		"author":               "The API does not accept author.",
 	} {
 		if list, _ := errs[key].([]any); len(list) == 0 || list[0] != want {
@@ -209,6 +209,22 @@ func TestAWriteWithWrongInputIs422(t *testing.T) {
 	}), 422)
 	if !strings.Contains(asJSON(got), "cannot contain a [article] child") {
 		t.Errorf("an article under home: %v", got)
+	}
+}
+
+// A line break inside a paragraph is allowed and stored as a linebreak.
+func TestTheAPIAcceptsALineBreakInABody(t *testing.T) {
+	client := blogClient(t)
+	as := client.WithToken(goldenToken)
+	status(t, as.PatchJSON(api+"/pages/11", map[string]any{
+		"translations": map[string]any{"en": map[string]any{"body": `<p>Line one<br>Line two</p>`}},
+	}), 200)
+	if stored := asJSON(column(t, client, "tbtop_pages", "body", "id", 11)); !strings.Contains(stored, `"type":"linebreak"`) {
+		t.Fatalf("stored body = %v", stored)
+	}
+	page := status(t, as.GetJSON(api+"/pages/11"), 200)
+	if body := page["translations"].(map[string]any)["en"].(map[string]any)["body"].(string); !strings.Contains(body, "Line one<br>Line two") {
+		t.Errorf("API body = %s", body)
 	}
 }
 
