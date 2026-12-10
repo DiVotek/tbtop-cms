@@ -3,10 +3,13 @@ package cms
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/cache"
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 )
 
 // CacheConfig configures the cross-request cache of the site's content
@@ -97,6 +100,35 @@ func (s store) bumped(ctx context.Context, err error) error {
 	}
 
 	return err
+}
+
+// contentListeners move the content version on every model write of a row
+// the site shows, so a host that writes a PageRow (or another content row)
+// through the model, not through the cms, sees it on the next request. A
+// cms write that already bumped moves it twice, which costs nothing.
+func (c *CMS) contentListeners() []laravel.Listener {
+	cc := c.store.content
+
+	return slices.Concat(
+		bumpOnWrite[PageRow](cc), bumpOnWrite[EntryRow](cc), bumpOnWrite[LayoutRow](cc),
+		bumpOnWrite[SharedBlockRow](cc), bumpOnWrite[SettingRow](cc), bumpOnWrite[LanguageRow](cc),
+		bumpOnWrite[RedirectRow](cc),
+	)
+}
+
+// bumpOnWrite moves the content version on a create, update or delete of T.
+func bumpOnWrite[T any](cc contentCache) []laravel.Listener {
+	bump := func(ctx context.Context) error {
+		cc.bump(ctx)
+
+		return nil
+	}
+
+	return []laravel.Listener{
+		laravel.Listen(func(ctx context.Context, _ model.Created[T]) error { return bump(ctx) }),
+		laravel.Listen(func(ctx context.Context, _ model.Updated[T]) error { return bump(ctx) }),
+		laravel.Listen(func(ctx context.Context, _ model.Deleted[T]) error { return bump(ctx) }),
+	}
 }
 
 // rememberLive is rememberContent whose entry never outlives the next publish

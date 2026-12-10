@@ -9,10 +9,13 @@ import (
 
 	"demo/bootstrap"
 
+	"github.com/DiVotek/tbtop-cms/go/cms"
+
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
 	"go.laravel.com/cache"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 )
 
 // staleContent moves the cms content version after a test wrote the
@@ -136,5 +139,25 @@ func TestARedirectIsOneLookupPerHop(t *testing.T) {
 	}
 	if n != 1 {
 		t.Errorf("%d redirect lookups, want 1", n)
+	}
+}
+
+// A host that writes a page through the PageRow model, not through the cms,
+// sees it on the next request: the model write moves the content version.
+func TestAPageWrittenThroughTheModelFlushesTheContentCache(t *testing.T) {
+	client, _ := landingAdmin(t)
+	ctx := client.Context()
+	if body := client.Get("/sitemap-1.xml").AssertOK().Body; !strings.Contains(body, "/about-us<") {
+		t.Fatalf("the live page must be listed first: %s", truncate(body))
+	}
+	rows, err := model.Query[cms.PageRow]().WhereEq("id", 1).Get(ctx)
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("page 1: %v %d", err, len(rows))
+	}
+	if err := model.Update(ctx, &rows[0], db.Values{"status": "draft"}); err != nil {
+		t.Fatal(err)
+	}
+	if body := client.Get("/sitemap-1.xml").AssertOK().Body; strings.Contains(body, "/about-us<") {
+		t.Errorf("a draft written through the model must leave the sitemap at once: %s", truncate(body))
 	}
 }
