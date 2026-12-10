@@ -391,6 +391,8 @@ func shapeOf(f apiField, key string, value any, errs *apiErrors) {
 		} else if !isMediaValue(value) {
 			errs.add(key, msgNotInteger(key))
 		}
+	case "ref":
+		refShape(f, key, value, errs)
 	case "repeater":
 		rows, ok := value.([]any)
 		if !ok {
@@ -414,6 +416,45 @@ func shapeOf(f apiField, key string, value any, errs *apiErrors) {
 			}
 		}
 	}
+}
+
+// refShape checks a pages field's value: a list of page ids or
+// {"external_id": …} refs, at most its PagesMax. Whether the pages exist is
+// [apiCall.resolvePageRefs]'s.
+func refShape(f apiField, key string, value any, errs *apiErrors) {
+	list, ok := value.([]any)
+	if !ok {
+		errs.add(key, msgNotArray(key))
+
+		return
+	}
+	if f.maxItems > 0 && len(list) > f.maxItems {
+		errs.add(key, fmt.Sprintf("The %s field must not have more than %d items.", attribute(key), f.maxItems))
+	}
+	for i, item := range list {
+		if _, isRef := pageRefOf(item); !isRef {
+			errs.add(fmt.Sprintf("%s.%d", key, i), fmt.Sprintf(`The %s.%d field must be a page id or {"external_id": …}.`, attribute(key), i))
+		}
+	}
+}
+
+// pageRef is one item of a pages field as the API takes it.
+type pageRef struct {
+	id         int64
+	externalID string
+}
+
+func pageRefOf(item any) (pageRef, bool) {
+	if id, ok := positiveID(item); ok {
+		return pageRef{id: id}, true
+	}
+	m, isMap := item.(map[string]any)
+	text, isText := m["external_id"].(string)
+	if !isMap || len(m) != 1 || !isText || strings.TrimSpace(text) == "" {
+		return pageRef{}, false
+	}
+
+	return pageRef{externalID: text}, true
 }
 
 // childShape checks a repeater row's value: per locale for a translatable

@@ -2,6 +2,7 @@ package cms
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
@@ -77,6 +78,10 @@ type apiField struct {
 	// options are a select's fixed options; nil for any value.
 	options  []apiOption
 	children []apiField
+	// pageTypes are the type/subtype pairs a ref (pages) field offers, none
+	// for any page; maxItems its PagesMax, 0 for no limit.
+	pageTypes pageTypeFilter
+	maxItems  int
 }
 
 type apiOption struct{ value, label string }
@@ -115,6 +120,12 @@ func (f apiField) describe() *Object {
 		}
 		out.Set("options", list)
 	}
+	if len(f.pageTypes) > 0 {
+		out.Set("page_types", []string(f.pageTypes))
+	}
+	if f.maxItems > 0 {
+		out.Set("max", f.maxItems)
+	}
 	if len(f.children) > 0 {
 		list := make([]any, len(f.children))
 		for i, c := range f.children {
@@ -139,10 +150,10 @@ func (c *CMS) apiFieldsOf(s *admin.S, key string) apiTypeFields {
 		return nil
 	}
 	var out apiTypeFields
+	// A field the API has no kind for (a link, a collection pick, a host's
+	// FieldType) is json: stored as sent, as in a block.
 	for _, field := range formFields(entry.pageType.Fields(s)) {
-		if f, ok := toAPIField(field); ok {
-			out = append(out, f.translated(s.Ctx()))
-		}
+		out = append(out, looseAPIField(field).translated(s.Ctx()))
 	}
 
 	return out
@@ -197,6 +208,9 @@ func toAPIField(field admin.Field) (apiField, bool) {
 	}
 	if kind == "select" {
 		f.options = selectOptions(access(field).Option("options"))
+	}
+	if kind == "ref" {
+		f.pageTypes, f.maxItems = typeFilterOf(field), maxRule(field)
 	}
 
 	return f, true
@@ -493,4 +507,21 @@ func describeFields(fs apiTypeFields, t translate) []any {
 	}
 
 	return out
+}
+
+// maxRule is the field's max:N rule, 0 without one.
+func maxRule(field admin.Field) int {
+	rules, ok := field.(interface{ RuleList() []string })
+	if !ok {
+		return 0
+	}
+	for _, rule := range rules.RuleList() {
+		if n, isMax := strings.CutPrefix(rule, "max:"); isMax {
+			if v, err := strconv.Atoi(n); err == nil {
+				return v
+			}
+		}
+	}
+
+	return 0
 }

@@ -834,7 +834,11 @@ heading, `updated_since`; create takes any registered `type` where the tree
 allows it), `GET/PATCH/DELETE pages/{id}`, `POST pages/{id}/publish`,
 `POST pages/{id}/unpublish`, `POST media` (a file imported from a public URL
 into the admin's media library, `admin.Panel.ImportMedia`),
-`GET types/{type}/fields`, the 404 log (`not-found`) and redirects (`GET`,
+`GET types/{type}/fields` (a pages field is kind `ref`: page ids or
+`{"external_id": …}`, checked against live and draft pages, the field's
+`page_types` and `max`, stored as ids; a field the API has no kind for, such
+as a link, a collection pick or a host FieldType, is `json`, stored as sent),
+the 404 log (`not-found`) and redirects (`GET`,
 `POST redirects`, `PATCH`/`DELETE redirects/{id}` for one the token made).
 `cms:api-token admin@example.com` issues a token for a CMS admin; tokens are
 Sanctum rows in `personal_access_tokens`. A token acts as its user with that

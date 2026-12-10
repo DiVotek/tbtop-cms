@@ -331,6 +331,9 @@ func (a *apiCall) create() (apiAnswer, error) {
 		if err := a.importPageMedia(fields, &errs); err != nil {
 			return apiAnswer{}, err
 		}
+		if err := a.resolvePageRefs(fields, &errs); err != nil {
+			return apiAnswer{}, err
+		}
 	}
 	if !errs.empty() {
 		return apiInvalid(&errs), nil
@@ -444,6 +447,9 @@ func (a *apiCall) update() (apiAnswer, error) {
 	}
 	if errs.empty() {
 		if err := a.importPageMedia(fields, &errs); err != nil {
+			return apiAnswer{}, err
+		}
+		if err := a.resolvePageRefs(fields, &errs); err != nil {
 			return apiAnswer{}, err
 		}
 	}
