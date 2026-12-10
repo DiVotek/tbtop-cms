@@ -224,12 +224,12 @@ it('respects a custom period param on the area chart endpoint', function (): voi
     expect($data)->toHaveCount(7);
 });
 
-it('falls back to the default period for an invalid period param', function (): void {
+it('rejects a period that is not one of the options', function (): void {
     actingAsDashboardAdmin();
 
-    $data = $this->getJson('/admin/dashboard/data/submissions-daily?period=999')->assertOk()->json('data');
-
-    expect($data)->toHaveCount(30);
+    $this->getJson('/admin/dashboard/data/submissions-daily?period=999')
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('period');
 });
 
 it('maps chart node options to the query row shape for the client renderers', function (): void {

@@ -1,5 +1,20 @@
 # Upgrading
 
+## tbtop/admin 0.9.2
+
+`tbtop/cms` now requires `tbtop/admin` `^0.9.2` and `@tbtop/inertia-admin`
+`^0.9.2`. Bump both together:
+
+```bash
+composer require tbtop/admin:^0.9.2 -W
+npm install @tbtop/inertia-admin@^0.9.2
+```
+
+Admin 0.9.2 adds an `in` rule to every field with static options, so a value
+outside them is a 422 validation error: a shared block of an unregistered
+kind, or a dashboard chart `?period=` that is not one of its options, no
+longer falls back silently.
+
 ## Layout admin pages renamed
 
 The block-area editor `LayoutEditPage` is now `LayoutAreaEditPage`

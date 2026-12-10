@@ -52,12 +52,11 @@ it('creates a shared block from name and kind and sends the editor to its edit p
 });
 
 it('rejects a kind that is not registered', function (): void {
-    $response = sharedActing()->postJson('/admin/shared-blocks/actions/sharedBlockCreateSave', [
+    sharedActing()->postJson('/admin/shared-blocks/actions/sharedBlockCreateSave', [
         'payload' => ['form' => ['name' => 'Promo', 'kind' => 'Ghost']],
-    ])->assertOk();
+    ])->assertUnprocessable()->assertJsonValidationErrors('kind');
 
-    expect($response->json('effects.0.kind'))->toBe('haltModal')
-        ->and(SharedBlock::count())->toBe(0);
+    expect(SharedBlock::count())->toBe(0);
 });
 
 it('renders the edit page with the block form under the data prefix and saves it back', function (): void {
