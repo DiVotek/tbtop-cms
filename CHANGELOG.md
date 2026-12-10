@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.15.0 — 2026-12-10
+
+### Features
+
+- Require tbtop/admin 0.9.2 and @tbtop/inertia-admin 0.9.2
+
+### Fixes
+
+- **admin:** Exclude the fields of a subtype that is not picked from validation (#368)
+- Save a negative sort order and match page and redirect paths in their exact case on MySQL
+- Cms:admin:create says an existing user keeps their password; add cms:admin:password
+- **seo:** Keep the .md version of a page and llms.txt out of search results
+- Drop two null checks PHPStan 2.4 proves always false
+
 ## 0.14.0 — 2026-12-03
 
 ### Breaking changes
