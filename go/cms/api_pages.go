@@ -437,7 +437,7 @@ func (a *apiCall) update() (apiAnswer, error) {
 	}
 	fields := a.c.apiFieldsFor(a.s(), p.Type, p.subtype())
 	var errs apiErrors
-	pageRules{locales: a.locales, typeFields: fields, isSystem: p.IsSystem}.check(a.input, &errs)
+	pageRules{locales: a.locales, typeFields: fields, noSlug: p.IsHome() || p.isErrorPage()}.check(a.input, &errs)
 	unknownKeys(a.input, updateKeys, &errs)
 	if err := a.externalIDTaken(p.ID, &errs); err != nil {
 		return apiAnswer{}, err

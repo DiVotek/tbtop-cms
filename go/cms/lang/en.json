@@ -18,7 +18,7 @@
             "html_links": "A link may point only to an http, https, mailto or tel URL or a path on the site; found: :links.",
             "html_head": "The HTML must be body content only: no title, meta, style or other head elements.",
             "unknown_key": "The API does not accept :key.",
-            "system_slug": "A system page keeps its fixed address; its slug cannot be changed.",
+            "system_slug": "Home and the error pages have no slug to change.",
             "redirect_target": "The target must be the path of a published page of this site with an address in this locale."
         },
         "command": {

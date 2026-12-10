@@ -10,7 +10,10 @@ import (
 // search): declared in code, created by cms:system-pages (or cms:install),
 // found by its key instead of an id or slug that differs between installs.
 // The row is an ordinary page of Type: editors edit its content, name and
-// slug, but cannot delete it or change its type or status.
+// slug (in the admin, the API, MCP or site.Pages; the old path answers a 301
+// to the new one, as for any page), but cannot delete it or change its type
+// or status. The site and blocks find it by its key, so a new slug needs no
+// code change.
 //
 // The built-in home, error_4xx and error_5xx are always declared; an entry
 // of [Config.SystemPages] with one of their keys replaces it (an error page
@@ -36,6 +39,7 @@ type SystemPage struct {
 	// empty and never replaces one an editor chose.
 	Subtype string
 	// Slug is the slug the page is created with; "" derives it from Name.
+	// Editors may change it later: the declared one is never written again.
 	Slug string
 	// Content are the blocks the page is created with, as a [PageTemplate]
 	// gives them; nil starts from the type's template.

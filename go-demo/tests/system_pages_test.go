@@ -2,9 +2,11 @@ package tests
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
 	"go.laravel.com/laraveltest"
 
 	"demo/bootstrap"
@@ -44,5 +46,55 @@ func TestAHostSystemPage(t *testing.T) {
 	}
 	if !strings.Contains(string(raw), `"layout":{"data"`) || !strings.Contains(string(raw), `"key":"promo"`) {
 		t.Errorf("the page does not render in its layout: %s", truncate(string(raw)))
+	}
+}
+
+// An editor renames a system page's slug in the admin: the page is still
+// found by its key (cms.systemPages follows), and the old path answers a 301
+// to the new one, as for any page.
+func TestASystemPageSlugChangesInTheAdminWithARedirect(t *testing.T) {
+	client := newTestClient(t,
+		bootstrap.OptionsWith(func(c *cms.Config) {
+			c.SystemPages = []cms.SystemPage{{Key: "search", Name: "Search", Slug: "cart"}}
+		}, nil),
+		testEnv(t),
+		laraveltest.RefreshDatabase,
+	)
+	client.Command("cms:install --skip-migrations").AssertSuccessful()
+	id := int(column(t, client, "tbtop_pages", "id", "system_key", "search").(int64))
+	panel := admintest.New(t, client.ActingAs(adminUser(t, client, "admin@example.com")).Client, "/admin")
+
+	pageEditor(panel, id).AssertFieldEnabled("slug").Form("pageEditor").
+		Fill(admintest.Bag{"slug": map[string]any{"en": "koszyk"}}).Submit().AssertHasNoErrors()
+
+	client.Get("/cart").AssertStatus(301).AssertHeader("Location", "http://localhost/koszyk")
+	raw, _ := json.Marshal(inertiaProps(t, client, "/koszyk"))
+	if !strings.Contains(string(raw), `"search":"/koszyk"`) {
+		t.Errorf("cms.systemPages does not follow the slug: %s", truncate(string(raw)))
+	}
+}
+
+// The pages API (and so MCP and site.Pages) moves a system page's slug the
+// same way; home and the error pages have no slug to send.
+func TestASystemPageSlugChangesThroughTheAPI(t *testing.T) {
+	client := newTestClient(t,
+		bootstrap.OptionsWith(func(c *cms.Config) {
+			c.SystemPages = []cms.SystemPage{{Key: "search", Name: "Search", Slug: "cart"}}
+		}, nil),
+		testEnv(t),
+		laraveltest.RefreshDatabase,
+	)
+	client.Command("cms:install --skip-migrations").AssertSuccessful()
+	as := client.WithToken(issue(t, client, "ed@example.test", ""))
+	id := column(t, client, "tbtop_pages", "id", "system_key", "search").(int64)
+	slug := map[string]any{"translations": map[string]any{"en": map[string]any{"slug": "koszyk"}}}
+
+	status(t, as.PatchJSON(fmt.Sprintf("%s/pages/%d", api, id), slug), 200)
+	client.Get("/cart").AssertStatus(301).AssertHeader("Location", "http://localhost/koszyk")
+
+	home := column(t, client, "tbtop_pages", "id", "system_key", "home").(int64)
+	errs := status(t, as.PatchJSON(fmt.Sprintf("%s/pages/%d", api, home), slug), 422)["errors"].(map[string]any)
+	if list, _ := errs["translations.en.slug"].([]any); len(list) == 0 || list[0] != "Home and the error pages have no slug to change." {
+		t.Errorf("home slug: %v", errs)
 	}
 }

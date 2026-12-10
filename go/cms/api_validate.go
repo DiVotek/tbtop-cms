@@ -175,8 +175,9 @@ type pageRules struct {
 	locales    apiLocales
 	typeFields apiTypeFields
 	isCreate   bool
-	// isSystem: a system page keeps its fixed path, a slug is refused.
-	isSystem bool
+	// noSlug: home and the error pages have no slug to change (another
+	// system page's slug changes like any page's, the old path redirected).
+	noSlug bool
 }
 
 func (r pageRules) check(input map[string]any, errs *apiErrors) {
@@ -264,8 +265,8 @@ func (r pageRules) translation(field commonField, base, locale string, texts map
 			errs.add(key, m)
 		}
 	}
-	if field.key == "slug" && r.isSystem && strings.TrimSpace(text) != "" {
-		errs.add(key, "A system page keeps its fixed address; its slug cannot be changed.")
+	if field.key == "slug" && r.noSlug && strings.TrimSpace(text) != "" {
+		errs.add(key, "Home and the error pages have no slug to change.")
 	}
 }
 
