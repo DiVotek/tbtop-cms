@@ -11,6 +11,7 @@ import (
 
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
 	"github.com/DiVotek/tbtop-cms/go/cms/mdtext"
+	"go.laravel.com/config"
 )
 
 const (
@@ -28,6 +29,10 @@ func (c *CMS) siteFile(ctx context.Context, path string, locales Locales, langua
 	path, _, _ = strings.Cut(path, "?")
 	path = strings.Trim(path, "/")
 	if path == "robots.txt" {
+		if config.From(ctx).App.Env != config.Production {
+			return textAnswer(plainText, robotsClosed), nil
+		}
+
 		return textAnswer(plainText, c.robotsTxt(disc)), nil
 	}
 	if !disc.indexing {
@@ -82,7 +87,11 @@ func llmsPath(path string, locales Locales) bool {
 // one is dropped.
 var robotsOwned = []string{"user-agent", "allow", "disallow", "sitemap", "content-signal"}
 
-// robotsTxt is robots.txt.
+// robotsClosed is robots.txt outside production (APP_ENV not production): a
+// dev or staging copy of the site stays out of search whatever its settings.
+const robotsClosed = "# APP_ENV is not production: the site is closed to crawlers.\nUser-agent: *\nDisallow: /\n"
+
+// robotsTxt is robots.txt in production.
 func (c *CMS) robotsTxt(disc discovery) string {
 	lines := []string{"User-agent: *"}
 	if disc.indexing {

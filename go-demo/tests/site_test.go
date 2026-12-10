@@ -109,3 +109,13 @@ func TestAFormBlockInALayoutGetsItsAction(t *testing.T) {
 		t.Errorf("the layout form's submission: kind = %v", got)
 	}
 }
+
+// robots.txt outside production closes the whole site, whatever the SEO
+// settings say; in production it is the editor's file.
+func TestRobotsTxtIsClosedOutsideProduction(t *testing.T) {
+	client := blogClient(t)
+	body := client.Get("/robots.txt").AssertOK().Body
+	if !strings.Contains(body, "User-agent: *\nDisallow: /\n") || strings.Contains(body, "Allow: /") || strings.Contains(body, "Sitemap:") {
+		t.Errorf("robots.txt under APP_ENV=testing = %q", body)
+	}
+}

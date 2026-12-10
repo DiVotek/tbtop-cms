@@ -154,6 +154,17 @@ func replay(t *testing.T, scenario string, withCMS func(*cms.Config)) {
 				on.TravelTo(now)
 				seed(t, on, input)
 			}
+			// robots.txt is closed outside production; PHP has no such rule,
+			// so its golden is replayed on a production client.
+			if name == "robots" {
+				on = newTestClient(t, bootstrap.OptionsWith(withCMS, nil),
+					testEnv(t, "DATABASE_URL", "sqlite:"+filepath.Join(t.TempDir(), "case.sqlite"), "APP_ENV", "production"),
+					laraveltest.RefreshDatabase,
+				)
+				on.TravelTo(now)
+				seed(t, on, input)
+				c.Request.URI = "http://localhost" + c.Request.URI // APP_URL's host, trusted in production
+			}
 			check(t, on, c, ids)
 		})
 	}

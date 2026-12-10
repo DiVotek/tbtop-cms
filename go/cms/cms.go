@@ -235,7 +235,8 @@ var DefaultSecurityHeaders = map[string]string{
 // SEOConfig configures the site files.
 type SEOConfig struct {
 	// RobotsDisallow are paths robots.txt closes to crawlers on top of the
-	// admin path and /login.
+	// admin path and /login. Outside production (APP_ENV) robots.txt closes
+	// the whole site.
 	RobotsDisallow []string
 	// SitemapPerChunk is the URLs per sitemap chunk when the editor has not
 	// set seo.sitemap_per_chunk (1000, at most 50 000).
