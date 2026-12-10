@@ -39,7 +39,8 @@ func TestHostSystemPagesAreChecked(t *testing.T) {
 }
 
 // A host system page that cms:system-pages could never create refuses the
-// start: its type is not registered or needs a parent.
+// start: its type is not registered or needs a parent, or its subtype is
+// not one of that type.
 func TestAHostSystemPageNeedsACreatableType(t *testing.T) {
 	for name, c := range map[string]struct {
 		page SystemPage
@@ -47,6 +48,7 @@ func TestAHostSystemPageNeedsACreatableType(t *testing.T) {
 	}{
 		"an unknown type":       {SystemPage{Key: "shop", Type: "store"}, "[shop] names page type [store], which is not registered"},
 		"a type under a parent": {SystemPage{Key: "news", Type: "article"}, "[news] names page type [article], which needs a parent"},
+		"an unknown subtype":    {SystemPage{Key: "home", Subtype: "campaign"}, "[home] names subtype [campaign], which is not a registered subtype of [page]"},
 	} {
 		if _, err := build(Config{PageTypes: DefaultPageTypes(), SchemaTypes: DefaultSchemaTypes(), SystemPages: []SystemPage{c.page}}); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: err = %v, want %q", name, err, c.want)

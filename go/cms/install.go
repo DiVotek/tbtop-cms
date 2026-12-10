@@ -25,15 +25,35 @@ install runs the migrations, seeds and prints the host wiring. */
 type Installed struct {
 	// Languages are the locales added.
 	Languages []string
+	// NotDefault are the added locales configured as the default that went
+	// in as non-default: the database already had KeptDefault as its default
+	// (changing it stays an admin's choice, in Languages).
+	NotDefault  []string
+	KeptDefault string
 	// SystemPages are the system page keys created.
 	SystemPages []string
+	// Subtypes are the keys of existing system pages whose empty subtype was
+	// set to the declared one.
+	Subtypes []string
 }
 
 // Install adds each configured language whose locale is missing, then the
-// missing system pages. Safe to re-run: what exists is left as it is.
+// missing system pages. Safe to re-run: what exists is left as it is. A
+// configured default goes in as non-default while the database has another
+// default, so a site never has two.
 func (c *CMS) Install(ctx context.Context) (Installed, error) {
 	var out Installed
 	for i, l := range c.cfg.Languages {
+		var kept *LanguageRow
+		if l.IsDefault {
+			current, err := defaultLanguage(ctx)
+			if err != nil {
+				return out, err
+			}
+			if current != nil && current.Locale != l.Locale {
+				kept, l.IsDefault = current, false
+			}
+		}
 		added, err := c.store.insertLanguage(ctx, l, int64(i))
 		if err != nil {
 			return out, err
@@ -41,11 +61,48 @@ func (c *CMS) Install(ctx context.Context) (Installed, error) {
 		if added {
 			out.Languages = append(out.Languages, l.Locale)
 		}
+		if added && kept != nil {
+			out.NotDefault, out.KeptDefault = append(out.NotDefault, l.Locale), kept.Locale
+		}
 	}
 	pages, err := c.SyncSystemPages(ctx)
 	out.SystemPages = pages
+	if err != nil {
+		return out, err
+	}
+	out.Subtypes, err = c.fillSystemPageSubtypes(ctx)
 
 	return out, err
+}
+
+// fillSystemPageSubtypes sets the declared subtype on each existing system
+// page whose subtype is empty (one created before SystemPage.Subtype was
+// declared) and returns their keys; a subtype an editor set is kept.
+func (c *CMS) fillSystemPageSubtypes(ctx context.Context) ([]string, error) {
+	var filled []string
+	for _, p := range c.systemPages {
+		if p.Subtype == "" {
+			continue
+		}
+		page, err := c.store.pageBySystemKey(ctx, p.Key)
+		if err != nil {
+			return filled, err
+		}
+		if page == nil || page.Subtype != nil || page.Type != p.Type {
+			continue
+		}
+		set, err := updateRow[PageRow](ctx, page.ID, db.Values{
+			"subtype": p.Subtype, "updated_at": now(ctx), "lock_version": db.Raw("lock_version + 1"),
+		}, func(row *PageRow) bool { return row.Subtype == nil })
+		if err := c.store.bumped(ctx, err); err != nil {
+			return filled, err
+		}
+		if set {
+			filled = append(filled, p.Key)
+		}
+	}
+
+	return filled, nil
 }
 
 // InvalidSystemPages are the declared system pages sync would fail on, their
@@ -110,7 +167,7 @@ func (c *CMS) createSystemPage(ctx context.Context, p systemPage, locale string,
 	at := now(ctx)
 	name := jsonColumn(map[string]any{locale: p.Name})
 	values := db.Values{
-		"type": p.Type, "status": "published", "published_at": at, "is_system": true, "system_key": p.Key,
+		"type": p.Type, "subtype": nullable(p.Subtype), "status": "published", "published_at": at, "is_system": true, "system_key": p.Key,
 		"name": name, "title": name, "is_indexable": !p.NoIndex,
 		"sort_order": 0, "lock_version": 0, "created_at": at, "updated_at": at,
 	}
@@ -198,6 +255,13 @@ func (cmd *installCommand) Run(ctx context.Context, out *console.Console) error 
 	} else {
 		out.Info(fmt.Sprintf("Seeded languages: %s; created system pages: %s.", listOrNone(installed.Languages), listOrNone(installed.SystemPages)))
 	}
+	for _, locale := range installed.NotDefault {
+		out.Warn(fmt.Sprintf("Added %s as a non-default language: %s is the default already. Make %s the default in the admin (Languages) if you meant to.",
+			locale, installed.KeptDefault, locale))
+	}
+	if len(installed.Subtypes) > 0 {
+		out.Info("Set the declared subtype on system pages: " + strings.Join(installed.Subtypes, ", ") + ".")
+	}
 	out.Line("")
 	out.Warn("Then wire the host up:")
 	for _, line := range []string{
@@ -272,6 +336,10 @@ func (systemPagesCommand) Run(ctx context.Context, out *console.Console) error {
 	} else {
 		out.Info("Created: " + strings.Join(created, ", "))
 	}
+	filled, err := c.fillSystemPageSubtypes(ctx)
+	if len(filled) > 0 {
+		out.Info("Set the declared subtype on system pages: " + strings.Join(filled, ", ") + ".")
+	}
 
-	return nil
+	return err
 }

@@ -30,6 +30,11 @@ type SystemPage struct {
 	// Type is a registered page type that needs no parent; "" is "page".
 	// Another refuses the start.
 	Type string
+	// Subtype is a registered subtype of Type the page is created with, so
+	// the subtype's fields are writable on it; "" for none. Another refuses
+	// the start. cms:install fills it on an existing row whose subtype is
+	// empty and never replaces one an editor chose.
+	Subtype string
 	// Slug is the slug the page is created with; "" derives it from Name.
 	Slug string
 	// Content are the blocks the page is created with, as a [PageTemplate]
@@ -124,6 +129,9 @@ func (c *CMS) checkHostSystemPages() error {
 		}
 		if _, requiresParent, _ := c.nesting(p.Type); requiresParent {
 			return fmt.Errorf("System page [%s] names page type [%s], which needs a parent", p.Key, p.Type)
+		}
+		if sub, ok := c.pageTypes[p.Subtype]; p.Subtype != "" && (!ok || !sub.isSubtype() || sub.base() != p.Type) {
+			return fmt.Errorf("System page [%s] names subtype [%s], which is not a registered subtype of [%s]", p.Key, p.Subtype, p.Type)
 		}
 	}
 
