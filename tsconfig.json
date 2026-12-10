@@ -9,7 +9,8 @@
         "skipLibCheck": true,
         "resolveJsonModule": true,
         "paths": {
-            "@cms/*": ["./resources/js/cms/*"]
+            "@cms/*": ["./resources/js/cms/*"],
+            "@tbtop/cms-client": ["./resources/js/cms/index.ts"]
         },
         "types": ["vite/client", "bun"]
     },

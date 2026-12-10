@@ -10,7 +10,8 @@ on:
     paths:
       - "go/**"
       - "go-demo/**"
-      - "resources/js/cms/admin/**"
+      - "resources/js/cms/**"
+      - "packages/cms-client/**"
       - "package.json"
       - "bun.lock"
       - ".github/workflows/go.yml"

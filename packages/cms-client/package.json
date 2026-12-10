@@ -1,0 +1,49 @@
+{
+	"name": "@tbtop/cms-client",
+	"version": "0.1.0",
+	"description": "React site client for tbtop cms: renders cms pages, layouts and the page head in an Inertia app.",
+	"license": "MIT",
+	"author": "DiVotek <support@divotek.com>",
+	"homepage": "https://github.com/DiVotek/tbtop-cms/tree/go/packages/cms-client#readme",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/DiVotek/tbtop-cms.git",
+		"directory": "packages/cms-client"
+	},
+	"bugs": {
+		"url": "https://github.com/DiVotek/tbtop-cms/issues"
+	},
+	"keywords": [
+		"cms",
+		"tbtop",
+		"inertia",
+		"react",
+		"json-render"
+	],
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"files": [
+		"dist"
+	],
+	"scripts": {
+		"build": "tsdown"
+	},
+	"peerDependencies": {
+		"@inertiajs/react": "^3.0.0",
+		"@json-render/core": "^0.19.0",
+		"@json-render/react": "^0.19.0",
+		"react": "^19.0.0",
+		"zod": "^4.0.0"
+	},
+	"publishConfig": {
+		"access": "public",
+		"provenance": true
+	}
+}

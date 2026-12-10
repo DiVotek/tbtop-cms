@@ -1,6 +1,5 @@
-import { CmsBlocks, type LayoutComponent, withCmsLayouts } from "@cms/CmsLayout";
-import { CmsPageContent, DefaultShell } from "@cms/CmsPage";
 import { usePage } from "@inertiajs/react";
+import { CmsBlocks, CmsPageContent, DefaultShell, type LayoutComponent, withCmsLayouts } from "@tbtop/cms-client";
 import type { CmsProp, LayoutData } from "../../cms/cms.generated";
 
 // The go-demo's site page: the cms page in the default Shell, with the

@@ -2,7 +2,8 @@
 # The Go gate: what CI (.github/workflows/go.yml) and go/bin/release run.
 # gofmt, go mod tidy, vet and tests for the module (go/) and the demo that
 # replays the PHP goldens (go-demo/), then a rebuild of the embedded cms admin
-# plugin, which must match the committed bundle.
+# plugin, which must match the committed bundle, and a build of the npm site
+# client (packages/cms-client).
 #
 #   go/bin/check              everything
 #   go/bin/check --no-bundle  skip the bundle rebuild (needs bun and network)
@@ -38,6 +39,9 @@ if [ "${1:-}" != "--no-bundle" ]; then
 		echo "check: the committed bundle is stale: commit what go/bin/build-admin-client wrote" >&2
 		exit 1
 	fi
+
+	step "site client package (@tbtop/cms-client) builds"
+	(cd packages/cms-client && ../../node_modules/.bin/tsdown --log-level warn)
 fi
 
 printf '\ncheck: green\n'

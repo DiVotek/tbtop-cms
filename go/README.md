@@ -787,6 +787,20 @@ hook). With `OTEL_EXPORTER_OTLP_ENDPOINT` set, a site page is a `cms.page`
 span and each block a `cms.block` span with the same attributes, under
 laravel-go's request span.
 
+## Site client
+
+The site's React parts (`CmsPage`, `withCmsLayouts`, `CmsBlocks`, `CmsHead`
+and the stock `Hero` and `ContactForm`) are the npm package
+[`@tbtop/cms-client`](../packages/cms-client), built from
+`resources/js/cms`. Its version is this module's: `go get
+github.com/DiVotek/tbtop-cms/go@v0.2.0` goes with `@tbtop/cms-client@0.2.0`,
+so bump both together. The host's Vite build bundles it with the host's block
+components and the files `cms:blocks:types` writes; see the package README.
+
+```sh
+bun add @tbtop/cms-client @inertiajs/react @json-render/core @json-render/react react zod
+```
+
 ## Admin client
 
 The admin needs no client build of the host. The panel serves tbtop's

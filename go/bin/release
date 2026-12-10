@@ -6,6 +6,11 @@
 #   go/bin/release v0.2.0    release that version
 #   go/bin/release --next    print the version git-cliff proposes and exit
 #
+# The same tag publishes the site client to npm as @tbtop/cms-client X.Y.Z
+# (.github/workflows/cms-client.yml): this script writes the version into
+# packages/cms-client/package.json, so the Go module and the npm package move
+# in lockstep.
+#
 # The tag has the go/ prefix because the module lives in go/: `go get
 # github.com/DiVotek/tbtop-cms/go@v0.2.0` resolves to the tag go/v0.2.0.
 # Root tags vX.Y.Z stay the PHP and Node package's.
@@ -23,7 +28,7 @@ die() { echo "release: $*" >&2; exit 1; }
 [ -x node_modules/.bin/git-cliff ] || die "run bun install first"
 cliff() {
 	RUST_LOG=error ./node_modules/.bin/git-cliff --tag-pattern '^go/v[0-9]+\.[0-9]+\.[0-9]+$' \
-		--include-path 'go/**' --include-path 'go-demo/**' --include-path 'resources/js/cms/admin/**' "$@"
+		--include-path 'go/**' --include-path 'go-demo/**' --include-path 'resources/js/cms/**' --include-path 'packages/cms-client/**' "$@"
 }
 
 last="$(git tag --merged HEAD --sort=-v:refname | grep -E '^go/v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
@@ -68,13 +73,21 @@ fi
 } > go/CHANGELOG.md.tmp
 mv go/CHANGELOG.md.tmp go/CHANGELOG.md
 
-git add go/CHANGELOG.md
+node -e '
+const fs = require("fs"), path = "packages/cms-client/package.json";
+const pkg = JSON.parse(fs.readFileSync(path, "utf8"));
+pkg.version = process.argv[1];
+fs.writeFileSync(path, JSON.stringify(pkg, null, "\t") + "\n");
+' "${version#v}"
+
+git add go/CHANGELOG.md packages/cms-client/package.json
 git commit -q -m "chore(go): release $version"
 git tag -a "$tag" -m "$module $version"
 
 cat <<MSG
 release: committed and tagged $tag (since ${last:-the start}).
-Push both, then ask the Go proxy for it so pkg.go.dev lists it:
+Push both (the tag also publishes @tbtop/cms-client ${version#v} to npm), then
+ask the Go proxy for it so pkg.go.dev lists it:
 
   git push origin HEAD:go "$tag"
   GOPROXY=https://proxy.golang.org go list -m $module@$version

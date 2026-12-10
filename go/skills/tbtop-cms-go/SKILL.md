@@ -48,6 +48,7 @@ Done when the API you are about to call is in `go doc` output for the installed 
 - Read `Secret()` settings with `cms.Secret(ctx, key)`; `rc.Setting` returns nil for them.
 - React to cms writes with laravel-go model events on the cms row models; the cms has no events of its own.
 - After changing a block's props, a page type's fields or a layout, run `cms:blocks:types` and commit the generated TS; CI runs it with `--check`.
+- The site's React parts come from npm `@tbtop/cms-client` at the same version as this module (`go/vX.Y.Z` ↔ `X.Y.Z`): bump it in `package.json` with every cms bump; never import them from a cms checkout or a git dependency.
 - The site's Inertia client needs `createInertiaApp({ serverHead: true, … })` so the cms's server-rendered SEO head wins.
 - Upgrade in dependency order: admin, then cms, then anything built on the cms.
 - This skill is installed by `skills:install`; rerun it after upgrading the module, never edit the installed copy.

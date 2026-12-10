@@ -31,7 +31,12 @@ export default defineConfig({
     ],
     resolve: {
         dedupe: ["react", "react-dom", "@inertiajs/react"],
-        alias: [...clientAlias, { find: "@cms", replacement: local("../resources/js/cms") }],
+        alias: [
+            ...clientAlias,
+            // The site client as a host gets it from npm, built from this source.
+            { find: "@tbtop/cms-client", replacement: local("../resources/js/cms/index.ts") },
+            { find: "@cms", replacement: local("../resources/js/cms") },
+        ],
     },
     optimizeDeps: tbtopClient ? { exclude: ["@tbtop/inertia-admin"] } : {},
 });
