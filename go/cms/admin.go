@@ -71,6 +71,7 @@ func (c *CMS) ExtendPanel(p *admin.Panel) error {
 		c.section(c.sharedBlocksPage(), AbilityDesign), c.section(c.sharedBlockEditPage(), AbilityDesign),
 		c.section(c.submissionsPage(), AbilitySubmissions), c.section(c.submissionPage(), AbilitySubmissions),
 		c.section(c.siteSettingsPage(), AbilitySettings), c.section(c.seoSettingsPage(), AbilitySettings),
+		c.section(c.identitySettingsPage(), AbilitySettings),
 		c.section(c.notificationSettingsPage(), AbilitySettings),
 		c.section(c.auditLogPage(), AbilityAudit), c.section(c.auditActivityPage(), AbilityAudit),
 		c.section(c.languagesPage(), AbilityLanguages), c.section(c.usersPage(), AbilityUsers),

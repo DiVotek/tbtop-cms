@@ -24,7 +24,7 @@ reaches everything that admin sees.
 	| POST pages/{id}/restore (out of the trash)               | write  |
 	| PUT pages/{id}/blocks                                    | write  |
 	| POST media, not-found/{id}/ignore|unignore               | write  |
-	| POST redirects, DELETE redirects/{id} (its own)          | write  |
+	| POST redirects, PATCH|DELETE redirects/{id} (its own)    | write  |
 	| PATCH settings/{group} ({values}: only the keys sent)    | write  |
 	| GET collections/{key}/entries                            | read   |
 	| POST collections/{key}/entries, PATCH|DELETE …/{id}      | write  |
@@ -113,6 +113,7 @@ func (c *CMS) apiRoutes(route *routing.Router) {
 		route.Post("/not-found/{hit}/unignore", c.apiHandler((*apiCall).unignore)).Name("tbtop-cms.api.not-found.unignore")
 		route.Get("/redirects", c.apiHandler((*apiCall).redirects)).Name("tbtop-cms.api.redirects.index")
 		route.Post("/redirects", c.apiHandler((*apiCall).createRedirect)).Name("tbtop-cms.api.redirects.store")
+		route.Patch("/redirects/{redirect}", c.apiHandler((*apiCall).saveRedirect)).Name("tbtop-cms.api.redirects.update")
 		route.Delete("/redirects/{redirect}", c.apiHandler((*apiCall).deleteRedirect)).Name("tbtop-cms.api.redirects.destroy")
 	})
 }

@@ -20,10 +20,12 @@ Config.API.PanelTools. A --read token sees only the tools that read. */
 
 // mcpInstructions tell the agent how the cms tools fit together.
 const mcpInstructions = "This is a website's CMS. Start with cms_describe: page types and their fields, " +
-	"block kinds, locales, layouts, settings groups and collections. Settings: cms_get_settings, cms_set_settings. " +
+	"block kinds, locales, layouts, settings groups and collections. Settings (site, seo, identity: who runs the site, " +
+	"its address and opening hours, ...): cms_get_settings, cms_set_settings. " +
 	"Collections: cms_list_entries, cms_save_entry, cms_delete_entry. " +
 	"Layouts (header, footer): cms_get_layout, cms_update_layout, cms_set_layout_blocks. " +
-	"Shared blocks: cms_get_shared_blocks, cms_save_shared_block, cms_delete_shared_block. Pages: cms_list_pages, cms_get_page, " +
+	"Shared blocks: cms_get_shared_blocks, cms_save_shared_block, cms_delete_shared_block. " +
+	"Redirects: cms_list_redirects, cms_save_redirect, cms_delete_redirect. Pages: cms_list_pages, cms_get_page, " +
 	"cms_create_page, cms_update_page, cms_set_blocks (the whole block list), cms_publish_page. " +
 	"Pass the lock_version you read to every write. Translatable values are objects by locale. " +
 	"A write answers with id, status, lock_version, url and block ids; add return: \"page\" for the whole page. " +
@@ -336,6 +338,18 @@ func cmsTools() []mcpTool {
 		{name: "cms_delete_shared_block", writes: true, run: (*apiCall).deleteShared, args: []string{"id"},
 			description: "Delete a shared block that no page or layout places.",
 			properties:  map[string]any{"id": map[string]any{"type": "integer"}}, required: []string{"id"}},
+		{name: "cms_list_redirects", run: (*apiCall).redirects,
+			description: "The site's redirects, the last made first, 50 a page: from_path, to_path, status_code, locale, is_own (made by this token: only those can be changed or deleted here).",
+			properties:  map[string]any{"locale": toolStr("A site locale."), "page": map[string]any{"type": "integer"}, "per_page": map[string]any{"type": "integer"}}},
+		{name: "cms_save_redirect", writes: true, run: (*apiCall).saveRedirect, args: []string{"redirect"},
+			description: "Create a redirect from an old path to a published page of this site in that locale (no redirect), or change one this token made (redirect = its id). Checked as the admin checks one: the old path is free and no page's path, no loop through other redirects.",
+			properties: map[string]any{"redirect": map[string]any{"type": "integer", "description": "Its id; leave out to create."},
+				"from_path": toolStr("The old path, e.g. /how-we-work."), "to_path": toolStr("The path of a published page, e.g. /about."),
+				"locale": toolStr("The site locale both paths are in."), "status_code": map[string]any{"type": "integer", "enum": []int{301, 302}, "description": "301 (default) or 302."}},
+			required: []string{"from_path", "to_path", "locale"}},
+		{name: "cms_delete_redirect", writes: true, run: (*apiCall).deleteRedirect, args: []string{"redirect"},
+			description: "Delete a redirect this token made.",
+			properties:  map[string]any{"redirect": map[string]any{"type": "integer"}}, required: []string{"redirect"}},
 		{name: "cms_import_media", writes: true, run: (*apiCall).importMedia,
 			description: "Import a public file into the media library; returns its id and URL. A media value in a page or block also takes {url, alt} directly.",
 			properties:  map[string]any{"url": toolStr("A public http(s) URL."), "alt": toolStr("Alt text."), "name": toolStr("A name in the library.")},

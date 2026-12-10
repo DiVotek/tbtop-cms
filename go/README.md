@@ -149,7 +149,7 @@ block, a field type or a type's `ResolveFields` reads:
 - `rc.NoIndex()` marks the rendered page noindex for this request, its
   canonical unchanged: for a block that filters its list by the query
   (`?color=red`), so the filtered views stay out of the index.
-- `rc.Identity()`: who runs the site (Settings → SEO → Identity) in the
+- `rc.Identity()`: who runs the site (Settings → Identity) in the
   rendered locale, as the JSON-LD claims it: `Kind`, `SchemaType`, `Name`
   (else the site name), and for an organisation `LegalName`, `Logo` and
   `Address` (translated, `Country` only as a valid two-letter code), for a
@@ -669,13 +669,18 @@ the missing ones with their `Content` (or the type's template); the site
 reads their URLs from `cms.systemPages`, a block's resolve from
 `rc.SystemPageURL("search")`, the host from `site.SystemPage(ctx, key)`.
 A host entry whose type is not registered or needs a parent refuses the
-start, as does a duplicate key. A package adds its own pages the way it adds
+start, as does a duplicate key, or a `Subtype` that is not a registered
+subtype of its type. An entry with `Subtype` (`{Key: "home", Subtype: "home"}`
+for a home page with fields of its own) is created with it; on an existing
+page whose subtype is empty, `cms:install` and `cms:system-pages` set it once
+and leave one an editor chose. A package adds its own pages the way it adds
 blocks: its `Into(cms.Config)` appends to `SystemPages`, skipping a key the
 host already declares.
 
 Setup and upkeep commands: `cms:install` (runs `migrate --force` unless
 `--skip-migrations`, seeds `Config.Languages`, creates the home and error
-pages), `cms:system-pages` (the missing system pages), `cms:doctor` (health
+pages; a configured default goes in as non-default, with a warning, when the
+database already has another default), `cms:system-pages` (the missing system pages), `cms:doctor` (health
 checks, exit 1 on an error), `cms:page-refs:rebuild` and `cms:not-found:prune` (it
 keeps `seo.not_found.retention_days`, 90 by default). The cms puts the prune
 on the host's scheduler daily (`Config.NoNotFoundPrune` leaves it off) and a
@@ -828,7 +833,8 @@ heading, `updated_since`; create takes any registered `type` where the tree
 allows it), `GET/PATCH/DELETE pages/{id}`, `POST pages/{id}/publish`,
 `POST pages/{id}/unpublish`, `POST media` (a file imported from a public URL
 into the admin's media library, `admin.Panel.ImportMedia`),
-`GET types/{type}/fields`, the 404 log (`not-found`) and redirects.
+`GET types/{type}/fields`, the 404 log (`not-found`) and redirects (`GET`,
+`POST redirects`, `PATCH`/`DELETE redirects/{id}` for one the token made).
 `cms:api-token admin@example.com` issues a token for a CMS admin; tokens are
 Sanctum rows in `personal_access_tokens`. A token acts as its user with that
 user's admin rights: there are no page, action or field scopes (it is meant for
@@ -889,12 +895,16 @@ if err == nil {
 
 `site.MCP(userByID, mcp.Config{...})` is the panel's MCP config (tbtop
 `admin/mcp`) for the site owner's own agent, such as Claude Desktop. The agent
-signs in with a cms API token and acts as its user. It gets the panel's
-tools (`search`, `query`, `execute`: every admin page, so settings,
-collections, layouts and shared blocks) and the cms task tools, which run the
-handlers above: `cms_describe`, `cms_list_pages`, `cms_get_page`,
-`cms_check_page`, `cms_page_markdown`, `cms_create_page`, `cms_update_page`,
-`cms_set_blocks`, `cms_publish_page`, `cms_unpublish_page`, `cms_import_media`.
+signs in with a cms API token and acts as its user. It gets the cms task
+tools, which run the handlers above: pages (`cms_describe`, `cms_list_pages`,
+`cms_get_page`, `cms_check_page`, `cms_page_markdown`, `cms_create_page`,
+`cms_update_page`, `cms_set_blocks`, `cms_publish_page`, `cms_unpublish_page`,
+`cms_trash_page`, `cms_restore_page`), settings groups (`cms_get_settings`,
+`cms_set_settings`: site, seo, identity, notifications, the host's),
+collections, layouts, shared blocks, redirects (`cms_list_redirects`,
+`cms_save_redirect`, `cms_delete_redirect`) and `cms_import_media`. The
+panel's generic tools (`search`, `query`, `execute`) only with
+`Config.API.PanelTools`.
 A write tool takes `lock_version` as the HTTP API takes If-Match. A `--read`
 token sees only the tools that read. Audit entries carry `via: "mcp"`.
 

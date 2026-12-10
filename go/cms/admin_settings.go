@@ -99,7 +99,7 @@ type settingsSpec struct {
 
 // settingsSpecs are every settings page the site has, built in ctx.
 func (c *CMS) settingsSpecs(s *admin.S, ctx *admin.Ctx) ([]settingsSpec, error) {
-	out := []settingsSpec{c.siteSettingsSpec(s, ctx), c.seoSettingsSpec(s, ctx), c.notificationSettingsSpec(s, ctx)}
+	out := []settingsSpec{c.siteSettingsSpec(s, ctx), c.seoSettingsSpec(s, ctx), c.identitySettingsSpec(s, ctx), c.notificationSettingsSpec(s, ctx)}
 	if !c.cfg.Analytics.Off {
 		spec, err := c.analyticsSettingsSpec(s, ctx)
 		if err != nil {

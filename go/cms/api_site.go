@@ -252,7 +252,49 @@ func requiredString(input map[string]any, key string, max int, errs *apiErrors) 
 // createRedirect is POST redirects: {from_path, to_path, locale,
 // status_code?} to a published page of the site in that locale; the 404 row
 // of that path is ignored.
-func (a *apiCall) createRedirect() (apiAnswer, error) {
+func (a *apiCall) createRedirect() (apiAnswer, error) { return a.writeRedirect(0) }
+
+// saveRedirect is the MCP save: a new redirect, or with redirect (its id) a
+// change to one this token made, checked as a new one is.
+func (a *apiCall) saveRedirect() (apiAnswer, error) {
+	if a.param("redirect") == "" {
+		return a.createRedirect()
+	}
+	r, refused, err := a.ownRedirect("changed")
+	if refused != nil || err != nil {
+		return deref(refused), err
+	}
+
+	return a.writeRedirect(r.ID)
+}
+
+// ownRedirect is the redirect the route names when this token made it, else
+// the answer: 404, or 403 saying it cannot be verb through this token.
+func (a *apiCall) ownRedirect(verb string) (*RedirectRow, *apiAnswer, error) {
+	id, ok := a.pathID("redirect")
+	if !ok {
+		answer := apiNoPage()
+
+		return nil, &answer, nil
+	}
+	r, err := a.c.store.redirectByID(a, id)
+	if err != nil || r == nil {
+		answer := apiNoPage()
+
+		return nil, &answer, err
+	}
+	if r.CreatedViaTokenID == nil || *r.CreatedViaTokenID != a.token.row.ID {
+		answer := apiMessage(403, "A redirect made in the admin, by another token or on its own cannot be "+verb+" through this token.")
+
+		return nil, &answer, nil
+	}
+
+	return r, nil, nil
+}
+
+// writeRedirect checks the input and saves it as a new redirect (id 0) or
+// over id.
+func (a *apiCall) writeRedirect(id int64) (apiAnswer, error) {
 	var errs apiErrors
 	unknownKeys(a.input, []string{"from_path", "to_path", "locale", "status_code"}, &errs)
 	from := requiredString(a.input, "from_path", 600, &errs)
@@ -282,7 +324,8 @@ func (a *apiCall) createRedirect() (apiAnswer, error) {
 	if !errs.empty() {
 		return apiInvalid(&errs), nil
 	}
-	id, err := a.c.SaveRedirect(a, RedirectInput{Locale: locale, From: from, To: to, Status: status}, 0)
+	created := id == 0
+	id, err := a.c.SaveRedirect(a, RedirectInput{Locale: locale, From: from, To: to, Status: status}, id)
 	if re, ok := errors.AsType[*RedirectError](err); ok {
 		errs.add(apiRedirectField(re.Field), re.Message("en"))
 
@@ -303,6 +346,10 @@ func (a *apiCall) createRedirect() (apiAnswer, error) {
 	if _, err := db.Table(tableNotFound).WhereEq("locale", locale).WhereEq("path", saved.FromPath).
 		Update(a, db.Values{"is_ignored": true, "updated_at": now(a)}); err != nil {
 		return apiAnswer{}, err
+	}
+
+	if !created {
+		return apiJSON(200, a.redirectJSON(saved)), nil
 	}
 
 	return apiJSON(201, a.redirectJSON(saved)), nil
@@ -351,19 +398,12 @@ func (a *apiCall) isPublishedPage(target, locale string) (bool, error) {
 
 // deleteRedirect is DELETE redirects/{id}: only a redirect this token created.
 func (a *apiCall) deleteRedirect() (apiAnswer, error) {
-	id, ok := a.pathID("redirect")
-	if !ok {
-		return apiNoPage(), nil
-	}
-	r, err := a.c.store.redirectByID(a, id)
-	if err != nil || r == nil {
-		return apiNoPage(), err
-	}
-	if r.CreatedViaTokenID == nil || *r.CreatedViaTokenID != a.token.row.ID {
-		return apiMessage(403, "A redirect made in the admin, by another token or on its own cannot be deleted through this token."), nil
+	r, refused, err := a.ownRedirect("deleted")
+	if refused != nil || err != nil {
+		return deref(refused), err
 	}
 
-	return apiAnswer{status: 204}, a.c.store.deleteRedirect(a, id)
+	return apiAnswer{status: 204}, a.c.store.deleteRedirect(a, r.ID)
 }
 
 var _ context.Context = (*apiCall)(nil)

@@ -263,3 +263,16 @@ func TestTheSeoReportAuditsLivePagesAndKeepsASnapshot(t *testing.T) {
 		t.Error("no warn count")
 	}
 }
+
+// Settings → Identity edits seo.identity.*: a local business needs its
+// street and city in the default locale; a saved value shows on reload.
+func TestTheIdentitySettingsPage(t *testing.T) {
+	client, panel := blogAdmin(t)
+	form := func() *admintest.Form { return panel.Page("cms/identity-settings").Form("identitySettings") }
+	form().Fill(admintest.Bag{"identity_type": "local_business"}).Submit().AssertHasErrors("identity_street.en", "identity_locality.en")
+	form().Fill(admintest.Bag{"identity_type": "organization", "identity_legal_name": "Divotek LLC", "identity_country": "UA"}).
+		Submit().AssertHasNoErrors()
+	if got := column(t, client, "tbtop_settings", "value", "key", "seo.identity.legal_name"); got != "Divotek LLC" {
+		t.Errorf("seo.identity.legal_name = %v", got)
+	}
+}

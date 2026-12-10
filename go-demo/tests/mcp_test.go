@@ -386,3 +386,78 @@ func TestAnAgentEditsLayoutsAndSharedBlocks(t *testing.T) {
 		t.Errorf("GET layouts/promo = %s", promo)
 	}
 }
+
+// An agent moving a site adds its redirects and changes only its own; a
+// redirect is checked as the admin checks one.
+func TestAnAgentMovesRedirects(t *testing.T) {
+	client := blogClient(t)
+	bearer := issue(t, client, "agent@example.test", "")
+	made, isErr := toolCall(t, client, bearer, "cms_save_redirect", map[string]any{"from_path": "/how-we-work", "to_path": "/blog/first-post", "locale": "en"})
+	if isErr || made["status_code"] != float64(301) || made["is_own"] != true {
+		t.Fatalf("save = %v", made)
+	}
+	loop, isErr := toolCall(t, client, bearer, "cms_save_redirect", map[string]any{"from_path": "/how-we-work", "to_path": "/blog/first-post", "locale": "en"})
+	if !isErr || !strings.Contains(asJSON(loop), "from_path") {
+		t.Errorf("a duplicate from_path: %v", loop)
+	}
+	changed, isErr := toolCall(t, client, bearer, "cms_save_redirect", map[string]any{"redirect": made["id"], "from_path": "/services",
+		"to_path": "/blog/first-post", "locale": "en", "status_code": 302})
+	if isErr || changed["from_path"] != "services" || changed["status_code"] != float64(302) || changed["id"] != made["id"] {
+		t.Errorf("change = %v", changed)
+	}
+	list, _ := toolCall(t, client, bearer, "cms_list_redirects", map[string]any{"locale": "en"})
+	if got := asJSON(list["data"]); !strings.Contains(got, `"from_path":"services"`) || strings.Contains(got, "how-we-work") {
+		t.Errorf("list = %s", got)
+	}
+	theirs, isErr := toolCall(t, client, bearer, "cms_save_redirect", map[string]any{"redirect": 1, "from_path": "/x", "to_path": "/blog/first-post", "locale": "en"})
+	if !isErr || !strings.Contains(asJSON(theirs), "cannot be changed through this token") {
+		t.Errorf("an admin's redirect: %v", theirs)
+	}
+	if _, isErr := toolCall(t, client, bearer, "cms_delete_redirect", map[string]any{"redirect": made["id"]}); isErr {
+		t.Error("delete refused")
+	}
+	reader := issue(t, client, "reader@example.test", "--read")
+	if names := toolNames(t, client, reader); !strings.Contains(names, "cms_list_redirects") || strings.Contains(names, "cms_save_redirect") || strings.Contains(names, "cms_delete_redirect") {
+		t.Errorf("reader tools = %s", names)
+	}
+}
+
+// The organization identity is the settings group "identity": an agent
+// writes the address and opening hours by the admin form's rules, and the
+// site's JSON-LD shows them.
+func TestAnAgentWritesTheIdentity(t *testing.T) {
+	client := blogClient(t)
+	bearer := issue(t, client, "agent@example.test", "")
+	if described, _ := toolCall(t, client, bearer, "cms_describe", map[string]any{}); !strings.Contains(asJSON(described["settings"]), `"identity"`) {
+		t.Errorf("describe settings = %v", described["settings"])
+	}
+	bad, isErr := toolCall(t, client, bearer, "cms_set_settings", map[string]any{"group": "identity", "values": map[string]any{
+		"identity_type": "local_business", "identity_opening_hours": []any{map[string]any{"days": []any{"Monday"}, "opens": "9am"}},
+	}})
+	if errs := asJSON(bad); !isErr || !strings.Contains(errs, "identity_street") || !strings.Contains(errs, "identity_opening_hours.0.opens") ||
+		!strings.Contains(errs, "identity_opening_hours.0.closes") {
+		t.Errorf("a local business without an address, bad hours: %s", errs)
+	}
+	set, isErr := toolCall(t, client, bearer, "cms_set_settings", map[string]any{"group": "identity", "values": map[string]any{
+		"identity_type": "local_business", "identity_subtype": "ProfessionalService", "identity_legal_name": "Divotek LLC",
+		"identity_street": map[string]any{"en": "1 Main St", "uk": "вул. Головна, 1"}, "identity_locality": map[string]any{"en": "Kyiv"},
+		"identity_country": "UA", "identity_latitude": 50.45, "identity_longitude": 30.52,
+		"identity_opening_hours": []any{map[string]any{"days": []any{"Monday", "Friday"}, "opens": "09:00", "closes": "18:00"}},
+	}})
+	if isErr {
+		t.Fatalf("set = %s", asJSON(set))
+	}
+	if got := column(t, client, "tbtop_settings", "value", "key", "seo.identity.legal_name"); got != "Divotek LLC" {
+		t.Errorf("seo.identity.legal_name = %v", got)
+	}
+	raw := asJSON(inertiaProps(t, client, "/"))
+	for _, want := range []string{`"@type":"ProfessionalService"`, `"legalName":"Divotek LLC"`, `"streetAddress":"1 Main St"`, `"opens":"09:00"`, `"latitude":50.45`} {
+		if !strings.Contains(raw, want) {
+			t.Errorf("the site lacks %s: %s", want, truncate(raw))
+		}
+	}
+	reader := issue(t, client, "reader@example.test", "--read")
+	if got, isErr := toolCall(t, client, reader, "cms_get_settings", map[string]any{"group": "identity"}); isErr || !strings.Contains(asJSON(got["values"]), "Divotek LLC") {
+		t.Errorf("reader get = %v", got)
+	}
+}
