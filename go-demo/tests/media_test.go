@@ -86,3 +86,34 @@ func TestMediaImagesGiveTheSrcsetOutsideAPage(t *testing.T) {
 		t.Errorf("missing item: ok=%v err=%v", ok, err)
 	}
 }
+
+// Every variant the library made is there by its profile's name, a crop
+// (a cover profile, left out of the srcset) too: a card takes its exact
+// 400×400 copy by name.
+func TestAMediaImageGivesItsVariantsByName(t *testing.T) {
+	opts := bootstrap.OptionsWith(nil, nil)
+	site := opts.Packages[0].(*cms.CMS)
+	client := newTestClient(t, opts, testEnv(t), laraveltest.RefreshDatabase)
+	exec(t, client, func() error {
+		return db.Table("tbtop_media").Insert(client.Context(), db.Values{
+			"id": 1, "name": "cat", "disk": "public", "path": "media/cat.jpg", "mime": "image/jpeg", "size": 10,
+			"width": 1200, "height": 800,
+			"sizes": `{"sm":{"path":"media/cat-sm.webp","width":640,"height":427,"mime":"image/webp"},"card":{"path":"media/cat-card.webp","width":400,"height":400,"mime":"image/webp"},"broken":{"width":10}}`,
+		})
+	})
+
+	cat, ok, err := site.MediaImage(client.Context(), 1)
+	if err != nil || !ok {
+		t.Fatalf("ok=%v err=%v", ok, err)
+	}
+	card := cat.Variants["card"]
+	if card.URL != "/storage/media/cat-card.webp" || card.Width != 400 || card.Height != 400 {
+		t.Errorf("card = %+v", card)
+	}
+	if cat.Variants["sm"].Width != 640 || len(cat.Variants) != 2 {
+		t.Errorf("variants = %+v, want sm and card (a variant without a path is left out)", cat.Variants)
+	}
+	if cat.Srcset == nil || strings.Contains(*cat.Srcset, "card") {
+		t.Errorf("srcset = %v: a crop stays out of it", cat.Srcset)
+	}
+}

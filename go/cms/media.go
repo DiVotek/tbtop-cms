@@ -22,13 +22,24 @@ type MediaDetails struct {
 
 // MediaImage is one media item as an <img>: the original as src, a srcset of
 // its proportional variants plus the original's own width (nil when there is
-// none to offer).
+// none to offer), and every variant by its profile's name, a crop (a
+// tbtop/admin FitCover profile, which the srcset leaves out) too:
+//
+//	<img src={image.variants.card?.url ?? image.src}>
 type MediaImage struct {
-	Src    string  `json:"src"`
-	Srcset *string `json:"srcset"`
-	Width  *int64  `json:"width"`
-	Height *int64  `json:"height"`
-	Alt    *string `json:"alt"`
+	Src      string                  `json:"src"`
+	Srcset   *string                 `json:"srcset"`
+	Width    *int64                  `json:"width"`
+	Height   *int64                  `json:"height"`
+	Alt      *string                 `json:"alt"`
+	Variants map[string]MediaVariant `json:"variants"`
+}
+
+// MediaVariant is one resized copy of a media item, as its profile made it.
+type MediaVariant struct {
+	URL    string `json:"url"`
+	Width  int64  `json:"width"`
+	Height int64  `json:"height"`
 }
 
 // FileURL is the URL of a file on disk; false for a disk the site has no base for.
@@ -72,7 +83,28 @@ func (c *CMS) mediaImage(row *MediaRow) (MediaImage, bool) {
 		return MediaImage{}, false
 	}
 
-	return MediaImage{Src: src, Srcset: c.srcset(row, src), Width: row.Width, Height: row.Height, Alt: row.Alt}, true
+	return MediaImage{Src: src, Srcset: c.srcset(row, src), Width: row.Width, Height: row.Height, Alt: row.Alt, Variants: c.variants(row)}, true
+}
+
+// variants are the row's stored copies by profile name; one without a path
+// or a size, or on a disk the site has no URL for, is left out.
+func (c *CMS) variants(row *MediaRow) map[string]MediaVariant {
+	out := map[string]MediaVariant{}
+	sizes := asMap(decodeJSON(row.RawSizes))
+	for _, name := range sortedKeys(sizes) {
+		variant := asMap(sizes[name])
+		path := strings.TrimSpace(asString(variant["path"]))
+		w, okW := intValue(variant["width"])
+		h, okH := intValue(variant["height"])
+		if path == "" || !okW || !okH {
+			continue
+		}
+		if url, ok := c.FileURL(row.Disk, path); ok {
+			out[name] = MediaVariant{URL: url, Width: w, Height: h}
+		}
+	}
+
+	return out
 }
 
 // srcset lists the variants that are the same picture, only smaller, by

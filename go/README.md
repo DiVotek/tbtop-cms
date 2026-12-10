@@ -139,7 +139,8 @@ block, a field type or a type's `ResolveFields` reads:
   `<img data-media-id="12" alt="…">`.
 - Away from a page (a JSON route, a mail): `site.MediaImages(ctx, ids)` gives
   library items as the same `cms.MediaImage` as `rc.MediaImage` (src, srcset
-  of the smaller copies, size, alt) in one query; `site.MediaImage(ctx, id)`
+  of the smaller copies, size, alt, and `variants` by profile name, crops
+  included: `image.Variants["card"].URL`) in one query; `site.MediaImage(ctx, id)`
   for one. `site.MediaFiles(ctx, ids)` is the original's URL and mime only.
 - `rc.RequestedPage()` and `rc.Paginate(page, pages)` page a list that is
   not pages (entries a block reads from its own tables): `?page=` as a
