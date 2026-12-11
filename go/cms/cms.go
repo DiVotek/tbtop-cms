@@ -119,6 +119,9 @@ type Config struct {
 	UserKey UserKey
 	// SEO configures robots.txt, the sitemap and llms.txt.
 	SEO SEOConfig
+	// OGImage is the look of generated OG images, which the editor turns on
+	// under Settings → SEO → Social. See OGImage and OGImaged.
+	OGImage OGImage
 	// SecurityHeaders are set on every site response; nil takes
 	// DefaultSecurityHeaders, and a header with an empty value is left off.
 	SecurityHeaders map[string]string
@@ -292,6 +295,10 @@ type CMS struct {
 	fieldTypes map[string]*fieldTypeEntry
 	pageTypes  map[string]*pageTypeEntry
 	typeOrder  []string
+	// og renders generated OG images; ogSite and ogTypes are their templates.
+	og      *ogRenderer
+	ogSite  *ogTemplate
+	ogTypes map[string]*ogTemplate
 	// schemaTypes are the stock schema types and the host's, by key.
 	schemaTypes map[string]SchemaType
 	layouts     map[string]Layout
@@ -411,6 +418,9 @@ func build(cfg Config) (*CMS, error) {
 		return nil, err
 	}
 	if err := c.checkCollectionFields(); err != nil {
+		return nil, err
+	}
+	if err := c.addOGTemplates(cfg.OGImage); err != nil {
 		return nil, err
 	}
 

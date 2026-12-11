@@ -18,6 +18,8 @@ var seoSettingKeys = [][2]string{
 	{"seo_default_description", "seo.default_description"},
 	{"seo_twitter_card", "seo.twitter_card"},
 	{"seo_default_og_image", "seo.default_og_image"},
+	{"seo_og_generate", "seo.og.generate"},
+	{"seo_og_color", "seo.og.color"},
 	{"seo_llms_txt_enabled", "seo.llms_txt.enabled"},
 	{"seo_llms_txt_summary", "seo.llms_txt.summary"},
 	{"seo_llms_txt_types", "seo.llms_txt.types"},
@@ -37,6 +39,7 @@ var seoSettingKeys = [][2]string{
 var seoDefaults = map[string]any{
 	"seo_indexing_enabled":         true,
 	"seo_twitter_card":             "auto",
+	"seo_og_generate":              false,
 	"seo_content_signals_search":   true,
 	"seo_content_signals_ai_input": true,
 	"seo_content_signals_ai_train": false,
@@ -120,6 +123,11 @@ func seoSocial(s *admin.S, t func(string) string) admin.Node {
 	return s.Stack(
 		s.Media("seo_default_og_image").Label(t("settings.port.default_social_image")).Accept("image/*").
 			HelperText(t("settings.port.shared_links_show_it_when")),
+		s.Boolean("seo_og_generate").Label(t("settings.port.og_generate")).
+			HelperText(t("settings.port.og_generate_helper")),
+		s.Colorpicker("seo_og_color").Label(t("settings.port.og_color")).
+			HelperText(t("settings.port.og_color_helper")).Rules("nullable", `regex:/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/`).
+			HiddenIf(admin.CondNot(admin.CondTruthy("seo_og_generate"))),
 		s.Select("seo_twitter_card").Label(t("settings.seo.fields.twitter_card")).Options(
 			admin.Opt("auto", t("settings.port.automatic")),
 			admin.Opt("summary", t("settings.seo.twitter_card.summary")),

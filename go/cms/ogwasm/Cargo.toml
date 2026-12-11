@@ -1,0 +1,21 @@
+# The OG image renderer: resvg built to wasm32-unknown-unknown, run by the cms
+# through wazero. Rebuild with go/bin/build-og-wasm; the cms embeds og.wasm.gz.
+[package]
+name = "tbtop-og"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+resvg = { version = "=0.45.1", default-features = false, features = ["text", "raster-images"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

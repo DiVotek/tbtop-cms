@@ -221,6 +221,47 @@ keeps them, a JS-rendering crawler does not. One difference from PHP:
 `og:locale:alternate` names the first other language only (the head keeps
 one tag per meta name).
 
+**Generated OG images.** Settings → SEO → Social → "Generate social images"
+(off by default) gives every page without a social image of its own a PNG
+drawn from an SVG template: the title, the site's name, logo and brand colour,
+the page's cover. og:image is then the page's own image, else the generated
+one, else the site's default. The URL (`/_cms/og/{locale}/{page}/{hash}.png`)
+carries a hash of what the image shows: its first request renders it (resvg in
+wasm, pure Go, ~1 s for the first image of a process, then 40–600 ms) and stores
+it on the media disk under `tbtop-cms/og/`; a new title is a new URL, which
+social networks fetch again. The look is the host's:
+
+```go
+cms.Config{OGImage: cms.OGImage{
+	Template: &cms.OGTemplate{SVG: siteSVG},   // nil: cms.DefaultOGTemplate()
+	Fonts:    []cms.Font{{Family: "Manrope", Weight: 700, Data: manropeBold}},
+}}
+
+// A page type with its own template; Data's result is .Extra.
+func (Article) OGImage() cms.OGTemplate {
+	return cms.OGTemplate{SVG: articleSVG, Data: func(rc *cms.ResolveContext) (any, error) {
+		return map[string]any{"ReadTime": readTime(rc.Fields)}, nil
+	}}
+}
+```
+
+A template is an `html/template` SVG with a width and height on its root
+(`go doc cms.OGTemplate` lists `.Title`, `.Site`, `.Image`, `wrap`, `image`):
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
+  <rect width="1200" height="630" fill="{{.Site.Color}}"/>
+  {{range $i, $line := wrap .Title 64 1040 3 "700"}}
+  <text x="80" y="{{add 220 (mul $i 78)}}" font-family="Inter" font-weight="700" font-size="64" fill="#fff">{{$line}}</text>
+  {{end}}
+  {{with image .Image 520 550}}<image x="640" y="40" width="520" height="550" href="{{.}}" preserveAspectRatio="xMidYMid slice"/>{{end}}
+</svg>
+```
+
+The renderer reads no file and no URL: pictures come in through `image`, as
+data: URLs scaled down in Go. `go/bin/build-og-wasm` rebuilds the renderer from
+`cms/ogwasm` (Rust); Inter is OFL (`cms/ogfonts/OFL.txt`).
+
 `Kind()` is stored in every page and names the React component, so it stays
 explicit. `Label()` is optional: without it the admin shows the kind as words
 (`productSpotlight` is "Product Spotlight", as PHP `Str::headline`).

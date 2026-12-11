@@ -42,20 +42,7 @@ func (c *CMS) resolveSeo(rc *ResolveContext, page *PageRow, in seoInput) (map[st
 	siteName := asString(settings["site.name"])
 
 	alternates := c.alternates(rc, page, in.languages)
-	canonical := c.baseURL()
-	var xDefault any
-	for _, a := range alternates {
-		if a.locale == locales.Locale {
-			canonical = a.url
-		}
-		if a.locale == locales.Fallback {
-			xDefault = a.url
-		}
-	}
-
-	if override := validCanonicalOverride(page.Seo(), locales.Locale); override != "" {
-		canonical = override
-	}
+	canonical, xDefault := canonicalOf(c, page, alternates, locales)
 
 	ownTitle := ownSeoTitle(page, locales)
 	ownDescription := c.pageSeoDescription(rc, page)
@@ -70,7 +57,7 @@ func (c *CMS) resolveSeo(rc *ResolveContext, page *PageRow, in seoInput) (map[st
 	templates := seoTemplates{settings: settings, locale: locales.Locale}
 
 	identity := newSiteIdentity(c, rc, settings)
-	image, hasImage := c.ogImage(rc, page, settings)
+	image, hasImage := c.ogImage(rc, page, settings, ogText{title: ogTitle, description: ogDescription, url: canonical}, in.fields)
 	sc := SchemaContext{
 		URL:    canonical,
 		Locale: locales.Locale,
@@ -487,13 +474,51 @@ type ogImageInfo struct {
 	width, height any
 }
 
-// ogImage is the page's seo.og_image, else its image, else the site's
+// canonicalOf is the page's canonical URL in locales.Locale (its own
+// override first) and the x-default alternate's.
+func canonicalOf(c *CMS, page *PageRow, alternates []alternate, locales Locales) (string, any) {
+	canonical := c.baseURL()
+	var xDefault any
+	for _, a := range alternates {
+		if a.locale == locales.Locale {
+			canonical = a.url
+		}
+		if a.locale == locales.Fallback {
+			xDefault = a.url
+		}
+	}
+	if override := validCanonicalOverride(page.Seo(), locales.Locale); override != "" {
+		canonical = override
+	}
+
+	return canonical, xDefault
+}
+
+// ogTextOf is og:title, og:description and og:url as the seo prop works
+// them out, for the generated image of a page outside a page render.
+func (c *CMS) ogTextOf(rc *ResolveContext, page *PageRow, settings map[string]any, languages []LanguageRow) ogText {
+	locales := rc.Locales
+	canonical, _ := canonicalOf(c, page, c.alternates(rc, page, languages), locales)
+	ownTitle := ownSeoTitle(page, locales)
+	description := orString(c.pageSeoDescription(rc, page), localized(settings["seo.default_description"], locales.Locale))
+
+	return ogText{
+		title:       orString(localized(page.Seo()["og_title"], locales.Locale), ownTitle),
+		description: orString(localized(page.Seo()["og_description"], locales.Locale), description),
+		url:         canonical,
+	}
+}
+
+// ogImage is the page's seo.og_image; else, with generation on, its
+// generated image (its cover drawn in); else its cover; else the site's
 // seo.default_og_image. A broken own reference still counts: the editor made
 // a choice, and the site default does not replace it.
-func (c *CMS) ogImage(rc *ResolveContext, page *PageRow, settings map[string]any) (ogImageInfo, bool) {
+func (c *CMS) ogImage(rc *ResolveContext, page *PageRow, settings map[string]any, og ogText, fields map[string]any) (ogImageInfo, bool) {
 	var reference any
 	if over, ok := page.Seo()["og_image"].(string); ok && over != "" {
 		reference = over
+	} else if info, ok := c.generatedOGImage(rc, page, settings, og, fields); ok {
+		return info, true
 	} else if page.Image != nil && *page.Image != "" {
 		reference = *page.Image
 	} else if _, ok := positiveID(settings["seo.default_og_image"]); ok {

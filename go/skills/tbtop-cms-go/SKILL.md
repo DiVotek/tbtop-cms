@@ -45,6 +45,7 @@ Done when the API you are about to call is in `go doc` output for the installed 
 - Mail goes through laravel-go's mailer (`MAIL_MAILER`); the cms adds `smtp` (`MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SCHEME`) because laravel-go has none yet.
 - Backups: `Config.Backup` (spatie/laravel-backup-go: database + local media, daily, failures to the staff), `cms:restore --force` to load one back; PostgreSQL/MySQL need their dump and client binaries on the server.
 - Analytics (GA4, Meta, GTM, consent, `site.Track`, `Config.Analytics`): read the `tbtop-cms-analytics` skill.
+- Generated OG images (Settings → SEO → Social, off by default): the look is `Config.OGImage` (an SVG `html/template`, fonts) and a page type's `OGImage() cms.OGTemplate`; pictures go in only through the template's `image` func, and `Data` must return what the image shows (it is hashed into the URL). `go doc cms.OGTemplate`.
 - Read `Secret()` settings with `cms.Secret(ctx, key)`; `rc.Setting` returns nil for them.
 - React to cms writes with laravel-go model events on the cms row models; the cms has no events of its own.
 - After changing a block's props, a page type's fields or a layout, run `cms:blocks:types` and commit the generated TS; CI runs it with `--check`.

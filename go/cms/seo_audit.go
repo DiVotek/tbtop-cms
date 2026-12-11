@@ -222,7 +222,8 @@ func (a *seoAudit) duplicateIssues(order []string, groups map[string][]*PageRow,
 }
 
 // missingOgImages: one row per page, the og:image cascade is not per
-// locale. A page that named an image keeps it, broken or not.
+// locale. A page that named an image keeps it, broken or not; with
+// generation on, no other page misses one.
 func (a *seoAudit) missingOgImages() []SeoIssue {
 	var out []SeoIssue
 	rc := a.c.newResolveContext(a.ctx, a.localesOf(a.def), now(a.ctx))
@@ -231,6 +232,9 @@ func (a *seoAudit) missingOgImages() []SeoIssue {
 		var image any = a.settings["seo.default_og_image"]
 		if over := asString(page.Seo()["og_image"]); over != "" {
 			image = over
+		} else if ogGenerates(a.settings) {
+			// A generated image stands in for every page without one.
+			continue
 		} else if page.Image != nil && *page.Image != "" {
 			image = *page.Image
 		}

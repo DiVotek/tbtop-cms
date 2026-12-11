@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Rebuilds cms/ogwasm/og.wasm.gz, the resvg renderer of generated OG images.
+# Needs rustup (adds the wasm32-unknown-unknown target). Commit the result.
+set -euo pipefail
+cd "$(dirname "$0")/../cms/ogwasm"
+rustup target add wasm32-unknown-unknown >/dev/null
+cargo build --locked --release --target wasm32-unknown-unknown
+gzip -9n -c target/wasm32-unknown-unknown/release/tbtop_og.wasm > og.wasm.gz
+rm -rf target
+ls -l og.wasm.gz
