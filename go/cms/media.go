@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/DiVotek/tbtop-cms/go/cms/richtext"
+	"github.com/DiVotek/tbtop/packages/go/admin"
 )
 
 // MediaDetails is one media item as SEO reads it: og:image and its alt,
@@ -43,7 +44,12 @@ type MediaVariant struct {
 }
 
 // FileURL is the URL of a file on disk; false for a disk the site has no base for.
+// A linked item's path (admin.LinkMedia) is already its URL, taken only when
+// it is http(s): a page must not emit a javascript: or data: address.
 func (c *CMS) FileURL(disk, path string) (string, bool) {
+	if disk == admin.MediaLinkDisk {
+		return path, strings.HasPrefix(path, "https://") || strings.HasPrefix(path, "http://")
+	}
 	base, ok := c.cfg.MediaDisks[disk]
 	if !ok {
 		slog.Warn("cms.media_disk_unknown", "disk", disk)

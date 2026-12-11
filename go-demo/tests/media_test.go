@@ -11,6 +11,7 @@ import (
 	"demo/bootstrap"
 
 	"github.com/DiVotek/tbtop-cms/go/cms"
+	"github.com/DiVotek/tbtop/packages/go/admin"
 )
 
 // The cms turns on tbtop/admin's media library, as PHP's MediaLibraryPage:
@@ -115,5 +116,37 @@ func TestAMediaImageGivesItsVariantsByName(t *testing.T) {
 	}
 	if cat.Srcset == nil || strings.Contains(*cat.Srcset, "card") {
 		t.Errorf("srcset = %v: a crop stays out of it", cat.Srcset)
+	}
+}
+
+// A linked item (admin.LinkMedia) is a file stored elsewhere: its path and
+// its variants' paths are the URLs the page uses.
+func TestALinkedMediaImageUsesItsOwnURLs(t *testing.T) {
+	opts := bootstrap.OptionsWith(nil, nil)
+	site := opts.Packages[0].(*cms.CMS)
+	client := newTestClient(t, opts, testEnv(t), laraveltest.RefreshDatabase)
+	exec(t, client, func() error {
+		return db.Table("tbtop_media").Insert(client.Context(), db.Values{
+			"id": 1, "name": "sofa", "disk": admin.MediaLinkDisk, "path": "https://cdn.example.com/sofa.jpg", "mime": "image/jpeg",
+			"size": 0, "width": 1200, "height": 800,
+			"sizes": `{"sm":{"path":"https://cdn.example.com/sofa-sm.webp","width":640,"height":427,"mime":"image/webp"}}`,
+		})
+	})
+	exec(t, client, func() error {
+		return db.Table("tbtop_media").Insert(client.Context(), db.Values{
+			"id": 2, "name": "trap", "disk": admin.MediaLinkDisk, "path": "javascript:alert(1)", "mime": "image/jpeg", "size": 0,
+		})
+	})
+	if trap, ok, _ := site.MediaImage(client.Context(), 2); ok {
+		t.Errorf("a javascript: link rendered as %q", trap.Src)
+	}
+
+	sofa, ok, err := site.MediaImage(client.Context(), 1)
+	if err != nil || !ok {
+		t.Fatalf("ok=%v err=%v", ok, err)
+	}
+	if sofa.Src != "https://cdn.example.com/sofa.jpg" || sofa.Variants["sm"].URL != "https://cdn.example.com/sofa-sm.webp" ||
+		sofa.Srcset == nil || *sofa.Srcset != "https://cdn.example.com/sofa-sm.webp 640w, https://cdn.example.com/sofa.jpg 1200w" {
+		t.Errorf("image = %+v, srcset %v", sofa, sofa.Srcset)
 	}
 }
