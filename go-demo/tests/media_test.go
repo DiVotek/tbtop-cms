@@ -132,6 +132,14 @@ func TestALinkedMediaImageUsesItsOwnURLs(t *testing.T) {
 			"sizes": `{"sm":{"path":"https://cdn.example.com/sofa-sm.webp","width":640,"height":427,"mime":"image/webp"}}`,
 		})
 	})
+	exec(t, client, func() error {
+		return db.Table("tbtop_media").Insert(client.Context(), db.Values{
+			"id": 2, "name": "trap", "disk": admin.MediaLinkDisk, "path": "javascript:alert(1)", "mime": "image/jpeg", "size": 0,
+		})
+	})
+	if trap, ok, _ := site.MediaImage(client.Context(), 2); ok {
+		t.Errorf("a javascript: link rendered as %q", trap.Src)
+	}
 
 	sofa, ok, err := site.MediaImage(client.Context(), 1)
 	if err != nil || !ok {
