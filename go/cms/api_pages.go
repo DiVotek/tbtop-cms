@@ -133,6 +133,50 @@ func perPage(input map[string]any, errs *apiErrors) int64 {
 	return apiPerPage
 }
 
+// stringFilter is the string filter key, false when absent or not a
+// string (into errs).
+func stringFilter(input map[string]any, key string, errs *apiErrors) (string, bool) {
+	value, ok := input[key]
+	if !ok {
+		return "", false
+	}
+	text, isString := value.(string)
+	if !isString {
+		errs.add(key, msgNotString(key))
+	}
+
+	return text, isString
+}
+
+// dateFilter is the date (or date-time) filter key, false when absent or
+// not a date (into errs).
+func dateFilter(input map[string]any, key string, errs *apiErrors) (time.Time, bool) {
+	value, ok := input[key]
+	if !ok {
+		return time.Time{}, false
+	}
+	text, _ := value.(string)
+	at, ok := parseAPIDate(text, true)
+	if !ok {
+		errs.add(key, msgNotDate(key))
+	}
+
+	return at, ok
+}
+
+// pageValuesIn imports the media and resolves the page refs a page write
+// sends, once its input passed every other check.
+func (a *apiCall) pageValuesIn(fields apiTypeFields, errs *apiErrors) error {
+	if !errs.empty() {
+		return nil
+	}
+	if err := a.importPageMedia(fields, errs); err != nil {
+		return err
+	}
+
+	return a.resolvePageRefs(fields, errs)
+}
+
 func pageNumber(input map[string]any) int64 {
 	if n, ok := asInteger(input["page"]); ok && n >= 1 {
 		return n
@@ -161,12 +205,8 @@ func (a *apiCall) index() (apiAnswer, error) {
 		}
 	}
 	per := perPage(a.input, &errs)
-	if kind, ok := a.input["type"]; ok {
-		if text, isString := kind.(string); isString {
-			q = q.WhereEq("type", text)
-		} else {
-			errs.add("type", msgNotString("type"))
-		}
+	if text, ok := stringFilter(a.input, "type", &errs); ok {
+		q = q.WhereEq("type", text)
 	}
 	if status, ok := a.input["status"]; ok {
 		if status != "draft" && status != "published" {
@@ -175,20 +215,11 @@ func (a *apiCall) index() (apiAnswer, error) {
 			q = q.WhereEq("status", status)
 		}
 	}
-	if v, ok := a.input["external_id"]; ok {
-		if text, isString := v.(string); isString {
-			q = q.WhereEq("external_id", text)
-		} else {
-			errs.add("external_id", msgNotString("external_id"))
-		}
+	if text, ok := stringFilter(a.input, "external_id", &errs); ok {
+		q = q.WhereEq("external_id", text)
 	}
-	if v, ok := a.input["updated_since"]; ok {
-		text, _ := v.(string)
-		if at, ok := parseAPIDate(text, true); ok {
-			q = q.Where("updated_at", ">=", at)
-		} else {
-			errs.add("updated_since", "The updated since field must be a valid date.")
-		}
+	if at, ok := dateFilter(a.input, "updated_since", &errs); ok {
+		q = q.Where("updated_at", ">=", at)
 	}
 	if v, ok := a.input["q"]; ok {
 		text, isString := v.(string)
@@ -333,13 +364,8 @@ func (a *apiCall) create() (apiAnswer, error) {
 		fresh := &PageRow{Type: typ, Subtype: optionalString(sub)}
 		a.c.schemaInput(a.s(), a.c.schemaKeysOf(fresh), a.c.pageSchema(fresh).Key(), seo, sent, rules, &errs)
 	}
-	if errs.empty() {
-		if err := a.importPageMedia(fields, &errs); err != nil {
-			return apiAnswer{}, err
-		}
-		if err := a.resolvePageRefs(fields, &errs); err != nil {
-			return apiAnswer{}, err
-		}
+	if err := a.pageValuesIn(fields, &errs); err != nil {
+		return apiAnswer{}, err
 	}
 	if !errs.empty() {
 		return apiInvalid(&errs), nil
@@ -467,13 +493,8 @@ func (a *apiCall) update() (apiAnswer, error) {
 	if err := a.externalIDTaken(p.ID, &errs); err != nil {
 		return apiAnswer{}, err
 	}
-	if errs.empty() {
-		if err := a.importPageMedia(fields, &errs); err != nil {
-			return apiAnswer{}, err
-		}
-		if err := a.resolvePageRefs(fields, &errs); err != nil {
-			return apiAnswer{}, err
-		}
+	if err := a.pageValuesIn(fields, &errs); err != nil {
+		return apiAnswer{}, err
 	}
 	if !errs.empty() {
 		return apiInvalid(&errs), nil
@@ -527,7 +548,7 @@ func (a *apiCall) publish() (apiAnswer, error) {
 		parsed, ok := parseAPIDate(text, true)
 		if !ok {
 			var errs apiErrors
-			errs.add("published_at", "The published at field must be a valid date.")
+			errs.add("published_at", msgNotDate("published_at"))
 
 			return apiInvalid(&errs), nil
 		}

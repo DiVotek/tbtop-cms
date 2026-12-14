@@ -123,13 +123,8 @@ func (a *apiCall) notFound() (apiAnswer, error) {
 			q = q.Where("hits", ">=", n)
 		}
 	}
-	if v, ok := a.input["since"]; ok {
-		text, _ := v.(string)
-		if at, ok := parseAPIDate(text, true); ok {
-			q = q.Where("last_seen_at", ">=", at)
-		} else {
-			errs.add("since", "The since field must be a valid date.")
-		}
+	if at, ok := dateFilter(a.input, "since", &errs); ok {
+		q = q.Where("last_seen_at", ">=", at)
 	}
 	if locale := localeFilter(a.input, &errs); locale != "" {
 		q = q.WhereEq("locale", locale)

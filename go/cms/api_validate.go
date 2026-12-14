@@ -73,6 +73,9 @@ func msgNotInteger(key string) string {
 func msgNotString(key string) string {
 	return fmt.Sprintf("The %s field must be a string.", attribute(key))
 }
+func msgNotDate(key string) string {
+	return fmt.Sprintf("The %s field must be a valid date.", attribute(key))
+}
 func msgInvalid(key string) string { return fmt.Sprintf("The selected %s is invalid.", attribute(key)) }
 func msgMax(key string, max int) string {
 	return fmt.Sprintf("The %s field must not be greater than %d characters.", attribute(key), max)
@@ -340,6 +343,23 @@ func shapeOf(f apiField, key string, value any, errs *apiErrors) {
 			}
 		}
 	}
+	// oneOrEach checks the value, or each item of a multiple field's list.
+	oneOrEach := func(valid func(item any) bool, message string) {
+		if !f.multiple {
+			if !valid(value) {
+				errs.add(key, message)
+			}
+
+			return
+		}
+		each(func(item any) string {
+			if !valid(item) {
+				return message
+			}
+
+			return ""
+		})
+	}
 	inOptions := func(v any) bool {
 		if f.options == nil {
 			return true
@@ -372,29 +392,9 @@ func shapeOf(f apiField, key string, value any, errs *apiErrors) {
 			return ""
 		})
 	case "select":
-		if f.multiple {
-			each(func(item any) string {
-				if !inOptions(item) {
-					return msgInvalid(key)
-				}
-
-				return ""
-			})
-		} else if !inOptions(value) {
-			errs.add(key, msgInvalid(key))
-		}
+		oneOrEach(inOptions, msgInvalid(key))
 	case "media":
-		if f.multiple {
-			each(func(item any) string {
-				if !isMediaValue(item) {
-					return msgNotInteger(key)
-				}
-
-				return ""
-			})
-		} else if !isMediaValue(value) {
-			errs.add(key, msgNotInteger(key))
-		}
+		oneOrEach(isMediaValue, msgNotInteger(key))
 	case "ref":
 		refShape(f, key, value, errs)
 	case "repeater":
