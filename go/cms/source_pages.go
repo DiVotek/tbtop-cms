@@ -425,14 +425,15 @@ func (sp SourcePages) Move(ctx context.Context, page *PageRow, parentID *int64) 
 
 // URLs are the site paths ("/path", "/en/path" off the default language) of
 // the live pages of typ for sourceIDs in locale, in one query; a source
-// without a live page there is left out. Called with a *ResolveContext, the
-// pages and their paths are read with the request's other loads.
+// without a live page there is left out. Inside a page (ctx a ResolveContext
+// or made from one) the pages and their paths are read with the request's
+// other loads.
 func (sp SourcePages) URLs(ctx context.Context, typ string, sourceIDs []string, locale string) (map[string]string, error) {
 	out := map[string]string{}
 	if len(sourceIDs) == 0 {
 		return out, nil
 	}
-	if rc, ok := ctx.(*ResolveContext); ok {
+	if rc := resolvingFrom(ctx); rc != nil {
 		if out, err := sp.loadURLs(rc, typ, sourceIDs, locale); !errors.Is(err, ErrLoadOutsideResolve) {
 			return out, err
 		}

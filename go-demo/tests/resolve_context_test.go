@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"context"
 	"testing"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
@@ -18,7 +19,20 @@ type visitCard struct{}
 func (visitCard) Kind() string               { return "VisitCard" }
 func (visitCard) Form(*admin.S) []admin.Node { return nil }
 func (visitCard) Resolve(rc *cms.ResolveContext, _ cms.Input) (map[string]any, error) {
+	// What a helper made for JSON routes too reads: a plain context.
+	ctx := context.WithValue(rc, visitKey{}, true)
+	locales, inPage := cms.LocalesOf(ctx)
+	images, err := cms.From(ctx).MediaImages(ctx, []int64{7, 99})
+	if err != nil {
+		return nil, err
+	}
+
 	return map[string]any{
+		"locale":     locales.Locale,
+		"fallback":   locales.Fallback,
+		"inPage":     inPage,
+		"images":     len(images),
+		"imageSrc":   images[7].Src,
 		"kind":       rc.Query("kind"),
 		"hasRequest": rc.Request() != nil,
 		"identity":   rc.Identity(),
@@ -28,6 +42,8 @@ func (visitCard) Resolve(rc *cms.ResolveContext, _ cms.Input) (map[string]any, e
 		"siteName":   rc.Setting("site.name"),
 	}, nil
 }
+
+type visitKey struct{}
 
 func visitCardClient(t *testing.T) *laraveltest.Client {
 	t.Helper()
@@ -59,6 +75,11 @@ func visitCardClient(t *testing.T) *laraveltest.Client {
 			if err := db.Table("tbtop_settings").Insert(ctx, db.Values{"key": key, "value": value}); err != nil {
 				return err
 			}
+		}
+		if err := db.Table("tbtop_media").Insert(ctx, db.Values{
+			"id": 7, "name": "cat", "disk": "public", "path": "media/cat.jpg", "mime": "image/jpeg", "size": 10,
+		}); err != nil {
+			return err
 		}
 		_, err := db.Table("tbtop_pages").WhereEq("id", 1).Update(ctx, db.Values{
 			"content": `[{"id":"visit","kind":"VisitCard","active":true,"data":{}}]`,
@@ -93,6 +114,24 @@ func TestABlockReadsTheRequestQuery(t *testing.T) {
 	}
 	if props := visitCardProps(t, client, "/about-us"); props["kind"] != "" {
 		t.Fatalf("kind without a query = %q, want empty", props["kind"])
+	}
+}
+
+// A context made from the resolve context (a helper shared with JSON routes
+// takes a plain context.Context) still knows the page's locales and reads
+// media with the page's loads; outside a page it knows no locales.
+func TestAContextMadeFromTheResolveContextKeepsThePage(t *testing.T) {
+	client := visitCardClient(t)
+
+	props := visitCardProps(t, client, "/uk/pro-nas")
+	if props["inPage"] != true || props["locale"] != "uk" || props["fallback"] != "en" {
+		t.Fatalf("locales = %v/%v in page %v; want uk/en", props["locale"], props["fallback"], props["inPage"])
+	}
+	if props["images"] != float64(1) || props["imageSrc"] != "/storage/media/cat.jpg" {
+		t.Fatalf("images = %v %v; want the one library item", props["images"], props["imageSrc"])
+	}
+	if _, ok := cms.LocalesOf(client.Context()); ok {
+		t.Fatal("a context outside a page knows locales")
 	}
 }
 

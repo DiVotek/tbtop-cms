@@ -150,6 +150,11 @@ block, a field type or a type's `ResolveFields` reads:
   of the smaller copies, size, alt, and `variants` by profile name, crops
   included: `image.Variants["card"].URL`) in one query; `site.MediaImage(ctx, id)`
   for one. `site.MediaFiles(ctx, ids)` is the original's URL and mime only.
+  Given `rc`, or a context made from it, `MediaImages` reads with the page's
+  other loads, so one helper serves a block and a JSON route.
+- `cms.LocalesOf(ctx)` is the locales (`Locale`, `Fallback`) of the page `ctx`
+  resolves, `rc` or a context made from it (`context.WithValue(rc, …)`);
+  false in a JSON route, where the helper picks the language itself.
 - `rc.RequestedPage()` and `rc.Paginate(page, pages)` page a list that is
   not pages (entries a block reads from its own tables): `?page=` as a
   positive integer, else 1, and the page of how many the rendered page

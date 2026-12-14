@@ -2,6 +2,7 @@ package cms
 
 import (
 	"context"
+	"errors"
 )
 
 /* What a package beside the cms reads from it to fit in: the site's languages
@@ -61,13 +62,30 @@ func (c *CMS) MediaFiles(ctx context.Context, ids []int64) (map[int64]MediaFile,
 // MediaImages are the library items of ids as an <img>, as rc.MediaImage
 // gives them inside a page (src, the srcset of its smaller copies, size,
 // alt), for what renders a picture away from a page: a JSON route, a mail.
-// One query; an id not in the library (or with no URL) is left out.
+// One query; an id not in the library (or with no URL) is left out. Inside
+// a page (ctx a ResolveContext or made from one) the items are read with
+// the request's other loads.
 func (c *CMS) MediaImages(ctx context.Context, ids []int64) (map[int64]MediaImage, error) {
+	out := map[int64]MediaImage{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	if rc := resolvingFrom(ctx); rc != nil {
+		loaded, err := rc.LoadMany(mediaSource, ids)
+		if !errors.Is(err, ErrLoadOutsideResolve) {
+			for id, row := range loaded {
+				if image, ok := c.mediaImage(row); ok {
+					out[id] = image
+				}
+			}
+
+			return out, err
+		}
+	}
 	rows, err := c.store.media(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[int64]MediaImage, len(rows))
 	for i := range rows {
 		if image, ok := c.mediaImage(&rows[i]); ok {
 			out[rows[i].ID] = image

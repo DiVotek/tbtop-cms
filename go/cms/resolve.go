@@ -131,6 +131,40 @@ func (rc *ResolveContext) forPage(page *PageRow) *ResolveContext {
 	return &out
 }
 
+// resolvingKey is the context key a ResolveContext answers with itself, so
+// a context made from it (context.WithValue, a host's own wrapper) still
+// leads back to the page being rendered.
+type resolvingKey struct{}
+
+// Value is the embedded context's value under key; the cms's own key leads
+// back to rc.
+func (rc *ResolveContext) Value(key any) any {
+	if key == (resolvingKey{}) {
+		return rc
+	}
+
+	return rc.Context.Value(key)
+}
+
+// resolvingFrom is the ResolveContext ctx was made from; nil outside a
+// page or layout being resolved.
+func resolvingFrom(ctx context.Context) *ResolveContext {
+	rc, _ := ctx.Value(resolvingKey{}).(*ResolveContext)
+
+	return rc
+}
+
+// LocalesOf are the locales of the page or layout ctx resolves (ctx a
+// ResolveContext or made from one); false elsewhere, as in a JSON route,
+// where the caller picks the language itself.
+func LocalesOf(ctx context.Context) (Locales, bool) {
+	if rc := resolvingFrom(ctx); rc != nil {
+		return rc.Locales, true
+	}
+
+	return Locales{}, false
+}
+
 // Locale is the locale being rendered.
 func (rc *ResolveContext) Locale() string { return rc.Locales.Locale }
 
