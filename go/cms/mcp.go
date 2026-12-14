@@ -85,7 +85,7 @@ func (c *CMS) mcpTools() []mcp.Tool {
 		properties := map[string]any{}
 		required := append([]string(nil), t.required...)
 		if t.page {
-			properties["id"] = map[string]any{"type": "integer", "description": "The page id."}
+			properties["id"] = toolInt("The page id.")
 			required = append([]string{"id"}, required...)
 		}
 		if t.versioned {
@@ -225,6 +225,15 @@ func toolStr(description string) map[string]any {
 	return map[string]any{"type": "string", "description": description}
 }
 
+// toolInt is an integer argument, described unless description is "".
+func toolInt(description string) map[string]any {
+	if description == "" {
+		return map[string]any{"type": "integer"}
+	}
+
+	return map[string]any{"type": "integer", "description": description}
+}
+
 func toolObj(description string) map[string]any {
 	return map[string]any{"type": "object", "description": description}
 }
@@ -259,9 +268,9 @@ func cmsTools() []mcpTool {
 		{name: "cms_list_pages", run: (*apiCall).index,
 			description: "List pages, 50 a page, in tree order. Filters: parent_id, type, status (draft|published), q (name or heading), updated_since (date), external_id.",
 			properties: map[string]any{
-				"parent_id": map[string]any{"type": "integer"}, "type": toolStr("A page type key."), "status": toolStr("draft or published."),
+				"parent_id": toolInt(""), "type": toolStr("A page type key."), "status": toolStr("draft or published."),
 				"q": toolStr("Text in the name or heading."), "updated_since": toolStr("A date or date-time."), "external_id": toolStr("Your own id."),
-				"page": map[string]any{"type": "integer"}, "per_page": map[string]any{"type": "integer"},
+				"page": toolInt(""), "per_page": toolInt(""),
 			}},
 		{name: "cms_get_page", page: true, run: (*apiCall).show,
 			description: "One page: its texts by locale, fields, blocks (in order, with data), URLs, preview_url for a draft and lock_version."},
@@ -275,7 +284,7 @@ func cmsTools() []mcpTool {
 			properties: withBody(map[string]any{
 				"type":      toolStr("A page type key from cms_describe, or a subtype's key (then the page is its base type with that subtype)."),
 				"subtype":   toolStr("A subtype of type from cms_describe; its fields go under fields beside the type's."),
-				"parent_id": map[string]any{"type": "integer"},
+				"parent_id": toolInt(""),
 			}), required: []string{"translations"}},
 		{name: "cms_update_page", writes: true, page: true, versioned: true, run: (*apiCall).update,
 			description: "Change a page's texts, fields, images, external_id, subtype, parent or indexing: only the keys sent are written. On a published page the change goes live. A new parent_id moves the page and its subtree (their URLs follow), where the tree allows it.",
@@ -293,7 +302,7 @@ func cmsTools() []mcpTool {
 			properties: map[string]any{"blocks": map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{
 				"id": toolStr("A block the page holds."), "kind": toolStr("A block kind, for a new block."),
 				"active": map[string]any{"type": "boolean"}, "data": toolObj("Field values; translatable ones by locale."),
-				"shared": map[string]any{"type": "integer", "description": "A shared block from cms_get_shared_blocks; a new item needs no kind with it."},
+				"shared": toolInt("A shared block from cms_get_shared_blocks; a new item needs no kind with it."),
 			}}}}, required: []string{"blocks"}},
 		{name: "cms_publish_page", writes: true, page: true, versioned: true, run: (*apiCall).publish,
 			description: "Publish a draft now, or at published_at. Refused while a shown locale has no name.",
@@ -305,11 +314,11 @@ func cmsTools() []mcpTool {
 			properties: map[string]any{
 				"form":        toolStr("The form block's kind, as cms_describe lists it under blocks."),
 				"lead_status": map[string]any{"type": "string", "enum": []string{"new", "read", "processed", "discarded"}},
-				"page":        map[string]any{"type": "integer"}, "per_page": map[string]any{"type": "integer"},
+				"page":        toolInt(""), "per_page": toolInt(""),
 			}, required: []string{"form"}},
 		{name: "cms_delete_submission", writes: true, run: (*apiCall).deleteSubmission, args: []string{"id"},
 			description: "Delete one form submission for good (the audit log keeps that it was deleted). Only a token issued with --submissions.",
-			properties:  map[string]any{"id": map[string]any{"type": "integer", "description": "The submission id from cms_list_submissions."}},
+			properties:  map[string]any{"id": toolInt("The submission id from cms_list_submissions.")},
 			required:    []string{"id"}},
 		{name: "cms_get_settings", run: (*apiCall).settingsGroupOrList, args: []string{"group"},
 			description: "Site settings (site name and logo, SEO, notifications, the site's own groups). Without group: the groups. With group: its fields and current values; a secret shows only whether it is set.",
@@ -324,12 +333,12 @@ func cmsTools() []mcpTool {
 			properties:  map[string]any{"collection": toolStr("A collection key from cms_describe.")}, required: []string{"collection"}},
 		{name: "cms_save_entry", writes: true, versioned: true, run: (*apiCall).saveEntry, args: []string{"collection", "entry"},
 			description: "Create an entry (no entry) or change one (entry = its id; only the fields sent change). status: published (default for a new one) or draft. Checked by the entry form's own rules.",
-			properties: map[string]any{"collection": toolStr("A collection key."), "entry": map[string]any{"type": "integer", "description": "The entry's id; leave out to create."},
+			properties: map[string]any{"collection": toolStr("A collection key."), "entry": toolInt("The entry's id; leave out to create."),
 				"data": toolObj("Field values by key; translatable ones by locale."), "status": toolStr("published or draft.")},
 			required: []string{"collection"}},
 		{name: "cms_delete_entry", writes: true, run: (*apiCall).deleteEntry, args: []string{"collection", "entry"},
 			description: "Delete an entry for good; pages and blocks that picked it stop showing it.",
-			properties:  map[string]any{"collection": toolStr("A collection key."), "entry": map[string]any{"type": "integer"}},
+			properties:  map[string]any{"collection": toolStr("A collection key."), "entry": toolInt("")},
 			required:    []string{"collection", "entry"}},
 		{name: "cms_get_layout", run: (*apiCall).layout, args: []string{"layout"},
 			description: "A layout (shell: header and footer around every page; others cms_describe lists): its own values and each area's blocks, with ids.",
@@ -345,27 +354,27 @@ func cmsTools() []mcpTool {
 			required: []string{"layout", "area", "blocks"}},
 		{name: "cms_get_shared_blocks", run: (*apiCall).sharedOrList, args: []string{"id"},
 			description: "Shared blocks (one block placed on many pages and layouts). Without id: all, with kind, name and how many places use each. With id: one with its data.",
-			properties:  map[string]any{"id": map[string]any{"type": "integer"}}},
+			properties:  map[string]any{"id": toolInt("")}},
 		{name: "cms_save_shared_block", writes: true, versioned: true, run: (*apiCall).saveShared, args: []string{"id"},
 			description: "Create a shared block (no id: kind, name, data) or change one (id: name and data, only the fields sent); every place that uses it shows the change. Place it with {\"shared\": id} in a block list.",
-			properties: map[string]any{"id": map[string]any{"type": "integer", "description": "Leave out to create."},
+			properties: map[string]any{"id": toolInt("Leave out to create."),
 				"kind": toolStr("A block kind, to create."), "name": toolStr("Its name in the admin."),
 				"data": toolObj("Field values of the kind; translatable ones by locale.")}},
 		{name: "cms_delete_shared_block", writes: true, run: (*apiCall).deleteShared, args: []string{"id"},
 			description: "Delete a shared block that no page or layout places.",
-			properties:  map[string]any{"id": map[string]any{"type": "integer"}}, required: []string{"id"}},
+			properties:  map[string]any{"id": toolInt("")}, required: []string{"id"}},
 		{name: "cms_list_redirects", run: (*apiCall).redirects,
 			description: "The site's redirects, the last made first, 50 a page: from_path, to_path, status_code, locale, is_own (made by this token: only those can be changed or deleted here).",
-			properties:  map[string]any{"locale": toolStr("A site locale."), "page": map[string]any{"type": "integer"}, "per_page": map[string]any{"type": "integer"}}},
+			properties:  map[string]any{"locale": toolStr("A site locale."), "page": toolInt(""), "per_page": toolInt("")}},
 		{name: "cms_save_redirect", writes: true, run: (*apiCall).saveRedirect, args: []string{"redirect"},
 			description: "Create a redirect from an old path to a published page of this site in that locale (no redirect), or change one this token made (redirect = its id). Checked as the admin checks one: the old path is free and no page's path, no loop through other redirects.",
-			properties: map[string]any{"redirect": map[string]any{"type": "integer", "description": "Its id; leave out to create."},
+			properties: map[string]any{"redirect": toolInt("Its id; leave out to create."),
 				"from_path": toolStr("The old path, e.g. /how-we-work."), "to_path": toolStr("The path of a published page, e.g. /about."),
 				"locale": toolStr("The site locale both paths are in."), "status_code": map[string]any{"type": "integer", "enum": []int{301, 302}, "description": "301 (default) or 302."}},
 			required: []string{"from_path", "to_path", "locale"}},
 		{name: "cms_delete_redirect", writes: true, run: (*apiCall).deleteRedirect, args: []string{"redirect"},
 			description: "Delete a redirect this token made.",
-			properties:  map[string]any{"redirect": map[string]any{"type": "integer"}}, required: []string{"redirect"}},
+			properties:  map[string]any{"redirect": toolInt("")}, required: []string{"redirect"}},
 		{name: "cms_import_media", writes: true, run: (*apiCall).importMedia,
 			description: "Import a public file into the media library; returns its id and URL. A media value in a page or block also takes {url, alt} directly.",
 			properties:  map[string]any{"url": toolStr("A public http(s) URL."), "alt": toolStr("Alt text."), "name": toolStr("A name in the library.")},
