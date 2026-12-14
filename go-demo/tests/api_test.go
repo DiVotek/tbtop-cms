@@ -191,7 +191,7 @@ func TestAWriteWithWrongInputIs422(t *testing.T) {
 	for key, want := range map[string]string{
 		"parent_id":            "The parent id field is required.",
 		"translations.en.name": "The translations.en.name field is required.",
-		"translations.en.body": "The HTML may use only p, br, h2, h3, h4, ul, ol, li, strong, em, a, blockquote, figure, img; found: div.",
+		"translations.en.body": "The HTML may use only p, br, h2, h3, h4, ul, ol, li, strong, em, b, i, s, u, code, pre, a, blockquote, figure, img; found: div.",
 		"author":               "The API does not accept author.",
 	} {
 		if list, _ := errs[key].([]any); len(list) == 0 || list[0] != want {
@@ -226,6 +226,26 @@ func TestTheAPIAcceptsALineBreakInABody(t *testing.T) {
 	if body := page["translations"].(map[string]any)["en"].(map[string]any)["body"].(string); !strings.Contains(body, "Line one<br>Line two") {
 		t.Errorf("API body = %s", body)
 	}
+}
+
+// A code block and inline formats read from the API write back unchanged.
+func TestACodeBlockAndInlineFormatsRoundTrip(t *testing.T) {
+	client := blogClient(t)
+	as := client.WithToken(goldenToken)
+	html := `<pre><code>go test ./...</code></pre><p><b>bold</b> <i>it</i> <s>gone</s> <u>under</u> <code>x := 1</code></p>`
+	status(t, as.PatchJSON(api+"/pages/11", map[string]any{
+		"translations": map[string]any{"en": map[string]any{"body": html}},
+	}), 200)
+	page := status(t, as.GetJSON(api+"/pages/11"), 200)
+	read := page["translations"].(map[string]any)["en"].(map[string]any)["body"].(string)
+	for _, want := range []string{"<pre><code>go test ./...</code></pre>", "<strong>bold</strong>", "<em>it</em>", "<s>gone</s>", "<u>under</u>", "<code>x := 1</code>"} {
+		if !strings.Contains(read, want) {
+			t.Errorf("API body lacks %s: %s", want, read)
+		}
+	}
+	status(t, as.PatchJSON(api+"/pages/11", map[string]any{
+		"translations": map[string]any{"en": map[string]any{"body": read}},
+	}), 200)
 }
 
 // Publish needs a name in every locale the site shows; delete takes drafts only.
