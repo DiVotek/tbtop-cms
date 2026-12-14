@@ -1,0 +1,11 @@
+{
+  "plugin.ts": {
+    "file": "assets/plugin-vtBdPnO6.js",
+    "name": "plugin",
+    "src": "plugin.ts",
+    "isEntry": true,
+    "css": [
+      "assets/plugin-BQUg9CYC.css"
+    ]
+  }
+}

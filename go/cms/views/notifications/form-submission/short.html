@@ -1,0 +1,7 @@
+{{- /* form.submission as a short message (Telegram HTML; the bell shows it as text), FormSubmissionPayload: see its doc. */ -}}
+<b>{{cmsT .ReaderLocale "notifications.telegram.message_title"}}</b>
+{{if and (not .LeadName) (not .LeadContact)}}{{.LeadIdentity}}
+{{end}}{{with .LeadName}}{{.}}
+{{end}}{{with .LeadContact}}{{.}}
+{{end}}{{cmsT .ReaderLocale "notifications.mail.fields.page"}}: {{.PageName}}
+{{.ActionURL}}

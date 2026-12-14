@@ -1,0 +1,22 @@
+#!/usr/bin/env php
+<?php
+// Copies the PHP package's UI strings (resources/lang/{locale}/*.php) into
+// go/cms/lang/{locale}.json, one object per file, so the Go port shows the
+// same strings. Run it after a lang file changes.
+
+declare(strict_types=1);
+
+$root = dirname(__DIR__, 2);
+$out = $root . '/go/cms/lang';
+
+foreach (glob($root . '/resources/lang/*', GLOB_ONLYDIR) as $dir) {
+    $locale = basename($dir);
+    $strings = [];
+    foreach (glob($dir . '/*.php') as $file) {
+        $strings[basename($file, '.php')] = require $file;
+    }
+    ksort($strings);
+    $json = json_encode($strings, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    file_put_contents("{$out}/{$locale}.json", $json . "\n");
+    echo "{$locale}: " . count($strings) . " files\n";
+}

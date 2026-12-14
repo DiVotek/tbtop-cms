@@ -12,3 +12,5 @@ phpunit.xml
 phpstan.neon
 vendor
 /workbench/public/
+/go-demo/public/build/
+/go-demo/public/hot

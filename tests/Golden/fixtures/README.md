@@ -63,6 +63,11 @@ seeds the rows and names the cases.
   within a scenario, on one database, so a write shows up in later cases.
   The order is the order of the scenario's Pest file.
 - Base URL is `http://localhost`.
+- A command case has `request.method` `COMMAND`, the command line as
+  `uri`, the exit code as `response.status` and the tables it wrote under
+  `db`. A port runs it first, on the scenario's database: the reads after
+  it see its rows. Ids it generated (block ULIDs) compare as aliases: the
+  first sighting pairs PHP's id with the port's, every later one must agree.
 
 ## The host
 
@@ -76,10 +81,12 @@ port needs its equivalent:
 | Page types | built-in `page`, `category`, `article` + `tests/Golden/Host/LandingType.php` (`landing`) | `landing` names the `promo` layout |
 | Layout | `tests/Golden/Host/PromoLayout.php` (`promo`) | `tagline` translatable text + `banner` blocks field (row `promo.banner`) |
 | Shell | `Tbtop\Cms\Layout\BuiltIn\DefaultShell` | `header_links`, `footer_links`, `copyright` |
+| System pages | `system-pages` only: `tests/Golden/Host/SearchPage.php` (`search`), `CartPage.php` (`cart`) | `search`: slug `find`, a `faq` block, layout `promo`; `cart`: type `landing`, slug from its name, not indexable |
 
 ## Scenarios
 
 | Scenario | Covers |
 |---|---|
 | `blog` | home (system page `home`) with Hero + ContactForm; category `blog` with a published, a noindex, a draft and a scheduled article; a redirect; en + uk. Pages, three 404s, the redirect, `.md` and `Accept: text/markdown`, sitemap index + chunk, robots.txt, llms.txt, a form submission (valid with the stored row, invalid 422) and the pages API (token, list, show, locales, type fields, create). API token: `Authorization: Bearer 1\|golden-token` (category 10, every action) |
+| `system-pages` | the host's `search` and `cart` beside the built-ins: `cms:system-pages` on an empty site (rows and slugs it creates, en + uk), then the pages in Inertia (`cms.systemPages`, layout, noindex) and markdown |
 | `landing` | one page of a type with a Layout, en + uk: Inertia page props (incl. shared `cms`, `errors`), Hero/FAQ/inactive/unknown blocks, layout and Shell data, SEO + JSON-LD; the page's markdown |

@@ -102,6 +102,22 @@ final class GoldenRecorder
     }
 
     /**
+     * A console command the scenario ran (a port runs it on the same
+     * database, before the requests): its exit code and the tables it wrote.
+     *
+     * @param  list<string>  $after
+     */
+    public function command(string $case, string $command, int $exit, array $after): void
+    {
+        $this->files["{$case}.json"] = $this->encode([
+            'format' => self::FORMAT,
+            'request' => ['method' => 'COMMAND', 'uri' => $command],
+            'response' => ['status' => $exit],
+            'db' => $this->tables($after),
+        ]);
+    }
+
+    /**
      * Writes the scenario (UPDATE_GOLDEN=1) or returns the files that differ from the committed ones.
      *
      * @return list<string>

@@ -1,0 +1,106 @@
+# Publishes the site client (packages/cms-client) to npm as @tbtop/cms-client
+# when a Go release tag go/vX.Y.Z is pushed: the npm version is X.Y.Z, the
+# same release as the Go module. go/bin/release writes that version into
+# packages/cms-client/package.json before it tags, so a tag whose package.json
+# says otherwise fails here and publishes nothing.
+#
+# Two jobs, as release.yml: `build` installs and builds with no publish
+# rights; `publish` installs nothing and alone holds `id-token: write`.
+# A re-run is safe: a version already on npm is skipped.
+#
+# IMPORTANT: this filename (cms-client.yml) is registered as the npm trusted
+# publisher of @tbtop/cms-client on npmjs.com. Renaming it breaks publishing.
+name: npm @tbtop/cms-client
+
+on:
+  push:
+    tags: ["go/v*"]
+  workflow_dispatch: # re-run for a tag: dispatch it with the tag as the ref
+
+concurrency:
+  group: cms-client-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build the npm package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version from the tag
+        id: ver
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [[ ! "$REF" =~ ^refs/tags/go/v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::run from a go/vX.Y.Z tag, not $REF"
+            exit 1
+          fi
+          version="${BASH_REMATCH[1]}"
+          pkg="$(jq -r .version packages/cms-client/package.json)"
+          if [ "$pkg" != "$version" ]; then
+            echo "::error::packages/cms-client/package.json says $pkg, the tag $version: release with go/bin/release"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install root tooling
+        run: bun install --frozen-lockfile
+
+      - name: Build and pack
+        working-directory: packages/cms-client
+        run: |
+          ../../node_modules/.bin/tsdown
+          mkdir -p "$RUNNER_TEMP/dist"
+          npm pack --pack-destination "$RUNNER_TEMP/dist"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cms-client
+          path: ${{ runner.temp }}/dist/*.tgz
+          if-no-files-found: error
+
+  publish:
+    name: Publish to npm
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # OIDC for npm trusted publishing + provenance
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cms-client
+          path: ${{ runner.temp }}/dist
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      # Node 22 bundles npm 10.9.x; OIDC publishing needs npm >= 11.5.1.
+      # Pinned like release.yml: npm 12.0.0 ships a broken publish.
+      - name: Upgrade npm for OIDC
+        run: npm install -g npm@11.18.0
+
+      - name: Publish
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          if npm view "@tbtop/cms-client@$VERSION" version >/dev/null 2>&1; then
+            echo "@tbtop/cms-client@$VERSION is already on npm, skipping"
+          else
+            npm publish "$RUNNER_TEMP"/dist/*.tgz --provenance --access public
+          fi
