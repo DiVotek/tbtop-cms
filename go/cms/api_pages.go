@@ -428,7 +428,8 @@ func (a *apiCall) saved(id int64, slugs map[string]string, status int) (apiAnswe
 	return a.pageAnswer(status, p)
 }
 
-// update is PATCH /pages/{id}: only the keys sent are checked, and only they are written.
+// update is PATCH /pages/{id}: only the keys sent are checked, and only they
+// are written. subtype, parent_id and is_indexable move the page (see place).
 func (a *apiCall) update() (apiAnswer, error) {
 	p, refused, err := a.find()
 	if refused != nil || err != nil {
@@ -438,8 +439,12 @@ func (a *apiCall) update() (apiAnswer, error) {
 	if refusal != nil {
 		return *refusal, nil
 	}
-	fields := a.c.apiFieldsFor(a.s(), p.Type, p.subtype())
 	var errs apiErrors
+	place, err := a.place(p, &errs)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	fields := a.c.apiFieldsFor(a.s(), place.typ, derefString(place.subtype))
 	pageRules{locales: a.locales, typeFields: fields, noSlug: p.IsHome() || p.isErrorPage()}.check(a.input, &errs)
 	unknownKeys(a.input, updateKeys, &errs)
 	if err := a.externalIDTaken(p.ID, &errs); err != nil {
@@ -458,8 +463,10 @@ func (a *apiCall) update() (apiAnswer, error) {
 	}
 	w := newPageWrite(p)
 	slugs := w.overlay(a.input, fields)
+	values := w.values()
+	place.write(values)
 
-	return a.writePage(p, w.values(), expected, slugs)
+	return a.writePage(p, values, expected, slugs)
 }
 
 // importPageMedia imports every {url, alt, name} the input gives a media

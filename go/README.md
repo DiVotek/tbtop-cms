@@ -872,7 +872,10 @@ the tbtop commit `go/go.mod` pins).
 `/api/cms/v1` (a port of PHP `Tbtop\Cms\Api`): `GET token`, `GET locales`,
 `GET/POST pages` (list filters `parent_id`, `type`, `status`, `q` on name and
 heading, `updated_since`; create takes any registered `type` where the tree
-allows it), `GET/PATCH/DELETE pages/{id}`, `POST pages/{id}/publish`,
+allows it), `GET/PATCH/DELETE pages/{id}` (PATCH also takes `subtype`,
+`parent_id` and `is_indexable`: a move is checked as the editor checks it, re-paths
+the page and its subtree, and the leaf rule turns a page moved under a category
+into an article), `POST pages/{id}/publish`,
 `POST pages/{id}/unpublish`, `POST media` (a file imported from a public URL
 into the admin's media library, `admin.Panel.ImportMedia`),
 `GET types/{type}/fields` (a pages field is kind `ref`: page ids or
