@@ -571,6 +571,7 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 	app.Mailer("smtp", newSMTPTransport(app.Env()))
 	app.Jobs(DeliverSubmission{}, DeliverWebhook{}, SendAnalytics{})
 	app.Listeners(c.contentListeners()...)
+	app.Listeners(sourcesListeners()...)
 	if c.cfg.Webhooks {
 		app.Listeners(c.webhookListeners()...)
 		app.Commands(&webhookAddCommand{})
@@ -587,6 +588,7 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 	}
 	// The admin client reads and writes its theme cookie in JS.
 	app.Middleware(func(m *laravel.Middleware) {
+		m.Web.Append(c.trackSources())
 		for _, mw := range m.Web {
 			if enc, ok := mw.(middleware.EncryptCookies); ok && !slices.Contains(enc.Except, themeCookie) {
 				enc.Except = append(slices.Clone(enc.Except), themeCookie)

@@ -48,6 +48,7 @@ func (c *CMS) Migrations() []db.Migration {
 		// tbtop/admin's media key column, which Panel.AddMedia's Key lives in.
 		{Name: "2026_12_04_000002_add_source_key_to_tbtop_media", Run: admin.MediaKeyMigration.Run},
 		{Name: "2026_12_07_000001_add_external_id_to_tbtop_pages", Run: addPageExternalID},
+		{Name: "2026_12_14_000001_create_tbtop_sources_table", Run: createSources},
 	}
 	if c.cfg.Webhooks {
 		list = append(list, db.Migration{Name: "2026_12_07_000002_create_tbtop_webhook_tables", Run: createWebhookTables})

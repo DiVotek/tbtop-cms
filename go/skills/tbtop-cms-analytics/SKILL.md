@@ -40,6 +40,12 @@ if (consent.required && !consent.state.decided) {
 
 `consent.update` writes the `cms_consent` cookie the server reads (server events go only to what the visitor agreed to), updates Consent Mode and the Pixel, and pushes `cms_consent_update` to the dataLayer. Offer a "cookie settings" link that shows the banner again.
 
+Taking a category back also removes its tags' cookies (`_ga*`, `_fbp`, `_fbc`); the server drops `cms_sources` on the next request.
+
+On the server, `cms.ConsentOf(r).Allows(cms.ConsentMarketing)` (or `cms.ConsentAnalytics`) is the one check for anything that tracks the visitor: the banner's choice when the site asks, everything when it does not, nothing before the visitor chooses. Check it before a host's own tracking cookie or record; never parse `cms_consent` yourself.
+
+The cms keeps traffic sources (UTM tags, gclid/fbclid…, referrer, landing path) only with marketing consent and stores them with each form submission. For a host's own record: `sources.Keep(r, "booking", id)` (package `github.com/DiVotek/tbtop-cms/go/sources`) and `cms.SourcesView("booking", "booking")` on its admin page.
+
 ## 3. Events
 
 - The cms sends `generate_lead` from the server when a form submission is stored (event_id `lead-{id}`, params `form_id`, `form_name`, `page_id`, `submission_id`).

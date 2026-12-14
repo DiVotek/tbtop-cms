@@ -801,6 +801,22 @@ browser half (page views on Inertia visits, the flashed events, the
 consent banner's `consent.update`) ships as `analytics.ts` in the
 `tbtop-cms-analytics` skill.
 
+**Consent.** `cms.ConsentOf(r).Allows(cms.ConsentMarketing)` (or
+`cms.ConsentAnalytics`) is the one check for anything that tracks a
+visitor: the choice in the `cms_consent` cookie when Settings → Analytics
+asks for consent, everything when it does not, nothing before the visitor
+chooses. The cms's analytics and traffic sources use it; a host's own
+tracking cookie or record checks it the same way.
+
+**Traffic sources.** The cms keeps where each visitor came from (UTM tags,
+ad click ids such as gclid and fbclid, the referring site, the landing
+path) in an encrypted `cms_sources` cookie and stores it with every form
+submission; the submission page shows it under "Where they came from".
+Without marketing consent nothing is kept and a cookie already there is
+removed. A host or package keeps the same arrivals with its own records
+through `go/sources` (`sources.Keep(ctx, kind, id)`, `sources.Of`) and
+shows them with `cms.SourcesView(kind, param)` on its admin page.
+
 Every admin and API write (pages, redirects, languages, layouts, shared
 blocks, collection entries, submissions, the 404 log, settings, profiles,
 admin access) goes to the `tbtop-cms` log of the `activity_log` table, as

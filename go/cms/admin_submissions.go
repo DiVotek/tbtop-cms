@@ -7,6 +7,8 @@ import (
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/db"
+
+	"github.com/DiVotek/tbtop-cms/go/sources"
 )
 
 /* The inbox of form submissions and a page per submission, with the retry. */
@@ -267,7 +269,16 @@ func (c *CMS) submissionView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error)
 		return nil, err
 	}
 
-	return s.Stack(meta, values, c.submissionStatus(s, ctx, row), c.submissionFooter(s, ctx, id)), nil
+	nodes := []admin.Node{meta, values, c.submissionStatus(s, ctx, row)}
+	card, err := sourcesCard(s, ctx, sources.Submission, strconv.FormatInt(id, 10))
+	if err != nil {
+		return nil, err
+	}
+	if card != nil {
+		nodes = append(nodes, card)
+	}
+
+	return s.Stack(append(nodes, c.submissionFooter(s, ctx, id))...), nil
 }
 
 func metaRow(s *admin.S, label string, value admin.Node) admin.Node {

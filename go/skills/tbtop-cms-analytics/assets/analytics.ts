@@ -230,7 +230,10 @@ export const consent = {
     },
     /**
      * Stores the visitor's choice for a year and tells the tags: Consent Mode,
-     * the Pixel, and a cms_consent_update event in the dataLayer.
+     * the Pixel, and a cms_consent_update event in the dataLayer. A category
+     * taken back removes the tags' cookies on the site's domain (_ga, _ga_*
+     * for analytics; _fbp, _fbc for marketing); the server removes its own
+     * (cms_sources) on the next request.
      */
     update(choice: { analytics: boolean; marketing: boolean }): void {
         const a = setup();
@@ -250,5 +253,23 @@ export const consent = {
         });
         window.fbq?.("consent", choice.marketing ? "grant" : "revoke");
         window.dataLayer?.push({ event: "cms_consent_update", analytics: choice.analytics, marketing: choice.marketing });
+        forgetTagCookies(choice);
     },
 };
+
+/** Removes the cookies of the categories the visitor did not agree to. */
+function forgetTagCookies(choice: { analytics: boolean; marketing: boolean }): void {
+    const names = document.cookie.split("; ").map((c) => c.split("=")[0]);
+    const doomed = names.filter(
+        (n) => (!choice.analytics && (n === "_ga" || n.startsWith("_ga_"))) || (!choice.marketing && (n === "_fbp" || n === "_fbc")),
+    );
+    // The tags set them on the widest domain they may (.example.com), which
+    // the page cannot read back: expire them on the host and every parent.
+    const parts = window.location.hostname.split(".");
+    const domains = [""].concat(parts.slice(0, -1).map((_, i) => `; Domain=.${parts.slice(i).join(".")}`));
+    for (const name of doomed) {
+        for (const domain of domains) {
+            document.cookie = `${name}=; Max-Age=0; Path=/${domain}`;
+        }
+    }
+}
