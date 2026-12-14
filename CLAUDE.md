@@ -90,7 +90,14 @@ Workbench quirks:
   reach from the boundary.
 - Test behavior and outcomes, not private implementation shape. A
   behavior-preserving refactor must not break a test.
-- A bug fix starts with a failing regression test that reproduces it.
+- Tests come with the feature and describe its behaviour.
+- A fix: reproduce the bug first (with a test or by hand) and check the fix
+  closes it. Commit a regression test only when the bug touches money,
+  orders, permissions or the package's public API, has come back before, or
+  slipped past the feature tests.
+- Before adding a test, look for similar ones and what they cover: extend
+  (a case in a table-driven test or a dataset), fix or replace them rather
+  than add a new file. When feature tests missed a bug, fix those tests.
 - Tests boot the workbench (`WithWorkbench`); its `WorkbenchServiceProvider`
   registers the Hero, ContactForm and Faq block kinds every test sees.
 
@@ -123,7 +130,7 @@ Go test pass). New cms features go to Go only unless asked otherwise.
 
 ```bash
 go/bin/check                 # the Go gate, as CI runs it: gofmt, mod tidy, vet, race tests, demo tests, admin bundle, cms-client build
-go/bin/check --no-bundle     # skip the bundle rebuild (needs bun and network)
+go/bin/check --no-bundle     # skip the admin bundle and cms-client builds (both need bun and network)
 (cd go && GOTOOLCHAIN=auto go test ./...)        # unit tests
 (cd go-demo && GOTOOLCHAIN=auto go test ./...)   # golden replay, site and admin tests
 (cd go-demo && CMS_TEST_DATABASE_URL=mysql://127.0.0.1:3306/cms GOTOOLCHAIN=auto go test ./tests/)   # or postgres://
@@ -132,9 +139,9 @@ go/bin/sync-lang             # after a change in resources/lang
 go/bin/release v0.2.0        # go/CHANGELOG.md section + cms-client version, one commit; the Release workflow tags go/v0.2.0
 ```
 
-`go/bin/check` needs `bun install` in the repo root first, and Go 1.27.1 or
-later (`GOTOOLCHAIN=auto`). On MySQL or Postgres the test user needs
-`CREATE DATABASE`. `bin/verify` runs `go/bin/check` when the Go paths change.
+Go 1.27.1 or later (`GOTOOLCHAIN=auto`). Without `--no-bundle`,
+`go/bin/check` also needs `bun install` in the repo root first. On MySQL or
+Postgres the test user needs `CREATE DATABASE`. `bin/verify` runs `go/bin/check` when the Go paths change.
 
 - `go/cms` the package, `go/cms/blocks` the stock blocks, `go/activitylog`
   the audit log, `go/skills` the skills hosts install, `go/bin` the scripts.

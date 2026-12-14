@@ -20,7 +20,7 @@ Not for Go work. That is the PHP package `tbtop/cms`, kept for legacy projects a
 
 ### How do I add a block?
 
-A type with `Kind()` and `Form(s)`, listed in `Config.Blocks`. Its props are the form's values, unless it has a typed `Resolve(rc, in Fields) (Props, error)`, found when the cms starts. `Kind()` is stored in every page: renaming it orphans the blocks already placed. After changing props, run `cms:blocks:types` and commit the generated TS; CI runs it with `--check`.
+A type with `Kind()` and `Form(s)`, listed in `Config.Blocks`. Its props are the form's values, unless it has a typed `Resolve(rc, in Fields) (Props, error)`, found when the cms starts. `Kind()` is stored in every page: renaming it orphans the blocks already placed. After changing props, run `cms:blocks:types` and commit the generated TS. In a host's CI, `cms:blocks:types --check` fails when the committed files are stale; this repo's CI does not run it.
 
 ### My block is missing from the page and nothing failed. Why?
 
