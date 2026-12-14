@@ -1,123 +1,77 @@
-# tbtop/cms
+# tbtop/cms for Go
 
-Minimal `tbtop` + `json-render` CMS core for Laravel.
+The Go cms on [Laravel for Go](https://go.laravel.com) (`go.laravel.com`), with the Go admin from `github.com/DiVotek/tbtop/packages/go`: languages, pages, redirects, blocks, layouts, settings, collections, forms, notifications, media, SEO, a token API and MCP tools.
 
-Core CMS domains: languages, pages, redirects, blocks, layouts, settings,
-forms, notifications, SEO.
+Module `github.com/DiVotek/tbtop-cms/go` in `go/`, on this branch (`go`), released as tags `go/vX.Y.Z` (latest `go/v0.1.0`). The site's React parts ship as npm `@tbtop/cms-client` at the same version.
 
-> **Versions.** `tbtop/cms` (Packagist) and its Bun/Node twin `@tbtop/cms`
-> (npm, [`packages/node`](packages/node)) ship in lockstep: one version, one
-> tag, one [CHANGELOG](CHANGELOG.md). That number is independent from
-> `tbtop/admin`'s; each release names the admin version it needs. The Node
-> package is alpha: its API may still break between minors.
+The PHP package `tbtop/cms` lives on `main` and stays for legacy projects, compatibility and migration. It is the spec the Go port answers to: `go-demo/tests` replays its golden fixtures and must answer what PHP answered.
 
-## Requirements
+Needs Go 1.27.1 or later (`GOTOOLCHAIN=auto` fetches it; 1.27.0's `database/sql` can hang). Linux for hosts, macOS for development, no Windows.
 
-- PHP `^8.4`
-- Laravel 12 or 13
+## Where things live
 
-## Installation
+| Path | What |
+| --- | --- |
+| `go/cms` | the package: registries, migrations, the site route (pages, markdown twins, robots.txt, sitemap, llms.txt), SEO, admin pages, the token API, MCP tools |
+| `go/cms/blocks` | the stock Hero and ContactForm blocks |
+| `go/cms/richtext`, `go/cms/mdtext` | Lexical JSON to HTML and markdown, markdown escaping |
+| `go/cms/lang` | the cms strings (en, uk; `go/bin/sync-lang` syncs them from `resources/lang`) |
+| `go/activitylog` | spatie activitylog for laravel-go; the audit log writes through it |
+| `go/skills` | `tbtop-cms-go`, `tbtop-cms-content`, `tbtop-cms-analytics`: the skills a host installs |
+| `go/bin` | `check` (the gate), `release`, `sync-lang`, `build-admin-client`, `build-og-wasm` |
+| `go/README.md` | the long-form host guide |
+| `go-demo` | the demo host, the feature tests and the golden replay |
+| `packages/cms-client` | npm `@tbtop/cms-client`: the site's React parts, same version as the module |
+| `resources/js/cms`, `resources/lang` | shared with PHP: the admin plugin source that `go/bin/build-admin-client` bundles into `go/cms/client/bundle`, and the strings `go/bin/sync-lang` copies into `go/cms/lang` |
+| `FAQ.md` | answers for coding agents |
+| `CLAUDE.md` (`AGENTS.md`) | the rules for working in this branch |
+| `src`, `tests`, `packages/node`, `workbench`, `docs/host/ai` | the PHP package and the Node twin `@tbtop/cms`: read as the spec, not the Go module |
 
-This package supplies the CMS domain (content, migrations, admin pages,
-frontend routes); the admin panel itself comes from its dependency
-`tbtop/admin` and is wired by a separate installer. Run both, in order:
-
-```bash
-composer require tbtop/cms
-php artisan vendor:publish --tag="tbtop-cms-config"
-php artisan admin:install
-php artisan cms:install
-npm install @tbtop/inertia-admin @json-render/core @json-render/react
-```
-
-Then finish the host-side wiring both installers print but can't do for you —
-each step edits a file this package does not own:
-
-1. Add `resources/js/admin.tsx` to the Vite `input` list.
-2. Register the frontend routes **last** in `routes/web.php`:
-   `Cms::frontendRoutes();` (it ends in a catch-all).
-3. Create `resources/js/pages/Cms/Page.tsx` (re-export `@cms/CmsPage`, or your
-   own copy once you need site chrome — rendering through `@cms/CmsRenderer`,
-   so a block component that throws renders nothing instead of breaking the page).
-4. Add the `@cms` alias to `vite.config.ts` and `tsconfig.json`.
-5. Import `@cms/admin/blocks` in `admin.tsx` and add the two `@source` lines to
-   `resources/css/admin.css`.
-6. Add `@include('tbtop-cms::head')` above the Inertia head in the root view.
-7. Delete `public/robots.txt`.
-
-Then create the first admin and verify:
+## Use it in a host
 
 ```bash
-php artisan cms:admin:create you@example.com
-php artisan cms:doctor
+go get github.com/DiVotek/tbtop-cms/go@v0.1.0   # resolves the tag go/v0.1.0
+laravel skills:install                            # writes the cms skills into .agents/skills
 ```
 
-Every step above — what it does, what breaks when it is missing, SSR, the
-`home`/`login` route traps, admin access and roles — is covered in
-[`docs/host/ai/wiring.md`](docs/host/ai/wiring.md). `cms:doctor` re-checks
-the wiring after any later change.
+Bump `@tbtop/cms-client` in the host's `package.json` to the same version with every module bump.
 
-## Building a site on it
-
-[`docs/host/ai/`](docs/host/ai/README.md) is the reference for building a
-host site: blocks (PHP + zod + React), page types and hierarchy, seeding
-content, SEO, forms and notifications, recipes for what the package does not
-ship, and a full inventory of config keys, commands, routes, props and events.
-It is written for an AI agent working in the host repo and verified against
-`src/`. Add this line to the host's `AGENTS.md` / `CLAUDE.md`:
-
-```
-Building on tbtop/cms → read vendor/tbtop/cms/docs/host/ai/README.md first.
+```go
+site := cms.New(cms.Config{
+	Blocks:      []cms.Block{blocks.Hero{}, blocks.ContactForm{}},
+	PageTypes:   cms.DefaultPageTypes(),
+	SchemaTypes: cms.DefaultSchemaTypes(),
+})
+panel := &admin.Panel{Prefix: "/admin", Driver: admin.SQLDriver{}, Packages: []admin.Package{site}}
+laravel.Run(laravel.Options{Packages: []laravel.Package{site, admin.New(panel)}})
 ```
 
-## Admin access and roles
+Everything the site has is listed in `cms.Config`: blocks, page types, layouts, field types, settings groups, collections, system pages. A bad declaration fails the start, naming what is wrong.
 
-Access to the admin panel is binary: a user has it if a `tbtop_user_profiles`
-row exists for them (`cms:admin:create` / `cms:admin:grant` / `cms:admin:revoke`,
-or the Users page), or if the host's user model implements
-`Tbtop\Cms\Admin\Contracts\CmsAdmin`. The first admin becomes the owner and
-cannot be revoked by other admins.
-
-What an admin may then do is the host's decision. With `tbtop-cms.roles`
-off (default) every section is open to every admin; with it on, each section
-requires its `tbtop-cms.*` ability (`Tbtop\Cms\Admin\Support\CmsAbilities::ALL`)
-to be answered by the host's own `Gate`. Details in
-[`docs/host/ai/wiring.md`](docs/host/ai/wiring.md#admin-access-and-roles).
-
-## Development
+## Run, test, release
 
 ```bash
-composer install
-composer test        # Pest test suite (Orchestra Testbench)
-composer lint        # Laravel Pint
-composer analyse     # PHPStan / Larastan
-composer serve       # Boot the Workbench host app for manual review
+(cd go-demo && GOTOOLCHAIN=auto go test ./...)  # golden replay, site and admin tests
+(cd go && GOTOOLCHAIN=auto go test ./...)       # unit tests
+(cd go-demo && CMS_TEST_DATABASE_URL=postgres://127.0.0.1:5432/cms GOTOOLCHAIN=auto go test ./tests/)   # or mysql://
+go/bin/check                                    # gofmt, mod tidy, vet, tests, admin bundle, cms-client build
+go/bin/release v0.2.0                           # changelog, commit, tag go/v0.2.0; prints the push
 ```
 
-See `CLAUDE.md` for the full command reference and testing policy.
-Upgrade notes live in [`docs/UPGRADING.md`](docs/UPGRADING.md).
+The demo in a browser: `go-demo/README.md`. CI runs `go/bin/check` in `.github/workflows/go.yml`; the tag also publishes `@tbtop/cms-client` to npm.
 
-## Versioning and releases
+## Reading the API
 
-This package follows [semver](https://semver.org/), with the standard pre-1.0
-caveat: while the version stays `0.x`, a minor release may contain breaking
-changes. Once tagged `1.0.0`, breaking changes only ship in a major bump.
-Changes are documented in `CHANGELOG.md`.
+The doc comments are the reference, and a test keeps every exported name documented:
 
-Each `tbtop/cms` release declares the range of `tbtop/admin` it supports in
-`composer.json` (`require.tbtop/admin`) — that constraint is the source of
-truth for compatibility, not this README.
+```bash
+go doc github.com/DiVotek/tbtop-cms/go/cms                  # overview
+go doc github.com/DiVotek/tbtop-cms/go/cms Config           # everything a host declares
+go doc github.com/DiVotek/tbtop-cms/go/cms ResolveContext   # what a Resolve reads
+```
 
-## Contributing and security
+`go/cms/example_test.go` is a runnable host setup. `go/README.md` covers blocks and `Resolve`, sources, the page head and OG images, users and roles, forms, notifications, collections, page and system pages, backups, analytics, errors, the clients, the pages API and MCP. What changed per release: `go/CHANGELOG.md`.
 
-Bug reports, feature requests, and pull requests are welcome — see
-[CONTRIBUTING.md](CONTRIBUTING.md) for dev setup, the checks a change needs to
-pass, and PR guidelines. Participation in this project is governed by the
-[Code of Conduct](CODE_OF_CONDUCT.md).
+## Security and license
 
-To report a security vulnerability, see [SECURITY.md](SECURITY.md) — please
-do not open a public issue.
-
-## License
-
-MIT. See `LICENSE.md`.
+To report a security vulnerability, see [SECURITY.md](SECURITY.md); please do not open a public issue. MIT, see `LICENSE.md`.
