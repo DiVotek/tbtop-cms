@@ -130,8 +130,8 @@ browser-tab title is `seo.title`, the H1 `heading`, and `name` the page's own
 text the admin requires — the list label, breadcrumb, link text and the slug
 source, and the meta title when `seo.title` is empty. A `title` key is 422,
 and a page's deprecated stored `title` is not returned. `body` and any
-`richtext` field take HTML limited to `p, h2–h4, ul, ol, li, strong, em, a,
-blockquote`, with no attribute but a link's `href`, and are stored as
+`richtext` field take HTML limited to `p, br, h2–h4, ul, ol, li, strong, em,
+b, i, s, u, code, pre, a, blockquote` (what the API returns writes back), with no attribute but a link's `href`, and are stored as
 richtext nodes. A link must be http, https, mailto, tel or a path on the site
 (not `//host`); any other markup, attribute, link or a head element (`<title>`,
 `<style>`…) is 422, never dropped. Media are ids from `POST /media`. An

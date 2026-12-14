@@ -161,6 +161,23 @@ it('stores HTML within the allowed tags', function (): void {
     expect($body)->toContain('<h2>Grip</h2>')->toContain('href="https://example.com/tyres"')->toContain('<strong>guide</strong>');
 });
 
+it('writes back a code block and inline formats it reads', function (): void {
+    $page = posterArticle($this->category);
+    $html = '<pre><code>composer test</code></pre><p><b>bold</b> <i>it</i> <s>gone</s> <u>under</u> <code>$x</code><br>next</p>';
+
+    $read = $this->withToken($this->token)
+        ->patchJson("/api/cms/v1/pages/{$page->id}", ['translations' => ['en' => ['body' => $html]]])
+        ->assertOk()
+        ->json('translations.en.body');
+
+    expect($read)->toContain('<pre><code>composer test</code></pre>')->toContain('<strong>bold</strong>')
+        ->toContain('<s>gone</s>')->toContain('<u>under</u>')->toContain('<code>$x</code>');
+
+    $this->withToken($this->token)
+        ->patchJson("/api/cms/v1/pages/{$page->id}", ['translations' => ['en' => ['body' => $read]]])
+        ->assertOk();
+});
+
 it('answers a refused media import with the admin\'s reason', function (): void {
     $this->withToken($this->token)
         ->postJson('/api/cms/v1/media', ['url' => 'http://127.0.0.1/poster.png'])

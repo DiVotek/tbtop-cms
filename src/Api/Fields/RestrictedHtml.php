@@ -17,7 +17,7 @@ use Tbtop\Cms\Richtext\RichtextLinkRenderer;
  */
 final class RestrictedHtml implements ValidationRule
 {
-    public const array TAGS = ['p', 'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'strong', 'em', 'a', 'blockquote'];
+    public const array TAGS = ['p', 'br', 'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'strong', 'em', 'b', 'i', 's', 'u', 'code', 'pre', 'a', 'blockquote'];
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
