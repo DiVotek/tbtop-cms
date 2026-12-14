@@ -34,6 +34,9 @@ func (a *apiCall) describe() (apiAnswer, error) {
 			"allowed_children", orEmpty(allowed), "requires_parent", requiresParent, "max_depth", maxDepth,
 			"source_backed", a.c.sourceTypeRefusal(a.translate(), key) != "",
 			"fields", briefFields(a.c.apiFieldsOf(s, key), "fields."))
+		if keys := a.c.schemaKeysOf(&PageRow{Type: key}); len(keys) > 0 {
+			item.Set("schema_types", keys)
+		}
 		if len(subtypes) > 0 {
 			// A subtype's fields come on top of the type's (one it declares
 			// again replaces the type's); create with "subtype" or type set
@@ -66,6 +69,7 @@ func (a *apiCall) describe() (apiAnswer, error) {
 		"page_fields", briefFields(commonAPIFields(a.translate()), ""),
 		"page_types", types,
 		"blocks", blockList,
+		"schema_types", a.schemaBriefs(s),
 		"pages", counts,
 		"layouts", a.layoutBriefs(),
 		"settings", groups,
@@ -81,6 +85,7 @@ func (a *apiCall) describe() (apiAnswer, error) {
 			"Collections (phones, emails, social links, the site's lists): GET collections/{key}/entries (cms_list_entries); POST, PATCH or DELETE an entry (cms_save_entry, cms_delete_entry).",
 			"Layouts: GET layouts/{key} (cms_get_layout); own values with PATCH layouts/{key}, an area's blocks with PUT layouts/{key}/areas/{area}. Shared blocks: GET/POST shared-blocks, PATCH/DELETE shared-blocks/{id}.",
 			"A draft goes to the trash with DELETE pages/{id} (cms_trash_page) and comes back with POST pages/{id}/restore.",
+			"A page publishes one of its type's schema_types in its JSON-LD (the first unless it picked another). Pick one and fill the type's fields with \"schema\": {\"type\", \"fields\"} on a page write; the page answer shows them.",
 			"Form submissions (visitors' personal data): GET forms/{form}/submissions (cms_list_submissions), DELETE submissions/{id} (cms_delete_submission), only with a token issued with --submissions.",
 			"A category's page answer has starter_blocks: by child type, the blocks ({id, kind}, empty) a new child page starts with; they are set in the admin. Fill them, or swap one for a shared block with {\"shared\": id}, through cms_set_blocks.",
 		},
@@ -333,6 +338,25 @@ func (a *apiCall) blockBriefs(s *admin.S) []any {
 		if asked["all"] || asked[entry.kind] {
 			fields, _ := a.c.apiBlockFields(s, entry.kind)
 			item.Set("fields", briefFields(fields, ""))
+		}
+		out = append(out, item)
+	}
+
+	return out
+}
+
+// schemaBriefs are the site's schema types, sorted, with the fields of those
+// that have their own.
+func (a *apiCall) schemaBriefs(s *admin.S) []any {
+	out := []any{}
+	for _, key := range sortedKeys(a.c.schemaTypes) {
+		item := Obj("key", key, "label", a.c.schemaLabel(func(k string) (string, bool) {
+			label := tr(s.Ctx(), k)
+
+			return label, label != k
+		}, key))
+		if fields := a.c.apiSchemaFields(s, key); len(fields) > 0 {
+			item.Set("fields", briefFields(fields, "schema.fields."))
 		}
 		out = append(out, item)
 	}

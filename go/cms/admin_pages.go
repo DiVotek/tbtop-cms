@@ -267,6 +267,7 @@ func (c *CMS) pageRecord(page *PageRow, slugs []SlugRow, tz *time.Location) map[
 		}
 	}
 	record["schema_type"] = asString(asMap(seo["schema"])["type"])
+	c.schemaFieldRecord(page, record)
 	record["image"] = nil
 	if page.Image != nil {
 		if id, ok := positiveID(*page.Image); ok {
@@ -339,6 +340,7 @@ func (r refusal) invalid() error {
 func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]any, content []any) (refusal, error) {
 	t := func(key string, pairs ...string) string { return tr(ctx.Ctx, key, pairs...) }
 	ch := pageFormChanges(form, page, content, c.foldTypeFields(form, page))
+	c.foldSchemaFields(form, page, ch.Seo)
 	ch.KeepContent = c.isSourceBacked(page.Type)
 	ch.ExpectedLock = -1
 	if v, ok := form["lock_version"]; ok && v != nil {

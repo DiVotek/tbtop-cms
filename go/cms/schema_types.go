@@ -24,7 +24,8 @@ registered twice. */
 // adds them all (an article and its FAQPage).
 //
 // Optional: [Labeled] (its name in the editor's schema select, else the
-// stock translation, else the key as a headline) and [SchemaOpenGraph].
+// stock translation, else the key as a headline), [SchemaOpenGraph] and
+// [SchemaTypeFields] (facts an editor fills in per page).
 //
 // To change a stock type, embed it in your own type and list that in
 // Config.SchemaTypes in place of the stock one (a key twice fails the start):
@@ -166,6 +167,9 @@ func (c *CMS) addSchemaTypes(types []SchemaType) error {
 	c.schemaTypes = map[string]SchemaType{}
 	for _, t := range types {
 		if err := checkKey("Schema type", t.Key()); err != nil {
+			return err
+		}
+		if err := checkSchemaFields(t); err != nil {
 			return err
 		}
 		if _, dup := c.schemaTypes[t.Key()]; dup {

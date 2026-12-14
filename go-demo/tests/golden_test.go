@@ -42,7 +42,7 @@ var pending = map[string]string{
 
 // goOnlyKeys are response keys the Go API adds and PHP does not have: a
 // page's blocks, version and external id (Max 2026-12-07).
-var goOnlyKeys = map[string]bool{"blocks": true, "lock_version": true, "external_id": true, "starter_blocks": true}
+var goOnlyKeys = map[string]bool{"blocks": true, "lock_version": true, "external_id": true, "starter_blocks": true, "schema": true}
 
 // comparedHeaders are the response headers a case pins (cache-control is
 // Laravel's own default and not the cms's).

@@ -40,6 +40,7 @@ Done when the API you are about to call is in `go doc` output for the installed 
 
 - Deciding whether content is a page field, a type field, a block or a layout part: read the `tbtop-cms-content` skill first.
 - Start page types and schema types from `cms.DefaultPageTypes()` and `cms.DefaultSchemaTypes()`: the cms registers none itself.
+- Facts only the JSON-LD needs per page (a SoftwareApplication's version, an event's dates) go in the schema type with `cms.SchemaTypeFields` (stored in `seo.<SeoKey>`, edited in the SEO tab and through `schema.fields` in the API), not in a page type field.
 - `Resolve` runs concurrently with the page's other blocks: guard shared state. Call `rc.Load` on the goroutine the cms runs `Resolve` on; for several keys use `rc.LoadMany` instead of starting goroutines.
 - Return `[]T{}` from a resolve, never a nil slice: nil is `null` on the wire and fails the generated schema. `nil` props leave the block out silently.
 - Mail goes through laravel-go's mailer (`MAIL_MAILER`); the cms adds `smtp` (`MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SCHEME`) because laravel-go has none yet.

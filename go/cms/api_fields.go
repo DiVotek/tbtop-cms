@@ -42,8 +42,8 @@ var commonFields = []commonField{
 const requiredText = "name"
 
 var (
-	createKeys = []string{"type", "subtype", "parent_id", "external_id", "translations", "image", "og_image", "fields"}
-	updateKeys = []string{"external_id", "translations", "image", "og_image", "fields", "subtype", "parent_id", "is_indexable"}
+	createKeys = []string{"type", "subtype", "parent_id", "external_id", "translations", "image", "og_image", "fields", "schema"}
+	updateKeys = []string{"external_id", "translations", "image", "og_image", "fields", "subtype", "parent_id", "is_indexable", "schema"}
 )
 
 // translationKeys are the keys under translations.{locale}: name, slug, …, seo.

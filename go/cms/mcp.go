@@ -235,6 +235,7 @@ var toolPageBody = map[string]any{
 	"image":        map[string]any{"description": "A media id, or {url, alt} to import the file."},
 	"og_image":     map[string]any{"description": "A media id, or {url, alt} to import the file."},
 	"external_id":  toolStr("Your own id for the page (e.g. from the system you import from): a create with an id a page holds returns that page."),
+	"schema":       toolObj(`The page's JSON-LD type and its facts: {"type": one of the page type's schema_types from cms_describe, "fields": that type's fields}.`),
 }
 
 func withBody(extra map[string]any) map[string]any {

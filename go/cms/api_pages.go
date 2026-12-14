@@ -325,8 +325,14 @@ func (a *apiCall) create() (apiAnswer, error) {
 		}
 	}
 	fields := a.c.apiFieldsFor(a.s(), typ, sub)
-	pageRules{locales: a.locales, typeFields: fields, isCreate: true}.check(a.input, &errs)
+	rules := pageRules{locales: a.locales, typeFields: fields, isCreate: true}
+	rules.check(a.input, &errs)
 	unknownKeys(a.input, createKeys, &errs)
+	seo := map[string]any{}
+	if sent, ok := a.input["schema"]; ok {
+		fresh := &PageRow{Type: typ, Subtype: optionalString(sub)}
+		a.c.schemaInput(a.s(), a.c.schemaKeysOf(fresh), a.c.pageSchema(fresh).Key(), seo, sent, rules, &errs)
+	}
 	if errs.empty() {
 		if err := a.importPageMedia(fields, &errs); err != nil {
 			return apiAnswer{}, err
@@ -345,6 +351,9 @@ func (a *apiCall) create() (apiAnswer, error) {
 		}
 	}
 	w := newPageWrite(&PageRow{Type: typ, Subtype: optionalString(sub), ParentID: parentID, Status: "draft", IsIndexable: true})
+	if len(seo) > 0 {
+		w.seo, w.touched["seo"] = seo, true
+	}
 	slugs := w.overlay(a.input, fields)
 	if w.content, err = a.c.starterContent(a, typ, parentID); err != nil {
 		return apiAnswer{}, err
@@ -445,8 +454,16 @@ func (a *apiCall) update() (apiAnswer, error) {
 		return apiAnswer{}, err
 	}
 	fields := a.c.apiFieldsFor(a.s(), place.typ, derefString(place.subtype))
-	pageRules{locales: a.locales, typeFields: fields, noSlug: p.IsHome() || p.isErrorPage()}.check(a.input, &errs)
+	rules := pageRules{locales: a.locales, typeFields: fields, noSlug: p.IsHome() || p.isErrorPage()}
+	rules.check(a.input, &errs)
 	unknownKeys(a.input, updateKeys, &errs)
+	w := newPageWrite(p)
+	if sent, ok := a.input["schema"]; ok {
+		moved := *p
+		moved.Type, moved.Subtype = place.typ, place.subtype
+		a.c.schemaInput(a.s(), a.c.schemaKeysOf(&moved), a.c.pageSchema(&moved).Key(), w.seo, sent, rules, &errs)
+		w.touched["seo"] = true
+	}
 	if err := a.externalIDTaken(p.ID, &errs); err != nil {
 		return apiAnswer{}, err
 	}
@@ -461,7 +478,6 @@ func (a *apiCall) update() (apiAnswer, error) {
 	if !errs.empty() {
 		return apiInvalid(&errs), nil
 	}
-	w := newPageWrite(p)
 	slugs := w.overlay(a.input, fields)
 	values := w.values()
 	place.write(values)

@@ -633,7 +633,13 @@ cms.Config{SchemaTypes: cms.ReplaceSchemaType(cms.DefaultSchemaTypes(), FaqArtic
 ```
 
 Optional: `Label()` for the editor's select, `OpenGraph(sc) cms.OpenGraph` for
-og:type and the article times (without it og:type is website). A page type
+og:type and the article times (without it og:type is website), and
+`cms.SchemaTypeFields` (`SeoKey() string`, `Fields(s) []admin.Node`) for facts
+an editor fills in per page, such as a SoftwareApplication's version: they show
+in the SEO tab while the type is picked, are stored in `seo.<SeoKey>` (read them
+in `Build` from `sc.Page.Seo()`), and the API and MCP write them as
+`schema.fields`. A SeoKey the cms uses itself (`title`, `schema`…) fails
+`cms.New`. A page type
 listing a key no schema type registers (a typo, a type not added yet) fails
 `cms.New`, where PHP only warns in doctor. go-demo's `host.ServiceSchema`
 publishes a service with its price as an Offer.
@@ -899,7 +905,10 @@ token `DELETE submissions/{id}`; MCP `cms_list_submissions`,
 `cms_delete_submission`. Its writes go to the
 audit log as the user, with `via: "api"` in the entry's properties.
 
-A page answer lists its blocks in order (`{id, kind, active, data}`, or
+A page answer's `schema` is the JSON-LD type it publishes (`type`) and, for a
+schema type with `cms.SchemaTypeFields`, its facts (`fields`, stored in
+`seo.<SeoKey>`); a write takes `"schema": {"type", "fields"}`, the type one
+of the page type's `schema_types` (`describe` lists both). A page answer lists its blocks in order (`{id, kind, active, data}`, or
 `shared` for a placed shared block; `{"shared": id}` alone places one, its kind
 taken from the shared block), a category's answer its `starter_blocks` (by
 child type, the `{id, kind}` a new child starts with, read-only: set in the

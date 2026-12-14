@@ -126,6 +126,11 @@ func (c *CMS) seoTab(s *admin.S, ctx *admin.Ctx, page *PageRow) (*admin.TabSpec,
 			).Title(tr(ctx, "pages.sections.schema")))
 		}
 	}
+	schemaFields, err := c.schemaFieldNodes(s, ctx, page)
+	if err != nil {
+		return nil, err
+	}
+	fields = append(fields, schemaFields...)
 	checklist, err := c.seoChecklistNode(ctx, page, locales, languages)
 	if err != nil {
 		return nil, err
