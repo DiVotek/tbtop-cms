@@ -31,6 +31,8 @@ reaches everything that admin sees.
 	| GET layouts/{key}, shared-blocks, shared-blocks/{id}     | read   |
 	| PATCH layouts/{key} ({values}), PUT layouts/{key}/areas/{area} | write |
 	| POST shared-blocks, PATCH|DELETE shared-blocks/{id}      | write  |
+	| GET forms/{form}/submissions (token with "submissions")  | read   |
+	| DELETE submissions/{id} (token with "submissions")       | write  |
 
 A read token calls only the GET routes (see [TokenAccess]). The token's user
 must still be a CMS admin; created_by and updated_by name that user, and the
@@ -115,6 +117,8 @@ func (c *CMS) apiRoutes(route *routing.Router) {
 		route.Post("/redirects", c.apiHandler((*apiCall).createRedirect)).Name("tbtop-cms.api.redirects.store")
 		route.Patch("/redirects/{redirect}", c.apiHandler((*apiCall).saveRedirect)).Name("tbtop-cms.api.redirects.update")
 		route.Delete("/redirects/{redirect}", c.apiHandler((*apiCall).deleteRedirect)).Name("tbtop-cms.api.redirects.destroy")
+		route.Get("/forms/{form}/submissions", c.apiHandler((*apiCall).submissions)).Name("tbtop-cms.api.submissions.index")
+		route.Delete("/submissions/{id}", c.apiHandler((*apiCall).deleteSubmission)).Name("tbtop-cms.api.submissions.destroy")
 	})
 }
 

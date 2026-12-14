@@ -93,10 +93,11 @@ func (c *CMS) lookupToken(ctx context.Context, bearer string, touch bool) (*apiT
 // the token is used. The token reaches every section the API covers (pages,
 // settings, layouts, shared blocks, collections, redirects, media) whatever
 // Config.Roles grants the user in the admin: section abilities are not checked
-// there yet.
-func (c *CMS) IssueAPIToken(ctx context.Context, userID int64, name string, access TokenAccess) (string, error) {
+// there yet. more are extra abilities: [TokenSubmissions] opens the form
+// submissions inbox, which no token reaches without it.
+func (c *CMS) IssueAPIToken(ctx context.Context, userID int64, name string, access TokenAccess, more ...string) (string, error) {
 	plain := str.Random(40)
-	abilities, err := json.Marshal(access.Abilities())
+	abilities, err := json.Marshal(append(access.Abilities(), more...))
 	if err != nil {
 		return "", err
 	}
@@ -115,8 +116,8 @@ func (c *CMS) IssueAPIToken(ctx context.Context, userID int64, name string, acce
 // apiTokenCommand is cms:api-token: a token that reads, or reads and writes,
 // all a CMS admin sees.
 type apiTokenCommand struct {
-	read bool
-	name string
+	read, submissions bool
+	name              string
 }
 
 func (*apiTokenCommand) Name() string { return "cms:api-token" }
@@ -130,6 +131,7 @@ func (*apiTokenCommand) Arguments() []laravel.Argument {
 func (cmd *apiTokenCommand) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&cmd.read, "read", false, "Read only: the token calls only the GET routes")
 	flags.StringVar(&cmd.name, "name", "cms-api", "The token's `name`")
+	flags.BoolVar(&cmd.submissions, "submissions", false, "Also open the form submissions inbox (visitors' personal data)")
 }
 
 func (cmd *apiTokenCommand) Run(ctx context.Context, out *console.Console) error {
@@ -157,7 +159,11 @@ func (cmd *apiTokenCommand) Run(ctx context.Context, out *console.Console) error
 		access = AccessRead
 	}
 	id, _ := strconv.ParseInt(userID, 10, 64)
-	bearer, err := c.IssueAPIToken(ctx, id, cmd.name, access)
+	var more []string
+	if cmd.submissions {
+		more = append(more, TokenSubmissions)
+	}
+	bearer, err := c.IssueAPIToken(ctx, id, cmd.name, access, more...)
 	if err != nil {
 		return err
 	}

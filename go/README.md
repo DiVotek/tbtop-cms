@@ -891,7 +891,12 @@ the site owner's own agent). `Config.Roles` does not reach it yet: the API and
 the cms MCP tools check that the user is a CMS admin, not their section
 abilities, so issue tokens only to users who may change everything the API
 does. It reads and writes by default; `--read` issues
-one that only reads (every non-GET route answers 403). Its writes go to the
+one that only reads (every non-GET route answers 403). Form submissions (visitors'
+personal data) need a token issued with `--submissions` (`cms.TokenSubmissions`;
+no token has it otherwise, Sanctum's `*` included): `GET forms/{form}/submissions`
+(the form block's kind; `lead_status`, `page`, `per_page`), and with a write
+token `DELETE submissions/{id}`; MCP `cms_list_submissions`,
+`cms_delete_submission`. Its writes go to the
 audit log as the user, with `via: "api"` in the entry's properties.
 
 A page answer lists its blocks in order (`{id, kind, active, data}`, or
