@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.1 — 2026-12-14
+
+### Fixes
+
+- **api:** A richtext accepts br, pre, code, b, i, s and u, so a body read from the API writes back
+
 ## 0.15.0 — 2026-12-10
 
 ### Features
