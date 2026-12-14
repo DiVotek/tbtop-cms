@@ -85,6 +85,14 @@ contacts and each public group, `shell`, `locale`, `languages`,
 `systemPages` by `SystemPageKey`). `withCmsLayouts<LayoutData>(Page, {shell,
 layouts})` then types each layout component's `data`.
 
+A package or host with a JSON API of its own types its client with the
+same converter: `cms.ZodModule("shop:types", map[string]any{"Cart":
+cart.View{}})` returns a module of `export const cart = z.object({…})` and
+`export type Cart`, which its own command writes. Pass the structs answers
+are built from, not models. A type that writes its own JSON implements
+`cms.ZodSchemer` (`ZodSchema() string`, e.g. `"z.string()"`), or it is
+`z.unknown()` here and in the generated block types.
+
 A block or field type that reads records goes through a source, so a page
 reads each table once however many blocks and repeater rows ask:
 

@@ -233,6 +233,9 @@ func (g *zodGen) goType(t reflect.Type, depth int) string {
 	if t == reflect.TypeFor[time.Time]() {
 		return "z.string()"
 	}
+	if schema, ok := ownZodSchema(t); ok {
+		return schema
+	}
 	if t.Implements(jsonMarshaler) || reflect.PointerTo(t).Implements(jsonMarshaler) {
 		return "z.unknown()"
 	}
