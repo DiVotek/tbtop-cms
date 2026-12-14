@@ -1,10 +1,11 @@
 name: CI
 
 on:
+  # `go` is the old branch of the Go module, kept as an alias of main.
   push:
-    branches: [main]
+    branches: [main, go]
   pull_request:
-    branches: [main, 'release/**']
+    branches: [main, go, 'release/**']
     types: [opened, synchronize, reopened, ready_for_review]
   # A manual run ignores the path filters and runs every job.
   workflow_dispatch:
@@ -34,6 +35,7 @@ jobs:
       php: ${{ github.event_name == 'workflow_dispatch' || (github.event.pull_request.draft != true && steps.filter.outputs.php == 'true') }}
       frontend: ${{ github.event_name == 'workflow_dispatch' || (github.event.pull_request.draft != true && steps.filter.outputs.frontend == 'true') }}
       node: ${{ github.event_name == 'workflow_dispatch' || (github.event.pull_request.draft != true && steps.filter.outputs.node == 'true') }}
+      go: ${{ github.event_name == 'workflow_dispatch' || (github.event.pull_request.draft != true && steps.filter.outputs.go == 'true') }}
       workflows: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.workflows == 'true' }}
     steps:
       - uses: actions/checkout@v4
@@ -78,6 +80,17 @@ jobs:
             node:
               - *workflows
               - 'packages/node/**'
+            # The Go module embeds the cms admin plugin (resources/js/cms) and
+            # the strings (resources/lang), and builds @tbtop/cms-client.
+            go:
+              - *workflows
+              - 'go/**'
+              - 'go-demo/**'
+              - 'packages/cms-client/**'
+              - 'resources/js/cms/**'
+              - 'resources/lang/**'
+              - 'package.json'
+              - 'bun.lock'
 
   actionlint:
     name: Workflow lint
@@ -433,11 +446,41 @@ jobs:
           path: packages/node/workbench/test-results
           retention-days: 7
 
+  # The Go module (go/) and its demo host (go-demo/), which replays the PHP
+  # golden fixtures. go/bin/check is the whole gate, as bin/verify runs it.
+  go:
+    name: Go
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: |
+            go/go.sum
+            go-demo/go.sum
+
+      # go/bin/build-admin-client builds the embedded plugin with the root vite.
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install root tooling
+        run: bun install --frozen-lockfile
+
+      - name: Check
+        run: go/bin/check
+
   # The one required check: fails when any job failed or was cancelled,
   # passes when the rest passed or skipped. A new job goes into `needs`.
   ci-ok:
     name: CI ok
-    needs: [changes, commits, actionlint, lint, analyse, blocks-types, test, test-mysql, frontend, node, node-db, node-e2e]
+    needs: [changes, commits, actionlint, lint, analyse, blocks-types, test, test-mysql, frontend, node, node-db, node-e2e, go]
     if: always()
     runs-on: ubuntu-latest
     steps:

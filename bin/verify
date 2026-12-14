@@ -48,6 +48,7 @@ touches() { $all || grep -qE "$1" <<<"$changed"; }
 php_re='(^bin/|\.php$|^composer\.json$|^phpunit\.xml\.dist$|^testbench\.yaml$|^phpstan|^pint\.json$|^config/|^database/|^resources/(views|lang)/|^workbench/|^tests/|\.fixture\.json$|\.generated\.ts$|^\.github/workflows/)'
 front_re='(^resources/js/|^workbench/resources/js/|^package\.json$|^bun\.lock$|^bunfig\.toml$|^test-setup\.ts$|^tsconfig.*\.json$|^vite\.config\.|^\.github/workflows/)'
 node_re='(^packages/node/|^\.github/workflows/)'
+go_re='(^go/|^go-demo/|^packages/cms-client/|^resources/js/cms/|^resources/lang/|^package\.json$|^bun\.lock$|^\.github/workflows/)'
 
 step() { echo; echo "== $*"; }
 
@@ -76,6 +77,12 @@ if touches "$node_re"; then
 		bun run typecheck
 		bun run test
 	)
+fi
+
+if touches "$go_re"; then
+	step "Go: go/bin/check (gofmt, tidy, vet, race tests, demo tests, admin bundle, cms-client)"
+	bun install --frozen-lockfile
+	go/bin/check
 fi
 
 triage="${TRIAGE_BIN:-$(command -v triage || true)}"
