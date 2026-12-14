@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/db"
@@ -71,6 +72,27 @@ func TestPuttingBlocksReplacesThePagesList(t *testing.T) {
 	rows := auditRows(t, client)
 	if last := rows[len(rows)-1]; last.event() != "updated" || last.props()["via"] != "api" {
 		t.Errorf("audit = %s %v", last.event(), last.props())
+	}
+}
+
+// Sending back the blocks a page holds writes nothing: its version and
+// updated_at (the schema's dateModified) stay.
+func TestResendingTheSameBlocksLeavesThePageAsItWas(t *testing.T) {
+	client := blogClient(t)
+	as := client.WithToken(goldenToken)
+	page := status(t, as.GetJSON(api+"/pages/1"), 200)
+	before := column(t, client, "tbtop_pages", "updated_at", "id", 1)
+	client.TravelTo(time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC))
+	got := status(t, as.PutJSON(api+"/pages/1/blocks", map[string]any{"blocks": page["blocks"]}), 200)
+	if got["lock_version"] != page["lock_version"] {
+		t.Errorf("lock_version %v, was %v", got["lock_version"], page["lock_version"])
+	}
+	if after := column(t, client, "tbtop_pages", "updated_at", "id", 1); asJSON(after) != asJSON(before) {
+		t.Errorf("updated_at moved: %v, was %v", after, before)
+	}
+	status(t, as.PutJSON(api+"/pages/1/blocks", map[string]any{"blocks": []any{}}), 200)
+	if after := column(t, client, "tbtop_pages", "updated_at", "id", 1); asJSON(after) == asJSON(before) {
+		t.Errorf("a real change kept updated_at %v", after)
 	}
 }
 

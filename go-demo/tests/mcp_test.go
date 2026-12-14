@@ -348,8 +348,9 @@ func TestAnAgentEditsLayoutsAndSharedBlocks(t *testing.T) {
 	if isErr || !strings.Contains(asJSON(shell["values"]), "© Acme") {
 		t.Fatalf("update shell = %v", shell)
 	}
+	// null in an optional translatable field is no value, as in a page block.
 	shared, isErr := toolCall(t, client, bearer, "cms_save_shared_block", map[string]any{"kind": "Hero", "name": "Sale banner",
-		"data": map[string]any{"title": map[string]any{"en": "Sale"}}})
+		"data": map[string]any{"title": map[string]any{"en": "Sale"}, "subtitle": nil, "ctaLabel": map[string]any{"en": nil}}})
 	if isErr || shared["id"] == nil {
 		t.Fatalf("create shared = %v", shared)
 	}
@@ -357,11 +358,27 @@ func TestAnAgentEditsLayoutsAndSharedBlocks(t *testing.T) {
 		t.Errorf("shared without its required title = %v", got)
 	}
 	area, isErr := toolCall(t, client, bearer, "cms_set_layout_blocks", map[string]any{"layout": "promo", "area": "banner", "blocks": []any{
-		map[string]any{"kind": "Hero", "shared": shared["id"]},
+		map[string]any{"shared": shared["id"]},
 	}})
 	if isErr || !strings.Contains(asJSON(area), `"shared":`) {
 		t.Fatalf("set area = %v", area)
 	}
+	page, _ := toolCall(t, client, bearer, "cms_get_page", map[string]any{"id": 11})
+	placed, isErr := toolCall(t, client, bearer, "cms_set_blocks", map[string]any{"id": 11, "lock_version": page["lock_version"], "blocks": []any{
+		map[string]any{"shared": shared["id"]},
+	}})
+	if isErr {
+		t.Fatalf("place a shared block on a page without its kind = %v", placed)
+	}
+	if page, _ = toolCall(t, client, bearer, "cms_get_page", map[string]any{"id": 11}); !strings.Contains(asJSON(page["blocks"]), `"kind":"Hero"`) ||
+		!strings.Contains(asJSON(page["blocks"]), `"shared":`) {
+		t.Errorf("page blocks = %s", asJSON(page["blocks"]))
+	}
+	if got, isErr := toolCall(t, client, bearer, "cms_set_blocks", map[string]any{"id": 11, "blocks": []any{map[string]any{"shared": 999}}}); !isErr ||
+		!strings.Contains(asJSON(got), "blocks.0.kind") {
+		t.Errorf("a missing shared block = %v", got)
+	}
+	toolCall(t, client, bearer, "cms_set_blocks", map[string]any{"id": 11, "blocks": []any{}})
 	if got, isErr := toolCall(t, client, bearer, "cms_set_layout_blocks", map[string]any{"layout": "promo", "area": "footer", "blocks": []any{}}); !isErr || !strings.Contains(asJSON(got), "it has: banner") {
 		t.Errorf("unknown area = %v", got)
 	}

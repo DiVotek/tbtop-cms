@@ -212,7 +212,8 @@ type blockItem struct {
 // putBlocks is PUT /pages/{id}/blocks: the page's whole block list, in
 // order. An item with the id of a block the page holds keeps that block (its
 // kind too) and lays data over its values; an item without id is a new block
-// of kind. shared places a shared block of the same kind, null turns a placed
+// of kind. shared places a shared block (a new item takes its kind, so kind
+// may be left out), null turns a placed
 // one back into an inline copy. active defaults to what the block was, true
 // for a new one. A block of a kind the site no longer has is kept by its id,
 // as stored. A required field must hold a value while the block is active.
@@ -229,8 +230,33 @@ func (a *apiCall) putBlocks() (apiAnswer, error) {
 	if invalid != nil || err != nil {
 		return deref(invalid), err
 	}
+	// A list that leaves the blocks as they are writes nothing: the page's
+	// updated_at (its dateModified) and version stay.
+	if sameBlocks(content, p.Content()) {
+		return a.pageAnswer(200, p)
+	}
 
 	return a.writePage(p, db.Values{"content": jsonColumn(content)}, expected, nil)
+}
+
+// sameBlocks reports two block lists that differ at most in their rows'
+// sort keys, which only repeat the list's order.
+func sameBlocks(a, b []any) bool {
+	norm := func(list []any) string {
+		out := make([]any, len(list))
+		for i, raw := range list {
+			if row := asMap(raw); row != nil {
+				row = cloneMap(row)
+				delete(row, "sort")
+				raw = row
+			}
+			out[i] = raw
+		}
+
+		return jsonColumn(out)
+	}
+
+	return len(a) == len(b) && norm(a) == norm(b)
 }
 
 // blocksInput is the {blocks} sent, checked against the list held now: the
@@ -339,6 +365,12 @@ func (a *apiCall) blockList(content []any, list []any, errs *apiErrors) ([]map[s
 		if len(errs.keys) > before {
 			continue
 		}
+		if base == nil {
+			var err error
+			if item, err = a.kindOfShared(item); err != nil {
+				return nil, nil, err
+			}
+		}
 		row := a.blockRow(item, key, base, i, errs)
 		if row == nil {
 			continue
@@ -367,6 +399,27 @@ func (a *apiCall) blockList(content []any, list []any, errs *apiErrors) ([]map[s
 	}
 
 	return rows, items, nil
+}
+
+// kindOfShared is a new item that places a shared block and names no kind,
+// with the shared block's kind: {"shared": 12} is enough. Any other item, or a
+// shared id that names no block, is returned as sent (placeShared refuses it).
+func (a *apiCall) kindOfShared(item map[string]any) (map[string]any, error) {
+	if kind, has := item["kind"]; has && kind != nil {
+		return item, nil
+	}
+	ref, ok := asInteger(item["shared"])
+	if !ok || ref <= 0 {
+		return item, nil
+	}
+	shared, err := a.c.store.sharedBlock(a, ref)
+	if err != nil || shared == nil {
+		return item, err
+	}
+	out := cloneMap(item)
+	out["kind"] = shared.Kind
+
+	return out, nil
 }
 
 // heldBlock is the page's block the item names by id (nil for a new one).

@@ -288,11 +288,11 @@ func cmsTools() []mcpTool {
 		{name: "cms_restore_page", writes: true, page: true, run: (*apiCall).restore,
 			description: "Bring a page back from the trash, as a draft, under its parent (refused while the parent is in the trash)."},
 		{name: "cms_set_blocks", writes: true, page: true, versioned: true, run: (*apiCall).putBlocks,
-			description: `Replace a page's whole block list, in order. Keep a block by its id (data is laid over its values), add one with {kind, data}, leave one out to remove it. {"shared": id} places a shared block. Block kinds and fields: cms_describe.`,
+			description: `Replace a page's whole block list, in order. Keep a block by its id (data is laid over its values), add one with {kind, data}, leave one out to remove it. {"shared": id} places a shared block (its kind comes from the shared block). Block kinds and fields: cms_describe.`,
 			properties: map[string]any{"blocks": map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{
 				"id": toolStr("A block the page holds."), "kind": toolStr("A block kind, for a new block."),
 				"active": map[string]any{"type": "boolean"}, "data": toolObj("Field values; translatable ones by locale."),
-				"shared": map[string]any{"type": "integer", "description": "A shared block of the same kind."},
+				"shared": map[string]any{"type": "integer", "description": "A shared block from cms_get_shared_blocks; a new item needs no kind with it."},
 			}}}}, required: []string{"blocks"}},
 		{name: "cms_publish_page", writes: true, page: true, versioned: true, run: (*apiCall).publish,
 			description: "Publish a draft now, or at published_at. Refused while a shown locale has no name.",

@@ -303,6 +303,10 @@ func (r pageRules) fields(input map[string]any, errs *apiErrors) {
 }
 
 func (r pageRules) fieldValue(f apiField, key string, value any, errs *apiErrors) {
+	// null is no value in every locale; a required field was refused before.
+	if value == nil {
+		return
+	}
 	if !f.translatable {
 		shapeOf(f, key, value, errs)
 
