@@ -164,6 +164,14 @@ block, a field type or a type's `ResolveFields` reads:
   site's. `go/bin/gen-ascii-languages.php` regenerates the tables and the
   PHP samples the tests compare with.
 
+A page's breadcrumbs (the `breadcrumbs` prop and the BreadcrumbList
+JSON-LD) are home, its live ancestors and the page. A type whose pages sit
+at the root for a short URL but belong under another page names that page
+with `BreadcrumbParent(rc, page) (pageID int64, ok bool, err error)`
+(`cms.BreadcrumbParented`): a shop's `/blue-mug` gets Home / Mugs / Blue mug.
+The trail goes on from there as usual, and a child of such a page goes the
+same way; `ok` false keeps the parent.
+
 A `cms.Pages` type field picks pages; the picked page reads, in turn, who
 picks it from the `tbtop_page_refs` index (PHP `Cms::referencedBy*`), say a
 topic listing the services tagged with it:

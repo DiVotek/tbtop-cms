@@ -44,6 +44,18 @@ type PageTypeMarkdown interface {
 	Markdown(mc *MarkdownContext) (md string, ok bool)
 }
 
+// BreadcrumbParented names the page a page's breadcrumbs go up through when
+// that is not its parent in the tree: a shop's product page sits at the
+// root for a short URL, and its trail goes home → its category → the
+// product. The trail then goes on from that page the usual way (its
+// parent, or what its own type names); pages that are not live are left
+// out of the trail, not the walk. ok false keeps the parent. The page may be
+// the request's or one of its ancestors; rc.Request() may be nil (the page
+// editor's SEO checks).
+type BreadcrumbParented interface {
+	BreadcrumbParent(rc *ResolveContext, page *PageRow) (pageID int64, ok bool, err error)
+}
+
 // SeoDescribed writes the meta description of a page whose editor wrote none
 // (a product's, from its name and price). It runs on the site and in the page
 // editor: rc.Source() is the page's object, rc.Page and rc.Request() may be nil.

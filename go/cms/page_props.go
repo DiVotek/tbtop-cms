@@ -402,12 +402,20 @@ func (c *CMS) breadcrumbs(rc *ResolveContext, page *PageRow) ([]any, error) {
 	}
 	rc.prime(first)
 	var chain []*PageRow
-	for parent := page.ParentID; parent != nil; {
+	seen := map[int64]bool{page.ID: true}
+	parent, err := c.crumbParent(rc, page)
+	if err != nil {
+		return nil, err
+	}
+	for parent != nil && !seen[*parent] {
+		seen[*parent] = true
 		p := rc.anyPage(*parent)
 		if p == nil {
 			break
 		}
-		parent = p.ParentID
+		if parent, err = c.crumbParent(rc, p); err != nil {
+			return nil, err
+		}
 		if p.IsLive(rc.now) {
 			chain = append([]*PageRow{p}, chain...)
 		}
@@ -440,6 +448,25 @@ func (c *CMS) breadcrumbs(rc *ResolveContext, page *PageRow) ([]any, error) {
 	}
 
 	return out, nil
+}
+
+// crumbParent is the page the trail goes up to from page: the one its type
+// names (BreadcrumbParented), else its parent; nil at the top.
+func (c *CMS) crumbParent(rc *ResolveContext, page *PageRow) (*int64, error) {
+	var named BreadcrumbParented
+	for _, t := range c.typesOf(page) {
+		if b, ok := t.pageType.(BreadcrumbParented); ok {
+			named = b
+		}
+	}
+	if named != nil {
+		id, ok, err := named.BreadcrumbParent(rc, page)
+		if err != nil || ok {
+			return &id, err
+		}
+	}
+
+	return page.ParentID, nil
 }
 
 // crumbLabel is the page's name, else its title, in the locale and then the
