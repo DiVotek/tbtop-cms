@@ -291,15 +291,7 @@ func (c *CMS) generatedOGImage(rc *ResolveContext, page *PageRow, settings map[s
 	}
 
 	return ogImageInfo{
-		URL: c.absolute(ogImagePath(rc.Locales.Locale, page.ID, p.hash)), alt: orNil(p.data.Title),
+		URL: c.absolute(ogImagePath(rc.Locales.Locale, page.ID, p.hash)), alt: nullable(p.data.Title),
 		mime: "image/png", width: p.tpl.width, height: p.tpl.height,
 	}, true
-}
-
-func orNil(s string) any {
-	if s == "" {
-		return nil
-	}
-
-	return s
 }

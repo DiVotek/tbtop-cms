@@ -45,11 +45,3 @@ func (c *CMS) authorNames(ctx context.Context, ids []string) (map[string]string,
 
 	return out, nil
 }
-
-func optionalText(s *string) string {
-	if s == nil {
-		return ""
-	}
-
-	return *s
-}

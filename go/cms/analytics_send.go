@@ -1,10 +1,9 @@
 package cms
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -67,7 +66,7 @@ func (j SendAnalytics) Handle(ctx context.Context) error {
 		if set.sgtmURL == "" {
 			return nil
 		}
-		url = set.sgtmURL + "/mp/collect?" + neturl.Values{"measurement_id": {cmpOr(set.ga4ID, "G-CMS")}}.Encode()
+		url = set.sgtmURL + "/mp/collect?" + neturl.Values{"measurement_id": {cmp.Or(set.ga4ID, "G-CMS")}}.Encode()
 		body = ga4Body(j.Event, set.ga4ID, set.consentOf(j.Event.Visitor), true)
 	case "meta":
 		if set.pixelID == "" || set.capiToken == "" {
@@ -120,14 +119,6 @@ func postAnalytics(ctx context.Context, url string, body any, guarded bool) erro
 	return nil
 }
 
-func cmpOr(a, b string) string {
-	if a != "" {
-		return a
-	}
-
-	return b
-}
-
 // ga4Body is a Measurement Protocol request. For a server-side GTM it also
 // carries what a Meta tag there needs: event_id, the user agent and Meta's
 // cookies, under the names of Meta's sGTM tag.
@@ -172,10 +163,10 @@ func ga4Body(e AnalyticsEvent, ga4ID string, consent Consent, sgtm bool) map[str
 	}
 	userData := map[string]any{}
 	if email := normalizeEmail(e.User.Email); email != "" {
-		userData["sha256_email_address"] = []string{sha(email)}
+		userData["sha256_email_address"] = []string{sha256Hex(email)}
 	}
 	if phone := phoneDigits(e.User.Phone); phone != "" {
-		userData["sha256_phone_number"] = []string{sha("+" + phone)}
+		userData["sha256_phone_number"] = []string{sha256Hex("+" + phone)}
 	}
 	if len(userData) > 0 && consent.Marketing {
 		body["user_data"] = userData
@@ -211,13 +202,13 @@ func metaBody(e AnalyticsEvent, testCode string) map[string]any {
 	set("fbp", v.FBP)
 	set("fbc", v.FBC)
 	if email := normalizeEmail(e.User.Email); email != "" {
-		user["em"] = []string{sha(email)}
+		user["em"] = []string{sha256Hex(email)}
 	}
 	if phone := phoneDigits(e.User.Phone); phone != "" {
-		user["ph"] = []string{sha(phone)}
+		user["ph"] = []string{sha256Hex(phone)}
 	}
 	if id := strings.TrimSpace(e.User.ExternalID); id != "" {
-		user["external_id"] = []string{sha(id)}
+		user["external_id"] = []string{sha256Hex(id)}
 	}
 	event := map[string]any{
 		"event_name": name, "event_time": e.Time.Unix(), "event_id": e.ID, "action_source": "website",
@@ -310,10 +301,4 @@ func phoneDigits(phone string) string {
 	}
 
 	return b.String()
-}
-
-func sha(text string) string {
-	sum := sha256.Sum256([]byte(text))
-
-	return hex.EncodeToString(sum[:])
 }

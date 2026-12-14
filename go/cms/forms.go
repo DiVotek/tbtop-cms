@@ -265,7 +265,7 @@ func scalarRule(info fieldInfo, value any) any {
 		return filterBool(value)
 	case "daterange":
 		m := asMap(value)
-		part := func(k string) any { return blankToNull(strings.TrimSpace(asString(m[k]))) }
+		part := func(k string) any { return nullable(strings.TrimSpace(asString(m[k]))) }
 
 		return map[string]any{"from": part("from"), "to": part("to")}
 	case "checkboxlist", "tags":
@@ -289,15 +289,7 @@ func scalarRule(info fieldInfo, value any) any {
 		return nil
 	}
 
-	return blankToNull(strings.TrimSpace(s))
-}
-
-func blankToNull(s string) any {
-	if s == "" {
-		return nil
-	}
-
-	return s
+	return nullable(strings.TrimSpace(s))
 }
 
 func numberRule(value any) any {

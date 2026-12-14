@@ -254,7 +254,7 @@ func (c *CMS) markdownAnswer(rc *ResolveContext, page *PageRow, languages []Lang
 		Page:          page,
 		Locales:       rc.Locales,
 		URL:           canonical,
-		Fields:        emptyObject(resolved.ctx.Fields),
+		Fields:        orEmptyMap(resolved.ctx.Fields),
 		PerType:       perType(settings),
 		Source:        rc.source,
 		rc:            resolved.ctx,

@@ -287,13 +287,6 @@ func headline(name string) string {
 }
 
 // nilIfEmpty is s, nil when "" (a null in the seo prop).
-func nilIfEmpty(s string) any {
-	if s == "" {
-		return nil
-	}
-
-	return s
-}
 
 // Context is the page's resolve context, for what a node reads beyond the
 // page (settings, collections, other pages): rc.Load, rc.PageURL, site.Settings(rc).

@@ -176,7 +176,7 @@ func (c *CMS) pageProps(rc *ResolveContext, page *PageRow, path string, language
 			"summary": text("summary"),
 			"body":    resolved.body,
 			"image":   image,
-			"fields":  emptyObject(resolved.ctx.Fields),
+			"fields":  orEmptyMap(resolved.ctx.Fields),
 			"layout":  layout,
 		},
 		"render":      assembleSpec(resolved.blocks, c.cfg.RootKind),
@@ -185,14 +185,6 @@ func (c *CMS) pageProps(rc *ResolveContext, page *PageRow, path string, language
 		"path":        path,
 		"isPreview":   false,
 	}, nil
-}
-
-func emptyObject(m map[string]any) map[string]any {
-	if m == nil {
-		return map[string]any{}
-	}
-
-	return m
 }
 
 // pageBody is the body's HTML in the locale, else the default locale.

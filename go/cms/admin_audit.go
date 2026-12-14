@@ -177,7 +177,7 @@ func (c *CMS) auditActivityPage() *admin.Page {
 				return tr(ctx.Ctx, "audit.title")
 			}
 
-			return auditLabel(ctx.Ctx, "events", optionalText(row.Event))
+			return auditLabel(ctx.Ctx, "events", derefString(row.Event))
 		},
 		Breadcrumbs: func(ctx *admin.PageCtx) []admin.Crumb {
 			return []admin.Crumb{
@@ -220,20 +220,20 @@ func (c *CMS) auditActivityView(s *admin.S, ctx *admin.PageCtx) (admin.Node, err
 		return nil, notFoundError(tr(ctx.Ctx, "audit.empty.title"))
 	}
 	author := tr(ctx.Ctx, "audit.system")
-	if id := optionalText(row.CauserID); id != "" {
+	if id := derefString(row.CauserID); id != "" {
 		author = c.userLabel(ctx, id)
 	}
 	at := ""
 	if row.CreatedAt != nil {
 		at = row.CreatedAt.In(zone(ctx.Timezone)).Format("02.01.2006 15:04:05")
 	}
-	props := jsonObject(optionalText(row.Properties))
-	changes := jsonObject(optionalText(row.AttributeChanges))
+	props := jsonObject(derefString(row.Properties))
+	changes := jsonObject(derefString(row.AttributeChanges))
 	summary := s.Section(s.DisplayKeyValue(
 		admin.KV(tr(ctx.Ctx, "audit.columns.time"), at),
 		admin.KV(tr(ctx.Ctx, "audit.columns.author"), author),
-		admin.KV(tr(ctx.Ctx, "audit.columns.event"), auditLabel(ctx.Ctx, "events", optionalText(row.Event))),
-		admin.KV(tr(ctx.Ctx, "audit.columns.type"), auditLabel(ctx.Ctx, "types", optionalText(row.SubjectType))),
+		admin.KV(tr(ctx.Ctx, "audit.columns.event"), auditLabel(ctx.Ctx, "events", derefString(row.Event))),
+		admin.KV(tr(ctx.Ctx, "audit.columns.type"), auditLabel(ctx.Ctx, "types", derefString(row.SubjectType))),
 		admin.KV(tr(ctx.Ctx, "audit.columns.subject"), asString(props["subject_label"])),
 	)).Title(tr(ctx.Ctx, "audit.detail.summary")).Variant("card")
 

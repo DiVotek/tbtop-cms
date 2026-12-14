@@ -55,7 +55,7 @@ func (c *CMS) loadPageListData(ctx context.Context, def string) (pageListData, e
 	var editors []string
 	for i := range rows {
 		d.names[rows[i].ID] = rows[i].NameIn(def)
-		editors = append(editors, optionalText(rows[i].UpdatedBy))
+		editors = append(editors, derefString(rows[i].UpdatedBy))
 	}
 	if d.authors, err = c.authorNames(ctx, editors); err != nil {
 		return d, err

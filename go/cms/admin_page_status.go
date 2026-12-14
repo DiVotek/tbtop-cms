@@ -85,11 +85,11 @@ func (c *CMS) pageTimestamps(s *admin.S, ctx *admin.PageCtx, page *PageRow) ([]a
 		updated = &at
 	}
 	group := []admin.Node{icon("pencil"), s.DisplayValue(timeValue(updated)).Datetime("d.m.Y H:i")}
-	names, err := c.authorNames(ctx, []string{optionalText(page.UpdatedBy)})
+	names, err := c.authorNames(ctx, []string{derefString(page.UpdatedBy)})
 	if err != nil {
 		return nil, err
 	}
-	if name, ok := names[optionalText(page.UpdatedBy)]; ok {
+	if name, ok := names[derefString(page.UpdatedBy)]; ok {
 		group = append(group, muted(s, "· "+name))
 	}
 	out := []admin.Node{s.Flex(group...).Align("center").Gap(1)}
@@ -122,7 +122,7 @@ func (c *CMS) revisionsAction(s *admin.S, ctx *admin.PageCtx, page *PageRow) (*a
 	if len(rows) > 0 {
 		ids := make([]string, 0, len(rows))
 		for _, r := range rows {
-			ids = append(ids, optionalText(r.UserID))
+			ids = append(ids, derefString(r.UserID))
 		}
 		authors, err := c.authorNames(ctx, ids)
 		if err != nil {
@@ -143,7 +143,7 @@ func (c *CMS) revisionsAction(s *admin.S, ctx *admin.PageCtx, page *PageRow) (*a
 }
 
 func (c *CMS) revisionRow(s *admin.S, ctx *admin.PageCtx, page *PageRow, r RevisionRow, authors map[string]string, newest bool) admin.Node {
-	author, ok := authors[optionalText(r.UserID)]
+	author, ok := authors[derefString(r.UserID)]
 	if !ok {
 		author = tr(ctx.Ctx, "pages.revisions.author_unknown")
 	}
