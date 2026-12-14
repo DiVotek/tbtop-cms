@@ -8,15 +8,21 @@
 #   bin/release --check  print the next version, or exit 3 when nothing ships
 #
 # Only feat, fix, perf and revert ship a release; docs and chores wait.
+# The Go module's commits (scope go or go-demo, or touching only its paths)
+# are left out: they ship as go/vX.Y.Z through go/bin/release.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # The root devDependency, so bun.lock pins it. RUST_LOG keeps its errors only.
 [ -x node_modules/.bin/git-cliff ] || { echo "release: run bun install first" >&2; exit 1; }
-cliff() { RUST_LOG=error ./node_modules/.bin/git-cliff "$@"; }
+go_paths=(go go-demo packages/cms-client)
+cliff() {
+	RUST_LOG=error ./node_modules/.bin/git-cliff \
+		--exclude-path 'go/**' --exclude-path 'go-demo/**' --exclude-path 'packages/cms-client/**' "$@"
+}
 
 last="$(git tag --merged HEAD --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)"
-subjects="$(git log --format='%s' "$last..HEAD")"
+subjects="$(git log --format='%s' "$last..HEAD" -- . "${go_paths[@]/#/:(exclude)}" | grep -vE '^[a-z]+\(go(-demo)?\)' || true)"
 if ! grep -qE '^(feat|fix|perf|revert)(\([^)]*\))?!?: ' <<<"$subjects"; then
 	echo "release: nothing to ship since $last"
 	exit 3

@@ -1,5 +1,6 @@
 # git-cliff config: renders each release's CHANGELOG.md section and its bumped
-# version from the conventional commit subjects on main. bin/release uses it;
+# version from the conventional commit subjects on main for tbtop/cms and
+# @tbtop/cms (tags vX.Y.Z); the Go module has go/cliff.toml. bin/release uses it;
 # entries before 0.11 were written by hand and stay as they are.
 
 [changelog]
@@ -39,6 +40,9 @@ sort_commits = "oldest"
 # The <!-- n --> prefixes only order the sections; the template strips them.
 commit_parsers = [
   { message = "^chore\\(release\\)", skip = true },
+  # The Go module's commits (scope go or go-demo) go to go/CHANGELOG.md
+  # through go/cliff.toml, not here.
+  { message = "^[a-z]+\\(go(-demo)?\\)", skip = true },
   { message = "^feat(\\(.*\\))?!?:", group = "<!-- 1 -->Features" },
   { message = "^fix(\\(.*\\))?!?:", group = "<!-- 2 -->Fixes" },
   { message = "^perf(\\(.*\\))?!?:", group = "<!-- 3 -->Performance" },

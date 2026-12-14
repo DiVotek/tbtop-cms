@@ -1,4 +1,14 @@
-# Manual release button — one run ships both packages under one version.
+# Manual release button. One run from main ships every release line whose tag
+# is not out yet, on the same commit:
+#   - vX.Y.Z: tbtop/cms (Packagist) + @tbtop/cms (npm), steps below;
+#   - go/vX.Y.Z: the Go module github.com/DiVotek/tbtop-cms/go + npm
+#     @tbtop/cms-client. go/bin/release writes the version into
+#     packages/cms-client/package.json and its `## vX.Y.Z` section into
+#     go/CHANGELOG.md; this workflow pushes the tag go/vX.Y.Z, starts
+#     cms-client.yml for it (a tag pushed with the workflow token starts no
+#     workflow by itself) and asks the Go proxy for the version.
+# A line whose version is already tagged on another commit is skipped; when
+# both are, the run fails: run bin/release and/or go/bin/release first.
 #
 # tbtop/cms (Packagist) and @tbtop/cms (npm) share one version number and one
 # CHANGELOG. The single source of truth is the `version` field in
@@ -8,7 +18,7 @@
 # main, then run this workflow from main. It:
 #   1. checks CI is green on the commit and CHANGELOG.md has the version's section
 #   2. builds and packs the npm tarball (read-only token, no OIDC)
-#   3. fails if that tag already exists
+#   3. skips this line if that tag already exists on another commit
 #   4. npm publish of that tarball (Trusted Publishing / OIDC) -> @tbtop/cms
 #   5. creates and pushes the tag -> Packagist publishes tbtop/cms via webhook
 #   6. creates a GitHub Release from the CHANGELOG section
@@ -49,8 +59,12 @@ jobs:
       run:
         working-directory: packages/node
     outputs:
-      version: ${{ steps.ver.outputs.version }}
-      tag: ${{ steps.ver.outputs.tag }}
+      php: ${{ steps.plan.outputs.php }}
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      go: ${{ steps.plan.outputs.go }}
+      go_version: ${{ steps.plan.outputs.go_version }}
+      go_tag: ${{ steps.plan.outputs.go_tag }}
     steps:
       - uses: actions/checkout@v4
 
@@ -76,7 +90,7 @@ jobs:
             echo "::error::more than 100 check runs on $SHA — this gate reads one page"
             exit 1
           fi
-          runs="$(jq '[.check_runs[] | select(.name != "Build the npm package" and .name != "Tag + publish both packages")]' <<<"$page")"
+          runs="$(jq '[.check_runs[] | select(.name != "Build the npm package" and .name != "Tag + publish both packages" and .name != "Publish to npm")]' <<<"$page")"
           if [ "$(jq length <<<"$runs")" -eq 0 ]; then
             echo "::error::no CI ran on $SHA — wait for ci.yml on main"
             exit 1
@@ -88,17 +102,83 @@ jobs:
             exit 1
           fi
 
-      - name: Read version
-        id: ver
+      # Which lines ship: a tag that is free (or already on this commit, a
+      # re-run) ships, a tag on another commit means that line has nothing new.
+      - name: Plan the release lines
+        id: plan
+        working-directory: .
+        env:
+          SHA: ${{ github.sha }}
         run: |
-          v="$(node -p "require('./package.json').version")"
-          echo "version=$v" >> "$GITHUB_OUTPUT"
-          echo "tag=v$v" >> "$GITHUB_OUTPUT"
-          echo "resolved version $v"
+          state() {
+            if git ls-remote --exit-code --tags origin "refs/tags/$1" >/dev/null 2>/dev/null; then
+              status=0
+            else
+              status=$?
+            fi
+            if [ "$status" -eq 2 ]; then
+              echo free
+            elif [ "$status" -ne 0 ]; then
+              echo "::error::could not check tag $1 (git ls-remote exited $status)" >&2
+              exit 1
+            elif [ "$(git ls-remote origin "refs/tags/$1^{}" | cut -f1)" = "$SHA" ]; then
+              echo here
+            else
+              echo taken
+            fi
+          }
+          php_version="$(jq -r .version packages/node/package.json)"
+          go_version="$(jq -r .version packages/cms-client/package.json)"
+          php_state="$(state "v$php_version")"
+          go_state="$(state "go/v$go_version")"
+          php=true; go=true
+          [ "$php_state" = taken ] && php=false
+          [ "$go_state" = taken ] && go=false
+          echo "PHP + Node: v$php_version ($php_state), Go + cms-client: go/v$go_version ($go_state)"
+          if [ "$php" = false ] && [ "$go" = false ]; then
+            echo "::error::nothing to release: v$php_version and go/v$go_version are both tagged. Run bin/release and/or go/bin/release, push, then run this again."
+            exit 1
+          fi
+          {
+            echo "php=$php"
+            echo "version=$php_version"
+            echo "tag=v$php_version"
+            echo "go=$go"
+            echo "go_version=$go_version"
+            echo "go_tag=go/v$go_version"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Require the go/CHANGELOG.md section and tagged DiVotek modules
+        if: steps.plan.outputs.go == 'true'
+        working-directory: .
+        env:
+          VERSION: v${{ steps.plan.outputs.go_version }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/dist"
+          awk -v v="$VERSION" '
+            $0 ~ "^## " { if (found) exit; if ($2 == v) { found = 1; next } }
+            found { print }
+            END { if (!found) exit 1 }
+          ' go/CHANGELOG.md > "$RUNNER_TEMP/dist/go-notes.md" || {
+            echo "::error::go/CHANGELOG.md has no '## $VERSION' section: release with go/bin/release"
+            exit 1
+          }
+          # go/bin/release checked the whole build list; this re-checks go.mod.
+          if grep -qE '^[[:space:]]*replace[[:space:](]' go/go.mod; then
+            echo "::error::go/go.mod has a replace"
+            exit 1
+          fi
+          pseudo="$(grep -E 'github\.com/DiVotek/' go/go.mod | grep -E 'v[0-9]+\.[0-9]+\.[0-9]+-([0-9a-z.]+\.)?[0-9]{14}-[0-9a-f]{12}' || true)"
+          if [ -n "$pseudo" ]; then
+            echo "::error::these DiVotek modules are pinned to a commit, require a tag:"
+            echo "$pseudo"
+            exit 1
+          fi
 
       - name: Require the CHANGELOG.md section
+        if: steps.plan.outputs.php == 'true'
         env:
-          VERSION: ${{ steps.ver.outputs.version }}
+          VERSION: ${{ steps.plan.outputs.version }}
         working-directory: .
         run: |
           awk -v v="$VERSION" '
@@ -114,6 +194,7 @@ jobs:
       # be fixed after publish: only exact, caret and tilde versions (joined
       # by ||) pass. devDependencies are not installed by consumers.
       - name: Refuse unpinned dependency ranges
+        if: steps.plan.outputs.php == 'true'
         run: |
           # shellcheck disable=SC2016 # the ${...} are JS template literals
           node -e '
@@ -132,6 +213,7 @@ jobs:
           '
 
       - name: Setup Bun
+        if: steps.plan.outputs.php == 'true'
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.2"
@@ -139,15 +221,19 @@ jobs:
       # Until @tbtop/admin (node) is on npm the dev build comes from
       # DiVotek/tbtop at ADMIN_SHA, as in ci.yml.
       - name: Build @tbtop/admin
+        if: steps.plan.outputs.php == 'true'
         run: ./scripts/fetch-admin.sh
 
       - name: Install
+        if: steps.plan.outputs.php == 'true'
         run: bun install --frozen-lockfile
 
       - name: Build
+        if: steps.plan.outputs.php == 'true'
         run: bun run build
 
       - name: Pack
+        if: steps.plan.outputs.php == 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/dist"
           npm pack --pack-destination "$RUNNER_TEMP/dist"
@@ -164,8 +250,9 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     permissions:
-      contents: write # push the tag + create the GitHub Release
+      contents: write # push the tags + create the GitHub Release
       id-token: write # OIDC for npm trusted publishing + provenance
+      actions: write # start cms-client.yml for the Go tag
     steps:
       - uses: actions/checkout@v4
 
@@ -175,6 +262,7 @@ jobs:
           path: ${{ runner.temp }}/dist
 
       - name: Setup Node
+        if: needs.build.outputs.php == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -183,6 +271,7 @@ jobs:
       # Node 22 bundles npm 10.9.x; OIDC publishing needs npm >= 11.5.1.
       # Pinned like DiVotek/tbtop: npm 12.0.0 ships a broken publish.
       - name: Upgrade npm for OIDC
+        if: needs.build.outputs.php == 'true'
         run: npm install -g npm@11.18.0
 
       # git ls-remote --exit-code returns 0 (ref matched), 2 (no match), or
@@ -190,6 +279,7 @@ jobs:
       # already points at this commit is a re-run after a failed GitHub Release
       # step: resume, skipping the tag steps.
       - name: Fail if tag already exists
+        if: needs.build.outputs.php == 'true'
         id: tag
         env:
           TAG: ${{ needs.build.outputs.tag }}
@@ -219,6 +309,7 @@ jobs:
       # OIDC is auto-detected; provenance comes from publishConfig. Skips a
       # version already on npm, so a re-run after a later step failed goes on.
       - name: Publish to npm
+        if: needs.build.outputs.php == 'true'
         env:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
@@ -229,7 +320,7 @@ jobs:
           fi
 
       - name: Fail if tag already exists (re-check)
-        if: steps.tag.outputs.resume != 'true'
+        if: needs.build.outputs.php == 'true' && steps.tag.outputs.resume != 'true'
         env:
           TAG: ${{ needs.build.outputs.tag }}
         run: |
@@ -248,7 +339,7 @@ jobs:
 
       # Pushing the tag lets Packagist publish the PHP package via its webhook.
       - name: Create and push tag
-        if: steps.tag.outputs.resume != 'true'
+        if: needs.build.outputs.php == 'true' && steps.tag.outputs.resume != 'true'
         env:
           TAG: ${{ needs.build.outputs.tag }}
         run: |
@@ -258,6 +349,7 @@ jobs:
           git push origin "$TAG"
 
       - name: Create GitHub Release
+        if: needs.build.outputs.php == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.build.outputs.tag }}
@@ -267,3 +359,55 @@ jobs:
           else
             gh release create "$TAG" --title "$TAG" --notes-file "$RUNNER_TEMP/dist/notes.md"
           fi
+
+      # The Go line: the tag is the release (go get resolves go/vX.Y.Z), so it
+      # goes out first; a tag already on this commit is a re-run.
+      - name: Create and push the Go tag
+        if: needs.build.outputs.go == 'true'
+        env:
+          TAG: ${{ needs.build.outputs.go_tag }}
+          SHA: ${{ github.sha }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>/dev/null; then
+            status=0
+          else
+            status=$?
+          fi
+          if [ "$status" -eq 0 ]; then
+            tagged="$(git ls-remote origin "refs/tags/$TAG^{}" | cut -f1)"
+            if [ "$tagged" = "$SHA" ]; then
+              echo "$TAG already points at $SHA, resuming"
+              exit 0
+            fi
+            echo "::error::$TAG already exists on $tagged"
+            exit 1
+          elif [ "$status" -ne 2 ]; then
+            echo "::error::could not verify $TAG is free (git ls-remote exited $status)"
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "github.com/DiVotek/tbtop-cms/go ${TAG#go/}"
+          git push origin "$TAG"
+
+      # cms-client.yml is the npm trusted publisher of @tbtop/cms-client; it
+      # skips a version already on npm, so a re-run is safe.
+      - name: Publish @tbtop/cms-client (cms-client.yml)
+        if: needs.build.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.go_tag }}
+        run: gh workflow run cms-client.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+
+      # pkg.go.dev lists a version once the proxy has fetched it.
+      - name: Ask the Go proxy for the version
+        if: needs.build.outputs.go == 'true'
+        env:
+          VERSION: v${{ needs.build.outputs.go_version }}
+        run: |
+          url="https://proxy.golang.org/github.com/!di!votek/tbtop-cms/go/@v/$VERSION.info"
+          for i in 1 2 3 4 5; do
+            if curl -fsS "$url"; then echo; exit 0; fi
+            sleep $((i * 10))
+          done
+          echo "::warning::the Go proxy did not return $VERSION yet; it fetches it on the first go get"

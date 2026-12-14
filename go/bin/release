@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Prepares a release of the Go module github.com/DiVotek/tbtop-cms/go: checks,
-# a section on top of go/CHANGELOG.md, a commit and the tag go/vX.Y.Z. It
-# pushes nothing: it prints the push command, so the tag goes out on purpose.
+# Prepares a release of the Go module github.com/DiVotek/tbtop-cms/go on main:
+# checks, a section on top of go/CHANGELOG.md, the version in
+# packages/cms-client/package.json, one commit. It neither tags nor pushes:
+# bin/verify, push, then the Release workflow (run from main) tags go/vX.Y.Z,
+# warms the Go proxy and publishes @tbtop/cms-client.
 #
 #   go/bin/release v0.2.0    release that version
 #   go/bin/release --next    print the version git-cliff proposes and exit
 #
-# The same tag publishes the site client to npm as @tbtop/cms-client X.Y.Z
-# (.github/workflows/cms-client.yml): this script writes the version into
-# packages/cms-client/package.json, so the Go module and the npm package move
-# in lockstep.
+# The same release publishes the site client to npm as @tbtop/cms-client X.Y.Z
+# (.github/workflows/cms-client.yml, which the Release workflow starts): the
+# version in packages/cms-client/package.json is the one the Release workflow
+# tags, so the Go module and the npm package move in lockstep.
 #
 # The tag has the go/ prefix because the module lives in go/: `go get
 # github.com/DiVotek/tbtop-cms/go@v0.2.0` resolves to the tag go/v0.2.0.
@@ -27,7 +29,7 @@ die() { echo "release: $*" >&2; exit 1; }
 
 [ -x node_modules/.bin/git-cliff ] || die "run bun install first"
 cliff() {
-	RUST_LOG=error ./node_modules/.bin/git-cliff --tag-pattern '^go/v[0-9]+\.[0-9]+\.[0-9]+$' \
+	RUST_LOG=error ./node_modules/.bin/git-cliff --config go/cliff.toml --tag-pattern '^go/v[0-9]+\.[0-9]+\.[0-9]+$' \
 		--include-path 'go/**' --include-path 'go-demo/**' --include-path 'resources/js/cms/**' --include-path 'packages/cms-client/**' "$@"
 }
 
@@ -43,10 +45,10 @@ version="${1:-}"
 	die "usage: go/bin/release vX.Y.Z (v0 or v1; v2+ needs a /v2 module path first)"
 tag="go/$version"
 
-[ "$(git branch --show-current)" = go ] || die "release from the go branch"
+[ "$(git branch --show-current)" = main ] || die "release from main"
 [ -z "$(git status --porcelain --untracked-files=no)" ] || die "commit or stash your changes first"
-git fetch -q origin go --tags
-[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/go)" ] || die "HEAD is not origin/go: pull or push first"
+git fetch -q origin main --tags
+[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "HEAD is not origin/main: pull or push first"
 git rev-parse -q --verify "refs/tags/$tag" >/dev/null && die "$tag exists"
 [ -f go/LICENSE ] || die "go/LICENSE is missing: pkg.go.dev hides the docs without it"
 
@@ -82,13 +84,9 @@ fs.writeFileSync(path, JSON.stringify(pkg, null, "\t") + "\n");
 
 git add go/CHANGELOG.md packages/cms-client/package.json
 git commit -q -m "chore(go): release $version"
-git tag -a "$tag" -m "$module $version"
 
 cat <<MSG
-release: committed and tagged $tag (since ${last:-the start}).
-Push both (the tag also publishes @tbtop/cms-client ${version#v} to npm), then
-ask the Go proxy for it so pkg.go.dev lists it:
-
-  git push origin HEAD:go "$tag"
-  GOPROXY=https://proxy.golang.org go list -m $module@$version
+release: committed $version (since ${last:-the start}). Now bin/verify, push
+to main, and run the Release workflow from main: it tags $tag on that commit,
+asks the Go proxy for it and publishes @tbtop/cms-client ${version#v} to npm.
 MSG
