@@ -1,6 +1,6 @@
 # tbtop/cms for Go
 
-The Go cms on Laravel for Go (`go.laravel.com`) and the Go admin
+This is the Go cms on Laravel for Go (`go.laravel.com`) and the Go admin
 `github.com/DiVotek/tbtop/packages/go`. Module `github.com/DiVotek/tbtop-cms/go`
 in `go/`, on this branch (`go`); tags `go/vX.Y.Z`. The site's React parts are
 npm `@tbtop/cms-client` (`packages/cms-client`), same version as the module.
