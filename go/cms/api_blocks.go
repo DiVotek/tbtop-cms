@@ -188,13 +188,32 @@ func (a *apiCall) blocksJSON(content []any) []any {
 	return out
 }
 
-// pageAnswer is page p as one page's answer: its blocks and its ETag too.
+// starterJSON is a category's starters, read-only: by new-child type, the
+// {id, kind} of each block a new page there starts with.
+func starterJSON(p *PageRow) *Object {
+	out := &Object{}
+	for _, typ := range starterTypes {
+		list := []any{}
+		for _, el := range p.starterOf(typ) {
+			list = append(list, Obj("id", asString(el["id"]), "kind", asString(el["kind"])))
+		}
+		out.Set(typ, list)
+	}
+
+	return out
+}
+
+// pageAnswer is page p as one page's answer: its blocks and its ETag too
+// (and a category's starter_blocks).
 func (a *apiCall) pageAnswer(status int, p *PageRow) (apiAnswer, error) {
 	body, err := a.pageJSON(p)
 	if err != nil {
 		return apiAnswer{}, err
 	}
 	body.Set("blocks", a.blocksJSON(p.Content()))
+	if p.Type == categoryType {
+		body.Set("starter_blocks", starterJSON(p))
+	}
 
 	return apiAnswer{status: status, body: body, etag: pageETag(p.LockVersion)}, nil
 }

@@ -81,6 +81,7 @@ func (a *apiCall) describe() (apiAnswer, error) {
 			"Collections (phones, emails, social links, the site's lists): GET collections/{key}/entries (cms_list_entries); POST, PATCH or DELETE an entry (cms_save_entry, cms_delete_entry).",
 			"Layouts: GET layouts/{key} (cms_get_layout); own values with PATCH layouts/{key}, an area's blocks with PUT layouts/{key}/areas/{area}. Shared blocks: GET/POST shared-blocks, PATCH/DELETE shared-blocks/{id}.",
 			"A draft goes to the trash with DELETE pages/{id} (cms_trash_page) and comes back with POST pages/{id}/restore.",
+			"A category's page answer has starter_blocks: by child type, the blocks ({id, kind}, empty) a new child page starts with; they are set in the admin. Fill them, or swap one for a shared block with {\"shared\": id}, through cms_set_blocks.",
 		},
 	)), nil
 }

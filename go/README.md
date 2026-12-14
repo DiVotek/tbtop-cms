@@ -895,7 +895,10 @@ one that only reads (every non-GET route answers 403). Its writes go to the
 audit log as the user, with `via: "api"` in the entry's properties.
 
 A page answer lists its blocks in order (`{id, kind, active, data}`, or
-`shared` for a placed shared block) and carries `lock_version`, the ETag
+`shared` for a placed shared block; `{"shared": id}` alone places one, its kind
+taken from the shared block), a category's answer its `starter_blocks` (by
+child type, the `{id, kind}` a new child starts with, read-only: set in the
+admin), and carries `lock_version`, the ETag
 `"{lock_version}"` and `external_id`. `PUT pages/{id}/blocks` with
 `{"blocks": [...]}` replaces the list: an item with the id of a block the page
 holds keeps it and lays `data` over its values, an item with only `kind` adds

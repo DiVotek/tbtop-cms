@@ -74,3 +74,23 @@ func TestAStarterShapesNewAndExistingArticles(t *testing.T) {
 		t.Errorf("a block the starter dropped must go: %v", kinds)
 	}
 }
+
+// The API shows a category's starters, read-only, so an agent knows what a
+// new page there starts with; an article has none.
+func TestTheAPIShowsACategorysStarter(t *testing.T) {
+	client, panel := blogAdmin(t)
+	pageEditor(panel, 10).CallAction("pageStarterBlockAdd_article_faq").AssertNotified("Block added to the starter")
+	id := starterOf(t, client, 10, "article")[0].(map[string]any)["id"]
+	as := client.WithToken(goldenToken)
+	got := status(t, as.GetJSON(api+"/pages/10"), 200)
+	want := `{"article":[{"id":"` + id.(string) + `","kind":"faq"}],"category":[]}`
+	if asJSON(got["starter_blocks"]) != want {
+		t.Errorf("starter_blocks = %s, want %s", asJSON(got["starter_blocks"]), want)
+	}
+	if _, has := status(t, as.GetJSON(api+"/pages/11"), 200)["starter_blocks"]; has {
+		t.Error("an article carries starter_blocks")
+	}
+	if got := status(t, as.PatchJSON(api+"/pages/10", map[string]any{"starter_blocks": map[string]any{}}), 422); asJSON(got["errors"]) == "" {
+		t.Errorf("a write of starter_blocks = %v", got)
+	}
+}
