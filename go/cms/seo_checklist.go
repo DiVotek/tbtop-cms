@@ -52,9 +52,65 @@ func (c *CMS) seoChecklistNode(ctx *admin.Ctx, page *PageRow, locales []string, 
 }
 
 func (c *CMS) seoChecklist(ctx *admin.Ctx, page *PageRow, locale string, languages []LanguageRow) ([]seoCheck, error) {
-	seo, err := c.editorSeo(ctx, page, locale, languages)
+	checks, seo, err := c.seoOwnChecks(ctx, page, locale, languages)
 	if err != nil {
 		return nil, err
+	}
+	t := func(key string, pairs ...string) string { return tr(ctx, "pages.seo_checklist."+key, pairs...) }
+	duplicates, err := c.duplicateChecks(ctx, page, locale, languages, asString(seo["title"]), asString(seo["description"]), t)
+	if err != nil {
+		return nil, err
+	}
+
+	return append(checks, duplicates...), nil
+}
+
+// PageCheck is one item of a page's SEO checklist, as its editor shows it.
+type PageCheck struct {
+	Key, Status, Label, Detail string
+	// Required: its failure changes how the page shows in a result list.
+	Required bool
+}
+
+// PageChecks are the SEO checklists of the pages ids in the default content
+// locale, by page id, for a host's list of pages (an ecom product's variant
+// pages): the editor's checks without the duplicate ones, which read every
+// other page. A page not found is left out.
+func (c *CMS) PageChecks(ctx *admin.Ctx, ids []int64) (map[int64][]PageCheck, error) {
+	out := map[int64][]PageCheck{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	languages, err := c.store.languages(ctx)
+	if err != nil {
+		return nil, err
+	}
+	pages, err := pagesQuery().WhereIn("id", ids).Get[PageRow](ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range pages {
+		checks, _, err := c.seoOwnChecks(ctx, &pages[i], ctx.DefaultContentLocale, languages)
+		if err != nil {
+			return nil, err
+		}
+		list := make([]PageCheck, len(checks))
+		for j, ch := range checks {
+			list[j] = PageCheck{Key: ch.key, Status: ch.status, Detail: ch.detail,
+				Label: tr(ctx, "pages.seo_checklist.labels."+ch.key), Required: slices.Contains(seoRequired, ch.key)}
+		}
+		out[pages[i].ID] = list
+	}
+
+	return out, nil
+}
+
+// seoOwnChecks are the checks that read the page alone, with the editor's
+// SEO values they read.
+func (c *CMS) seoOwnChecks(ctx *admin.Ctx, page *PageRow, locale string, languages []LanguageRow) ([]seoCheck, map[string]any, error) {
+	seo, err := c.editorSeo(ctx, page, locale, languages)
+	if err != nil {
+		return nil, nil, err
 	}
 	t := func(key string, pairs ...string) string { return tr(ctx, "pages.seo_checklist."+key, pairs...) }
 	present := func(key, value, fail string) seoCheck {
@@ -77,20 +133,15 @@ func (c *CMS) seoChecklist(ctx *admin.Ctx, page *PageRow, locale string, languag
 	checks = append(checks, c.canonicalCheck(asString(seo["canonical"]), t))
 	hreflang, err := c.hreflangCheck(ctx, page, languages, t)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	checks = append(checks, hreflang)
 	keyword, err := c.keywordChecks(ctx, page, locale, seo, t)
 	if err != nil {
-		return nil, err
-	}
-	checks = append(checks, keyword...)
-	duplicates, err := c.duplicateChecks(ctx, page, locale, languages, asString(seo["title"]), asString(seo["description"]), t)
-	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	return append(checks, duplicates...), nil
+	return append(checks, keyword...), seo, nil
 }
 
 func hostOf(link string) string {

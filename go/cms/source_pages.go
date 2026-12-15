@@ -467,6 +467,18 @@ func (sp SourcePages) URLs(ctx context.Context, typ string, sourceIDs []string, 
 	return out, nil
 }
 
+// Slug is the page's own segment in locale, live or not; "" when it has
+// none there. A host keeps it as its object's address where a page is not
+// made (an ecom product while the site shows only its variants).
+func (sp SourcePages) Slug(ctx context.Context, page *PageRow, locale string) (string, error) {
+	rows, err := db.Table(tableSlugs).WhereEq("page_id", page.ID).WhereEq("locale", locale).Limit(1).Get[SlugRow](ctx)
+	if err != nil || len(rows) == 0 {
+		return "", err
+	}
+
+	return rows[0].Slug, nil
+}
+
 // sourcePageKey is a source-backed page by its type and source id.
 type sourcePageKey struct{ typ, sourceID string }
 
