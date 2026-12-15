@@ -19,7 +19,7 @@ The editor enters the IDs under **Settings → Analytics**; the developer wires 
    initAnalytics(router);
    ```
 
-   It sends a page_view on every Inertia visit after the first, fires the events the server flashed (`page.flash.cmsAnalytics`) with the server's `event_id`, and in GTM mode sends `file_download`.
+   It sends a page_view on every Inertia visit after the first, fires the events the server flashed (`page.flash.cmsAnalytics`, read from Inertia's `flash` event, so a form that posts back to its own page counts too) once per `event_id`, and in GTM mode sends `file_download`. A site that copied an older `analytics.ts` copies it again.
 3. A queue worker must run: server events go out from the queue (`SendAnalytics`, 5 attempts).
 
 Done when the page source has `window.cmsAnalytics` once the editor saved a GA4 or Pixel ID, and a test lead shows in GA4 DebugView / Meta Test events (Settings → Analytics → Test event code).

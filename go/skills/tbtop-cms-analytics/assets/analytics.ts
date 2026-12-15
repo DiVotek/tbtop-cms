@@ -39,6 +39,7 @@ interface Page {
 /** The part of Inertia's router this file uses. */
 export interface RouterLike {
     on(event: "navigate", callback: (event: CustomEvent<{ page: Page }>) => void): () => void;
+    on(event: "flash", callback: (event: CustomEvent<{ flash: Record<string, unknown> }>) => void): () => void;
 }
 
 declare global {
@@ -139,26 +140,39 @@ export function trackSearch(term: string): void {
  * Starts measuring: a page_view on every Inertia visit after the first (the
  * tags send the first one), and the events the server flashed. Returns the
  * stop function.
+ *
+ * The flashed events come from Inertia's flash event, not navigate: a form
+ * that posts back to its own URL ends in a replace visit, which fires no
+ * navigate. Inertia fires flash again with the same data when the site adds
+ * its own flash (router.flash), so each event_id is sent once.
  */
 export function initAnalytics(router: RouterLike, options: { fileDownloads?: boolean } = {}): () => void {
     let first = true;
-    const off = router.on("navigate", (event) => {
-        const page = event.detail.page;
+    const offNavigate = router.on("navigate", (event) => {
         if (!first) {
-            pageView(page.url);
+            pageView(event.detail.page.url);
         }
         first = false;
-        const flashed = page.flash?.cmsAnalytics;
-        if (Array.isArray(flashed)) {
-            for (const e of flashed as ServerEvent[]) {
-                track(e.event, e.params ?? {}, { eventId: e.event_id, server: e.server });
+    });
+    const sent = new Set<string>();
+    const offFlash = router.on("flash", (event) => {
+        const flashed = event.detail.flash?.cmsAnalytics;
+        if (!Array.isArray(flashed)) {
+            return;
+        }
+        for (const e of flashed as ServerEvent[]) {
+            if (sent.has(e.event_id)) {
+                continue;
             }
+            sent.add(e.event_id);
+            track(e.event, e.params ?? {}, { eventId: e.event_id, server: e.server });
         }
     });
     const stopDownloads = options.fileDownloads === false ? () => {} : trackFileDownloads();
 
     return () => {
-        off();
+        offNavigate();
+        offFlash();
         stopDownloads();
     };
 }

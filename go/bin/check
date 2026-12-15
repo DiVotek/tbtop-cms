@@ -2,13 +2,14 @@
 # The Go gate: what CI (.github/workflows/go.yml) and go/bin/release run.
 # gofmt, go mod tidy, vet and tests for the module (go/) and the demo that
 # replays the PHP goldens (go-demo/), then a rebuild of the embedded cms admin
-# plugin, which must match the committed bundle, and a build of the npm site
-# client (packages/cms-client).
+# plugin, which must match the committed bundle, a build of the npm site
+# client (packages/cms-client) and the site-side bun tests of go-demo (the
+# skills' TS assets).
 #
 #   go/bin/check              everything
 #   go/bin/check --no-bundle  skip the bundle rebuild (needs bun and network)
 #
-# The bundle rebuild needs `bun install` in the repo root first.
+# The bundle rebuild and the bun tests need `bun install` in the repo root first.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export GOTOOLCHAIN="${GOTOOLCHAIN:-auto}"
@@ -42,6 +43,9 @@ if [ "${1:-}" != "--no-bundle" ]; then
 
 	step "site client package (@tbtop/cms-client) builds"
 	(cd packages/cms-client && ../../node_modules/.bin/tsdown --log-level warn)
+
+	step "go-demo site tests (bun)"
+	bun test ./go-demo/resources/js
 fi
 
 printf '\ncheck: green\n'
