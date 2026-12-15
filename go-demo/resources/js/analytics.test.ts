@@ -3,7 +3,7 @@
 // brought them.
 import { beforeAll, expect, test } from "bun:test";
 import { http, router } from "@inertiajs/react";
-import { initAnalytics, type ServerEvent } from "../../../go/skills/tbtop-cms-analytics/assets/analytics";
+import { initAnalytics, trackSearch, type ServerEvent } from "../../../go/skills/tbtop-cms-analytics/assets/analytics";
 
 type Pushed = Record<string, unknown>;
 
@@ -81,4 +81,14 @@ test("a visit to another URL sends its page_view and replays once", async () => 
 
     expect(pushed("generate_lead").filter((p) => p.event_id === "lead-3")).toHaveLength(1);
     expect(pushed("page_view").map((p) => p.page_location)).toEqual(["http://localhost/thanks"]);
+});
+
+test("a search sends its term and how many results it found", () => {
+    trackSearch("linen shirt", 0);
+    trackSearch("scarf");
+
+    expect(pushed("view_search_results").map(({ search_term, results }) => ({ search_term, results }))).toEqual([
+        { search_term: "linen shirt", results: 0 },
+        { search_term: "scarf", results: undefined },
+    ]);
 });

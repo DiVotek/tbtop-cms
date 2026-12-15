@@ -131,9 +131,13 @@ function metaData(params: Params): Params {
     return out;
 }
 
-/** The search results page: view_search_results with the term. */
-export function trackSearch(term: string): void {
-    track("view_search_results", { search_term: term });
+/**
+ * The search results page: view_search_results with the term and, when the
+ * site knows it, how many results it found (results: 0 is a search that
+ * found nothing; register results as a custom metric in GA4 to filter on it).
+ */
+export function trackSearch(term: string, results?: number): void {
+    track("view_search_results", results === undefined ? { search_term: term } : { search_term: term, results });
 }
 
 /**
