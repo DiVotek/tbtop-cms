@@ -1001,6 +1001,7 @@
             "name_hint": "Short name for the admin lists and tree; the site uses it as the breadcrumb and link label.",
             "slug": "Slug",
             "slug_edit_hint": "Changing the slug changes the page URL; an automatic redirect is created from the old address.",
+            "slug_from_source": "The address in the default language comes from the page’s object (a product, a variant): change it there; the old address redirects. Other languages’ addresses are changed here.",
             "heading": "Heading",
             "heading_hint": "The H1 shown on the page itself.",
             "summary": "Summary",
