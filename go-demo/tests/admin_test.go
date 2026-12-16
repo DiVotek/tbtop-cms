@@ -485,3 +485,21 @@ func TestAnAddedBlockStartsInactive(t *testing.T) {
 		t.Errorf("id = %q, want an upper-case ULID", id)
 	}
 }
+
+// The block picker names its groups and the stock blocks in the admin's
+// language; a host block keeps its own label.
+func TestTheBlockPickerSpeaksTheAdminsLanguage(t *testing.T) {
+	client, _ := landingAdmin(t)
+	panel := admintest.New(t, client.WithSession(map[string]any{"tbtop.locale": "uk"}).Client, "/admin")
+	body := panel.Page("cms/pages/{page}/edit", admintest.Params{"page": 1}).AssertOK().Response().Body
+	for _, want := range []string{`"title":"Контент"`, `"title":"Форми"`, "Головний банер", "Форма зворотного зв’язку", "Перший екран на всю ширину"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the picker lacks %s", want)
+		}
+	}
+	for _, raw := range []string{`"title":"content"`, `"title":"forms"`, "Full-width intro section"} {
+		if strings.Contains(body, raw) {
+			t.Errorf("the picker shows %s untranslated", raw)
+		}
+	}
+}

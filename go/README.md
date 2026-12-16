@@ -570,7 +570,10 @@ types, layouts, collections, settings groups and schema types; a field's
 label, helper text and placeholder; section, tab and column titles; the
 labels of options written in code; field names in validation errors; the
 MCP and Pages API descriptions (the API in the panel's `Locale`). Blocks group
-by the `Category()` key, only its title is translated. A page type's own
+by the `Category()` key, only its title is translated; the common keys
+`content`, `forms`, `media`, `shop`, `navigation` and `layout` get the cms's
+own titles, and the stock `Hero` and `ContactForm` their names and lines in
+the editor's language. A page type's own
 `Label()` wins over the cms's names for the stock types. Block props, field
 values and stored strings (page names, options from a query) are never
 translated, even when they equal a key. `rc.T` reads the page's language,

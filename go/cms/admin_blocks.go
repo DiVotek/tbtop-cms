@@ -312,7 +312,7 @@ func (e *blockEditor) change(ctx *admin.ActionCtx, content []any, ch *blockChang
 // kindLabel is a block kind's label in the admin's locale, else the kind.
 func (c *CMS) kindLabel(ctx *admin.Ctx, kind string) string {
 	if entry, ok := c.blocks[kind]; ok {
-		return ctx.Text(entry.label())
+		return entry.stockText(ctx, "label", entry.label())
 	}
 
 	return kind
@@ -375,7 +375,7 @@ func (e *blockEditor) tab(s *admin.S, ctx *admin.PageCtx, ec *EditorContext, row
 	ref, isRef := sharedRef(row)
 	source := e.shared[ref]
 	var body admin.Node
-	label := ctx.Text(entry.label())
+	label := e.c.kindLabel(ctx.Ctx, entry.kind)
 	if isRef {
 		label += " · " + source.Name
 		edit := s.Action("editShared_" + id).Label(tr(ctx.Ctx, "shared-blocks.reference.edit_source")).Icon("pencil").

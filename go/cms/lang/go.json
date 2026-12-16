@@ -278,6 +278,26 @@
         "cleanup_failed": "Old backups were not cleaned up",
         "unhealthy": "Backups are unhealthy"
       }
+    },
+    "blocks_showcase": {
+      "categories": {
+        "content": "Content",
+        "forms": "Forms",
+        "media": "Media",
+        "shop": "Shop",
+        "navigation": "Navigation",
+        "layout": "Layout"
+      },
+      "stock": {
+        "hero": {
+          "label": "Hero",
+          "description": "Full-width intro section: a headline, optional subtitle, image, and a call-to-action button."
+        },
+        "contact_form": {
+          "label": "Contact form",
+          "description": "Anonymous contact form. You edit the copy; the name, email, and message fields are built in. Submissions mail the global notification recipients."
+        }
+      }
     }
   },
   "uk": {
@@ -558,6 +578,26 @@
         "backup_failed": "Резервну копію не створено",
         "cleanup_failed": "Старі резервні копії не очищено",
         "unhealthy": "Резервні копії несправні"
+      }
+    },
+    "blocks_showcase": {
+      "categories": {
+        "content": "Контент",
+        "forms": "Форми",
+        "media": "Медіа",
+        "shop": "Магазин",
+        "navigation": "Навігація",
+        "layout": "Макет"
+      },
+      "stock": {
+        "hero": {
+          "label": "Головний банер",
+          "description": "Перший екран на всю ширину: заголовок, підзаголовок, зображення й кнопка дії."
+        },
+        "contact_form": {
+          "label": "Форма зворотного зв’язку",
+          "description": "Анонімна форма зв’язку. Ви редагуєте тексти; поля імені, пошти й повідомлення вбудовані. Заявки надходять отримувачам сповіщень."
+        }
       }
     }
   }
