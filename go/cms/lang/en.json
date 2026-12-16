@@ -234,8 +234,6 @@
         "title": "Dashboard",
         "welcome": "Welcome to TableTop CMS.",
         "actions": {
-            "refresh": "Refresh",
-            "view_site": "View site",
             "new_page": "New page"
         },
         "stats": {

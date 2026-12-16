@@ -234,8 +234,6 @@
         "title": "Панель керування",
         "welcome": "Ласкаво просимо до TableTop CMS.",
         "actions": {
-            "refresh": "Оновити",
-            "view_site": "Переглянути сайт",
             "new_page": "Нова сторінка"
         },
         "stats": {
