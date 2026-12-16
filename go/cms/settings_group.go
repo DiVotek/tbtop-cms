@@ -37,14 +37,6 @@ type SettingsGroup interface {
 	Fields(s *admin.S) []admin.Node
 }
 
-// SavedSettings is a SettingsGroup told after each save which of its fields
-// changed (field name → the saved value; secrets left out), so the host can
-// act on a change: rebuild what depends on it, or queue that work. It runs
-// after the values are stored; an error shows on the form, the values stay.
-type SavedSettings interface {
-	Saved(ctx context.Context, changed map[string]any) error
-}
-
 // PublicSettings is a SettingsGroup the site reads: its values, resolved
 // in the page's locale, are cms.settings.{key}.
 type PublicSettings interface {

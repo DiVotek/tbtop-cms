@@ -2,7 +2,6 @@ package cms
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
 	"strings"
 
@@ -24,8 +23,6 @@ type settingsForm struct {
 	// password: the form shows only whether one is saved, left alone it keeps
 	// the saved value, and Clear removes it.
 	secrets []string
-	// saved is told the fields a save changed; nil for none (SavedSettings).
-	saved func(ctx context.Context, changed map[string]any) error
 }
 
 // view is the page: fields, then Save, in a form named name.
@@ -75,41 +72,7 @@ func (f settingsForm) save(ctx context.Context, in map[string]any) error {
 		values[pair[1]] = v
 	}
 
-	var before map[string]any
-	if f.saved != nil {
-		stored, err := f.c.store.settingsMap(ctx)
-		if err != nil {
-			return err
-		}
-		before = f.record(stored)
-	}
-	if err := f.c.saveSettingsAudited(ctx, values, cleared, f.secretKeys()); err != nil {
-		return err
-	}
-	if f.saved == nil {
-		return nil
-	}
-	changed := map[string]any{}
-	for _, pair := range f.fields {
-		v, ok := in[pair[0]]
-		if ok && !slices.Contains(f.secrets, pair[0]) && !sameSetting(before[pair[0]], v) {
-			changed[pair[0]] = v
-		}
-	}
-	if len(changed) == 0 {
-		return nil
-	}
-
-	return f.saved(ctx, changed)
-}
-
-// sameSetting: a and b store the same, compared as JSON (a stored number
-// reads back as float64, a submitted one may be an int).
-func sameSetting(a, b any) bool {
-	ja, errA := json.Marshal(a)
-	jb, errB := json.Marshal(b)
-
-	return errA == nil && errB == nil && string(ja) == string(jb)
+	return f.c.saveSettingsAudited(ctx, values, cleared, f.secretKeys())
 }
 
 // record is what the form shows: each field's stored value, else its default.
@@ -200,12 +163,7 @@ func (c *CMS) groupSettingsSpec(s *admin.S, ctx *admin.Ctx, g SettingsGroup) (se
 		description = ctx.Text(d.Description())
 	}
 
-	spec, err := c.fieldsSettingsSpec(s, ctx, g.Key(), ctx.Text(g.Label()), "settingsGroup", description, g.Fields(s))
-	if listener, ok := g.(SavedSettings); ok {
-		spec.form.saved = listener.Saved
-	}
-
-	return spec, err
+	return c.fieldsSettingsSpec(s, ctx, g.Key(), ctx.Text(g.Label()), "settingsGroup", description, g.Fields(s))
 }
 
 // fieldsSettingsSpec is a settings page whose fields store as "{key}.{field}":
