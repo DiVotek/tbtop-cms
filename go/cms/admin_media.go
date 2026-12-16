@@ -32,7 +32,7 @@ func (c *CMS) addMediaLibrary(p *admin.Panel) {
 	if !slices.ContainsFunc(p.Pages, func(page *admin.Page) bool { return strings.Trim(page.Path, "/") == mediaLibraryPath }) {
 		page := admin.MediaLibraryPage()
 		page.TitleFn = trFn("nav.items.media_library")
-		page.Nav = &admin.NavEntry{Label: "Media library", LabelFn: navFn("nav.items.media_library"), Group: "Content", Icon: "image", Order: 30}
+		page.Nav = &admin.NavEntry{Label: "Media library", LabelFn: navFn("nav.items.media_library"), Group: "Content", Icon: "image", Order: 20}
 		p.Pages = append(p.Pages, c.section(page, AbilityMedia))
 	}
 	if c.cfg.Roles {

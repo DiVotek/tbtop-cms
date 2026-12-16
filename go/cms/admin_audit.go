@@ -32,7 +32,7 @@ var auditEvents = []string{
 func (c *CMS) auditLogPage() *admin.Page {
 	return &admin.Page{
 		Path: "cms/audit-log", Name: "cms.audit", Title: "Audit log", TitleFn: trFn("audit.title"), SubtitleFn: trFn("audit.subtitle"),
-		Nav:  &admin.NavEntry{Label: "Audit log", LabelFn: navFn("nav.items.audit_log"), Group: "Settings", Icon: "history", Order: 40},
+		Nav:  &admin.NavEntry{Label: "Audit log", LabelFn: navFn("nav.items.audit_log"), Group: "System", Icon: "history", Order: 20},
 		View: c.auditLogView,
 	}
 }

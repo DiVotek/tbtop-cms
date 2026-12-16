@@ -121,7 +121,7 @@ func (c *CMS) settingsSpecs(s *admin.S, ctx *admin.Ctx) ([]settingsSpec, error) 
 func (c *CMS) siteSettingsPage() *admin.Page {
 	return &admin.Page{
 		Path: "cms/site-settings", Name: "cms.site-settings", Title: "Site", TitleFn: trFn("settings.site.title"),
-		Nav: &admin.NavEntry{Label: "Site", LabelFn: navFn("nav.items.site_settings"), Group: "Settings", Icon: "settings", Order: 20},
+		Nav: &admin.NavEntry{Label: "Site", LabelFn: navFn("nav.items.site_settings"), Group: "Settings", Icon: "settings", Order: 10},
 		View: func(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			spec := c.siteSettingsSpec(s, ctx.Ctx)
 
@@ -143,9 +143,14 @@ func (c *CMS) siteSettingsSpec(s *admin.S, ctx *admin.Ctx) settingsSpec {
 }
 
 func (c *CMS) settingsGroupPage(g SettingsGroup, index int) *admin.Page {
+	var nav *admin.NavEntry
+	if _, tabbed := g.(Tabbed); !tabbed {
+		nav = &admin.NavEntry{Label: g.Label(), Group: "Settings", Icon: "sliders-horizontal", Order: 100 + index}
+	}
+
 	return &admin.Page{
 		Path: "cms/settings/" + g.Key(), Name: "cms.settings." + g.Key(), Title: g.Label(),
-		Nav: &admin.NavEntry{Label: g.Label(), Group: "Settings", Icon: "sliders-horizontal", Order: 100 + index},
+		Nav: nav,
 		View: func(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			spec, err := c.groupSettingsSpec(s, ctx.Ctx, g)
 			if err != nil {
@@ -153,6 +158,79 @@ func (c *CMS) settingsGroupPage(g SettingsGroup, index int) *admin.Page {
 			}
 
 			return spec.form.view(s, ctx, spec.formName, spec.body)
+		},
+	}
+}
+
+// settingsPages are the pages of the Tabbed groups, each with its groups,
+// in the order the first of each was registered.
+func (c *CMS) settingsPages() []tabbedPage {
+	var out []tabbedPage
+	for _, g := range c.groups {
+		t, ok := g.(Tabbed)
+		if !ok {
+			continue
+		}
+		sp := t.SettingsPage()
+		i := slices.IndexFunc(out, func(p tabbedPage) bool { return p.page.Key == sp.Key })
+		if i < 0 {
+			out = append(out, tabbedPage{page: sp})
+			i = len(out) - 1
+		}
+		out[i].groups = append(out[i].groups, g)
+	}
+
+	return out
+}
+
+type tabbedPage struct {
+	page   SettingsPage
+	groups []SettingsGroup
+}
+
+// settingsTabs is the query's tabs block name: ?tab[settings]={group key}
+// opens a group's tab.
+const settingsTabs = "settings"
+
+// SettingsTabURL is the link to group's tab on its SettingsPage, under the
+// panel prefix (/admin).
+func SettingsTabURL(prefix, pageKey, groupKey string) string {
+	return "/" + strings.Trim(prefix, "/") + "/cms/settings-pages/" + pageKey + "?tab%5B" + settingsTabs + "%5D=" + groupKey
+}
+
+func (c *CMS) tabbedSettingsPage(tp tabbedPage) *admin.Page {
+	label := func(ctx *admin.Ctx) string {
+		if tp.page.LabelFn != nil {
+			return tp.page.LabelFn(ctx)
+		}
+
+		return tp.page.Key
+	}
+
+	return &admin.Page{
+		Path: "cms/settings-pages/" + tp.page.Key, Name: "cms.settings-pages." + tp.page.Key, Title: tp.page.Key,
+		TitleFn: func(ctx *admin.PageCtx) string { return label(ctx.Ctx) },
+		Nav:     &admin.NavEntry{Label: tp.page.Key, LabelFn: label, Group: "Settings", Icon: tp.page.Icon, Order: tp.page.Order},
+		View: func(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
+			open := ctx.Request.URL.Query().Get("tab[" + settingsTabs + "]")
+			tabs := make([]*admin.TabSpec, 0, len(tp.groups))
+			for _, g := range tp.groups {
+				spec, err := c.groupSettingsSpec(s, ctx.Ctx, g)
+				if err != nil {
+					return nil, err
+				}
+				body, err := spec.form.view(s, ctx, spec.formName+"_"+g.Key(), spec.body)
+				if err != nil {
+					return nil, err
+				}
+				tab := s.Tab(spec.label).Name(g.Key()).Children(body)
+				if g.Key() == open {
+					tab = tab.Active()
+				}
+				tabs = append(tabs, tab)
+			}
+
+			return s.Tabs(tabs...).Name(settingsTabs), nil
 		},
 	}
 }
@@ -197,7 +275,7 @@ func (c *CMS) notificationSettingsPage() *admin.Page {
 		Path: "cms/notification-settings", Name: "cms.notification-settings", Title: "Notifications",
 		TitleFn: trFn("settings.notifications.title"),
 		Nav: &admin.NavEntry{
-			Label: "Notifications", LabelFn: navFn("nav.items.notification_settings"), Group: "Settings", Icon: "bell", Order: 40,
+			Label: "Notifications", LabelFn: navFn("nav.items.notification_settings"), Group: "Settings", Icon: "bell", Order: 50,
 		},
 		View: func(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			spec := c.notificationSettingsSpec(s, ctx.Ctx)

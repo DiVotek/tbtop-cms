@@ -29,7 +29,7 @@ func usageCounts(placements []sharedPlacement) map[int64]int {
 func (c *CMS) sharedBlocksPage() *admin.Page {
 	return &admin.Page{
 		Path: "cms/shared-blocks", Name: "cms.shared-blocks", Title: "Shared blocks", TitleFn: trFn("nav.items.shared_blocks"),
-		Nav:  &admin.NavEntry{Label: "Shared blocks", LabelFn: navFn("nav.items.shared_blocks"), Group: "Design", Icon: "copy", Order: 45},
+		Nav:  &admin.NavEntry{Label: "Shared blocks", LabelFn: navFn("nav.items.shared_blocks"), Group: "Content", Icon: "copy", Order: 40},
 		View: c.sharedBlocksList,
 	}
 }

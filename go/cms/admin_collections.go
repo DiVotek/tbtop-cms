@@ -30,7 +30,7 @@ func entriesTableName(key string) string { return "entries_" + strings.ReplaceAl
 func (c *CMS) collectionsPage() *admin.Page {
 	return &admin.Page{
 		Path: "cms/collections", Name: "cms.collections", Title: "Collections", TitleFn: trFn("collections.title"),
-		Nav:  &admin.NavEntry{Label: "Collections", LabelFn: navFn("nav.items.collections"), Group: "Content", Icon: "library", Order: 15},
+		Nav:  &admin.NavEntry{Label: "Collections", LabelFn: navFn("nav.items.collections"), Group: "Content", Icon: "library", Order: 50},
 		View: c.collectionsView,
 	}
 }

@@ -37,6 +37,26 @@ type SettingsGroup interface {
 	Fields(s *admin.S) []admin.Node
 }
 
+// Tabbed is a SettingsGroup shown as a tab of a page shared with the other
+// groups of the same SettingsPage (a shop's selling, numbering, reviews…),
+// in place of a menu item of its own. Its own page stays, out of the menu,
+// for links to it.
+type Tabbed interface {
+	SettingsPage() SettingsPage
+}
+
+// SettingsPage is a page of several settings groups, one tab and one form
+// each, under Settings in the menu at Order among the cms's settings pages
+// (Site is 10, Notifications 50). The groups of one Key share the page in
+// the order they were registered; the first one's SettingsPage names it.
+type SettingsPage struct {
+	// Key is [a-z][a-z0-9_]*; the page is at cms/settings-pages/{key}.
+	Key     string
+	LabelFn func(ctx *admin.Ctx) string
+	Icon    string
+	Order   int
+}
+
 // PublicSettings is a SettingsGroup the site reads: its values, resolved
 // in the page's locale, are cms.settings.{key}.
 type PublicSettings interface {

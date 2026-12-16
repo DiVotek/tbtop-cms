@@ -96,7 +96,7 @@ func lastSave(rows []LayoutRow, key string) *time.Time {
 func (c *CMS) layoutsPage() *admin.Page {
 	return &admin.Page{
 		Path: "cms/layouts", Name: "cms.layouts", Title: "Layouts", TitleFn: trFn("nav.items.layout"),
-		Nav: &admin.NavEntry{Label: "Layouts", LabelFn: navFn("nav.items.layout"), Group: "Design", Icon: "panels-top-left", Order: 40},
+		Nav: &admin.NavEntry{Label: "Layouts", LabelFn: navFn("nav.items.layout"), Group: "Content", Icon: "panels-top-left", Order: 30},
 		View: func(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			stored, err := c.store.layouts(ctx)
 			if err != nil {

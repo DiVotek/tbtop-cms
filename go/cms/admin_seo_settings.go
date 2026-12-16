@@ -50,7 +50,7 @@ func typeTemplateField(key, slot string) string { return "seo_type_" + key + "_"
 func (c *CMS) seoSettingsPage() *admin.Page {
 	return &admin.Page{
 		Path: "cms/seo-settings", Name: "cms.seo-settings", Title: "SEO", TitleFn: trFn("settings.seo.title"),
-		Nav: &admin.NavEntry{Label: "SEO", LabelFn: navFn("nav.items.seo_settings"), Group: "Settings", Icon: "search", Order: 30},
+		Nav: &admin.NavEntry{Label: "SEO", LabelFn: navFn("nav.items.seo_settings"), Group: "SEO", Icon: "search", Order: 10},
 		View: func(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			spec := c.seoSettingsSpec(s, ctx.Ctx)
 

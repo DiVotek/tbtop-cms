@@ -83,6 +83,9 @@ func (c *CMS) ExtendPanel(p *admin.Panel) error {
 	for i, g := range c.groups {
 		p.Pages = append(p.Pages, c.section(c.settingsGroupPage(g, i), AbilitySettings))
 	}
+	for _, sp := range c.settingsPages() {
+		p.Pages = append(p.Pages, c.section(c.tabbedSettingsPage(sp), AbilitySettings))
+	}
 	c.addMediaLibrary(p)
 	c.addNavGroups(p)
 	if p.Notifications == nil {
@@ -131,8 +134,9 @@ func (c *CMS) ExtendPanel(p *admin.Panel) error {
 // navGroups are the sidebar groups the cms pages sit in.
 var navGroups = []admin.NavGroup{
 	{Key: "Content", LabelFn: navLabel("Content", "nav.groups.content"), Icon: "file-text"},
-	{Key: "Design", LabelFn: navLabel("Design", "nav.groups.design"), Icon: "palette"},
+	{Key: "SEO", LabelFn: navLabel("SEO", "nav.groups.seo"), Icon: "search"},
 	{Key: "Settings", LabelFn: navLabel("Settings", "nav.groups.settings"), Icon: "settings"},
+	{Key: "System", LabelFn: navLabel("System", "nav.groups.system"), Icon: "server"},
 }
 
 // addNavGroups declares the cms nav groups the host has not declared itself.

@@ -234,7 +234,8 @@
         "title": "Панель керування",
         "welcome": "Ласкаво просимо до TableTop CMS.",
         "actions": {
-            "new_page": "Нова сторінка"
+            "new_page": "Нова сторінка",
+            "site_settings": "Налаштування сайту"
         },
         "stats": {
             "pages": "Сторінки",
@@ -831,11 +832,13 @@
         "groups": {
             "content": "Контент",
             "design": "Дизайн",
-            "settings": "Налаштування"
+            "settings": "Налаштування",
+            "seo": "SEO",
+            "system": "Система"
         },
         "items": {
             "pages": "Сторінки",
-            "collections": "Колекції",
+            "collections": "Довідники",
             "shared_blocks": "Спільні блоки",
             "redirects": "Перенаправлення",
             "not_found": "Журнал 404",
@@ -844,7 +847,7 @@
             "layout": "Макети",
             "blocks": "Блоки",
             "languages": "Мови",
-            "site_settings": "Налаштування сайту",
+            "site_settings": "Сайт",
             "seo_settings": "SEO-налаштування",
             "notification_settings": "Сповіщення",
             "users": "Користувачі",

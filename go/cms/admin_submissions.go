@@ -19,7 +19,7 @@ const submissionsTable = "cms_submissions"
 func (c *CMS) submissionsPage() *admin.Page {
 	return &admin.Page{
 		Path: "cms/submissions", Name: "cms.submissions", Title: "Form submissions", TitleFn: trFn("form-submissions.title"),
-		Nav:  &admin.NavEntry{Label: "Form submissions", LabelFn: navFn("form-submissions.title"), Group: "Content", Icon: "inbox", Order: 30},
+		Nav:  &admin.NavEntry{Label: "Form submissions", LabelFn: navFn("form-submissions.title"), Group: "", Icon: "inbox", Order: 35},
 		View: c.submissionsView,
 	}
 }

@@ -16,7 +16,7 @@ const notFoundTable = "cms_not_found"
 func (c *CMS) notFoundPage() *admin.Page {
 	return &admin.Page{
 		Path: "cms/not-found", Name: "cms.not-found", Title: "404 log", TitleFn: trFn("not-found.title"),
-		Nav:  &admin.NavEntry{Label: "404 log", LabelFn: navFn("nav.items.not_found"), Group: "Content", Icon: "file-question", Order: 30},
+		Nav:  &admin.NavEntry{Label: "404 log", LabelFn: navFn("nav.items.not_found"), Group: "SEO", Icon: "file-question", Order: 40},
 		View: c.notFoundView,
 	}
 }

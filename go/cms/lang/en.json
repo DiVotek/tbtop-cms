@@ -234,7 +234,8 @@
         "title": "Dashboard",
         "welcome": "Welcome to TableTop CMS.",
         "actions": {
-            "new_page": "New page"
+            "new_page": "New page",
+            "site_settings": "Site settings"
         },
         "stats": {
             "pages": "Pages",
@@ -831,11 +832,13 @@
         "groups": {
             "content": "Content",
             "design": "Design",
-            "settings": "Settings"
+            "settings": "Settings",
+            "seo": "SEO",
+            "system": "System"
         },
         "items": {
             "pages": "Pages",
-            "collections": "Collections",
+            "collections": "Directories",
             "shared_blocks": "Shared blocks",
             "redirects": "Redirects",
             "not_found": "404 log",
@@ -844,7 +847,7 @@
             "layout": "Layouts",
             "blocks": "Blocks",
             "languages": "Languages",
-            "site_settings": "Site settings",
+            "site_settings": "Site",
             "seo_settings": "SEO settings",
             "notification_settings": "Notifications",
             "users": "Users",

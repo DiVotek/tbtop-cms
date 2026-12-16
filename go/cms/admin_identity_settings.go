@@ -38,7 +38,7 @@ const customBusinessSubtype = "other"
 func (c *CMS) identitySettingsPage() *admin.Page {
 	return &admin.Page{
 		Path: "cms/identity-settings", Name: "cms.identity-settings", Title: "Identity", TitleFn: trFn("settings.seo.tabs.identity"),
-		Nav: &admin.NavEntry{Label: "Identity", LabelFn: navFn("settings.seo.tabs.identity"), Group: "Settings", Icon: "building", Order: 35},
+		Nav: &admin.NavEntry{Label: "Identity", LabelFn: navFn("settings.seo.tabs.identity"), Group: "Settings", Icon: "building", Order: 20},
 		View: func(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			spec := c.identitySettingsSpec(s, ctx.Ctx)
 

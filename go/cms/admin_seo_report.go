@@ -18,7 +18,7 @@ audit and upserts today's snapshot. */
 func (c *CMS) seoReportPage() *admin.Page {
 	return &admin.Page{
 		Path: "cms/seo-report", Name: "cms.seo-report", Title: "SEO report", TitleFn: trFn("seo_report.title"), SubtitleFn: trFn("seo_report.subtitle"),
-		Nav:  &admin.NavEntry{Label: "SEO report", LabelFn: navFn("nav.items.seo_report"), Group: "Content", Icon: "search-check", Order: 40},
+		Nav:  &admin.NavEntry{Label: "SEO report", LabelFn: navFn("nav.items.seo_report"), Group: "SEO", Icon: "search-check", Order: 20},
 		View: c.seoReportView,
 	}
 }

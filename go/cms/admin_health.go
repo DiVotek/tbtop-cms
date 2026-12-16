@@ -14,7 +14,7 @@ disk). No actions; cms:doctor is the same report for scripts. */
 func (c *CMS) siteHealthPage() *admin.Page {
 	return &admin.Page{
 		Path: "cms/site-health", Name: "cms.site-health", Title: "Site health", TitleFn: trFn("health.title"), SubtitleFn: trFn("health.subtitle"),
-		Nav:  &admin.NavEntry{Label: "Site health", LabelFn: navFn("nav.items.site_health"), Group: "Settings", Icon: "heart-pulse", Order: 50},
+		Nav:  &admin.NavEntry{Label: "Site health", LabelFn: navFn("nav.items.site_health"), Group: "System", Icon: "heart-pulse", Order: 30},
 		View: c.siteHealthView,
 	}
 }

@@ -21,7 +21,7 @@ const allLocales = "all"
 func (c *CMS) redirectsPage() *admin.Page {
 	return &admin.Page{
 		Path: "cms/redirects", Name: "cms.redirects", Title: "Redirects", TitleFn: trFn("nav.items.redirects"),
-		Nav:  &admin.NavEntry{Label: "Redirects", LabelFn: navFn("nav.items.redirects"), Group: "Content", Icon: "corner-up-right", Order: 20},
+		Nav:  &admin.NavEntry{Label: "Redirects", LabelFn: navFn("nav.items.redirects"), Group: "SEO", Icon: "corner-up-right", Order: 30},
 		View: c.redirectsView,
 	}
 }

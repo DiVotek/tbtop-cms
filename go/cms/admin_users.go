@@ -36,7 +36,7 @@ const minPasswordBytes = 8
 func (c *CMS) usersPage() *admin.Page {
 	return &admin.Page{
 		Path: "cms/users", Name: "cms.users", Title: "Users", TitleFn: trFn("users.title"), SubtitleFn: trFn("users.subtitle"),
-		Nav: &admin.NavEntry{Label: "Users", LabelFn: navFn("nav.items.users"), Group: "Settings", Icon: "users", Order: 20},
+		Nav: &admin.NavEntry{Label: "Users", LabelFn: navFn("nav.items.users"), Group: "System", Icon: "users", Order: 10},
 		HeaderActions: func(s *admin.S, ctx *admin.PageCtx) []admin.Node {
 			return []admin.Node{c.userCreateAction(s, ctx.Ctx)}
 		},
