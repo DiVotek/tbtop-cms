@@ -160,8 +160,9 @@ type EnsureSourcePage struct {
 	Status string
 	// CreateAs is a new page's status when Status is ""; "" is a draft.
 	CreateAs string
-	// ParentID places a new page; Slug is its slug in every locale of Names
-	// ("" derives it from the name). Both are read only on create.
+	// ParentID places a new page; Slug is its slug in every locale of Names,
+	// in the default one only for a [SourceSlugged] type ("" derives it from
+	// the name). Both are read only on create.
 	ParentID *int64
 	Slug     string
 }
@@ -330,7 +331,16 @@ func (sp SourcePages) create(ctx context.Context, in EnsureSourcePage) (EnsuredS
 		return EnsuredSourcePage{}, errors.Join(err, fmt.Errorf("cms: source page %d vanished after insert", id))
 	}
 	var slugs map[string]string
-	if in.Slug != "" {
+	switch {
+	case in.Slug == "":
+	case c.slugFromSource(in.Type):
+		// The object's slug is the default language's; the rest come from their names.
+		def, err := c.DefaultLocale(ctx)
+		if err != nil {
+			return EnsuredSourcePage{}, err
+		}
+		slugs = map[string]string{def: in.Slug}
+	default:
 		slugs = map[string]string{}
 		for _, locale := range locales {
 			slugs[locale] = in.Slug
@@ -380,6 +390,83 @@ func (sp SourcePages) Trash(ctx context.Context, page *PageRow) (bool, error) {
 	}
 
 	return true, nil
+}
+
+// SourceSlugged is a [SourceBacked] type whose pages take their slug in the
+// default language from their object (a product's handle) through
+// [SourcePages.SetSlug]: the editor shows that one read-only and its save
+// keeps it; the other languages' slugs are the editor's.
+type SourceSlugged interface {
+	SlugFromSource() bool
+}
+
+// slugFromSource: typ's pages take their default-language slug from their object.
+func (c *CMS) slugFromSource(typ string) bool {
+	backed, ok := c.sourceBacked(typ)
+	if !ok {
+		return false
+	}
+	slugged, ok := backed.(SourceSlugged)
+
+	return ok && slugged.SlugFromSource()
+}
+
+// SetSlug gives the source page slug in the default language: the object
+// owns that address. A path that changes leaves a 301 behind, as the
+// editor's change does. A trashed page keeps its slug until it comes back.
+func (sp SourcePages) SetSlug(ctx context.Context, page *PageRow, slug string) error {
+	if page == nil || page.DeletedAt != nil || slug == "" {
+		return nil
+	}
+	def, err := sp.c.DefaultLocale(ctx)
+	if err != nil {
+		return err
+	}
+	rows, err := sp.c.store.slugs(ctx, []int64{page.ID})
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		if row.Locale == def && row.Slug != slug {
+			return sp.c.syncSlugs(ctx, page, map[string]string{def: slug})
+		}
+	}
+
+	return nil
+}
+
+// RedirectTo makes the paths of page, trashed, lead (301) to target's, with
+// query after them ("variant=…", "" for none), in each language both have:
+// the object the page stood for shows on target now. Ensure bringing page
+// back clears them; the redirects that led to page follow to target.
+func (sp SourcePages) RedirectTo(ctx context.Context, page, target *PageRow, query string) error {
+	if page == nil || target == nil || page.ID == target.ID {
+		return nil
+	}
+	rows, err := sp.c.store.slugs(ctx, []int64{page.ID, target.ID})
+	if err != nil {
+		return err
+	}
+	to := map[string]string{}
+	for _, row := range rows {
+		if row.PageID == target.ID {
+			to[row.Locale] = row.Path
+		}
+	}
+	for _, row := range rows {
+		path, ok := to[row.Locale]
+		if row.PageID != page.ID || !ok {
+			continue
+		}
+		if query != "" {
+			path += "?" + query
+		}
+		if err := sp.c.store.recordMove(ctx, row.Locale, row.Path, path); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // Move puts a source page under parentID (nil: the top level) and rewrites
@@ -465,6 +552,18 @@ func (sp SourcePages) URLs(ctx context.Context, typ string, sourceIDs []string, 
 	}
 
 	return out, nil
+}
+
+// Slug is the page's own segment in locale, live or not; "" when it has
+// none there. A host keeps it as its object's address where a page is not
+// made (an ecom product while the site shows only its variants).
+func (sp SourcePages) Slug(ctx context.Context, page *PageRow, locale string) (string, error) {
+	rows, err := db.Table(tableSlugs).WhereEq("page_id", page.ID).WhereEq("locale", locale).Limit(1).Get[SlugRow](ctx)
+	if err != nil || len(rows) == 0 {
+		return "", err
+	}
+
+	return rows[0].Slug, nil
 }
 
 // sourcePageKey is a source-backed page by its type and source id.

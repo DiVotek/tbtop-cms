@@ -322,6 +322,23 @@ func (store) recordMove(ctx context.Context, locale, from, to string) error {
 		Update(ctx, db.Values{"to_path": to, "updated_at": at}); err != nil {
 		return err
 	}
+	// Those that led to from with a query ("?variant=…") keep it on to.
+	if !strings.Contains(to, "?") {
+		withQuery, err := db.Table(tableRedirects).Select("id", "to_path").WhereEq("locale", locale).WhereEq("is_auto", true).
+			WhereLike("to_path", from+"?%", true).Get[RedirectRow](ctx)
+		if err != nil {
+			return err
+		}
+		for _, r := range withQuery {
+			if !strings.HasPrefix(r.ToPath, from+"?") { // LIKE's _ matches any one character
+				continue
+			}
+			if _, err := db.Table(tableRedirects).WhereEq("id", r.ID).
+				Update(ctx, db.Values{"to_path": to + strings.TrimPrefix(r.ToPath, from), "updated_at": at}); err != nil {
+				return err
+			}
+		}
+	}
 	n, err := db.Table(tableRedirects).WhereEq("locale", locale).WhereEq("from_path", from).
 		Update(ctx, db.Values{"to_path": to, "status_code": 301, "is_auto": true, "updated_at": at})
 	if err != nil || n > 0 {

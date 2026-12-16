@@ -517,3 +517,14 @@ func (rc *ResolveContext) PageBodyHTML() string {
 
 	return pageBody(rc, rc.Page)
 }
+
+// BodyHTMLOf is the Body of another page as HTML in the request's locale,
+// with the same fallback; "" when empty. A host shows one page's text on
+// another that has none of its own (a product's on its variant's page).
+func (rc *ResolveContext) BodyHTMLOf(page *PageRow) string {
+	if page == nil {
+		return ""
+	}
+
+	return pageBody(rc, page)
+}
