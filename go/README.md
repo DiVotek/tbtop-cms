@@ -766,6 +766,20 @@ and leave one an editor chose. A package adds its own pages the way it adds
 blocks: its `Into(cms.Config)` appends to `SystemPages`, skipping a key the
 host already declares.
 
+`cms:install` names the built-in pages in English (Home, Page not found,
+Something went wrong). A site in another language renames them once from
+its own seeder; the slugs stay:
+
+```go
+for key, name := range map[string]string{"home": "Головна", "error_4xx": "Сторінку не знайдено", "error_5xx": "Щось пішло не так"} {
+	if page, err := site.SystemPage(ctx, key); err == nil && page != nil {
+		_, err = site.Pages().Update(ctx, page.ID, map[string]any{
+			"translations": map[string]any{"uk": map[string]any{"name": name}},
+		})
+	}
+}
+```
+
 Setup and upkeep commands: `cms:install` (runs `migrate --force` unless
 `--skip-migrations`, seeds `Config.Languages`, creates the home and error
 pages; a configured default goes in as non-default, with a warning, when the
