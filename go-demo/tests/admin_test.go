@@ -241,7 +241,7 @@ func TestSettingsPagesWriteTheirKeys(t *testing.T) {
 func TestTheCmsPagesSitInTheirNavGroups(t *testing.T) {
 	_, panel := landingAdmin(t)
 	body := panel.Page("cms/pages").AssertOK().Response().Body
-	for _, want := range []string{`"Content"`, `"Design"`, `"Settings"`, `/admin/cms/shared-blocks`} {
+	for _, want := range []string{`"Content"`, `"SEO"`, `"Settings"`, `"System"`, `/admin/cms/shared-blocks`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the shell lacks %s", want)
 		}
