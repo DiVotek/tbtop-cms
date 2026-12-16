@@ -339,6 +339,23 @@ func (store) recordMove(ctx context.Context, locale, from, to string) error {
 			}
 		}
 	}
+	// One that now leads from to to itself with a query ("b" → "b?variant=x")
+	// would loop: to answers, so it goes.
+	if base, _, _ := strings.Cut(to, "?"); base != "" {
+		loops, err := db.Table(tableRedirects).Select("id", "to_path").WhereEq("locale", locale).WhereEq("is_auto", true).
+			WhereEq("from_path", base).Get[RedirectRow](ctx)
+		if err != nil {
+			return err
+		}
+		for _, r := range loops {
+			if !strings.HasPrefix(r.ToPath, base+"?") {
+				continue
+			}
+			if _, err := db.Table(tableRedirects).WhereEq("id", r.ID).Delete(ctx); err != nil {
+				return err
+			}
+		}
+	}
 	n, err := db.Table(tableRedirects).WhereEq("locale", locale).WhereEq("from_path", from).
 		Update(ctx, db.Values{"to_path": to, "status_code": 301, "is_auto": true, "updated_at": at})
 	if err != nil || n > 0 {

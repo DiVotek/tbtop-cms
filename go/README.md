@@ -729,6 +729,26 @@ live children, so a sync retiring a parent object moves them out first.
 A page the tree rules refuse, or a type that is not source-backed, is a
 `*cms.SourcePageError`. Every write moves the content cache.
 
+A type that also implements `cms.SourceSlugged` (`SlugFromSource() bool`)
+gives its pages their default-language slug from the object (a product's
+handle): `Ensure` writes `Slug` in the default language only and the other
+languages take theirs from `Names`; the editor shows that slug read-only (the
+other languages' stay editable) and its save keeps it. The host moves it with
+`pages.SetSlug(ctx, page, handle)`, which leaves a 301 from the old path, and
+reads a page's own segment with `pages.Slug(ctx, page, locale)`.
+
+When an object shows on another page (a variant on its product's page),
+`pages.RedirectTo(ctx, trashed, target, "variant=red")` makes the trashed
+page's paths lead (301) to the target's with that query; `Ensure` restoring
+the page clears them. Such a redirect follows the target when it moves, in
+one hop with its query, and a redirect that would lead a path to itself with
+a query goes.
+
+`site.PageChecks(ctx, ids)` gives the pages' SEO checklists as the editor
+shows them (without the duplicate checks, which read every page), for a
+host's own list of pages; `rc.BodyHTMLOf(page)` is another page's Body as
+HTML (a variant page showing its product's text).
+
 System pages are pages the site cannot work without, found by key instead
 of an id or slug: the built-in `home`, `error_4xx` and `error_5xx`, plus the
 host's `Config.SystemPages` (`cms.SystemPage{Key: "search", Name: "Search",

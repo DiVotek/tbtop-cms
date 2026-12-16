@@ -448,3 +448,91 @@ func TestTheUniqueSourceIndexNamesTheDuplicatesItFinds(t *testing.T) {
 		t.Error("the unique index is missing")
 	}
 }
+
+// sku is an item whose page takes its default-language slug from its
+// object ([cms.SourceSlugged]), as a shop's product page does.
+type sku struct{ item }
+
+func (sku) Key() string          { return "sku" }
+func (sku) SlugFromSource() bool { return true }
+
+// skuClient is itemsClient with the sku type too.
+func skuClient(t *testing.T) (*laraveltest.Client, *cms.CMS) {
+	t.Helper()
+	opts := bootstrap.OptionsWith(func(c *cms.Config) {
+		c.PageTypes = append(c.PageTypes, item{}, sku{})
+		c.Blocks = append(c.Blocks, itemCard{})
+	}, nil)
+
+	return itemsClientWith(t, opts)
+}
+
+// A source-slugged page has its object's slug in the default language and
+// its name's in the others; SetSlug moves the default one and leaves a 301,
+// and the editor's save keeps it, while it edits the other languages.
+func TestASourceSluggedPageTakesItsAddressFromItsObject(t *testing.T) {
+	client, site := skuClient(t)
+	ctx := client.Context()
+	in := phoneA("published")
+	in.Type, in.Slug = "sku", "a-100"
+	page := ensure(t, client, site, in).Page
+	client.Get("/a-100").AssertOK()
+	urls, err := site.SourcePages().URLs(ctx, "sku", []string{"1"}, "uk")
+	if err != nil || urls["1"] == "/uk/a-100" || urls["1"] == "" {
+		t.Errorf("the other languages take their slug from the name: %v, %v", urls, err)
+	}
+
+	noErr(t, site.SourcePages().SetSlug(ctx, page, "a-200"))
+	client.Get("/a-200").AssertOK()
+	client.Get("/a-100").AssertRedirect("/a-200")
+	if slug, err := site.SourcePages().Slug(ctx, page, "en"); err != nil || slug != "a-200" {
+		t.Errorf("Slug = %q, %v", slug, err)
+	}
+
+	client = client.ActingAs(adminUser(t, client, "admin@example.com"))
+	panel := admintest.New(t, client.Client, "/admin")
+	panel.Page("cms/pages/{page}/edit", admintest.Params{"page": page.ID}).Form("pageEditor").
+		Fill(admintest.Bag{"slug": map[string]any{"en": "by-hand", "uk": "vruchnu"}}).Submit().AssertHasNoErrors()
+	client.Get("/a-200").AssertOK()
+	client.Get("/uk/vruchnu").AssertOK()
+}
+
+// RedirectTo leads a retired source page to the page that shows its object
+// now, with a query; the redirect follows that page when it moves, in one
+// hop, and none is left leading a page's path to itself.
+func TestARetiredSourcePageLeadsToItsObjectsPage(t *testing.T) {
+	client, site := itemsClient(t)
+	ctx := client.Context()
+	pages := site.SourcePages()
+	a := ensure(t, client, site, phoneA("published")).Page
+	inB := phoneA("published")
+	inB.SourceID, inB.Slug = "2", "phone-b"
+	b := ensure(t, client, site, inB).Page
+
+	_, err := pages.Trash(ctx, b)
+	noErr(t, err)
+	b, _ = pages.Find(ctx, "item", "2")
+	noErr(t, pages.RedirectTo(ctx, b, a, "variant=b"))
+	client.Get("/phone-b").AssertRedirect("/phone-a?variant=b")
+
+	noErr(t, pages.SetSlug(ctx, a, "phone-a2"))
+	client.Get("/phone-b").AssertRedirect("/phone-a2?variant=b")
+
+	// The other way round before b comes back: a's page now leads to b's
+	// path, and b's own redirect to a would send it to itself.
+	_, err = pages.Trash(ctx, a)
+	noErr(t, err)
+	a, _ = pages.Find(ctx, "item", "1")
+	noErr(t, pages.RedirectTo(ctx, a, b, ""))
+	client.Get("/phone-b").AssertStatus(404)
+	ensure(t, client, site, inB)
+	client.Get("/phone-b").AssertOK()
+	client.Get("/phone-a2").AssertRedirect("/phone-b")
+}
+
+func noErr(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
