@@ -516,6 +516,12 @@ err = site.Notify(ctx, "shop.order_shipped", OrderShipped{Order: p, Channels: ch
 address's types, the site's ticks for a buyer or a group. Sending the staff
 with `notification.Send` directly skips that filter.
 
+A type that mails the buyer too implements `cms.CustomerMail`
+(`MailsCustomer() bool`): its row on Settings → Notifications has a
+"Mail to the buyer" tick (`cms.ChannelCustomerMail`) apart from the team's
+mail, and a customer recipient gets the mail only while it is ticked (name it
+in `DefaultChannels` to have it on by default).
+
 A customer is a `cms.Recipient{Audience: cms.AudienceCustomer, Email: …}`,
 and `site.AdminURL("/shop/orders/42")` is the absolute link into the panel
 for an action. A `cms.Short` view renders when it is sent: queued with

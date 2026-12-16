@@ -344,6 +344,12 @@
         "unlinked": "Telegram disconnected: notifications no longer come here.",
         "help_linked": "This bot only sends notifications. Pick them in your profile; /stop disconnects."
       }
+    },
+    "notifications": {
+      "channels": {
+        "customer_mail": "Mail to the buyer",
+        "team_mail": "Mail to the team"
+      }
     }
   },
   "uk": {
@@ -690,6 +696,12 @@
         "linked": "✅ Telegram підключено до :site. Які сповіщення надсилати, обирайте в профілі. /stop — відключити.",
         "unlinked": "Telegram відключено: сповіщення сюди більше не надходитимуть.",
         "help_linked": "Цей бот лише надсилає сповіщення. Що надсилати, обирайте в профілі; /stop — відключити."
+      }
+    },
+    "notifications": {
+      "channels": {
+        "customer_mail": "Лист покупцю",
+        "team_mail": "Пошта команді"
       }
     }
   }

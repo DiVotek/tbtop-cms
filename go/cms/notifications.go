@@ -79,6 +79,24 @@ type NotificationType interface {
 // DefaultChannels are a type's channels until the setting says otherwise (bell).
 type DefaultChannels interface{ DefaultChannels() []string }
 
+// ChannelCustomerMail is the buyer's mail on Settings → Notifications, ticked
+// apart from the team's "mail" for a type that implements [CustomerMail].
+const ChannelCustomerMail = "customer_mail"
+
+// CustomerMail is a type that mails the customer as well as the team, such
+// as a placed order: Settings → Notifications ticks the customer's mail
+// ([ChannelCustomerMail]) apart from the team's, and a customer recipient
+// gets the mail only while it is ticked. A type's [DefaultChannels] names it
+// to have it on by default.
+type CustomerMail interface{ MailsCustomer() bool }
+
+// mailsCustomer is whether the type ticks the customer's mail apart.
+func (c *CMS) mailsCustomer(typeKey string) bool {
+	m, ok := c.notificationTypes[typeKey].(CustomerMail)
+
+	return ok && m.MailsCustomer()
+}
+
 // NotificationChannel is a host's laravel-go notification channel
 // (registered with app.NotificationChannels) as Settings → Notifications
 // offers it: its name and the label an admin sees. An empty Label reads

@@ -413,7 +413,18 @@ func (c *CMS) notificationSettingsSpec(s *admin.S, ctx *admin.Ctx) settingsSpec 
 		field := channelsField(key)
 		form.fields = append(form.fields, [2]string{field, "notifications." + key + ".channels"})
 		form.defaults[field] = typeDefaultChannels(t)
-		typeFields = append(typeFields, s.CheckboxList(field).Label(t.Label(ui(ctx))).Options(options...))
+		typeOptions := options
+		if c.mailsCustomer(key) {
+			// The buyer's mail apart from the team's.
+			typeOptions = []admin.Choice{admin.Opt(ChannelCustomerMail, tr(ctx, "notifications.channels."+ChannelCustomerMail))}
+			for _, o := range options {
+				if o.Value == "mail" {
+					o = admin.Opt("mail", tr(ctx, "notifications.channels.team_mail"))
+				}
+				typeOptions = append(typeOptions, o)
+			}
+		}
+		typeFields = append(typeFields, s.CheckboxList(field).Label(t.Label(ui(ctx))).Options(typeOptions...))
 	}
 	typeFields = append([]admin.Node{s.DisplayText(tr(ctx, "settings.notifications.channels_helper"))}, typeFields...)
 	types := s.Section(typeFields...).Title(tr(ctx, "settings.notifications.fields.channels")).Variant("card")

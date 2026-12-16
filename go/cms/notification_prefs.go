@@ -14,8 +14,8 @@ import (
 /* Who gets which notification on which channel.
 
 Settings → Notifications ticks each type's channels for the whole site: the
-buyer's mail, the Telegram groups, and every admin who has not chosen for
-themselves. Each admin's profile has the same grid for their own bell, the
+buyer's mail (its own tick for a CustomerMail type, such as a placed order),
+the Telegram groups, and every admin who has not chosen for themselves. Each admin's profile has the same grid for their own bell, the
 mail to their account's address and their own Telegram chat; a type they
 never saved follows the site's ticks (and their own chat, once linked, gets
 every staff type). The extra addresses on Settings → Notifications (a shared
@@ -162,9 +162,10 @@ func (e extraAddress) mailsType(c *CMS, typeKey string, settings map[string]any)
 	return slices.Contains(e.Types, typeKey)
 }
 
-// routeRecipients keeps each recipient's routes that typeKey goes to: an
-// admin's (User, else Bell) by their own channels, an extra address by its
-// types, any other (a buyer, a group chat) by the site's ticks. A recipient
+// routeRecipients keeps each recipient's routes that typeKey goes to: a
+// customer by the site's ticks (its own mail tick for a [CustomerMail] type),
+// an admin's (User, else Bell) by their own channels, an extra address by its
+// types, any other (a group chat) by the site's ticks. A recipient
 // left with no route is dropped.
 func (c *CMS) routeRecipients(ctx context.Context, typeKey string, to []Recipient) ([]Recipient, error) {
 	settings, err := c.store.settingsMap(ctx)
@@ -173,10 +174,19 @@ func (c *CMS) routeRecipients(ctx context.Context, typeKey string, to []Recipien
 	}
 	var picks map[string]channelPicks
 	site := c.siteChannels(typeKey, settings)
+	customer := site
+	if c.mailsCustomer(typeKey) {
+		customer = nil
+		if slices.Contains(site, ChannelCustomerMail) {
+			customer = []string{"mail"}
+		}
+	}
 	out := make([]Recipient, 0, len(to))
 	for _, r := range to {
 		channels := site
-		if user := r.adminID(); user != "" {
+		if r.Audience == AudienceCustomer {
+			channels = customer
+		} else if user := r.adminID(); user != "" {
 			if picks == nil {
 				if picks, err = c.adminPicks(ctx); err != nil {
 					return nil, err
@@ -241,6 +251,9 @@ func (c *CMS) channelsFor(ctx context.Context, typeKey string, settings map[stri
 		if e.mailsType(c, typeKey, settings) {
 			add("mail")
 		}
+	}
+	if slices.Contains(enabled, ChannelCustomerMail) {
+		add("mail")
 	}
 
 	return enabled, nil

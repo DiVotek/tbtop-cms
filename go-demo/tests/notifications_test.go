@@ -449,12 +449,14 @@ func (n orderShipped) Messages(to cms.Recipient) (notification.Messages, error) 
 		}), nil
 }
 
-// shippedType is a host's notification type: the bell by default.
+// shippedType is a host's notification type: the bell by default, and a
+// mail to the buyer ticked apart from the team's.
 type shippedType struct{}
 
 func (shippedType) Key() string               { return "shop.order_shipped" }
 func (shippedType) Label(string) string       { return "Order shipped" }
 func (shippedType) DefaultChannels() []string { return []string{"bell"} }
+func (shippedType) MailsCustomer() bool       { return true }
 
 // A host sends its own notification with laravel-go to the cms's team
 // through site.Notify: mail through the app's mailer, the bell through the
@@ -501,6 +503,42 @@ func TestAHostNotificationGoesOutOnTheCmsChannels(t *testing.T) {
 	}
 	if after, _ := db.Table("notifications").Count(ctx); after != before {
 		t.Errorf("the bell rang on a channel the notification did not build")
+	}
+
+	// The buyer's mail is its own tick: off by default, the team's mail
+	// does not carry it, and ticked it reaches the buyer alone.
+	buyer := cms.Recipient{Audience: cms.AudienceCustomer, Locale: "en", Email: "olena@example.test"}
+	setSetting(t, client, "notifications.shop.order_shipped.channels", `["mail"]`)
+	staleContent(t, client)
+	ctx = client.Context()
+	must := func(err error) {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(site.Notify(ctx, "shop.order_shipped", orderShipped{Number: "44", Channels: []string{"mail"}}, append(staff, buyer)...))
+	if got := mailsTo(mails, "olena@example.test"); len(got) != 0 {
+		t.Errorf("the team's mail tick mailed the buyer")
+	}
+	if got := mailsTo(mails, "admin@example.com"); len(got) != 1 {
+		t.Errorf("the team's mail tick sent the admin %d mails", len(got))
+	}
+	setSetting(t, client, "notifications.shop.order_shipped.channels", `["customer_mail"]`)
+	staleContent(t, client)
+	ctx = client.Context()
+	channels, err = site.EnabledChannels(ctx, "shop.order_shipped")
+	must(err)
+	must(site.Notify(ctx, "shop.order_shipped", orderShipped{Number: "45", Channels: channels}, append(staff, buyer)...))
+	if got := mailsTo(mails, "olena@example.test"); len(got) != 1 || got[0].Subject != "Order 45 shipped" {
+		t.Errorf("the buyer's tick sent %+v", got)
+	}
+	if got := mailsTo(mails, "admin@example.com"); len(got) != 1 {
+		t.Errorf("the buyer's tick mailed the admin")
+	}
+	panel := admintest.New(t, client.ActingAs(user(t, client, "admin@example.com")).Client, "/admin")
+	body := panel.Page("cms/notification-settings").AssertOK().Response().Body
+	if !strings.Contains(body, `"label":"Mail to the buyer"`) || !strings.Contains(body, `"label":"Mail to the team"`) {
+		t.Errorf("the type's row lacks the buyer's and the team's mail: %s", truncate(body))
 	}
 }
 
