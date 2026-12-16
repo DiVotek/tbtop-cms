@@ -112,7 +112,7 @@
                         },
                         {
                             "locale": "uk",
-                            "url": "http://localhost/uk/blog"
+                            "url": "http://localhost/uk/bloh"
                         }
                     ],
                     "xDefault": "http://localhost/blog",

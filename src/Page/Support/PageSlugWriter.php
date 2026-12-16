@@ -271,7 +271,7 @@ class PageSlugWriter
     private function baseFor(Page $page, string $locale, ?PageSlug $existing, string $slugOverride): string
     {
         if ($slugOverride !== '' && ! $page->isHome()) {
-            $slug = Str::slug($slugOverride);
+            $slug = Str::slug($slugOverride, '-', $locale);
 
             if ($slug !== '') {
                 return rtrim(mb_substr($slug, 0, 120), '-');
@@ -287,9 +287,15 @@ class PageSlugWriter
             return '';
         }
 
-        $name = (string) ($page->getTranslation('name', $locale, false)
-            ?: $page->getTranslation('name', $this->languages->defaultLocale(), false));
-        $slug = Str::slug($name);
+        $language = $locale;
+        $name = (string) $page->getTranslation('name', $locale, false);
+
+        if ($name === '') {
+            $language = $this->languages->defaultLocale();
+            $name = (string) $page->getTranslation('name', $language, false);
+        }
+
+        $slug = Str::slug($name, '-', $language);
 
         if ($slug === '') {
             return 'page-' . $page->getKey();

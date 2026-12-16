@@ -92,7 +92,7 @@ it('matches the blog golden fixtures', function (): void {
     $get('home-uk', '/uk', $inertia);
     $get('category-en', '/blog', $inertia);
     $get('article-en', '/blog/first-post', $inertia);
-    $get('article-uk', '/uk/blog/persii-dopis', $inertia);
+    $get('article-uk', '/uk/bloh/pershyy-dopys', $inertia);
     $get('article-noindex-en', '/blog/second-post', $inertia);
     $get('draft-404', '/blog/draft-post', $inertia);
     $get('scheduled-404', '/blog/future-post', $inertia);

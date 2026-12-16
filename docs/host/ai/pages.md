@@ -190,7 +190,10 @@ languages before creating pages — this bites most often in tests.
   locale) always wins over the stored/derived slug, for both new and
   existing rows — this is what makes an existing page's slug editable. An
   empty/missing override keeps the current slug, or falls back to a
-  name-derived, `Str::slug()`-ed base for a locale with no row yet.
+  name-derived, `Str::slug()`-ed base for a locale with no row yet. Both
+  are transliterated by the language they are written in
+  (`Str::slug($text, '-', $locale)`: uk «Чохол» → `chokhol`; a name taken
+  from the default language uses its rules).
 - Collisions get a numeric suffix (`-2`, `-3`, ...), retried up to 100
   attempts against a `UniqueConstraintViolationException` race.
 - Changing a parent's slug cascades: every descendant is re-synced so its

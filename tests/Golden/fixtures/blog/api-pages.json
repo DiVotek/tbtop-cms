@@ -47,7 +47,7 @@
                         },
                         "uk": {
                             "name": "Блог",
-                            "slug": "blog",
+                            "slug": "bloh",
                             "heading": null,
                             "summary": "Нотатки команди",
                             "body": null,
@@ -64,7 +64,7 @@
                     "fields": [],
                     "url": {
                         "en": "http://localhost/blog",
-                        "uk": "http://localhost/uk/blog"
+                        "uk": "http://localhost/uk/bloh"
                     },
                     "preview_url": {
                         "en": null,
@@ -104,7 +104,7 @@
                         },
                         "uk": {
                             "name": "Перший допис",
-                            "slug": "persii-dopis",
+                            "slug": "pershyy-dopys",
                             "heading": null,
                             "summary": "Як ми почали",
                             "body": "<p>Усе почалося в гаражі.</p>",
@@ -121,7 +121,7 @@
                     "fields": [],
                     "url": {
                         "en": "http://localhost/blog/first-post",
-                        "uk": "http://localhost/uk/blog/persii-dopis"
+                        "uk": "http://localhost/uk/bloh/pershyy-dopys"
                     },
                     "preview_url": {
                         "en": null,
@@ -161,7 +161,7 @@
                         },
                         "uk": {
                             "name": "Другий допис",
-                            "slug": "drugii-dopis",
+                            "slug": "druhyy-dopys",
                             "heading": null,
                             "summary": null,
                             "body": null,
@@ -178,7 +178,7 @@
                     "fields": [],
                     "url": {
                         "en": "http://localhost/blog/second-post",
-                        "uk": "http://localhost/uk/blog/drugii-dopis"
+                        "uk": "http://localhost/uk/bloh/druhyy-dopys"
                     },
                     "preview_url": {
                         "en": null,
@@ -235,11 +235,11 @@
                     "fields": [],
                     "url": {
                         "en": "http://localhost/blog/draft-post",
-                        "uk": "http://localhost/uk/blog/draft-post"
+                        "uk": "http://localhost/uk/bloh/draft-post"
                     },
                     "preview_url": {
                         "en": "http://localhost/blog/draft-post?expires=1768730400&signature=4030bd90df3e98b7a1ef1bf029a789da2158ebf62e3d12b54d3c1d6664951b89",
-                        "uk": "http://localhost/uk/blog/draft-post?expires=1768730400&signature=4ae3aa5f3749f1211c1f83da26b1e762dcc6daf3884cf4dbb62362c13bf05b08"
+                        "uk": "http://localhost/uk/bloh/draft-post?expires=1768730400&signature=0aae0d58fdb0b8081af091b9213c51c9af0073c7604c67caead0f75f71fed62e"
                     },
                     "created_at": "2026-01-15T10:00:00+00:00",
                     "updated_at": "2026-01-15T10:00:00+00:00"
@@ -292,11 +292,11 @@
                     "fields": [],
                     "url": {
                         "en": "http://localhost/blog/future-post",
-                        "uk": "http://localhost/uk/blog/future-post"
+                        "uk": "http://localhost/uk/bloh/future-post"
                     },
                     "preview_url": {
                         "en": "http://localhost/blog/future-post?expires=1768730400&signature=a4d062b456a7b91f103f43f04bc11dcc356f7c8036a9749d28197752a6b5a23d",
-                        "uk": "http://localhost/uk/blog/future-post?expires=1768730400&signature=7f19f36bba679026e0ccb2e755e636e58654d3c29101b1c632997b16cc16fa34"
+                        "uk": "http://localhost/uk/bloh/future-post?expires=1768730400&signature=b1c64c305772110c53ebb5611c580b71fd1cc9a83d6e151f7575a3c958e89910"
                     },
                     "created_at": "2026-01-15T10:00:00+00:00",
                     "updated_at": "2026-01-15T10:00:00+00:00"

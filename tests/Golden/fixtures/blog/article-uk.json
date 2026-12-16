@@ -2,7 +2,7 @@
     "format": 1,
     "request": {
         "method": "GET",
-        "uri": "/uk/blog/persii-dopis",
+        "uri": "/uk/bloh/pershyy-dopys",
         "headers": {
             "X-Inertia": "true"
         }
@@ -11,7 +11,7 @@
         "status": 200,
         "headers": {
             "content-type": "application/json",
-            "link": "<http://localhost/uk/blog/persii-dopis.md>; rel=\"alternate\"; type=\"text/markdown\", <http://localhost/uk/llms.txt>; rel=\"describedby\"; type=\"text/plain\"",
+            "link": "<http://localhost/uk/bloh/pershyy-dopys.md>; rel=\"alternate\"; type=\"text/markdown\", <http://localhost/uk/llms.txt>; rel=\"describedby\"; type=\"text/plain\"",
             "cache-control": "no-cache, private"
         },
         "body": {
@@ -85,7 +85,7 @@
                 "seo": {
                     "title": "Перший допис",
                     "description": "Як ми почали",
-                    "canonical": "http://localhost/uk/blog/persii-dopis",
+                    "canonical": "http://localhost/uk/bloh/pershyy-dopys",
                     "ogImage": null,
                     "ogImageAlt": null,
                     "ogImageType": null,
@@ -96,7 +96,7 @@
                     "noindex": false,
                     "siteName": "Acme",
                     "ogType": "article",
-                    "ogUrl": "http://localhost/uk/blog/persii-dopis",
+                    "ogUrl": "http://localhost/uk/bloh/pershyy-dopys",
                     "ogLocale": "uk_UA",
                     "ogLocaleAlternates": [
                         "en_US"
@@ -112,7 +112,7 @@
                         },
                         {
                             "locale": "uk",
-                            "url": "http://localhost/uk/blog/persii-dopis"
+                            "url": "http://localhost/uk/bloh/pershyy-dopys"
                         }
                     ],
                     "xDefault": "http://localhost/blog/first-post",
@@ -142,13 +142,13 @@
                                     "@type": "ListItem",
                                     "position": 2,
                                     "name": "Блог",
-                                    "item": "http://localhost/uk/blog"
+                                    "item": "http://localhost/uk/bloh"
                                 },
                                 {
                                     "@type": "ListItem",
                                     "position": 3,
                                     "name": "Перший допис",
-                                    "item": "http://localhost/uk/blog/persii-dopis"
+                                    "item": "http://localhost/uk/bloh/pershyy-dopys"
                                 }
                             ]
                         },
@@ -156,14 +156,14 @@
                             "@context": "https://schema.org",
                             "@type": "Article",
                             "name": "Перший допис",
-                            "url": "http://localhost/uk/blog/persii-dopis",
+                            "url": "http://localhost/uk/bloh/pershyy-dopys",
                             "description": "Як ми почали",
                             "datePublished": "2026-01-10T09:00:00+00:00",
                             "dateModified": "2026-01-15T10:00:00+00:00",
                             "headline": "Перший допис",
                             "mainEntityOfPage": {
                                 "@type": "WebPage",
-                                "@id": "http://localhost/uk/blog/persii-dopis"
+                                "@id": "http://localhost/uk/bloh/pershyy-dopys"
                             }
                         }
                     ]
@@ -176,19 +176,19 @@
                     },
                     {
                         "label": "Блог",
-                        "path": "blog",
-                        "url": "/uk/blog"
+                        "path": "bloh",
+                        "url": "/uk/bloh"
                     },
                     {
                         "label": "Перший допис",
-                        "path": "blog/persii-dopis",
-                        "url": "/uk/blog/persii-dopis"
+                        "path": "bloh/pershyy-dopys",
+                        "url": "/uk/bloh/pershyy-dopys"
                     }
                 ],
-                "path": "blog/persii-dopis",
+                "path": "bloh/pershyy-dopys",
                 "isPreview": false
             },
-            "url": "/uk/blog/persii-dopis",
+            "url": "/uk/bloh/pershyy-dopys",
             "version": "",
             "sharedProps": [
                 "cms",

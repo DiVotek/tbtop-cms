@@ -171,10 +171,10 @@ func TestAChangedSlugMovesThePageAndItsChildren(t *testing.T) {
 	status(t, as.PatchJSON(api+"/pages/10", map[string]any{
 		"translations": map[string]any{"uk": map[string]any{"slug": "Новини"}},
 	}), 200)
-	if got := column(t, client, "tbtop_page_slugs", "path", "page_id", 12, "locale", "uk"); got != "novini/drugii-dopis" {
+	if got := column(t, client, "tbtop_page_slugs", "path", "page_id", 12, "locale", "uk"); got != "novyny/druhyy-dopys" {
 		t.Errorf("child path = %v", got)
 	}
-	if res := client.Get("/uk/novini/drugii-dopis"); res.Status != 200 {
+	if res := client.Get("/uk/novyny/druhyy-dopys"); res.Status != 200 {
 		t.Errorf("the moved child answers %d", res.Status)
 	}
 }

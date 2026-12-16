@@ -45,7 +45,7 @@
                 },
                 "uk": {
                     "name": "Перший допис",
-                    "slug": "persii-dopis",
+                    "slug": "pershyy-dopys",
                     "heading": null,
                     "summary": "Як ми почали",
                     "body": "<p>Усе почалося в гаражі.</p>",
@@ -62,7 +62,7 @@
             "fields": [],
             "url": {
                 "en": "http://localhost/blog/first-post",
-                "uk": "http://localhost/uk/blog/persii-dopis"
+                "uk": "http://localhost/uk/bloh/pershyy-dopys"
             },
             "preview_url": {
                 "en": null,

@@ -19,7 +19,7 @@ func TestAFirstVisitRendersTheSeoHead(t *testing.T) {
 	for _, want := range []string{
 		"<title data-inertia=\"title\">Our first post</title>",
 		`rel="canonical" href="http://localhost/blog/first-post"`,
-		`href="http://localhost/uk/blog/persii-dopis" hreflang="uk"`,
+		`href="http://localhost/uk/bloh/pershyy-dopys" hreflang="uk"`,
 		`property="og:url" content="http://localhost/blog/first-post"`,
 		`property="og:locale:alternate" content="uk_UA"`,
 		`application/ld+json`,
@@ -44,14 +44,14 @@ func blogClient(t *testing.T) *laraveltest.Client {
 func TestDuplicateUrlsRedirectToTheCanonicalOne(t *testing.T) {
 	client := blogClient(t)
 	for uri, want := range map[string]string{
-		"/blog/first-post/":          "/blog/first-post",
-		"/uk/blog/persii-dopis/?a=1": "/uk/blog/persii-dopis?a=1",
-		"/index.php/blog/first-post": "/blog/first-post",
-		"/index.php":                 "/",
-		"//evil.example/":            "/evil.example",
-		"/en/blog/first-post?a=1":    "http://localhost/blog/first-post?a=1",
-		"/en":                        "http://localhost",
-		"/en//evil.example":          "http://localhost/evil.example",
+		"/blog/first-post/":           "/blog/first-post",
+		"/uk/bloh/pershyy-dopys/?a=1": "/uk/bloh/pershyy-dopys?a=1",
+		"/index.php/blog/first-post":  "/blog/first-post",
+		"/index.php":                  "/",
+		"//evil.example/":             "/evil.example",
+		"/en/blog/first-post?a=1":     "http://localhost/blog/first-post?a=1",
+		"/en":                         "http://localhost",
+		"/en//evil.example":           "http://localhost/evil.example",
 	} {
 		res := client.WithoutRedirects().Get(uri)
 		if res.Status != 301 || res.Header.Get("Location") != want {

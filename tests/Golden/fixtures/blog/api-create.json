@@ -57,7 +57,7 @@
                 },
                 "uk": {
                     "name": "Третій допис",
-                    "slug": "tretii-dopis",
+                    "slug": "tretiy-dopys",
                     "heading": null,
                     "summary": null,
                     "body": null,
@@ -74,11 +74,11 @@
             "fields": [],
             "url": {
                 "en": "http://localhost/blog/third-post",
-                "uk": "http://localhost/uk/blog/tretii-dopis"
+                "uk": "http://localhost/uk/bloh/tretiy-dopys"
             },
             "preview_url": {
                 "en": "http://localhost/blog/third-post?expires=1768730400&signature=e19f8e29057e3d19dc172be893ff09bfad07cd8fa8ce4c2f211746fb6dfb6396",
-                "uk": "http://localhost/uk/blog/tretii-dopis?expires=1768730400&signature=82a6f2b556436b7f12601bf953feabbe5b391902db9e0c72f840e3f3b49a0cc1"
+                "uk": "http://localhost/uk/bloh/tretiy-dopys?expires=1768730400&signature=99cc045ff2cfa7fed41dfc92e073a2ab989c55aa1693454a4a4a78ce5bc02961"
             },
             "created_at": "2026-01-15T10:00:00+00:00",
             "updated_at": "2026-01-15T10:00:00+00:00"
@@ -117,8 +117,8 @@
                 "id": 4,
                 "page_id": 10,
                 "locale": "uk",
-                "slug": "blog",
-                "path": "blog",
+                "slug": "bloh",
+                "path": "bloh",
                 "created_at": "2026-01-15 10:00:00",
                 "updated_at": "2026-01-15 10:00:00"
             },
@@ -135,8 +135,8 @@
                 "id": 6,
                 "page_id": 11,
                 "locale": "uk",
-                "slug": "persii-dopis",
-                "path": "blog/persii-dopis",
+                "slug": "pershyy-dopys",
+                "path": "bloh/pershyy-dopys",
                 "created_at": "2026-01-15 10:00:00",
                 "updated_at": "2026-01-15 10:00:00"
             },
@@ -153,8 +153,8 @@
                 "id": 8,
                 "page_id": 12,
                 "locale": "uk",
-                "slug": "drugii-dopis",
-                "path": "blog/drugii-dopis",
+                "slug": "druhyy-dopys",
+                "path": "bloh/druhyy-dopys",
                 "created_at": "2026-01-15 10:00:00",
                 "updated_at": "2026-01-15 10:00:00"
             },
@@ -172,7 +172,7 @@
                 "page_id": 13,
                 "locale": "uk",
                 "slug": "draft-post",
-                "path": "blog/draft-post",
+                "path": "bloh/draft-post",
                 "created_at": "2026-01-15 10:00:00",
                 "updated_at": "2026-01-15 10:00:00"
             },
@@ -190,7 +190,7 @@
                 "page_id": 14,
                 "locale": "uk",
                 "slug": "future-post",
-                "path": "blog/future-post",
+                "path": "bloh/future-post",
                 "created_at": "2026-01-15 10:00:00",
                 "updated_at": "2026-01-15 10:00:00"
             },
@@ -207,8 +207,8 @@
                 "id": 14,
                 "page_id": 15,
                 "locale": "uk",
-                "slug": "tretii-dopis",
-                "path": "blog/tretii-dopis",
+                "slug": "tretiy-dopys",
+                "path": "bloh/tretiy-dopys",
                 "created_at": "2026-01-15 10:00:00",
                 "updated_at": "2026-01-15 10:00:00"
             }

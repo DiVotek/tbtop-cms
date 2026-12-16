@@ -40,10 +40,10 @@ var (
 	slugSeparatorRun = regexp.MustCompile(`[-\s]+`)
 )
 
-// pageSlug is a page's slug from a name or an override: Slugify in "en",
-// cut to 120 characters.
-func pageSlug(text string) string {
-	slug := Slugify(text, "en")
+// pageSlug is a page's slug from a name or an override written in language:
+// Slugify in that language (uk: Чохол → chokhol), cut to 120 characters.
+func pageSlug(text, language string) string {
+	slug := Slugify(text, language)
 	if len(slug) > maxSlug {
 		slug = slug[:maxSlug]
 	}
@@ -164,7 +164,7 @@ func (w slugWriter) sync(ctx context.Context, page *PageRow, overrides map[strin
 	changed := false
 	for _, locale := range w.frontend {
 		existing := findSlug(stored, locale)
-		base := pageSlug(overrides[locale])
+		base := pageSlug(overrides[locale], locale)
 		switch {
 		case base != "" && !page.IsHome():
 		case existing != nil:
@@ -285,11 +285,11 @@ func slugBase(page *PageRow, locale, def string) string {
 		return ""
 	}
 	names := page.Translations("name")
-	name := asString(names[locale])
+	name, language := asString(names[locale]), locale
 	if name == "" {
-		name = asString(names[def])
+		name, language = asString(names[def]), def
 	}
-	if slug := pageSlug(name); slug != "" {
+	if slug := pageSlug(name, language); slug != "" {
 		return slug
 	}
 
