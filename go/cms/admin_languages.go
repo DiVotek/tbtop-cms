@@ -18,7 +18,6 @@ const languagesTable = "languages"
 func (c *CMS) languagesPage() *admin.Page {
 	return &admin.Page{
 		Path: "cms/languages", Name: "cms.languages", Title: "Languages", TitleFn: trFn("languages.title"), SubtitleFn: trFn("languages.subtitle"),
-		Nav: &admin.NavEntry{Label: "Languages", LabelFn: navFn("nav.items.languages"), Group: "Settings", Icon: "languages", Order: 30},
 		HeaderActions: func(s *admin.S, ctx *admin.PageCtx) []admin.Node {
 			action, err := c.languageCreateAction(s, ctx.Ctx)
 			if err != nil {

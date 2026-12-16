@@ -121,13 +121,64 @@ func (c *CMS) settingsSpecs(s *admin.S, ctx *admin.Ctx) ([]settingsSpec, error) 
 func (c *CMS) siteSettingsPage() *admin.Page {
 	return &admin.Page{
 		Path: "cms/site-settings", Name: "cms.site-settings", Title: "Site", TitleFn: trFn("settings.site.title"),
-		Nav: &admin.NavEntry{Label: "Site", LabelFn: navFn("nav.items.site_settings"), Group: "Settings", Icon: "settings", Order: 10},
-		View: func(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
-			spec := c.siteSettingsSpec(s, ctx.Ctx)
-
-			return spec.form.view(s, ctx, spec.formName, spec.body)
-		},
+		Nav:  &admin.NavEntry{Label: "Site", LabelFn: navFn("nav.items.site_settings"), Group: "Settings", Icon: "settings", Order: 10},
+		View: c.siteSettingsView,
 	}
+}
+
+// siteTabs is the site settings page's tabs block: ?tab[site]=identity.
+const siteTabs = "site"
+
+// siteSettingsView is the site's settings with the site-wide pages as its
+// tabs: identity, languages, analytics and notifications, each the view of
+// its own page, which stays out of the menu for links to it.
+func (c *CMS) siteSettingsView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
+	spec := c.siteSettingsSpec(s, ctx.Ctx)
+	site, err := spec.form.view(s, ctx, spec.formName, spec.body)
+	if err != nil {
+		return nil, err
+	}
+	open := ctx.Request.URL.Query().Get("tab[" + siteTabs + "]")
+	tabs := []*admin.TabSpec{s.Tab(tr(ctx.Ctx, "settings.site.tab")).Name("site").Children(site)}
+	names := []string{"site"}
+	add := func(name, label string, view func(*admin.S, *admin.PageCtx) (admin.Node, error), head ...admin.Node) error {
+		body, err := view(s, ctx)
+		if err != nil {
+			return err
+		}
+		if len(head) > 0 {
+			body = s.Stack(s.Flex(append([]admin.Node{s.Spacer()}, head...)...).Justify("end"), body)
+		}
+		tabs = append(tabs, s.Tab(label).Name(name).Children(body))
+		names = append(names, name)
+
+		return nil
+	}
+	if err := add("identity", tr(ctx.Ctx, "settings.seo.tabs.identity"), c.identitySettingsPage().View); err != nil {
+		return nil, err
+	}
+	if !c.cfg.Roles || allows(ctx.Ctx, AbilityLanguages) {
+		create, err := c.languageCreateAction(s, ctx.Ctx)
+		if err != nil {
+			return nil, err
+		}
+		if err := add("languages", tr(ctx.Ctx, "nav.items.languages"), c.languagesView, create); err != nil {
+			return nil, err
+		}
+	}
+	if !c.cfg.Analytics.Off {
+		if err := add("analytics", tr(ctx.Ctx, "settings.analytics.title"), c.analyticsSettingsPage().View); err != nil {
+			return nil, err
+		}
+	}
+	if err := add("notifications", tr(ctx.Ctx, "settings.notifications.title"), c.notificationSettingsPage().View); err != nil {
+		return nil, err
+	}
+	if i := slices.Index(names, open); i >= 0 {
+		tabs[i].Active()
+	}
+
+	return s.Tabs(tabs...).Name(siteTabs), nil
 }
 
 func (c *CMS) siteSettingsSpec(s *admin.S, ctx *admin.Ctx) settingsSpec {
@@ -274,9 +325,6 @@ func (c *CMS) notificationSettingsPage() *admin.Page {
 	return &admin.Page{
 		Path: "cms/notification-settings", Name: "cms.notification-settings", Title: "Notifications",
 		TitleFn: trFn("settings.notifications.title"),
-		Nav: &admin.NavEntry{
-			Label: "Notifications", LabelFn: navFn("nav.items.notification_settings"), Group: "Settings", Icon: "bell", Order: 50,
-		},
 		View: func(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			spec := c.notificationSettingsSpec(s, ctx.Ctx)
 

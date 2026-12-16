@@ -120,9 +120,6 @@ func (c *CMS) analyticsSettingsPage() *admin.Page {
 	return &admin.Page{
 		Path: "cms/analytics-settings", Name: "cms.analytics-settings", Title: "Analytics",
 		TitleFn: trFn("settings.analytics.title"),
-		Nav: &admin.NavEntry{
-			Label: "Analytics", LabelFn: navFn("settings.analytics.title"), Group: "Settings", Icon: "chart-line", Order: 40,
-		},
 		View: func(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			spec, err := c.analyticsSettingsSpec(s, ctx.Ctx)
 			if err != nil {
