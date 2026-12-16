@@ -594,6 +594,10 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 	if c.cfg.API.Enabled {
 		app.Bare(func(route *routing.Router, _ *config.Config) { c.apiRoutes(route) })
 	}
+	// Telegram posts the bot's updates with no session or CSRF token.
+	app.Bare(func(route *routing.Router, _ *config.Config) {
+		route.Post(telegramWebhookPath, c.telegramWebhook).Name("tbtop-cms.telegram.webhook")
+	})
 	// The admin client reads and writes its theme cookie in JS.
 	app.Middleware(func(m *laravel.Middleware) {
 		m.Web.Append(c.trackSources())

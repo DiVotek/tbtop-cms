@@ -145,9 +145,14 @@ func (c *CMS) profileView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			return admin.NewEffects().Notify(tr(actx.Ctx, "profile.actions.saved")).Redirect(c.cfg.AdminPath + "/profile"), nil
 		})
 	tabs = append(tabs, s.Tab(t("profile.sections.preferences")).Name("preferences").Children(preferences))
+	telegram, err := c.telegramTab(s, ctx)
+	if err != nil {
+		return nil, err
+	}
+	tabs = append(tabs, telegram)
 
 	// A compact column: the panel runs full width.
-	return s.Stack(s.Tabs(tabs...)).Class("mx-auto w-full max-w-2xl"), nil
+	return s.Stack(s.Tabs(tabs...).Name("profile")).Class("mx-auto w-full max-w-2xl"), nil
 }
 
 // languageName is a locale's language in itself ("Українська"), else the code.

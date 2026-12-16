@@ -30,9 +30,10 @@ laravel-go does:
 			cms.Short{Title: …, View: "shop::notifications.order.short", Data: n.Order}), nil
 	}
 
+Each admin links their own Telegram chat in their profile (telegram.go).
+
 Not built: templates edited in the admin, the merchant's own
-SMTP settings (mail goes through the app's mailer), test sends and the
-Telegram invite flow. */
+SMTP settings (mail goes through the app's mailer). */
 
 // addNotifications registers the built-in and the host's types and channel names.
 func (c *CMS) addNotifications(cfg Config) error {
@@ -104,6 +105,9 @@ type Recipient struct {
 	Email    string
 	// ChatID is a Telegram chat id.
 	ChatID string
+	// TelegramUser is the admin whose own chat ChatID is (their profile
+	// picks the types it gets); "" for any other chat, such as a group.
+	TelegramUser string
 	// Bell is the id of the admin user whose bell gets the entry.
 	Bell string
 }
@@ -210,6 +214,10 @@ func (c *CMS) Notify(ctx context.Context, key string, n notification.Notificatio
 	if _, ok := c.notificationTypes[key]; !ok {
 		return fmt.Errorf("tbtop-cms: unknown notification type [%s]", key)
 	}
+	to, err := c.routeTelegram(ctx, key, to)
+	if err != nil {
+		return err
+	}
 	var errs []error
 	for _, r := range to {
 		if err := notification.Send(ctx, n, r); err != nil {
@@ -229,18 +237,15 @@ func typeDefaultChannels(t NotificationType) []string {
 	return []string{"bell"}
 }
 
-// EnabledChannels are the channels typeKey goes out on.
+// EnabledChannels are the channels typeKey goes out on: the setting's, and
+// telegram while an admin picked the type for their own chat.
 func (c *CMS) EnabledChannels(ctx context.Context, typeKey string) ([]string, error) {
 	settings, err := c.store.settingsMap(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var defaults []string
-	if t, ok := c.notificationTypes[typeKey]; ok {
-		defaults = typeDefaultChannels(t)
-	}
 
-	return enabledChannels(typeKey, defaults, settings), nil
+	return c.channelsFor(ctx, typeKey, settings)
 }
 
 // enabledChannels are the notifications.{type}.channels setting, else defaults.

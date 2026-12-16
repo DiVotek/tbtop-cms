@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
 
 	"github.com/DiVotek/tbtop-cms/go/cms"
@@ -196,6 +197,8 @@ func TestTheAdminsOtherWritesAreAudited(t *testing.T) {
 	hits().CallRowAction("notFoundIgnore", 1).AssertHasNoErrors()
 	hits().CallBulkAction("notFoundBulkDelete", []any{2}).AssertHasNoErrors()
 
+	httpclienttest.New(client).PreventStrayRequests().
+		Respond("https://api.telegram.org/*", httpclienttest.JSON(map[string]any{"ok": true}))
 	saveNotificationSettings(panel, admintest.Bag{"telegram_bot_token": "123:secret"})
 	panel.Page("profile").Form("profile").Fill(admintest.Bag{"display_name": "Ada"}).Submit().AssertHasNoErrors()
 	panel.Page("profile").Form("password").Fill(admintest.Bag{

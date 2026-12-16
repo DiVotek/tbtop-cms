@@ -2,17 +2,14 @@ package cms
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
 	"strings"
-	"time"
 
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/crypt"
-	"go.laravel.com/httpclient"
 	"go.laravel.com/notification"
 	"go.laravel.com/view"
 )
@@ -74,25 +71,16 @@ func sendTelegram(ctx context.Context, chat string, m TelegramMessage) error {
 	if token == "" {
 		return fail(errors.New("Telegram notifications are enabled but the bot token is not configured."))
 	}
-	res, err := httpclient.JSON(map[string]any{
-		"chat_id": chat, "text": text, "parse_mode": "HTML", "disable_web_page_preview": true,
-	}).Timeout(5*time.Second).Post(ctx, "https://api.telegram.org/bot"+token+"/sendMessage")
+	err = telegramText(ctx, token, chat, text)
+	var refused *telegramError
+	if errors.As(err, &refused) && refused.unreachable() {
+		blockTelegram(ctx, chat)
+	}
 	if err != nil {
-		return fail(fmt.Errorf("chat %s: Could not reach Telegram.", chat))
-	}
-	var answer struct {
-		OK          bool   `json:"ok"`
-		Description string `json:"description"`
-	}
-	_ = json.Unmarshal([]byte(res.Text()), &answer)
-	if answer.OK {
-		return nil
-	}
-	if answer.Description == "" {
-		answer.Description = fmt.Sprintf("HTTP %d", res.Status)
+		return fail(fmt.Errorf("chat %s: %w", chat, err))
 	}
 
-	return fail(fmt.Errorf("chat %s: Telegram API error (sendMessage): %s", chat, answer.Description))
+	return nil
 }
 
 // sendBell is an entry in the admin header's bell: a row of Laravel's

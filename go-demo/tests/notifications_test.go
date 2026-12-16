@@ -145,6 +145,8 @@ func TestASubmissionIsMailedAndSentToTelegram(t *testing.T) {
 func TestAFailedDeliveryIsRetriedFromTheInbox(t *testing.T) {
 	client, panel := blogAdmin(t)
 	httpclienttest.New(client).PreventStrayRequests().
+		Respond("https://api.telegram.org/*/getMe", httpclienttest.JSON(map[string]any{"ok": true})).
+		Respond("https://api.telegram.org/*/setWebhook", httpclienttest.JSON(map[string]any{"ok": true})).
 		Respond("https://api.telegram.org/*", httpclienttest.JSON(map[string]any{"ok": false, "description": "chat not found"}))
 	saveNotificationSettings(panel, admintest.Bag{
 		"channels_form_submission": []any{"bell", "mail", "telegram"},
@@ -184,6 +186,8 @@ func TestARetryRunsAFailedHandlerAgain(t *testing.T) {
 // A saved bot token is kept when the field is left alone and removed by Clear.
 func TestTheBotTokenIsKeptOrCleared(t *testing.T) {
 	client, panel := blogAdmin(t)
+	httpclienttest.New(client).PreventStrayRequests().
+		Respond("https://api.telegram.org/*", httpclienttest.JSON(map[string]any{"ok": true}))
 	stored := func() int {
 		n, _ := db.Table("tbtop_settings").WhereEq("key", "notifications.telegram.bot_token").Count(client.Context())
 

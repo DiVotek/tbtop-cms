@@ -175,7 +175,7 @@
         "ai": "AI",
         "appended_to_robots_txt_below": "Appended to robots.txt below the rules this site writes itself.",
         "automatic": "Automatic",
-        "chat_ids_helper": "Type a chat ID and press Enter to add it; a label after # (\"123456789 # Dima\") is kept.",
+        "chat_ids_helper": "For groups: type a chat ID and press Enter; a label after # (\"-100123456789 # Managers\") is kept. Everyone connects their own Telegram in their profile.",
         "default_social_image": "Default social image",
         "description_placeholders": "Placeholders: {description}, {site_name}, {sep}, {parent}, {date}.",
         "leave_all_unticked_to_list": "Leave all unticked to list every page type.",
@@ -234,6 +234,9 @@
           "gtm": "Used only in the GTM mode.",
           "consent": "Required for visitors from the EU: nothing is measured with cookies until they agree. The site shows the banner with these texts."
         }
+      },
+      "notifications": {
+        "telegram_not_connected": "The bot is not connected: :reason"
       }
     },
     "shared-blocks": {
@@ -297,6 +300,37 @@
           "label": "Contact form",
           "description": "Anonymous contact form. You edit the copy; the name, email, and message fields are built in. Submissions mail the global notification recipients."
         }
+      }
+    },
+    "profile": {
+      "sections": {
+        "telegram": "Telegram"
+      },
+      "telegram": {
+        "not_configured": "The site's bot is not connected yet. The owner adds the bot token in Settings → Site → Notifications.",
+        "intro": "Get the site's notifications in your own Telegram from :bot.",
+        "connect": "Connect Telegram",
+        "after_start": "Telegram opens: press Start, then reload this page. The link works for an hour and only for you.",
+        "linked": "Telegram is connected: :bot sends the notifications.",
+        "blocked": "Notifications are not delivered: :bot looks blocked. Write anything to the bot to resume.",
+        "types": "What to send to Telegram",
+        "test": "Send a test",
+        "test_message": "A test message from <b>:site</b>: notifications will arrive here.",
+        "test_sent": "Test message sent.",
+        "test_failed": "Could not send: :reason",
+        "disconnect": "Disconnect",
+        "disconnect_title": "Disconnect Telegram?",
+        "disconnect_confirm": "Notifications stop coming to this chat. You can connect again here.",
+        "disconnected": "Telegram disconnected."
+      }
+    },
+    "telegram": {
+      "bot": {
+        "start_from_profile": "This bot sends the site's notifications to staff. To connect, open your profile in the admin and press «Connect Telegram».",
+        "link_expired": "The link is invalid or expired. Open your profile in the admin and press «Connect Telegram» again.",
+        "linked": "✅ Telegram is connected to :site. Pick the notifications in your profile. /stop disconnects.",
+        "unlinked": "Telegram disconnected: notifications no longer come here.",
+        "help_linked": "This bot only sends notifications. Pick them in your profile; /stop disconnects."
       }
     }
   },
@@ -476,7 +510,7 @@
         "ai": "ШІ",
         "appended_to_robots_txt_below": "Додається в robots.txt після правил, які сайт пише сам.",
         "automatic": "Автоматично",
-        "chat_ids_helper": "Введіть ID чату й натисніть Enter; підпис після # (\"123456789 # Dima\") зберігається.",
+        "chat_ids_helper": "Для груп: введіть ID чату й натисніть Enter; підпис після # (\"-100123456789 # Менеджери\") зберігається. Свій особистий Telegram кожен підключає в профілі.",
         "default_social_image": "Зображення для соцмереж за замовчуванням",
         "description_placeholders": "Підстановки: {description}, {site_name}, {sep}, {parent}, {date}.",
         "leave_all_unticked_to_list": "Не позначайте жодного, щоб показати всі типи сторінок.",
@@ -535,6 +569,9 @@
           "gtm": "Використовується лише в режимі GTM.",
           "consent": "Потрібно для відвідувачів з ЄС: нічого не вимірюється з cookies, доки вони не погодяться. Сайт показує банер із цими текстами."
         }
+      },
+      "notifications": {
+        "telegram_not_connected": "Бота не підключено: :reason"
       }
     },
     "shared-blocks": {
@@ -598,6 +635,37 @@
           "label": "Форма зворотного зв’язку",
           "description": "Анонімна форма зв’язку. Ви редагуєте тексти; поля імені, пошти й повідомлення вбудовані. Заявки надходять отримувачам сповіщень."
         }
+      }
+    },
+    "profile": {
+      "sections": {
+        "telegram": "Telegram"
+      },
+      "telegram": {
+        "not_configured": "Бот сайту ще не підключений. Власник додає токен бота в Налаштування → Сайт → Сповіщення.",
+        "intro": "Отримуйте сповіщення сайту в особистому Telegram від :bot.",
+        "connect": "Підключити Telegram",
+        "after_start": "Відкриється Telegram: натисніть Start, потім оновіть цю сторінку. Посилання діє годину й лише для вас.",
+        "linked": "Telegram підключено: сповіщення надсилає :bot.",
+        "blocked": "Сповіщення не доставляються: схоже, :bot заблоковано. Напишіть боту будь-що, щоб відновити.",
+        "types": "Що надсилати в Telegram",
+        "test": "Надіслати тест",
+        "test_message": "Тестове повідомлення з <b>:site</b>: сповіщення приходитимуть сюди.",
+        "test_sent": "Тестове повідомлення надіслано.",
+        "test_failed": "Не вдалося надіслати: :reason",
+        "disconnect": "Відключити",
+        "disconnect_title": "Відключити Telegram?",
+        "disconnect_confirm": "Сповіщення перестануть приходити в цей чат. Підключити знову можна тут же.",
+        "disconnected": "Telegram відключено."
+      }
+    },
+    "telegram": {
+      "bot": {
+        "start_from_profile": "Цей бот надсилає сповіщення сайту співробітникам. Щоб підключитися, відкрийте свій профіль в адмінці й натисніть «Підключити Telegram».",
+        "link_expired": "Посилання недійсне або застаріле. Відкрийте профіль в адмінці й натисніть «Підключити Telegram» ще раз.",
+        "linked": "✅ Telegram підключено до :site. Які сповіщення надсилати, обирайте в профілі. /stop — відключити.",
+        "unlinked": "Telegram відключено: сповіщення сюди більше не надходитимуть.",
+        "help_linked": "Цей бот лише надсилає сповіщення. Що надсилати, обирайте в профілі; /stop — відключити."
       }
     }
   }

@@ -23,6 +23,8 @@ type settingsForm struct {
 	// password: the form shows only whether one is saved, left alone it keeps
 	// the saved value, and Clear removes it.
 	secrets []string
+	// saved runs after a save; what it returns, the form shows as a warning.
+	saved func(actx *admin.ActionCtx, in map[string]any) (string, error)
 }
 
 // view is the page: fields, then Save, in a form named name.
@@ -41,6 +43,15 @@ func (f settingsForm) view(s *admin.S, ctx *admin.PageCtx, name string, fields a
 		OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
 			if err := f.save(actx, in); err != nil {
 				return nil, err
+			}
+			if f.saved != nil {
+				warning, err := f.saved(actx, in)
+				if err != nil {
+					return nil, err
+				}
+				if warning != "" {
+					return admin.NewEffects().Notify(tr(actx.Ctx, "settings.port.settings_saved")+" "+warning, "warning"), nil
+				}
 			}
 
 			return admin.NewEffects().Notify(tr(actx.Ctx, "settings.port.settings_saved")), nil
@@ -355,6 +366,21 @@ func (c *CMS) notificationSettingsSpec(s *admin.S, ctx *admin.Ctx) settingsSpec 
 		{"mail_recipients", "notifications.mail.recipients"},
 		{"telegram_bot_token", "notifications.telegram.bot_token"},
 		{"telegram_chat_ids", "notifications.telegram.chat_ids"},
+	}, saved: func(actx *admin.ActionCtx, in map[string]any) (string, error) {
+		// Only a token typed in now: a save that leaves it alone keeps the bot as it is.
+		typed, present := in["telegram_bot_token"]
+		if !present {
+			return "", nil
+		}
+		if token, _ := typed.(string); token == "" {
+			return "", c.store.forgetSettings(actx, []string{settingBotUsername, settingWebhookSecret})
+		}
+		note, err := c.connectBot(actx)
+		if note != "" {
+			note = tr(actx.Ctx, "settings.notifications.telegram_not_connected", "reason", note)
+		}
+
+		return note, err
 	}}
 	var typeFields []admin.Node
 	for _, key := range c.typeKeys {

@@ -173,15 +173,20 @@ func (c *CMS) submissionRecipients(ctx context.Context, enabled []string, settin
 	if slices.Contains(enabled, "telegram") {
 		token, _ := settings["notifications.telegram.bot_token"].(string)
 		chats := chatIDs(settings["notifications.telegram.chat_ids"])
-		if token == "" || len(chats) == 0 {
+		own, err := c.telegramStaff(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		if token == "" || len(chats)+len(own) == 0 {
 			errs = append(errs, "Telegram notifications are enabled but the bot token or chat IDs are not configured.")
 		}
-		for _, chat := range chats {
-			if token != "" {
+		if token != "" {
+			for _, chat := range chats {
 				r := staff()
 				r.ChatID = chat
 				list = append(list, r)
 			}
+			list = append(list, own...)
 		}
 	}
 
@@ -349,7 +354,10 @@ func (c *CMS) notifySubmission(ctx context.Context, id int64) ([]string, error) 
 	if err != nil {
 		return nil, err
 	}
-	enabled := enabledChannels(FormSubmission, typeDefaultChannels(c.notificationTypes[FormSubmission]), settings)
+	enabled, err := c.channelsFor(ctx, FormSubmission, settings)
+	if err != nil {
+		return nil, err
+	}
 	recipients, errs, err := c.submissionRecipients(ctx, enabled, settings)
 	if err != nil {
 		return nil, err
