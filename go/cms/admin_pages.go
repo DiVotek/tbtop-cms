@@ -203,8 +203,14 @@ func (c *CMS) generalTab(s *admin.S, ctx *admin.Ctx, page *PageRow, ec *EditorCo
 	switch {
 	case page.IsHome() || page.isErrorPage():
 	case c.slugFromSource(page.Type):
-		fields = append(fields, s.Slug("slug").Label(tr(ctx, "pages.fields.slug")).Required().Translatable().FromField("name").
-			HelperText(tr(ctx, "pages.fields.slug_from_source")))
+		slug := s.Slug("slug").Label(tr(ctx, "pages.fields.slug")).Required().Translatable().FromField("name").
+			HelperText(tr(ctx, "pages.fields.slug_from_source"))
+		// With one language the object owns every slug: nothing here to edit.
+		if languages, err := c.store.languages(ctx); err == nil && len(languages) <= 1 {
+			slug = s.Slug("slug").Label(tr(ctx, "pages.fields.slug")).Translatable().Disabled().
+				HelperText(tr(ctx, "pages.fields.slug_from_source_only"))
+		}
+		fields = append(fields, slug)
 	default:
 		fields = append(fields, s.Slug("slug").Label(tr(ctx, "pages.fields.slug")).Required().Translatable().FromField("name").
 			HelperText(tr(ctx, "pages.fields.slug_edit_hint")))
