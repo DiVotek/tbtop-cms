@@ -113,9 +113,9 @@ func TestANamedFormPostsFromAPageThatDoesNotPlaceIt(t *testing.T) {
 	if fields["price"] != "100 EUR" {
 		t.Errorf("the service's own fields are gone: %v", fields)
 	}
-	client.WithoutRedirects().From("http://localhost/blog/first-post").
+	client.WithoutRedirects().From("http://example.com/blog/first-post").
 		Post("/_cms/forms/en/11/service-order", url.Values{"phone": {"+380"}}).
-		AssertRedirect("http://localhost/blog/first-post")
+		AssertRedirect("http://example.com/blog/first-post")
 	for col, want := range map[string]string{"page_id": "11", "block_id": "service-order", "kind": "service-order", "status": "handled"} {
 		if got := fmt.Sprint(column(t, client, "tbtop_form_submissions", col, "id", 1)); got != want {
 			t.Errorf("%s = %v, want %v", col, got, want)

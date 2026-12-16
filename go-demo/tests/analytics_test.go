@@ -60,8 +60,8 @@ func TestALeadGoesToGA4AndMetaFromTheServer(t *testing.T) {
 
 	visitor := client.WithCookie("_ga", gaCookie).WithCookie("_ga_ABC123", gaSession).WithCookie("_fbp", "fb.1.17.42").
 		WithHeader("User-Agent", "TestBrowser/1")
-	visitor.WithoutRedirects().From("http://localhost/blog/first-post?fbclid=click1").
-		Post("/_cms/forms/en/1/cb1", url.Values{"phone": {"123"}}).AssertRedirect("http://localhost/blog/first-post?fbclid=click1")
+	visitor.WithoutRedirects().From("http://example.com/blog/first-post?fbclid=click1").
+		Post("/_cms/forms/en/1/cb1", url.Values{"phone": {"123"}}).AssertRedirect("http://example.com/blog/first-post?fbclid=click1")
 
 	sent := fake.Sent()
 	if len(sent) != 2 {

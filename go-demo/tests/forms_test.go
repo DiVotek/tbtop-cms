@@ -82,7 +82,7 @@ func jsonColumnOf(t *testing.T, client *laraveltest.Client, block, column string
 }
 
 func post(client *laraveltest.Client, block string, form url.Values) *webtest.Response {
-	return client.WithoutRedirects().From("http://localhost/blog/first-post").Post("/_cms/forms/en/1/"+block, form)
+	return client.WithoutRedirects().From("http://example.com/blog/first-post").Post("/_cms/forms/en/1/"+block, form)
 }
 
 // A filled honeypot looks like success and keeps nothing.
@@ -90,7 +90,7 @@ func TestAFilledHoneypotIsDroppedQuietly(t *testing.T) {
 	client := formClient(t)
 	post(client, "01JGOLDEN00000000000FORM01", url.Values{
 		"name": {"Bot"}, "email": {"bot@example.test"}, "message": {"spam"}, "website": {"http://spam.example"},
-	}).AssertRedirect("http://localhost/blog/first-post")
+	}).AssertRedirect("http://example.com/blog/first-post")
 	if n := submissions(t, client); n != 0 {
 		t.Errorf("%d submissions stored, want none", n)
 	}
@@ -108,7 +108,7 @@ func TestAnUnknownFormIsNotFound(t *testing.T) {
 func TestAHandlerSavesAndMarksItsSubmission(t *testing.T) {
 	client := formClient(t)
 	post(client, "cb1", url.Values{"phone": {"123"}, "note": {"call after 6"}}).
-		AssertRedirect("http://localhost/blog/first-post")
+		AssertRedirect("http://example.com/blog/first-post")
 	if got := payload(t, client, "cb1"); got != `{"phone":"123"}` {
 		t.Errorf("payload = %v, want only the phone (the note is inbox:\"-\")", got)
 	}
@@ -125,7 +125,7 @@ func TestAHandlerSavesAndMarksItsSubmission(t *testing.T) {
 func TestAStoredSubmissionDispatchesModelCreated(t *testing.T) {
 	client := formClient(t)
 	heard := eventtest.New(client, eventtest.Only(model.Created[cms.SubmissionRow]{}))
-	post(client, "cb1", url.Values{"phone": {"123"}}).AssertRedirect("http://localhost/blog/first-post")
+	post(client, "cb1", url.Values{"phone": {"123"}}).AssertRedirect("http://example.com/blog/first-post")
 	heard.AssertDispatched(func(e model.Created[cms.SubmissionRow]) bool {
 		phone, _ := e.Model.Payload().Get("phone")
 
@@ -213,7 +213,7 @@ func TestFormsLimitsSetTheSubmitUploadLimit(t *testing.T) {
 			client := newClientOn(t, "storage/testing.sqlite", func(c *cms.Config) { c.Forms.Limits = tc.limits })
 			seedScenario(t, client, "blog")
 			addBlocks(t, client, 1, map[string]any{"id": "cb1", "kind": "callback", "data": map[string]any{"blocked": "555"}})
-			res := client.WithoutRedirects().From("http://localhost/blog/first-post").
+			res := client.WithoutRedirects().From("http://example.com/blog/first-post").
 				Upload("/_cms/forms/en/1/cb1", url.Values{"phone": {"123"}}, file)
 			if got := res.Status == http.StatusRequestEntityTooLarge; got != tc.tooLarge {
 				t.Errorf("status %d, want 413: %v", res.Status, tc.tooLarge)

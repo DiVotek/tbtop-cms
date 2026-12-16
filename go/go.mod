@@ -10,7 +10,7 @@ require (
 	github.com/spatie/laravel-backup-go v0.1.2
 	github.com/tetratelabs/wazero v1.9.0
 	github.com/yeka/zip v0.0.0-20231116150916-03d6312748a9
-	go.laravel.com v0.3.0
+	go.laravel.com v0.4.0
 	golang.org/x/image v0.48.0
 	golang.org/x/net v0.63.0
 	golang.org/x/text v0.44.0
