@@ -73,8 +73,8 @@ func sentTo(http *httpclienttest.Fake, chat string) int {
 }
 
 // An admin links their own chat from the profile with a single-use link; it
-// gets the types they pick, a group only the ones ticked for Telegram, and
-// /stop unlinks it.
+// gets every staff type until they untick Telegram on their Notifications
+// tab, a group only the types ticked for Telegram, and /stop unlinks it.
 func TestAnAdminLinksTheirOwnTelegram(t *testing.T) {
 	client, panel := blogAdmin(t)
 	http, secret := telegramBot(t, client, panel, httpclienttest.JSON(map[string]any{"ok": true}), "-100500")
@@ -102,7 +102,7 @@ func TestAnAdminLinksTheirOwnTelegram(t *testing.T) {
 		t.Errorf("sent to 777 %d (want the link reply and the form), to the group %d", sentTo(http, "777"), sentTo(http, "-100500"))
 	}
 
-	panel.Page("profile").AssertOK().Form("telegram").Fill(admintest.Bag{"types": []any{}}).Submit().AssertHasNoErrors()
+	panel.Page("profile").AssertOK().Form("notifications").Fill(admintest.Bag{"channels_form_submission": []any{"bell"}}).Submit().AssertHasNoErrors()
 	client.Post(contactForm, ada)
 	if got := sentTo(http, "777"); got != 2 {
 		t.Errorf("a type the admin unpicked still went to their chat (%d sends)", got)

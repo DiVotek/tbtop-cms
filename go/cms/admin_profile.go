@@ -145,6 +145,13 @@ func (c *CMS) profileView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			return admin.NewEffects().Notify(tr(actx.Ctx, "profile.actions.saved")).Redirect(c.cfg.AdminPath + "/profile"), nil
 		})
 	tabs = append(tabs, s.Tab(t("profile.sections.preferences")).Name("preferences").Children(preferences))
+	notifications, err := c.notificationsTab(s, ctx)
+	if err != nil {
+		return nil, err
+	}
+	if notifications != nil {
+		tabs = append(tabs, notifications)
+	}
 	telegram, err := c.telegramTab(s, ctx)
 	if err != nil {
 		return nil, err

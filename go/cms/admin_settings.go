@@ -25,6 +25,9 @@ type settingsForm struct {
 	secrets []string
 	// saved runs after a save; what it returns, the form shows as a warning.
 	saved func(actx *admin.ActionCtx, in map[string]any) (string, error)
+	// show, when set, reshapes the record from the stored settings (a value
+	// saved in an older shape).
+	show func(record, stored map[string]any)
 }
 
 // view is the page: fields, then Save, in a form named name.
@@ -95,6 +98,9 @@ func (f settingsForm) record(stored map[string]any) map[string]any {
 		} else if v, ok := f.defaults[pair[0]]; ok {
 			record[pair[0]] = v
 		}
+	}
+	if f.show != nil {
+		f.show(record, stored)
 	}
 
 	return record
@@ -381,6 +387,25 @@ func (c *CMS) notificationSettingsSpec(s *admin.S, ctx *admin.Ctx) settingsSpec 
 		}
 
 		return note, err
+	}, show: func(record, stored map[string]any) {
+		// Bare addresses, saved before an address had types, show the
+		// types the site mails.
+		rows := []any{}
+		for _, e := range extraAddresses(stored) {
+			types := e.Types
+			if types == nil {
+				types = []string{}
+				for _, key := range c.staffTypeKeys() {
+					if e.mailsType(c, key, stored) {
+						types = append(types, key)
+					}
+				}
+			}
+			rows = append(rows, map[string]any{"email": e.Email, "types": types})
+		}
+		if _, saved := stored["notifications.mail.recipients"]; saved {
+			record["mail_recipients"] = rows
+		}
 	}}
 	var typeFields []admin.Node
 	for _, key := range c.typeKeys {
@@ -390,10 +415,18 @@ func (c *CMS) notificationSettingsSpec(s *admin.S, ctx *admin.Ctx) settingsSpec 
 		form.defaults[field] = typeDefaultChannels(t)
 		typeFields = append(typeFields, s.CheckboxList(field).Label(t.Label(ui(ctx))).Options(options...))
 	}
+	typeFields = append([]admin.Node{s.DisplayText(tr(ctx, "settings.notifications.channels_helper"))}, typeFields...)
 	types := s.Section(typeFields...).Title(tr(ctx, "settings.notifications.fields.channels")).Variant("card")
+	var staffTypes []admin.Choice
+	for _, key := range c.staffTypeKeys() {
+		staffTypes = append(staffTypes, admin.Opt(key, c.notificationTypes[key].Label(ui(ctx))))
+	}
 	mail := s.Section(
-		s.Tags("mail_recipients").Label(tr(ctx, "settings.notifications.fields.recipients")).
-			HelperText(tr(ctx, "settings.notifications.helpers.recipients")),
+		s.Repeater("mail_recipients").Label(tr(ctx, "settings.notifications.extra.label")).
+			HelperText(tr(ctx, "settings.notifications.extra.helper")).Fields(
+			s.Text("email").Label(tr(ctx, "settings.notifications.extra.email")).Required().Rules("email", "max:255"),
+			s.CheckboxList("types").Label(tr(ctx, "settings.notifications.extra.types")).Options(staffTypes...),
+		),
 	).Title(tr(ctx, "settings.port.mail")).Variant("card")
 	telegram := s.Section(
 		s.Password("telegram_bot_token").Secret().Clearable().Label(tr(ctx, "settings.notifications.fields.telegram_bot_token")).

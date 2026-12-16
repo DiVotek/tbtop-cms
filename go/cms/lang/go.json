@@ -236,7 +236,14 @@
         }
       },
       "notifications": {
-        "telegram_not_connected": "The bot is not connected: :reason"
+        "telegram_not_connected": "The bot is not connected: :reason",
+        "channels_helper": "The site's defaults: each admin changes what reaches them in their profile. The buyer's mail and the Telegram groups follow these ticks.",
+        "extra": {
+          "label": "Extra addresses",
+          "helper": "Addresses that are not admins: a shared support box, an accountant, a contractor. Each gets only the types ticked for it. Admins get mail at their own account address.",
+          "email": "Address",
+          "types": "What to send"
+        }
       }
     },
     "shared-blocks": {
@@ -304,7 +311,8 @@
     },
     "profile": {
       "sections": {
-        "telegram": "Telegram"
+        "telegram": "Telegram",
+        "notifications": "Notifications"
       },
       "telegram": {
         "not_configured": "The site's bot is not connected yet. The owner adds the bot token in Settings → Site → Notifications.",
@@ -313,7 +321,6 @@
         "after_start": "Telegram opens: press Start, then reload this page. The link works for an hour and only for you.",
         "linked": "Telegram is connected: :bot sends the notifications.",
         "blocked": "Notifications are not delivered: :bot looks blocked. Write anything to the bot to resume.",
-        "types": "What to send to Telegram",
         "test": "Send a test",
         "test_message": "A test message from <b>:site</b>: notifications will arrive here.",
         "test_sent": "Test message sent.",
@@ -321,7 +328,12 @@
         "disconnect": "Disconnect",
         "disconnect_title": "Disconnect Telegram?",
         "disconnect_confirm": "Notifications stop coming to this chat. You can connect again here.",
-        "disconnected": "Telegram disconnected."
+        "disconnected": "Telegram disconnected.",
+        "types_hint": "Pick what comes here on the Notifications tab."
+      },
+      "notifications": {
+        "intro": "What reaches you, by type: the bell, mail to your account's address, your Telegram. Until you save, a type follows the site's settings.",
+        "telegram_hint": "Telegram reaches you once you connect it on the Telegram tab."
       }
     },
     "telegram": {
@@ -571,7 +583,14 @@
         }
       },
       "notifications": {
-        "telegram_not_connected": "Бота не підключено: :reason"
+        "telegram_not_connected": "Бота не підключено: :reason",
+        "channels_helper": "Типові налаштування сайту: кожен адмін змінює, що приходить йому, у своєму профілі. Листи покупцю й групи в Telegram ідуть за цими позначками.",
+        "extra": {
+          "label": "Додаткові адреси",
+          "helper": "Адреси, що не належать адмінам: спільна скринька підтримки, бухгалтер, підрядник. Кожна отримує лише позначені для неї типи. Адміни отримують листи на адресу свого акаунта.",
+          "email": "Адреса",
+          "types": "Що надсилати"
+        }
       }
     },
     "shared-blocks": {
@@ -639,7 +658,8 @@
     },
     "profile": {
       "sections": {
-        "telegram": "Telegram"
+        "telegram": "Telegram",
+        "notifications": "Сповіщення"
       },
       "telegram": {
         "not_configured": "Бот сайту ще не підключений. Власник додає токен бота в Налаштування → Сайт → Сповіщення.",
@@ -648,7 +668,6 @@
         "after_start": "Відкриється Telegram: натисніть Start, потім оновіть цю сторінку. Посилання діє годину й лише для вас.",
         "linked": "Telegram підключено: сповіщення надсилає :bot.",
         "blocked": "Сповіщення не доставляються: схоже, :bot заблоковано. Напишіть боту будь-що, щоб відновити.",
-        "types": "Що надсилати в Telegram",
         "test": "Надіслати тест",
         "test_message": "Тестове повідомлення з <b>:site</b>: сповіщення приходитимуть сюди.",
         "test_sent": "Тестове повідомлення надіслано.",
@@ -656,7 +675,12 @@
         "disconnect": "Відключити",
         "disconnect_title": "Відключити Telegram?",
         "disconnect_confirm": "Сповіщення перестануть приходити в цей чат. Підключити знову можна тут же.",
-        "disconnected": "Telegram відключено."
+        "disconnected": "Telegram відключено.",
+        "types_hint": "Що надсилати сюди, оберіть на вкладці «Сповіщення»."
+      },
+      "notifications": {
+        "intro": "Що приходить вам, за типами: дзвіночок, пошта на адресу вашого акаунта, ваш Telegram. Поки ви не збережете, тип іде за налаштуваннями сайту.",
+        "telegram_hint": "Telegram почне приходити, щойно ви підключите його на вкладці Telegram."
       }
     },
     "telegram": {

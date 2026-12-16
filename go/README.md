@@ -447,9 +447,20 @@ cms.Config{Forms: cms.FormsConfig{
 }}
 ```
 
-A saved submission rings the bell of every cms admin, and mails or sends to
-Telegram as set on Settings → Notifications (the bot token is stored encrypted
-with the app key). The submit route queues a `cms.DeliverSubmission` job
+A saved submission goes to the team as set on Settings → Notifications (the
+bot token is stored encrypted with the app key). Who gets what:
+
+- Settings → Notifications ticks each type's channels for the site: what
+  reaches every admin who has not chosen for themselves, the buyer's mail
+  and the Telegram groups. A form submission rings the bell by default.
+- Each admin's profile has the same grid, on the Notifications tab, for
+  their own bell, the mail to their account's address and their own Telegram
+  chat (linked on the Telegram tab). A type they never saved follows the
+  site's ticks; a linked chat gets every staff type until they untick it.
+- The extra addresses on Settings → Notifications belong to no admin (a
+  shared support box, an accountant, a contractor): each gets the types
+  ticked for it. An address saved as a bare string, before addresses had
+  types, gets every type the site mails. The submit route queues a `cms.DeliverSubmission` job
 (one attempt): it marks the submission handled, or failed with every
 channel's error, and a failed one is retried from the submission's page. A
 host needs a queue worker, or `QUEUE_CONNECTION=sync` to send in the request
@@ -496,9 +507,14 @@ func (n OrderShipped) Messages(to cms.Recipient) (notification.Messages, error) 
 }
 
 channels, err := site.EnabledChannels(ctx, "shop.order_shipped")
-staff, err := site.StaffRecipients(ctx) // every admin's bell, the staff mail, the chats
+staff, err := site.StaffRecipients(ctx) // every admin's bell, mail and chat, the extra addresses, the groups
 err = site.Notify(ctx, "shop.order_shipped", OrderShipped{Order: p, Channels: channels}, staff...)
 ```
+
+`EnabledChannels` names every channel the type reaches anyone on, and
+`site.Notify` keeps each recipient's own routes: an admin's picks, an extra
+address's types, the site's ticks for a buyer or a group. Sending the staff
+with `notification.Send` directly skips that filter.
 
 A customer is a `cms.Recipient{Audience: cms.AudienceCustomer, Email: …}`,
 and `site.AdminURL("/shop/orders/42")` is the absolute link into the panel

@@ -151,11 +151,14 @@ func setField(field reflect.Value, value any) error {
 type ProfileRow struct {
 	ID int64 `db:"id"`
 	// UserID is the host user's key.
-	UserID        string     `db:"user_id"`
-	IsOwner       bool       `db:"is_owner"`
-	Locale        *string    `db:"locale"`
-	AvatarMediaID *string    `db:"avatar_media_id"`
-	DisplayName   *string    `db:"display_name"`
+	UserID        string  `db:"user_id"`
+	IsOwner       bool    `db:"is_owner"`
+	Locale        *string `db:"locale"`
+	AvatarMediaID *string `db:"avatar_media_id"`
+	DisplayName   *string `db:"display_name"`
+	// Notifications are the admin's own channels by notification type
+	// (JSON), nil until they save them in their profile.
+	Notifications *string    `db:"notifications"`
 	CreatedAt     *time.Time `db:"created_at"`
 	UpdatedAt     *time.Time `db:"updated_at"`
 }

@@ -36,12 +36,12 @@ func TestASubmissionTimeIsInTheAppTimezone(t *testing.T) {
 	mails := mailtest.New(client)
 	saveNotificationSettings(panel, admintest.Bag{
 		"channels_form_submission": []any{"mail"},
-		"mail_recipients":          []any{"ops@example.test"},
+		"mail_recipients":          []any{extraAddress("ops@example.test", "form.submission")},
 	})
 	client.TravelTo(time.Date(2026, 12, 9, 9, 23, 0, 0, time.UTC))
 	client.Post(contactForm, ada)
 
-	emails := mails.Emails()
+	emails := mailsTo(mails, "ops@example.test")
 	if len(emails) != 1 || !strings.Contains(emails[0].HTML, "Dec 9, 2026 11:23") {
 		t.Errorf("mails = %+v, want the time in Europe/Kyiv", emails)
 	}

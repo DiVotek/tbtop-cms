@@ -15,9 +15,10 @@ import (
 notification.Notification[cms.Recipient] whose Messages builds the mail and
 the short form, and the cms registers the telegram and bell channels next to
 laravel-go's mail one. What the cms adds is the settings around it: a
-NotificationType names a type on Settings → Notifications, where an admin
-picks its channels (notifications.{type}.channels, else the type's default),
-and StaffRecipients are the team it reaches. A host sends its own as
+NotificationType names a type on Settings → Notifications, where the site
+ticks its channels (notifications.{type}.channels, else the type's default),
+each admin picks their own in their profile (notification_prefs.go), and
+StaffRecipients are the team it reaches. A host sends its own as
 laravel-go does:
 
 	channels, err := site.EnabledChannels(ctx, "shop.order_placed")
@@ -105,11 +106,14 @@ type Recipient struct {
 	Email    string
 	// ChatID is a Telegram chat id.
 	ChatID string
-	// TelegramUser is the admin whose own chat ChatID is (their profile
-	// picks the types it gets); "" for any other chat, such as a group.
-	TelegramUser string
 	// Bell is the id of the admin user whose bell gets the entry.
 	Bell string
+	// User is the admin whose routes these are (Bell when empty): their
+	// profile picks the types and channels they get. "" for anyone else.
+	User string
+	// Types, when set, are the only types the recipient gets: an extra
+	// address of Settings → Notifications.
+	Types []string
 }
 
 // MailAddress is the mail route ("" skips mail).
@@ -206,15 +210,17 @@ func (e *SendError) Error() string { return e.Err.Error() }
 func (e *SendError) Unwrap() error { return e.Err }
 
 // Notify sends notification key, n, to each recipient on its own with
-// laravel-go's notification.Send: a failing one never stops the others. The
-// error joins a *SendError per recipient that failed.
+// laravel-go's notification.Send: a failing one never stops the others. Each
+// recipient keeps only the routes key goes to: an admin's own channels, an
+// extra address's types, the site's ticks for anyone else. The error joins a
+// *SendError per recipient that failed.
 //
 //	err := site.Notify(ctx, "shop.order_shipped", OrderShipped{…}, staff...)
 func (c *CMS) Notify(ctx context.Context, key string, n notification.Notification[Recipient], to ...Recipient) error {
 	if _, ok := c.notificationTypes[key]; !ok {
 		return fmt.Errorf("tbtop-cms: unknown notification type [%s]", key)
 	}
-	to, err := c.routeTelegram(ctx, key, to)
+	to, err := c.routeRecipients(ctx, key, to)
 	if err != nil {
 		return err
 	}
@@ -237,8 +243,9 @@ func typeDefaultChannels(t NotificationType) []string {
 	return []string{"bell"}
 }
 
-// EnabledChannels are the channels typeKey goes out on: the setting's, and
-// telegram while an admin picked the type for their own chat.
+// EnabledChannels are the channels typeKey goes out on for anyone: the
+// site's ticks, every admin's own channels and mail while an extra address
+// picked it. Notify then keeps each recipient's own.
 func (c *CMS) EnabledChannels(ctx context.Context, typeKey string) ([]string, error) {
 	settings, err := c.store.settingsMap(ctx)
 	if err != nil {

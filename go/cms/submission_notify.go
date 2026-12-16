@@ -102,29 +102,27 @@ func (n FormSubmissionNotification) Messages(to Recipient) (notification.Message
 		}), nil
 }
 
-// submissionRecipients are form.submission's recipients on the enabled
-// channels, and an error for each enabled channel with nobody to send to.
-// The bell goes to every cms admin in their own UI locale; a mail address or
-// a chat belongs to no admin and reads the panel's default locale.
-// StaffRecipients are the site's team, as the cms reaches it for a form
-// submission: every cms admin's bell in their own UI locale, the staff mail
-// addresses (notifications.mail.recipients) and, with a bot token, the
-// Telegram chats (notifications.telegram.chat_ids), both in the panel's
-// default locale. A type's Messages then keeps the channels it has enabled.
+// StaffRecipients are the site's team, every route a notification may take
+// to it: each cms admin's bell, the mail to their account's address and their
+// own linked Telegram chat, in their admin language; the extra mail addresses
+// (notifications.mail.recipients) and, with a bot token, the Telegram groups
+// (notifications.telegram.chat_ids), in the panel's default one. site.Notify
+// then keeps the routes the type goes to (an admin's own picks, an address's
+// types, the site's ticks for a group), and a type's Messages builds the
+// channels EnabledChannels names.
 //
 //	staff, err := site.StaffRecipients(ctx)
 //	err = site.Notify(ctx, "shop.order_placed", OrderPlaced{…}, staff...)
 //
-// A host whose admins are its own (Config.IsAdmin) gets bell entries only
-// for the users its admin check lets in.
+// A host whose admins are its own (Config.IsAdmin) reaches only the users
+// its admin check lets in.
 func (c *CMS) StaffRecipients(ctx context.Context) ([]Recipient, error) {
 	settings, err := c.store.settingsMap(ctx)
 	if err != nil {
 		return nil, err
 	}
-	list, _, err := c.submissionRecipients(ctx, []string{"bell", "mail", "telegram"}, settings)
 
-	return list, err
+	return c.staffRecipients(ctx, settings)
 }
 
 // AdminURL is the absolute URL of path in the admin panel, for a link in a
@@ -134,63 +132,102 @@ func (c *CMS) AdminURL(path string) string {
 	return c.baseURL() + c.cfg.AdminPath + "/" + strings.TrimLeft(path, "/")
 }
 
-// staffEmails are the valid notifications.mail.recipients addresses.
-func staffEmails(settings map[string]any) []string {
-	var emails []string
-	for _, e := range listSetting(settings["notifications.mail.recipients"]) {
-		if a, err := netmail.ParseAddress(e); err == nil && a.Address == e {
-			emails = append(emails, e)
-		}
+// staffRecipients are StaffRecipients, one route each, so a delivery error
+// names its channel.
+func (c *CMS) staffRecipients(ctx context.Context, settings map[string]any) ([]Recipient, error) {
+	admins, err := c.admins(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	return emails
-}
-
-func (c *CMS) submissionRecipients(ctx context.Context, enabled []string, settings map[string]any) ([]Recipient, []string, error) {
-	staff := func() Recipient { return Recipient{Audience: AudienceStaff, Locale: c.uiDefault()} }
+	emails, err := c.adminEmails(ctx, admins)
+	if err != nil {
+		return nil, err
+	}
 	var list []Recipient
-	var errs []string
-	if slices.Contains(enabled, "bell") {
-		admins, err := c.admins(ctx)
-		if err != nil {
-			return nil, nil, err
-		}
-		for _, a := range admins {
-			list = append(list, Recipient{Audience: AudienceStaff, Locale: a.Locale, Bell: a.ID})
+	for _, a := range admins {
+		list = append(list, Recipient{Audience: AudienceStaff, Locale: a.Locale, Bell: a.ID, User: a.ID})
+	}
+	for _, a := range admins {
+		if emails[a.ID] != "" {
+			list = append(list, Recipient{Audience: AudienceStaff, Locale: a.Locale, Email: emails[a.ID], User: a.ID})
 		}
 	}
-	if slices.Contains(enabled, "mail") {
-		emails := staffEmails(settings)
-		if len(emails) == 0 {
-			errs = append(errs, "Mail notifications are enabled but no recipients are configured.")
+	staff := func() Recipient { return Recipient{Audience: AudienceStaff, Locale: c.uiDefault()} }
+	for _, e := range extraAddresses(settings) {
+		r := staff()
+		r.Email, r.Types = e.Email, e.Types
+		if r.Types == nil {
+			// Saved before addresses had types: the types the site mails.
+			for _, key := range c.typeKeys {
+				if e.mailsType(c, key, settings) {
+					r.Types = append(r.Types, key)
+				}
+			}
+			if r.Types == nil {
+				r.Types = []string{}
+			}
 		}
-		for _, e := range emails {
+		list = append(list, r)
+	}
+	if token, _ := settings["notifications.telegram.bot_token"].(string); token != "" {
+		for _, chat := range chatIDs(settings["notifications.telegram.chat_ids"]) {
 			r := staff()
-			r.Email = e
+			r.ChatID = chat
 			list = append(list, r)
 		}
-	}
-	if slices.Contains(enabled, "telegram") {
-		token, _ := settings["notifications.telegram.bot_token"].(string)
-		chats := chatIDs(settings["notifications.telegram.chat_ids"])
 		own, err := c.telegramStaff(ctx)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
-		if token == "" || len(chats)+len(own) == 0 {
-			errs = append(errs, "Telegram notifications are enabled but the bot token or chat IDs are not configured.")
-		}
-		if token != "" {
-			for _, chat := range chats {
-				r := staff()
-				r.ChatID = chat
-				list = append(list, r)
-			}
-			list = append(list, own...)
+		list = append(list, own...)
+	}
+
+	return list, nil
+}
+
+// adminEmails are the admins' account addresses, by id: the host user's
+// email column when it holds a valid one.
+func (c *CMS) adminEmails(ctx context.Context, admins []adminRecipient) (map[string]string, error) {
+	out := map[string]string{}
+	if len(admins) == 0 {
+		return out, nil
+	}
+	ids := make([]any, len(admins))
+	for i, a := range admins {
+		ids[i] = userKeyValue(a.ID)
+	}
+	rows, err := db.Table(c.cfg.UsersTable).Select("id", "email").WhereIn("id", ids).Get[struct {
+		ID    string  `db:"id"`
+		Email *string `db:"email"`
+	}](ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		email := strings.TrimSpace(derefString(r.Email))
+		if a, err := netmail.ParseAddress(email); err == nil && a.Address == email {
+			out[r.ID] = email
 		}
 	}
 
-	return list, errs, nil
+	return out, nil
+}
+
+// channelErrors are the site's ticked channels for typeKey that reach
+// nobody: mail with no address, Telegram with no bot or no chat.
+func channelErrors(site []string, routed []Recipient, settings map[string]any) []string {
+	var errs []string
+	if slices.Contains(site, "mail") && !slices.ContainsFunc(routed, func(r Recipient) bool { return r.Email != "" && r.Audience == AudienceStaff }) {
+		errs = append(errs, "Mail notifications are enabled but no recipients are configured.")
+	}
+	if slices.Contains(site, "telegram") {
+		token, _ := settings["notifications.telegram.bot_token"].(string)
+		if token == "" || !slices.ContainsFunc(routed, func(r Recipient) bool { return r.ChatID != "" }) {
+			errs = append(errs, "Telegram notifications are enabled but the bot token or chat IDs are not configured.")
+		}
+	}
+
+	return errs
 }
 
 // DeliverSubmission is the queued job that tells the team of a stored
@@ -358,10 +395,15 @@ func (c *CMS) notifySubmission(ctx context.Context, id int64) ([]string, error) 
 	if err != nil {
 		return nil, err
 	}
-	recipients, errs, err := c.submissionRecipients(ctx, enabled, settings)
+	staff, err := c.staffRecipients(ctx, settings)
 	if err != nil {
 		return nil, err
 	}
+	recipients, err := c.routeRecipients(ctx, FormSubmission, staff)
+	if err != nil {
+		return nil, err
+	}
+	errs := channelErrors(c.siteChannels(FormSubmission, settings), recipients, settings)
 	// One payload per locale: its own text follows the readers'.
 	n := FormSubmissionNotification{Payloads: map[string]FormSubmissionPayload{}, Channels: enabled}
 	for _, r := range recipients {

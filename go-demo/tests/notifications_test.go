@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"io/fs"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -39,6 +40,23 @@ func blogAdmin(t *testing.T) (*laraveltest.Client, *admintest.Panel) {
 func saveNotificationSettings(panel *admintest.Panel, bag admintest.Bag) {
 	panel.Page("cms/notification-settings").AssertOK().Form("notificationSettings").Fill(bag).
 		Submit().AssertHasNoErrors().AssertNotified("Settings saved.")
+}
+
+// extraAddress is an extra address row of Settings → Notifications.
+func extraAddress(email string, types ...any) map[string]any {
+	return map[string]any{"email": email, "types": append([]any{}, types...)}
+}
+
+// mailsTo are the mails sent to address.
+func mailsTo(mails *mailtest.Fake, address string) []*mail.Email {
+	var out []*mail.Email
+	for _, e := range mails.Emails() {
+		if len(e.To) > 0 && e.To[0].Email == address {
+			out = append(out, e)
+		}
+	}
+
+	return out
 }
 
 // Settings → Notifications names the built-in channels in the admin's
@@ -95,18 +113,105 @@ func TestASubmissionRingsTheBellOfEveryAdmin(t *testing.T) {
 	}
 }
 
-// A mail address belongs to no admin: it reads the panel's default language.
-func TestAMailReadsThePanelLanguage(t *testing.T) {
+// Mail ticked on Settings → Notifications reaches every admin at their
+// account's address, in their own language, and an extra address in the
+// panel's default one.
+func TestAMailReachesTheAdminsAndTheExtraAddresses(t *testing.T) {
 	client, panel := blogAdmin(t)
+	editor := adminUser(t, client, "editor@example.com")
+	if _, err := db.Table("tbtop_user_profiles").WhereEq("user_id", editor.ID).Update(client.Context(), db.Values{"locale": "uk"}); err != nil {
+		t.Fatal(err)
+	}
 	mails := mailtest.New(client)
 	saveNotificationSettings(panel, admintest.Bag{
 		"channels_form_submission": []any{"mail"},
-		"mail_recipients":          []any{"ops@example.test"},
+		"mail_recipients":          []any{extraAddress("ops@example.test", "form.submission")},
 	})
 	client.Post(contactForm, ada)
-	emails := mails.Emails()
-	if len(emails) != 1 || emails[0].Subject != "New form submission" || !strings.Contains(emails[0].HTML, "<strong>Submitted:</strong>") {
-		t.Errorf("mails = %+v", emails)
+
+	for address, subject := range map[string]string{
+		"ops@example.test": "New form submission", "admin@example.com": "New form submission", "editor@example.com": "Нова заявка з форми",
+	} {
+		if got := mailsTo(mails, address); len(got) != 1 || got[0].Subject != subject {
+			t.Errorf("mails to %s = %+v, want one %q", address, got, subject)
+		}
+	}
+	if got := mailsTo(mails, "ops@example.test"); len(got) == 1 && !strings.Contains(got[0].HTML, "<strong>Submitted:</strong>") {
+		t.Errorf("the extra address's mail = %s", got[0].HTML)
+	}
+	if n, _ := db.Table("notifications").Count(client.Context()); n != 0 {
+		t.Errorf("the bell rang with its box unticked (%d entries)", n)
+	}
+}
+
+// Each admin picks in their profile which types reach them on which
+// channel; a type they never saved follows the site's ticks.
+func TestAnAdminPicksTheirOwnNotifications(t *testing.T) {
+	client, panel := blogAdmin(t)
+	editor := adminUser(t, client, "editor@example.com")
+	mails := mailtest.New(client)
+	editorPanel := admintest.New(t, client.ActingAs(editor).Client, "/admin")
+	editorPanel.Page("profile").AssertOK().AssertFieldValue("channels_form_submission", []any{"bell", "telegram"}).
+		Form("notifications").Fill(admintest.Bag{"channels_form_submission": []any{"mail"}}).Submit().AssertHasNoErrors()
+
+	client.Post(contactForm, ada)
+
+	if got := mailsTo(mails, "editor@example.com"); len(got) != 1 {
+		t.Errorf("the editor's own mail pick sent %d mails", len(got))
+	}
+	if got := mailsTo(mails, "admin@example.com"); len(got) != 0 {
+		t.Errorf("the owner, on the site's ticks (bell), got mail")
+	}
+	if n, _ := db.Table("notifications").WhereEq("notifiable_id", editor.ID).Count(client.Context()); n != 0 {
+		t.Errorf("the editor unticked their bell and it rang")
+	}
+	owner := user(t, client, "admin@example.com")
+	if n, _ := db.Table("notifications").WhereEq("notifiable_id", owner.ID).Count(client.Context()); n != 1 {
+		t.Errorf("the owner's bell rang %d times, want once", n)
+	}
+	editorPanel.Page("profile").AssertFieldValue("channels_form_submission", []any{"mail"})
+
+	// The site's ticks no longer change what the editor chose.
+	saveNotificationSettings(panel, admintest.Bag{"channels_form_submission": []any{}})
+	client.Post(contactForm, ada)
+	if got := mailsTo(mails, "editor@example.com"); len(got) != 2 {
+		t.Errorf("the editor's pick stopped with the site's ticks (%d mails)", len(got))
+	}
+	if n, _ := db.Table("notifications").WhereEq("notifiable_id", owner.ID).Count(client.Context()); n != 1 {
+		t.Errorf("the owner's bell rang with the site's box unticked")
+	}
+}
+
+// An extra address gets only the types ticked for it; one saved as a bare
+// address, before addresses had types, gets every type the site mails and
+// shows them ticked.
+func TestAnExtraAddressGetsItsOwnTypes(t *testing.T) {
+	client, panel := blogAdmin(t)
+	mails := mailtest.New(client)
+	saveNotificationSettings(panel, admintest.Bag{
+		"channels_form_submission": []any{"bell"},
+		"mail_recipients":          []any{extraAddress("crm@example.test", "form.submission"), extraAddress("books@example.test")},
+	})
+	client.Post(contactForm, ada)
+	if got := mailsTo(mails, "crm@example.test"); len(got) != 1 {
+		t.Errorf("the address that picked submissions got %d mails", len(got))
+	}
+	if got := mailsTo(mails, "books@example.test"); len(got) != 0 {
+		t.Errorf("an address with no types got mail")
+	}
+	if got := mailsTo(mails, "admin@example.com"); len(got) != 0 {
+		t.Errorf("an admin got mail with the site's mail box unticked")
+	}
+
+	setSetting(t, client, "notifications.mail.recipients", `["old@example.test"]`)
+	setSetting(t, client, "notifications.form.submission.channels", `["mail"]`)
+	staleContent(t, client)
+	panel.Page("cms/notification-settings").AssertFieldValue("mail_recipients", []any{
+		map[string]any{"email": "old@example.test", "types": []any{"form.submission", "backup.failed"}},
+	})
+	client.Post(contactForm, ada)
+	if got := mailsTo(mails, "old@example.test"); len(got) != 1 {
+		t.Errorf("a bare address got %d mails, want the site's mailed type", len(got))
 	}
 }
 
@@ -118,7 +223,7 @@ func TestASubmissionIsMailedAndSentToTelegram(t *testing.T) {
 		Respond("https://api.telegram.org/*", httpclienttest.JSON(map[string]any{"ok": true}))
 	saveNotificationSettings(panel, admintest.Bag{
 		"channels_form_submission": []any{"mail", "telegram"},
-		"mail_recipients":          []any{"ops@example.test", "not-an-email"},
+		"mail_recipients":          []any{extraAddress("ops@example.test", "form.submission")},
 		"telegram_bot_token":       "123:secret",
 		"telegram_chat_ids":        []any{"42 # Ops"},
 	})
@@ -132,8 +237,8 @@ func TestASubmissionIsMailedAndSentToTelegram(t *testing.T) {
 	if got := column(t, client, "tbtop_form_submissions", "status", "id", 1); got != "handled" {
 		t.Errorf("status = %v, want handled (error %v)", got, column(t, client, "tbtop_form_submissions", "error", "id", 1))
 	}
-	emails := mails.Emails()
-	if len(emails) != 1 || emails[0].To[0].Email != "ops@example.test" || !strings.Contains(emails[0].HTML, "Hello &lt;there&gt;") {
+	emails := mailsTo(mails, "ops@example.test")
+	if len(emails) != 1 || !strings.Contains(emails[0].HTML, "Hello &lt;there&gt;") {
 		t.Errorf("mails = %+v", emails)
 	}
 	http.AssertSent(func(req *httpclienttest.Request) bool {
@@ -154,7 +259,7 @@ func TestAFailedDeliveryIsRetriedFromTheInbox(t *testing.T) {
 		"telegram_chat_ids":        []any{"42"},
 	})
 	client.Post(contactForm, ada)
-	want := "Mail notifications are enabled but no recipients are configured. | Telegram delivery failed: chat 42: Telegram API error (sendMessage): chat not found"
+	want := "Telegram delivery failed: chat 42: Telegram API error (sendMessage): chat not found"
 	if got := column(t, client, "tbtop_form_submissions", "error", "id", 1); got != want {
 		t.Errorf("error = %v", got)
 	}
@@ -229,8 +334,8 @@ func TestAGroupSecretIsStoredEncrypted(t *testing.T) {
 }
 
 // A host notification reaches the same team as a submission: every admin's
-// bell in their own language, the staff addresses and the Telegram chats in
-// the panel's; AdminURL is the absolute link into the panel.
+// bell and account mail in their own language, the extra addresses and the
+// Telegram chats in the panel's; AdminURL is the absolute link into the panel.
 func TestStaffRecipientsAreTheSubmissionsTeam(t *testing.T) {
 	client, _ := blogAdmin(t)
 	editor := adminUser(t, client, "editor@example.com")
@@ -238,7 +343,7 @@ func TestStaffRecipientsAreTheSubmissionsTeam(t *testing.T) {
 	if _, err := db.Table("tbtop_user_profiles").WhereEq("user_id", editor.ID).Update(ctx, db.Values{"locale": "uk"}); err != nil {
 		t.Fatal(err)
 	}
-	setSetting(t, client, "notifications.mail.recipients", `"ops@example.test, not an address"`)
+	setSetting(t, client, "notifications.mail.recipients", `[{"email":"ops@example.test","types":["form.submission"]},{"email":"not an address"}]`)
 	setSetting(t, client, "notifications.telegram.bot_token", `"sealed"`)
 	setSetting(t, client, "notifications.telegram.chat_ids", `"-100123"`)
 	staleContent(t, client)
@@ -258,13 +363,17 @@ func TestStaffRecipientsAreTheSubmissionsTeam(t *testing.T) {
 			got = append(got, "bell:editor:"+r.Locale)
 		case r.Bell != "":
 			got = append(got, "bell:"+r.Locale)
-		case r.Email != "":
+		case r.Email != "" && r.User != "":
 			got = append(got, "mail:"+r.Email+":"+r.Locale)
+		case r.Email != "":
+			got = append(got, "extra:"+r.Email+":"+strings.Join(r.Types, "+")+":"+r.Locale)
 		case r.ChatID != "":
 			got = append(got, "telegram:"+r.ChatID+":"+r.Locale)
 		}
 	}
-	if want := "bell:en,bell:en,bell:editor:uk,mail:ops@example.test:en,telegram:-100123:en"; strings.Join(got, ",") != want {
+	want := "bell:en,bell:en,bell:editor:uk,mail:social@example.com:en,mail:admin@example.com:en,mail:editor@example.com:uk," +
+		"extra:ops@example.test:form.submission:en,telegram:-100123:en"
+	if strings.Join(got, ",") != want {
 		t.Errorf("StaffRecipients = %s, want %s", strings.Join(got, ","), want)
 	}
 	if got := site.AdminURL("/shop/orders/42"); got != "http://localhost/admin/shop/orders/42" {
@@ -310,11 +419,11 @@ func TestAHostOverridesANotificationView(t *testing.T) {
 	mails := mailtest.New(client)
 	saveNotificationSettings(panel, admintest.Bag{
 		"channels_form_submission": []any{"mail", "bell"},
-		"mail_recipients":          []any{"ops@example.test"},
+		"mail_recipients":          []any{extraAddress("ops@example.test", "form.submission")},
 	})
 	client.Post(contactForm, ada)
 
-	emails := mails.Emails()
+	emails := mailsTo(mails, "ops@example.test")
 	if len(emails) != 1 || emails[0].HTML != "<h1>Plaid &amp; Co</h1><p>#1 on page 1: Ada</p><p>Page</p>" {
 		t.Errorf("mails = %+v", emails)
 	}
@@ -340,25 +449,45 @@ func (n orderShipped) Messages(to cms.Recipient) (notification.Messages, error) 
 		}), nil
 }
 
-// A host sends its own notification with laravel-go to the cms's team:
-// mail through the app's mailer, the bell through the cms's channel, only
-// on the channels it enables.
+// shippedType is a host's notification type: the bell by default.
+type shippedType struct{}
+
+func (shippedType) Key() string               { return "shop.order_shipped" }
+func (shippedType) Label(string) string       { return "Order shipped" }
+func (shippedType) DefaultChannels() []string { return []string{"bell"} }
+
+// A host sends its own notification with laravel-go to the cms's team
+// through site.Notify: mail through the app's mailer, the bell through the
+// cms's channel, only on the channels it enables, each recipient on the
+// routes the type goes to.
 func TestAHostNotificationGoesOutOnTheCmsChannels(t *testing.T) {
-	client, _ := blogAdmin(t)
+	options := bootstrap.OptionsWith(func(c *cms.Config) {
+		c.NotificationTypes = append(c.NotificationTypes, shippedType{})
+	}, nil)
+	client := newTestClient(t, options, testEnv(t, "DATABASE_URL", "sqlite:storage/testing.sqlite"), laraveltest.RefreshDatabase)
+	seedScenario(t, client, "blog")
+	adminUser(t, client, "admin@example.com")
 	mails := mailtest.New(client)
-	setSetting(t, client, "notifications.mail.recipients", `"ops@example.test"`)
+	setSetting(t, client, "notifications.mail.recipients", `[{"email":"ops@example.test","types":["shop.order_shipped"]}]`)
 	ctx := client.Context()
 	site := cms.From(ctx)
+	channels, err := site.EnabledChannels(ctx, "shop.order_shipped")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(channels, "bell") || !slices.Contains(channels, "mail") {
+		t.Errorf("EnabledChannels = %v, want the bell (the default) and mail (the extra address)", channels)
+	}
 	staff, err := site.StaffRecipients(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := notification.Send(ctx, orderShipped{Number: "42", Channels: []string{"bell", "mail"}}, staff...); err != nil {
+	if err := site.Notify(ctx, "shop.order_shipped", orderShipped{Number: "42", Channels: channels}, staff...); err != nil {
 		t.Fatal(err)
 	}
 
 	if emails := mails.Emails(); len(emails) != 1 || emails[0].To[0].Email != "ops@example.test" || emails[0].Subject != "Order 42 shipped" {
-		t.Errorf("mails = %+v", emails)
+		t.Errorf("mails = %+v, want the extra address only (the admins are on the bell)", emails)
 	}
 	owner := user(t, client, "admin@example.com")
 	data := column(t, client, "notifications", "data", "notifiable_id", owner.ID).(map[string]any)
@@ -367,11 +496,11 @@ func TestAHostNotificationGoesOutOnTheCmsChannels(t *testing.T) {
 	}
 
 	before, _ := db.Table("notifications").Count(ctx)
-	if err := notification.Send(ctx, orderShipped{Number: "43", Channels: []string{"mail"}}, staff...); err != nil {
+	if err := site.Notify(ctx, "shop.order_shipped", orderShipped{Number: "43", Channels: []string{"mail"}}, staff...); err != nil {
 		t.Fatal(err)
 	}
 	if after, _ := db.Table("notifications").Count(ctx); after != before {
-		t.Errorf("the bell rang on a channel the type did not enable")
+		t.Errorf("the bell rang on a channel the notification did not build")
 	}
 }
 
@@ -400,7 +529,7 @@ func TestAHostReplacesTheSubmissionNotification(t *testing.T) {
 	mails := mailtest.New(client)
 	saveNotificationSettings(admintest.New(t, client.Client, "/admin"), admintest.Bag{
 		"channels_form_submission": []any{"mail", "bell"},
-		"mail_recipients":          []any{"ops@example.test"},
+		"mail_recipients":          []any{extraAddress("ops@example.test", "form.submission")},
 	})
 	client.Post(contactForm, ada)
 

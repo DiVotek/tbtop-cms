@@ -1,10 +1,8 @@
 package cms
 
 import (
-	"encoding/json"
 	"errors"
 	"html"
-	"slices"
 	"strings"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
@@ -13,7 +11,7 @@ import (
 )
 
 // telegramTab is the profile's Telegram tab: the link button, or, once linked,
-// the types the chat gets, a test message and unlinking.
+// a test message and unlinking (the Notifications tab picks what it gets).
 func (c *CMS) telegramTab(s *admin.S, ctx *admin.PageCtx) (*admin.TabSpec, error) {
 	t := func(key string, pairs ...string) string { return tr(ctx.Ctx, key, pairs...) }
 	tab := s.Tab(t("profile.sections.telegram")).Name("telegram")
@@ -48,29 +46,7 @@ func (c *CMS) telegramTab(s *admin.S, ctx *admin.PageCtx) (*admin.TabSpec, error
 	if link.BlockedAt != nil {
 		status = s.DisplayAlert(t("profile.telegram.blocked", "bot", "@"+username)).Color(admin.ColorWarning)
 	}
-	var options []admin.Choice
-	for _, key := range c.staffTypeKeys() {
-		options = append(options, admin.Opt(key, c.notificationTypes[key].Label(ui(ctx.Ctx))))
-	}
-	types := s.Form("telegram",
-		s.CheckboxList("types").Label(t("profile.telegram.types")).Options(options...),
-		s.Flex(s.Spacer(), s.Action("save_telegram").Label(t("profile.actions.save")).Color(admin.ColorPrimary).Submit()).Justify("end"),
-	).Record(map[string]any{"types": c.linkTypes(link)}).
-		OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
-			picked := []string{}
-			for _, key := range listSetting(in["types"]) {
-				if slices.Contains(c.staffTypeKeys(), key) {
-					picked = append(picked, key)
-				}
-			}
-			raw, _ := json.Marshal(picked)
-			if _, err := db.Table(tableTelegramLinks).WhereEq("user_id", userKeyValue(auth.ID(actx))).
-				Update(actx, db.Values{"types": string(raw), "updated_at": now(actx)}); err != nil {
-				return nil, err
-			}
-
-			return admin.NewEffects().Notify(tr(actx.Ctx, "profile.actions.saved")), nil
-		})
+	types := s.DisplayText(t("profile.telegram.types_hint"))
 	test := s.Action("telegram_test").Label(t("profile.telegram.test")).Outlined().
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			return c.telegramTest(actx)

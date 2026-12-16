@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -22,8 +21,8 @@ import (
 )
 
 /* An admin's own Telegram: the site's bot (Settings → Notifications) sends
-each admin who linked a chat the notification types they picked in their
-profile. Linking: the profile's button opens t.me/<bot>?start=<token>, a
+each admin who linked a chat the notification types their profile's
+Notifications tab sends to Telegram. Linking: the profile's button opens t.me/<bot>?start=<token>, a
 single-use token that lives an hour; Telegram posts the /start to the
 webhook, which ties the private chat to the token's admin (a chat belongs to
 one admin: linking it elsewhere takes it over). /stop or the profile's button
@@ -48,23 +47,21 @@ const (
 type telegramLink struct {
 	UserID        string     `db:"user_id"`
 	ChatID        *string    `db:"chat_id"`
-	Types         *string    `db:"types"`
 	LinkToken     *string    `db:"link_token"`
 	LinkExpiresAt *time.Time `db:"link_expires_at"`
 	BlockedAt     *time.Time `db:"blocked_at"`
 }
 
-var telegramLinkColumns = []string{"user_id", "chat_id", "types", "link_token", "link_expires_at", "blocked_at"}
+var telegramLinkColumns = []string{"user_id", "chat_id", "link_token", "link_expires_at", "blocked_at"}
 
-// createTelegramLinks: an admin's own chat, the types they get there and the
-// pending link token. The row goes with its user.
+// createTelegramLinks: an admin's own chat and the pending link token (the
+// types it gets are the profile's notifications). The row goes with its user.
 func createTelegramLinks(ctx context.Context, key UserKey, users string) error {
 	return createIfMissing(ctx, tableTelegramLinks, func(t *schema.Blueprint) {
 		t.ID()
 		userKeyColumn(t, key, "user_id").Unique()
 		t.Foreign("user_id").References(users, "id").CascadeOnDelete()
 		t.String("chat_id").Nullable().Unique()
-		t.JSON("types").Nullable()
 		t.String("link_token").Nullable().Unique()
 		t.Timestamp("link_expires_at").Nullable()
 		t.Timestamp("blocked_at").Nullable()
@@ -78,31 +75,6 @@ func telegramLinkOf(ctx context.Context, userID string) (*telegramLink, error) {
 
 // linked is whether the row has a chat.
 func (l *telegramLink) linked() bool { return l != nil && l.ChatID != nil && *l.ChatID != "" }
-
-// staffTypeKeys are the types an admin may pick for their chat: the ones that
-// reach the team's bell by default (a buyer's own mail, such as a review
-// request, does not).
-func (c *CMS) staffTypeKeys() []string {
-	var keys []string
-	for _, key := range c.typeKeys {
-		if slices.Contains(typeDefaultChannels(c.notificationTypes[key]), "bell") {
-			keys = append(keys, key)
-		}
-	}
-
-	return keys
-}
-
-// types are the types the admin picked; never picked, every staff type.
-func (c *CMS) linkTypes(l *telegramLink) []string {
-	if l == nil || l.Types == nil {
-		return c.staffTypeKeys()
-	}
-	var picked []string
-	_ = json.Unmarshal([]byte(*l.Types), &picked)
-
-	return picked
-}
 
 // telegramStaff are the admins' own chats, linked and not blocked, each in its
 // admin's UI locale.
@@ -119,78 +91,9 @@ func (c *CMS) telegramStaff(ctx context.Context) ([]Recipient, error) {
 	for _, a := range admins {
 		for _, l := range links {
 			if l.UserID == a.ID && l.linked() {
-				out = append(out, Recipient{Audience: AudienceStaff, Locale: a.Locale, ChatID: *l.ChatID, TelegramUser: a.ID})
+				out = append(out, Recipient{Audience: AudienceStaff, Locale: a.Locale, ChatID: *l.ChatID, User: a.ID})
 			}
 		}
-	}
-
-	return out, nil
-}
-
-// telegramWanted are the admins (by id) whose own chat gets typeKey.
-func (c *CMS) telegramWanted(ctx context.Context, typeKey string) (map[string]bool, error) {
-	links, err := db.Table(tableTelegramLinks).Select(telegramLinkColumns...).WhereNotNull("chat_id").WhereNull("blocked_at").Get[telegramLink](ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]bool{}
-	for i := range links {
-		if slices.Contains(c.linkTypes(&links[i]), typeKey) {
-			out[links[i].UserID] = true
-		}
-	}
-
-	return out, nil
-}
-
-// channelsFor are typeKey's channels: the setting's, plus telegram while an
-// admin picked the type for their own chat.
-func (c *CMS) channelsFor(ctx context.Context, typeKey string, settings map[string]any) ([]string, error) {
-	var defaults []string
-	if t, ok := c.notificationTypes[typeKey]; ok {
-		defaults = typeDefaultChannels(t)
-	}
-	enabled := enabledChannels(typeKey, defaults, settings)
-	if slices.Contains(enabled, "telegram") {
-		return enabled, nil
-	}
-	wanted, err := c.telegramWanted(ctx, typeKey)
-	if err != nil || len(wanted) == 0 {
-		return enabled, err
-	}
-
-	return append(slices.Clone(enabled), "telegram"), nil
-}
-
-// routeTelegram keeps each recipient's chat only where typeKey goes to it: an
-// admin's own chat when they picked the type, any other chat (a group) when
-// the type's Telegram box is ticked. A recipient left with no route is dropped.
-func (c *CMS) routeTelegram(ctx context.Context, typeKey string, to []Recipient) ([]Recipient, error) {
-	if !slices.ContainsFunc(to, func(r Recipient) bool { return r.ChatID != "" }) {
-		return to, nil
-	}
-	settings, err := c.store.settingsMap(ctx)
-	if err != nil {
-		return nil, err
-	}
-	var defaults []string
-	if t, ok := c.notificationTypes[typeKey]; ok {
-		defaults = typeDefaultChannels(t)
-	}
-	groups := slices.Contains(enabledChannels(typeKey, defaults, settings), "telegram")
-	wanted, err := c.telegramWanted(ctx, typeKey)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]Recipient, 0, len(to))
-	for _, r := range to {
-		if r.ChatID != "" && ((r.TelegramUser != "" && !wanted[r.TelegramUser]) || (r.TelegramUser == "" && !groups)) {
-			r.ChatID = ""
-			if r.Email == "" && r.Bell == "" {
-				continue
-			}
-		}
-		out = append(out, r)
 	}
 
 	return out, nil
