@@ -37,7 +37,7 @@ func (c *CMS) notFoundView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			admin.Col("path").Label(t("not-found.columns.path")).Emphasized(),
 			admin.Col("locale").Label(t("not-found.columns.locale")),
 			admin.Col("hits").Label(t("not-found.columns.hits")).Sortable().Align("right"),
-			admin.Col("last_seen_at").Label(t("not-found.columns.last_seen_at")).Datetime("Y-m-d H:i").Sortable(),
+			admin.Col("last_seen_at").Label(t("not-found.columns.last_seen_at")).Datetime().Sortable(),
 			admin.Col("last_referer").Label(t("not-found.columns.last_referer")).Toggleable(true, true).Muted(),
 			admin.Col("last_user_agent").Label(t("not-found.columns.last_user_agent")).Toggleable(true, true).Muted(),
 			admin.Col("is_ignored").Label(t("not-found.columns.is_ignored")).Boolean().Toggleable(true, true),

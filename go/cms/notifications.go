@@ -53,7 +53,7 @@ func (c *CMS) addNotifications(cfg Config) error {
 		c.typeKeys = append(c.typeKeys, key)
 	}
 	c.channelNames = map[string]string{}
-	for _, ch := range append([]NotificationChannel{{"mail", "Email"}, {"telegram", "Telegram"}, {"bell", "Bell"}}, cfg.Channels...) {
+	for _, ch := range append([]NotificationChannel{{Key: "mail"}, {Key: "telegram"}, {Key: "bell"}}, cfg.Channels...) {
 		if ch.Key == "" {
 			return errors.New("a notification channel has an empty key")
 		}
@@ -79,7 +79,9 @@ type DefaultChannels interface{ DefaultChannels() []string }
 
 // NotificationChannel is a host's laravel-go notification channel
 // (registered with app.NotificationChannels) as Settings → Notifications
-// offers it: its name and the label an admin sees.
+// offers it: its name and the label an admin sees. An empty Label reads
+// notifications.channels.{Key} in the admin's language, as the built-in
+// mail, telegram and bell do (a host adds the string with Config.Messages).
 type NotificationChannel struct {
 	Key, Label string
 }

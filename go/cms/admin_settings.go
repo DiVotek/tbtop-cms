@@ -217,7 +217,13 @@ func channelsField(typeKey string) string {
 func (c *CMS) notificationSettingsSpec(s *admin.S, ctx *admin.Ctx) settingsSpec {
 	var options []admin.Choice
 	for _, key := range c.channelKeys {
-		options = append(options, admin.Opt(key, c.channelNames[key]))
+		// The built-in channels are named in the admin's language; a host's
+		// by its Label.
+		label := c.channelNames[key]
+		if label == "" {
+			label = tr(ctx, "notifications.channels."+key)
+		}
+		options = append(options, admin.Opt(key, label))
 	}
 	form := settingsForm{c: c, defaults: map[string]any{}, secrets: []string{"telegram_bot_token"}, fields: [][2]string{
 		{"mail_recipients", "notifications.mail.recipients"},

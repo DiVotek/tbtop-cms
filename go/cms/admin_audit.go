@@ -64,7 +64,7 @@ func (c *CMS) auditLogView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 		Driver(auditDriver{c: c}).
 		Query(func(*admin.Ctx) (any, error) { return db.Table(activitylog.Table()).WhereEq("log_name", auditLog), nil }).
 		Columns(
-			admin.Col("created_at").Label(tr(ctx.Ctx, "audit.columns.time")).Datetime("Y-m-d H:i:s").Sortable(),
+			admin.Col("created_at").Label(tr(ctx.Ctx, "audit.columns.time")).Datetime().Sortable(),
 			admin.Col("author").Label(tr(ctx.Ctx, "audit.columns.author")).Muted(),
 			admin.Col("event").Label(tr(ctx.Ctx, "audit.columns.event")).
 				FormatUsing(func(v any, _ admin.Row) any { return auditLabel(ctx.Ctx, "events", asString(v)) }),

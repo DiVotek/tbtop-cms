@@ -81,7 +81,7 @@ func (c *CMS) entriesTable(s *admin.S, ctx *admin.Ctx, col Collection) *admin.Ta
 				EntryPublished: {Label: tr(ctx, "collections.status.published"), Color: admin.ColorSuccess},
 				EntryDraft:     {Label: tr(ctx, "collections.status.draft"), Color: admin.ColorGray},
 			}),
-			admin.Col("updated_at").Label(tr(ctx, "collections.columns.updated_at")).Datetime("Y-m-d H:i"),
+			admin.Col("updated_at").Label(tr(ctx, "collections.columns.updated_at")).Datetime(),
 		).
 		Selects("id").
 		Searchable("title").

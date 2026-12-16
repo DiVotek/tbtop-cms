@@ -121,7 +121,7 @@ func (c *CMS) layoutsPage() *admin.Page {
 					admin.Col("label").Label(tr(ctx.Ctx, "layout.columns.layout")).Emphasized(),
 					admin.Col("used_by").Label(tr(ctx.Ctx, "layout.columns.used_by")).Wrap(),
 					admin.Col("areas").Label(tr(ctx.Ctx, "layout.port.areas")),
-					admin.Col("updated_at").Label(tr(ctx.Ctx, "layout.columns.updated")).Datetime("Y-m-d H:i").Muted(),
+					admin.Col("updated_at").Label(tr(ctx.Ctx, "layout.columns.updated")).Datetime().Muted(),
 				).
 				RecordURL(func(row admin.Row) string { return ctx.URL("cms.layouts.edit", row["layout_key"]) })
 

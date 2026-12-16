@@ -51,10 +51,11 @@ func (c *CMS) submissionsView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error
 
 					return tr(ctx.Ctx, "form-submissions.port.unknown_lead")
 				}),
-			admin.Col("kind").Label(tr(ctx.Ctx, "form-submissions.columns.form")),
+			admin.Col("kind").Label(tr(ctx.Ctx, "form-submissions.columns.form")).
+				FormatUsing(func(v any, _ admin.Row) any { return c.kindLabel(ctx.Ctx, admin.ToString(v)) }),
 			admin.Col("page").Label(tr(ctx.Ctx, "form-submissions.columns.page")),
 			admin.Col("lead_status").Label(tr(ctx.Ctx, "form-submissions.columns.status")).Badge(leadBadges(ctx.Ctx)),
-			admin.Col("created_at").Label(tr(ctx.Ctx, "form-submissions.columns.submitted")).Datetime("Y-m-d H:i").Muted(),
+			admin.Col("created_at").Label(tr(ctx.Ctx, "form-submissions.columns.submitted")).Datetime().Muted(),
 			admin.Col("status").Label(tr(ctx.Ctx, "form-submissions.columns.delivery")).Toggleable(true, true),
 		).
 		Tabs(tabs...).
@@ -309,7 +310,7 @@ func (c *CMS) submissionMeta(s *admin.S, ctx *admin.PageCtx, row *SubmissionRow)
 	}
 	rows := []admin.Node{
 		metaRow(s, tr(ctx.Ctx, "form-submissions.columns.page"), s.DisplayValue(page)),
-		metaRow(s, tr(ctx.Ctx, "form-submissions.columns.form"), s.DisplayValue(row.Kind)),
+		metaRow(s, tr(ctx.Ctx, "form-submissions.columns.form"), s.DisplayValue(c.kindLabel(ctx.Ctx, row.Kind))),
 		metaRow(s, tr(ctx.Ctx, "form-submissions.columns.locale"), s.DisplayValue(row.Locale)),
 		metaRow(s, tr(ctx.Ctx, "form-submissions.columns.submitted"), s.DisplayValue(submitted)),
 		metaRow(s, tr(ctx.Ctx, "form-submissions.columns.delivery"), s.DisplayValue(string(row.Status)).Badge(delivery)),

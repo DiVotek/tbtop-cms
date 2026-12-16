@@ -266,7 +266,7 @@ func TestTheInboxListsSubmissionsAndMovesTheirLeads(t *testing.T) {
 	insertSubmission(t, client, nil, `{}`, `[]`)
 
 	table := panel.Page("cms/submissions").AssertOK().Table("cms_submissions").Fetch().AssertCountRecords(3)
-	table.AssertCell(1, "payload", "Ada · ada@example.test").AssertCell(1, "page", "About us")
+	table.AssertCell(1, "payload", "Ada · ada@example.test").AssertCell(1, "page", "About us").AssertCell(1, "kind", "Contact form")
 	table.AssertCell(2, "payload", "555").AssertCell(2, "page", "Deleted page")
 	table.AssertCell(3, "payload", "Unknown lead")
 	panel.Page("cms/submissions").Table("cms_submissions").Tab("new").Fetch().AssertCountRecords(3)

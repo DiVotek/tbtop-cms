@@ -41,6 +41,19 @@ func saveNotificationSettings(panel *admintest.Panel, bag admintest.Bag) {
 		Submit().AssertHasNoErrors().AssertNotified("Settings saved.")
 }
 
+// Settings → Notifications names the built-in channels in the admin's
+// language.
+func TestTheChannelsAreNamedInTheAdminsLanguage(t *testing.T) {
+	client, panel := blogAdmin(t)
+	if _, err := db.Table("tbtop_user_profiles").Update(client.Context(), db.Values{"locale": "uk"}); err != nil {
+		t.Fatal(err)
+	}
+	body := panel.Page("cms/notification-settings").AssertOK().Response().Body
+	if !strings.Contains(body, `"label":"Дзвіночок"`) || strings.Contains(body, `"label":"Bell"`) {
+		t.Errorf("the bell channel is not named in Ukrainian: %s", truncate(body))
+	}
+}
+
 // By default a submission rings the bell of every admin, each a row of
 // Laravel's notifications table in the admin's own language (PHP sends one
 // per admin through the database channel).
