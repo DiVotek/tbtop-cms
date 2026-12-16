@@ -860,6 +860,13 @@ secrets redacted. Settings → Audit log lists and filters it (ability
 `tbtop-cms.audit`). The table belongs to `activitylog`, a separate package
 the host can use for its own models.
 
+A host's own records join the same log: it names their type in
+`Config.AuditTypes` (`cms.AuditType`: the key, its own events, their names
+per locale) and logs each change with `cms.Audit(ctx, cms.AuditEntry{Type,
+ID, Event, Label, Old, New, Context})`. Like the cms's entries, it is
+written only for a signed-in user (or an API token's user), in the write's
+transaction; Settings → Audit log names and filters the type.
+
 | Package | What |
 |---|---|
 | `cms` | registries, migrations, the site route (pages, markdown twins, robots.txt, sitemap, llms.txt), SEO |

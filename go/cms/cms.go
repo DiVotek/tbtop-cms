@@ -84,6 +84,10 @@ type Config struct {
 	// NotificationTypes are the host's notification types, after the cms's
 	// form.submission.
 	NotificationTypes []NotificationType
+	// AuditTypes are the host's own record types it writes to the audit
+	// log with [Audit], after the cms's: Settings → Audit log names and
+	// filters them.
+	AuditTypes []AuditType
 	// Notifications are the host's own classes in place of the cms's
 	// notifications.
 	Notifications Notifications
@@ -316,6 +320,7 @@ type CMS struct {
 	collectionKeys []string
 	// notificationTypes and channels are by key, with their keys in order.
 	notificationTypes map[string]NotificationType
+	auditTypes        []AuditType
 	typeKeys          []string
 	// channelNames are the channels' labels by key.
 	channelNames map[string]string
@@ -412,6 +417,9 @@ func build(cfg Config) (*CMS, error) {
 		return nil, err
 	}
 	if err := c.checkSchemaKeys(); err != nil {
+		return nil, err
+	}
+	if err := c.addAuditTypes(cfg); err != nil {
 		return nil, err
 	}
 	if err := c.addNotifications(cfg); err != nil {

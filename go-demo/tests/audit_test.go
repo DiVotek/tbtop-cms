@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 
+	"github.com/DiVotek/tbtop-cms/go/cms"
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
 )
 
@@ -264,4 +265,44 @@ func TestTheAuditLogListsAndOpensActivity(t *testing.T) {
 		}
 	}
 	panel.Page("cms/audit-log/{activity}", admintest.Params{"activity": 999}).AssertStatus(404)
+}
+
+// A host's own record type is logged through cms.Audit beside the cms's
+// entries, named and filtered by its AuditType; nobody signed in logs nothing.
+func TestAHostLogsItsOwnRecords(t *testing.T) {
+	client := newClientOn(t, "storage/testing.sqlite", func(c *cms.Config) {
+		c.AuditTypes = []cms.AuditType{{
+			Key: "invoice", Events: []string{"sent"},
+			Label:      func(string) string { return "Invoice" },
+			EventLabel: func(event, _ string) string { return map[string]string{"sent": "Sent"}[event] },
+		}}
+	})
+	entry := cms.AuditEntry{
+		Type: "invoice", ID: "inv-1", Event: "sent", Label: "Invoice 2026-041",
+		Old: map[string]any{"status": "draft"}, New: map[string]any{"status": "sent"}, Context: map[string]any{"to": "ada@example.test"},
+	}
+	if err := cms.Audit(client.Context(), entry); err != nil {
+		t.Fatal(err)
+	}
+	if rows := auditRows(t, client); len(rows) != 0 {
+		t.Fatalf("logged with nobody signed in: %+v", rows)
+	}
+	staff := client.ActingAs(adminUser(t, client, "admin@example.com"))
+	if err := cms.Audit(staff.Context(), entry); err != nil {
+		t.Fatal(err)
+	}
+	rows := slices.DeleteFunc(auditRows(t, client), func(r auditRow) bool { return deref(r.SubjectType) != "invoice" })
+	if len(rows) != 1 || rows[0].subject() != "invoice#inv-1" || rows[0].changes()["old"]["status"] != "draft" || rows[0].props()["context"].(map[string]any)["to"] != "ada@example.test" {
+		t.Fatalf("rows = %+v", rows)
+	}
+	panel := admintest.New(t, staff.Client, "/admin")
+	panel.Page("cms/audit-log").AssertOK().Table("cms_audit").Filter("subject_type", "invoice").Filter("event", "sent").Fetch().
+		AssertCountRecords(1).AssertCell(rows[0].ID, "subject_type", "Invoice").AssertCell(rows[0].ID, "event", "Sent").
+		AssertCell(rows[0].ID, "subject", "Invoice 2026-041").AssertCell(rows[0].ID, "changes", "status")
+	defer func() {
+		if r := recover(); r == nil || !strings.Contains(asString(r), "audit type [page] is registered twice") {
+			t.Errorf("a type the cms has: %v", r)
+		}
+	}()
+	cms.New(cms.Config{PageTypes: cms.DefaultPageTypes(), SchemaTypes: cms.DefaultSchemaTypes(), AuditTypes: []cms.AuditType{{Key: "page"}}})
 }

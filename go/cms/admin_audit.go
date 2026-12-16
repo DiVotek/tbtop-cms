@@ -37,18 +37,23 @@ func (c *CMS) auditLogPage() *admin.Page {
 	}
 }
 
-func auditLabel(ctx *admin.Ctx, group, value string) string {
+// auditLabel names a subject type (group "types") or an event ("events"):
+// the cms's own, else a host's AuditType's, else the value itself.
+func (c *CMS) auditLabel(ctx *admin.Ctx, group, value string) string {
 	if key := "audit." + group + "." + value; value != "" && tr(ctx, key) != key {
 		return tr(ctx, key)
+	}
+	if label := c.hostAuditLabel(group, value, ctx.Locale); label != "" {
+		return label
 	}
 
 	return value
 }
 
-func auditChoices(ctx *admin.Ctx, group string, values []string) []admin.Choice {
+func (c *CMS) auditChoices(ctx *admin.Ctx, group string, values []string) []admin.Choice {
 	out := make([]admin.Choice, 0, len(values))
 	for _, v := range values {
-		out = append(out, admin.Opt(v, auditLabel(ctx, group, v)))
+		out = append(out, admin.Opt(v, c.auditLabel(ctx, group, v)))
 	}
 
 	return out
@@ -67,16 +72,16 @@ func (c *CMS) auditLogView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			admin.Col("created_at").Label(tr(ctx.Ctx, "audit.columns.time")).Datetime().Sortable(),
 			admin.Col("author").Label(tr(ctx.Ctx, "audit.columns.author")).Muted(),
 			admin.Col("event").Label(tr(ctx.Ctx, "audit.columns.event")).
-				FormatUsing(func(v any, _ admin.Row) any { return auditLabel(ctx.Ctx, "events", asString(v)) }),
+				FormatUsing(func(v any, _ admin.Row) any { return c.auditLabel(ctx.Ctx, "events", asString(v)) }),
 			admin.Col("subject_type").Label(tr(ctx.Ctx, "audit.columns.type")).
-				FormatUsing(func(v any, _ admin.Row) any { return auditLabel(ctx.Ctx, "types", asString(v)) }),
+				FormatUsing(func(v any, _ admin.Row) any { return c.auditLabel(ctx.Ctx, "types", asString(v)) }),
 			admin.Col("subject").Label(tr(ctx.Ctx, "audit.columns.subject")).Emphasized(),
 			admin.Col("changes").Label(tr(ctx.Ctx, "audit.columns.changes")),
 		).
 		Filters(
-			s.Select("subject_type").Label(tr(ctx.Ctx, "audit.filters.type")).Options(auditChoices(ctx.Ctx, "types", auditTypes)...),
+			s.Select("subject_type").Label(tr(ctx.Ctx, "audit.filters.type")).Options(c.auditChoices(ctx.Ctx, "types", c.auditTypeKeys())...),
 			s.Text("subject_id").Label(tr(ctx.Ctx, "audit.filters.subject_id")),
-			s.Select("event").Label(tr(ctx.Ctx, "audit.filters.event")).Options(auditChoices(ctx.Ctx, "events", auditEvents)...),
+			s.Select("event").Label(tr(ctx.Ctx, "audit.filters.event")).Options(c.auditChoices(ctx.Ctx, "events", c.auditEventKeys())...),
 			s.Select("causer_id").Label(tr(ctx.Ctx, "audit.filters.author")).Options(authors...),
 			s.Daterange("created_at").Label(tr(ctx.Ctx, "audit.filters.period")),
 		).
@@ -177,7 +182,7 @@ func (c *CMS) auditActivityPage() *admin.Page {
 				return tr(ctx.Ctx, "audit.title")
 			}
 
-			return auditLabel(ctx.Ctx, "events", derefString(row.Event))
+			return c.auditLabel(ctx.Ctx, "events", derefString(row.Event))
 		},
 		Breadcrumbs: func(ctx *admin.PageCtx) []admin.Crumb {
 			return []admin.Crumb{
@@ -232,8 +237,8 @@ func (c *CMS) auditActivityView(s *admin.S, ctx *admin.PageCtx) (admin.Node, err
 	summary := s.Section(s.DisplayKeyValue(
 		admin.KV(tr(ctx.Ctx, "audit.columns.time"), at),
 		admin.KV(tr(ctx.Ctx, "audit.columns.author"), author),
-		admin.KV(tr(ctx.Ctx, "audit.columns.event"), auditLabel(ctx.Ctx, "events", derefString(row.Event))),
-		admin.KV(tr(ctx.Ctx, "audit.columns.type"), auditLabel(ctx.Ctx, "types", derefString(row.SubjectType))),
+		admin.KV(tr(ctx.Ctx, "audit.columns.event"), c.auditLabel(ctx.Ctx, "events", derefString(row.Event))),
+		admin.KV(tr(ctx.Ctx, "audit.columns.type"), c.auditLabel(ctx.Ctx, "types", derefString(row.SubjectType))),
 		admin.KV(tr(ctx.Ctx, "audit.columns.subject"), asString(props["subject_label"])),
 	)).Title(tr(ctx.Ctx, "audit.detail.summary")).Variant("card")
 
