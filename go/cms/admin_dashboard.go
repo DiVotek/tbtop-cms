@@ -36,7 +36,6 @@ func (c *CMS) dashboardPage() *admin.Page {
 		HeaderActions: func(s *admin.S, ctx *admin.PageCtx) []admin.Node {
 			return []admin.Node{
 				s.Action("dashboardNewPage").Label(tr(ctx.Ctx, "dashboard.actions.new_page")).Color(admin.ColorPrimary).URL(ctx.URL("cms.pages")),
-				s.Action("dashboardSiteSettings").Label(tr(ctx.Ctx, "dashboard.actions.site_settings")).Icon("settings").URL(ctx.URL("cms.site-settings")),
 			}
 		},
 		View: c.dashboardView,

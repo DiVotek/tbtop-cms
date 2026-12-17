@@ -234,8 +234,7 @@
         "title": "Панель керування",
         "welcome": "Ласкаво просимо до TableTop CMS.",
         "actions": {
-            "new_page": "Нова сторінка",
-            "site_settings": "Налаштування сайту"
+            "new_page": "Нова сторінка"
         },
         "stats": {
             "pages": "Сторінки",
