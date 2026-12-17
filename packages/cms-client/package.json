@@ -1,6 +1,6 @@
 {
 	"name": "@tbtop/cms-client",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "React site client for tbtop cms: renders cms pages, layouts and the page head in an Inertia app.",
 	"license": "MIT",
 	"author": "DiVotek <support@divotek.com>",
