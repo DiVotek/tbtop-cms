@@ -72,11 +72,18 @@ Turn on `serverHead` when the server renders the head (the Go cms does), so
 | `CmsPageContent` | The page without layouts, for `withCmsLayouts` |
 | `withCmsLayouts(Page, { shell, layouts, catalog, registry })` | The Shell and the page type's Layout as an Inertia persistent layout |
 | `CmsBlocks` | A layout's blocks field (`data.header`), drawn like the page's blocks |
-| `DefaultShell` | Header links, footer links and copyright |
+| `DefaultShell` | Header links, footer links and copyright; its menus named in the site's language (en, uk, pl) |
+| `CmsImage`, `MediaImage` | An `<img>` of a resolved media field: srcset, width, height, the editor's alt, lazy by default |
+| `contactsOf(settings)`, `telOf` | The contacts of Settings → Site from `cms.settings`, blank rows dropped, a `tel:` value per phone |
 | `CmsHead`, `Seo` | The page head from the `seo` prop |
 | `CmsRenderer`, `useCmsRender` | The renderer that drops blocks it cannot draw, and the catalog/registry in use |
 | `Hero`, `ContactForm`, `heroProps`, `contactFormProps` | The stock blocks and their props schemas |
 | `catalog`, `registry` | The stock catalog and registry |
+
+`cms.generated.ts` (written by `cms:blocks:types`) adds the hooks typed by the
+host's own definitions: `useCms()` is the `cms` prop, `useSystemPath("cart")`
+the URL of a live system page (it follows a renamed slug; null while the page
+has none), so a site never spells `/cart` by hand.
 
 ## Develop
 

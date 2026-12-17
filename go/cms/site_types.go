@@ -31,7 +31,7 @@ func typeName(constName string) string {
 
 func (g *zodGen) siteFile() string {
 	var b strings.Builder
-	b.WriteString(generatedHeader + "\nimport { z } from \"zod\";\n\n")
+	b.WriteString(generatedHeader + "\nimport { usePage } from \"@inertiajs/react\";\nimport { z } from \"zod\";\n\n")
 	b.WriteString("/** A layout's block list field: a render spec, drawn with <CmsBlocks spec={…} />. */\n")
 	b.WriteString("export const renderSpec = " + renderSpec + ";\nexport type RenderSpec = z.infer<typeof renderSpec>;\n")
 
@@ -108,6 +108,16 @@ export type CmsProp = {
     debug: boolean;
     strings: { previewBanner: string };
 };
+
+/** The cms prop of the page being drawn. */
+export function useCms(): CmsProp {
+    return usePage<{ cms: CmsProp }>().props.cms;
+}
+
+/** The URL of a live system page (the cart, the checkout), null while it has none: it follows a renamed slug. */
+export function useSystemPath(key: SystemPageKey): string | null {
+    return useCms().systemPages[key] ?? null;
+}
 `)
 
 	return b.String()

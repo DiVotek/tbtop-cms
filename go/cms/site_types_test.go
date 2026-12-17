@@ -101,6 +101,9 @@ func TestTheSiteFileTypesLayoutsCollectionsSettingsAndTheCmsProp(t *testing.T) {
 		`"site.contacts.socials": { label: string; name: string | null; href: string }[];`,
 		`export type SystemPageKey = "home" | "cart";`,
 		"shell: Extract<CmsLayout, { key: \"shell\" }>;",
+		// the hooks a site reads them with
+		`import { usePage } from "@inertiajs/react";`,
+		"export function useSystemPath(key: SystemPageKey): string | null {\n    return useCms().systemPages[key] ?? null;\n}",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("cms.generated.ts lacks\n%s\n---\n%s", want, got)

@@ -3,6 +3,8 @@
 // embeds them as a plugin, a PHP host imports them from vendor.
 
 export { CmsHead, type Seo, type SeoAlternate } from "./CmsHead";
+export { CmsImage, type MediaImage } from "./CmsImage";
+export { type ContactSettings, type Contacts, contactsOf, telOf } from "./contacts";
 export { CmsBlocks, type CmsLayouts, type LayoutComponent, type LayoutProp, useCmsRender, withCmsLayouts } from "./CmsLayout";
 export { default as CmsPage, CmsPageContent, DefaultShell } from "./CmsPage";
 export { CmsRenderer } from "./CmsRenderer";

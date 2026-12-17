@@ -12,7 +12,7 @@ interface CmsPageProps {
     seo: Seo;
     isPreview?: boolean;
     path?: string | null;
-    cms?: { debug?: boolean; strings?: { previewBanner?: string } };
+    cms?: { debug?: boolean; locale?: string; strings?: { previewBanner?: string } };
     [key: string]: unknown;
 }
 
@@ -85,18 +85,30 @@ function ShellNav({ items, label }: { items: unknown; label: string }) {
     );
 }
 
+/** The default Shell's landmark names for a screen reader, in the languages the packages ship; others read en. */
+const shellLabels: Record<string, { main: string; footer: string }> = {
+    en: { main: "Main", footer: "Footer" },
+    uk: { main: "Головне меню", footer: "Меню у підвалі" },
+    pl: { main: "Menu główne", footer: "Menu w stopce" },
+};
+
 /** The default Shell: its header links above the page, footer links and copyright below. */
-export const DefaultShell: LayoutComponent = ({ data, children }) => (
-    <>
-        <header>
-            <ShellNav items={data.header_links} label="Main" />
-        </header>
-        {children}
-        <footer>
-            <ShellNav items={data.footer_links} label="Footer" />
-            {typeof data.copyright === "string" && data.copyright !== "" ? <p>{data.copyright}</p> : null}
-        </footer>
-    </>
-);
+export const DefaultShell: LayoutComponent = ({ data, children }) => {
+    const { cms } = usePage<CmsPageProps>().props;
+    const labels = shellLabels[(cms?.locale ?? "en").split("-")[0]] ?? shellLabels.en;
+
+    return (
+        <>
+            <header>
+                <ShellNav items={data.header_links} label={labels.main} />
+            </header>
+            {children}
+            <footer>
+                <ShellNav items={data.footer_links} label={labels.footer} />
+                {typeof data.copyright === "string" && data.copyright !== "" ? <p>{data.copyright}</p> : null}
+            </footer>
+        </>
+    );
+};
 
 export default withCmsLayouts(CmsPageContent, { shell: DefaultShell });
