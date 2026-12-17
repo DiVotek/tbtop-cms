@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.15.1 — 2026-12-17
+
+### Fixes
+
+- **api:** A richtext accepts br, pre, code, b, i, s and u, so a body read from the API writes back
+- A page's slug is transliterated by its own language
+
+### Documentation
+
+- --no-bundle, cms:blocks:types --check, and the testing rule (#386)
+
 ## 0.15.0 — 2026-12-10
 
 ### Features
