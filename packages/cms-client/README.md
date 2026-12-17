@@ -41,8 +41,9 @@ export default withCmsLayouts<object, LayoutData>(CmsPageContent, {
 Without `catalog`/`registry` the page draws the stock blocks only
 (`Fragment`, `Hero`, `ContactForm`). `cms:blocks:types` writes
 `blocks.generated.ts`, `pages.generated.ts`, `cms.generated.ts` and, with a
-`blocks/` folder next to them, `registry.generated.ts`; build the catalog and
-registry from it:
+`blocks/` folder next to them (or `--components <folder>`),
+`registry.generated.ts`; a block without its component is left out with a
+warning. Build the catalog and registry from it:
 
 ```ts
 // resources/js/cms/catalog.ts

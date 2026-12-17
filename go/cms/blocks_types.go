@@ -36,21 +36,44 @@ type GeneratedFile struct {
 
 // BlockTypes are the generated files for path (the blocks types file; the
 // registry goes next to it when a ./blocks folder sits there), with warnings
-// about props typed unknown.
+// about props typed unknown and blocks left out of the registry.
 func (c *CMS) BlockTypes(path string) (files []GeneratedFile, warnings []string, err error) {
+	return c.BlockTypesFor(BlockTypesOptions{Path: path})
+}
+
+// BlockTypesOptions say where cms:blocks:types writes and reads.
+type BlockTypesOptions struct {
+	// Path is the blocks types file; the other files go next to it.
+	Path string
+	// Components is the folder of the block components (<Kind>.tsx exporting
+	// <Kind>), which must exist; "" is ./blocks next to Path, and no
+	// registry when that folder is missing.
+	Components string
+}
+
+// BlockTypesFor is BlockTypes with the components folder given: a host
+// whose components live elsewhere (resources/js/blocks) still gets the
+// generated registry.
+func (c *CMS) BlockTypesFor(o BlockTypesOptions) (files []GeneratedFile, warnings []string, err error) {
 	g := &zodGen{c: c}
-	types := g.blocksFile()
-	files = append(files, GeneratedFile{Path: path, Contents: types},
-		GeneratedFile{Path: filepath.Join(filepath.Dir(path), "pages.generated.ts"), Contents: g.pagesFile()},
-		GeneratedFile{Path: filepath.Join(filepath.Dir(path), "cms.generated.ts"), Contents: g.siteFile()})
-	componentsDir := filepath.Join(filepath.Dir(path), "blocks")
-	if info, statErr := os.Stat(componentsDir); statErr == nil && info.IsDir() {
-		registry, err := c.registryFile(componentsDir)
-		if err != nil {
-			return nil, nil, err
+	dir := filepath.Dir(o.Path)
+	files = append(files, GeneratedFile{Path: o.Path, Contents: g.blocksFile()},
+		GeneratedFile{Path: filepath.Join(dir, "pages.generated.ts"), Contents: g.pagesFile()},
+		GeneratedFile{Path: filepath.Join(dir, "cms.generated.ts"), Contents: g.siteFile()})
+	componentsDir := o.Components
+	if componentsDir == "" {
+		componentsDir = filepath.Join(dir, "blocks")
+		if info, statErr := os.Stat(componentsDir); statErr != nil || !info.IsDir() {
+			return files, g.warnings, nil
 		}
-		files = append(files, GeneratedFile{Path: filepath.Join(filepath.Dir(path), "registry.generated.ts"), Contents: registry})
+	} else if info, statErr := os.Stat(componentsDir); statErr != nil || !info.IsDir() {
+		return nil, nil, fmt.Errorf("The components folder %s does not exist", componentsDir)
 	}
+	registry, err := c.registryFile(g, dir, componentsDir)
+	if err != nil {
+		return nil, nil, err
+	}
+	files = append(files, GeneratedFile{Path: filepath.Join(dir, "registry.generated.ts"), Contents: registry})
 
 	return files, g.warnings, nil
 }
@@ -306,9 +329,19 @@ func objectKey(key string) string {
 	return string(raw)
 }
 
-// registryFile is the catalog and component registry: <componentsDir>/<Studly
-// kind>.tsx must export <Studly kind>.
-func (c *CMS) registryFile(componentsDir string) (string, error) {
+// registryFile is the catalog and component registry, written into dir:
+// <componentsDir>/<Studly kind>.tsx must export <Studly kind>. A kind
+// without its file is left out of both with a warning: the site drops such
+// a block when it draws the page.
+func (c *CMS) registryFile(g *zodGen, dir, componentsDir string) (string, error) {
+	importDir, err := filepath.Rel(dir, componentsDir)
+	if err != nil {
+		return "", err
+	}
+	importDir = filepath.ToSlash(importDir)
+	if importDir != ".." && !strings.HasPrefix(importDir, "../") {
+		importDir = "./" + importDir
+	}
 	lines := []string{generatedHeader}
 	var catalog, components []string
 	seen := map[string]string{}
@@ -322,9 +355,11 @@ func (c *CMS) registryFile(componentsDir string) (string, error) {
 		}
 		seen[component] = kind
 		if !fileExists(filepath.Join(componentsDir, component+".tsx")) && !fileExists(filepath.Join(componentsDir, component+".jsx")) {
-			return "", fmt.Errorf("Block [%s] has no component: expected %s exporting `%s`", kind, filepath.Join(componentsDir, component+".tsx"), component)
+			g.warnings = append(g.warnings, fmt.Sprintf("Block [%s] has no component (%s exporting `%s`), so the registry leaves it out.", kind, filepath.Join(componentsDir, component+".tsx"), component))
+
+			continue
 		}
-		lines = append(lines, fmt.Sprintf("import { %s } from \"./blocks/%s\";", component, component))
+		lines = append(lines, fmt.Sprintf("import { %s } from \"%s/%s\";", component, importDir, component))
 		key := objectKey(kind)
 		access := "." + kind
 		if key != kind {
@@ -347,7 +382,7 @@ func (c *CMS) registryFile(componentsDir string) (string, error) {
 		"export const blockCatalog = {")
 	lines = append(lines, catalog...)
 	lines = append(lines, "} as const;", "",
-		"/** Component per block kind, found by convention at ./blocks/<Kind>.tsx exporting <Kind>. Spread into defineRegistry()'s components. */",
+		"/** Component per block kind, found by convention at "+importDir+"/<Kind>.tsx exporting <Kind>. Spread into defineRegistry()'s components. */",
 		"export const blockComponents = {")
 	lines = append(lines, components...)
 	lines = append(lines, "} as const;", "")
@@ -362,8 +397,9 @@ func fileExists(path string) bool {
 }
 
 type blockTypesCommand struct {
-	check bool
-	path  string
+	check      bool
+	path       string
+	components string
 }
 
 func (*blockTypesCommand) Name() string { return "cms:blocks:types" }
@@ -374,10 +410,11 @@ func (*blockTypesCommand) Description() string {
 func (cmd *blockTypesCommand) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&cmd.check, "check", false, "Exit 1 when a file on disk differs from the generated output, without writing")
 	flags.StringVar(&cmd.path, "path", DefaultBlockTypesPath, "The blocks types file")
+	flags.StringVar(&cmd.components, "components", "", "The block components folder for the registry (default: ./blocks next to --path)")
 }
 
 func (cmd *blockTypesCommand) Run(ctx context.Context, out *console.Console) error {
-	files, warnings, err := From(ctx).BlockTypes(cmd.path)
+	files, warnings, err := From(ctx).BlockTypesFor(BlockTypesOptions{Path: cmd.path, Components: cmd.components})
 	if err != nil {
 		out.Error(err.Error())
 

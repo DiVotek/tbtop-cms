@@ -3,6 +3,8 @@ package tests
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -95,4 +97,35 @@ func TestTheBlockPropsTypesAreUpToDate(t *testing.T) {
 	client.Command("cms:blocks:types --check --path=../resources/js/cms/blocks.generated.ts").AssertSuccessful()
 	client.Command("cms:blocks:types --check --path=../resources/js/cms/missing.generated.ts").AssertFailed().
 		AssertErrorOutputContains("missing.generated.ts does not exist. Run `cms:blocks:types` to generate it.")
+}
+
+// The registry comes from the components folder --components names; a block
+// without a component there is left out with a warning, not a failure.
+func TestTheRegistryReadsTheComponentsFolderItIsGiven(t *testing.T) {
+	dir := t.TempDir()
+	components := filepath.Join(dir, "blocks")
+	if err := os.MkdirAll(components, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(components, "Hero.tsx"), []byte("export const Hero = () => null;\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	client := newClient(t)
+	result := client.Command("cms:blocks:types --path=" + filepath.Join(dir, "cms", "blocks.generated.ts") + " --components=" + components).AssertSuccessful()
+	result.AssertErrorOutputContains("Block [faq] has no component")
+
+	registry, err := os.ReadFile(filepath.Join(dir, "cms", "registry.generated.ts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(registry), `import { Hero } from "../blocks/Hero";`) {
+		t.Fatalf("the registry does not import Hero from the components folder:\n%s", registry)
+	}
+	if strings.Contains(string(registry), "faq") {
+		t.Fatalf("the registry lists a block without a component:\n%s", registry)
+	}
+
+	client.Command("cms:blocks:types --path=" + filepath.Join(dir, "cms", "blocks.generated.ts") + " --components=" + filepath.Join(dir, "missing")).
+		AssertFailed().AssertErrorOutputContains("does not exist")
 }

@@ -61,8 +61,11 @@ file PHP `cms:blocks:types` writes: a block with `Resolve` from its props
 type (a pointer is `.nullable()`, `omitempty` `.optional()`, structs and
 slices spelled out), a block without from its form, each field as the cms
 resolves it and a field type by its `Resolve`'s prop type. With a `blocks/`
-folder next to the file it also writes `registry.generated.ts` (the catalog
-and `blocks/<Kind>.tsx` components). `--check` exits 1 when a file is stale,
+folder next to the file, or the folder `--components` names (components kept
+elsewhere, `resources/js/blocks`), it also writes `registry.generated.ts`
+(the catalog and the `<Kind>.tsx` components); a block without its component
+is left out with a warning, and the site drops it when it draws a page
+(`BlockTypesFor` in code). `--check` exits 1 when a file is stale,
 for CI. Return `[]T{}`, not a nil slice: nil is `null` on the wire and fails
 the schema. Next to it goes `pages.generated.ts`: a page variant per type
 and subtype (`cmsPage`, `pageProps`, `PageOf<K>`), its `fields` from the
