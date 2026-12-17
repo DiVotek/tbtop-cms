@@ -31,7 +31,8 @@ type SavedPage struct {
 	Page        map[string]any
 }
 
-// PageWriteError is a write the API would answer with an error: Status is
+// PageWriteError is a write the API would answer with an error (a page's,
+// and a layout's, settings group's or entry's from host code): Status is
 // that answer's (404 no page, 409 conflict, 422 invalid), Errors the
 // messages by input key ("translations.en.slug", "blocks.0.data.title").
 type PageWriteError struct {
@@ -83,33 +84,49 @@ func (p HostPages) Publish(ctx context.Context, id int64) (SavedPage, error) {
 }
 
 func (p HostPages) run(ctx context.Context, id int64, body map[string]any, op func(*apiCall) (apiAnswer, error)) (SavedPage, error) {
-	languages, err := p.c.store.languages(ctx)
-	if err != nil {
-		return SavedPage{}, err
-	}
-	input, err := plainJSON(body)
-	if err != nil {
-		return SavedPage{}, err
-	}
 	params := map[string]string{}
 	if id > 0 {
 		params["page"] = strconv.FormatInt(id, 10)
 	}
+	out, err := p.c.hostCall(ctx, params, body, op)
+	if err != nil {
+		return SavedPage{}, err
+	}
+	saved := SavedPage{Page: out}
+	saved.ID, _ = asInteger(out["id"])
+	saved.LockVersion, _ = asInteger(out["lock_version"])
+
+	return saved, nil
+}
+
+// hostCall runs an API operation for host code: no token, no user, the
+// route's params given; a refusal is a *PageWriteError.
+func (c *CMS) hostCall(ctx context.Context, params map[string]string, body map[string]any, op func(*apiCall) (apiAnswer, error)) (map[string]any, error) {
+	languages, err := c.store.languages(ctx)
+	if err != nil {
+		return nil, err
+	}
+	input, err := plainJSON(body)
+	if err != nil {
+		return nil, err
+	}
 	call := &apiCall{
-		Context: actingAs(ctx, "", "host"), c: p.c, token: &apiToken{access: AccessWrite},
+		Context: actingAs(ctx, "", "host"), c: c, token: &apiToken{access: AccessWrite},
 		input: asMap(input), locales: newAPILocales(languages), params: params,
 	}
 	answer, err := op(call)
 	if err != nil {
-		return SavedPage{}, err
+		return nil, err
 	}
 	raw, err := marshal(answer.body)
 	if err != nil {
-		return SavedPage{}, err
+		return nil, err
 	}
 	var out map[string]any
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return SavedPage{}, err
+	if len(raw) > 0 && string(raw) != "null" {
+		if err := json.Unmarshal(raw, &out); err != nil {
+			return nil, err
+		}
 	}
 	if answer.status >= 400 {
 		refusal := &PageWriteError{Status: answer.status, Errors: map[string][]string{}}
@@ -121,13 +138,10 @@ func (p HostPages) run(ctx context.Context, id int64, body map[string]any, op fu
 			}
 		}
 
-		return SavedPage{}, refusal
+		return nil, refusal
 	}
-	saved := SavedPage{Page: out}
-	saved.ID, _ = asInteger(out["id"])
-	saved.LockVersion, _ = asInteger(out["lock_version"])
 
-	return saved, nil
+	return out, nil
 }
 
 // plainJSON is v as the API's decoder gives it (float64 numbers, []any,

@@ -68,3 +68,62 @@ func TestHostCodeSavesAPageAsTheAPIDoes(t *testing.T) {
 		t.Errorf("rerun made page %d (%v), want %d", again.ID, err, made.ID)
 	}
 }
+
+// A seeder writes a layout, a settings group and collection entries the way
+// the API does: checked by their forms, shown on the site, refusals named by
+// input key.
+func TestHostCodeSavesLayoutsSettingsAndEntriesAsTheAPIDoes(t *testing.T) {
+	opts := bootstrap.OptionsWith(nil, nil)
+	site := opts.Packages[0].(*cms.CMS)
+	client := newTestClient(t, opts, testEnv(t), laraveltest.RefreshDatabase)
+	seedScenario(t, client, "blog")
+	ctx := client.Context()
+
+	if _, err := site.Layouts().Update(ctx, "shell", map[string]any{"copyright": map[string]any{"en": "© Seeded shop"}}); err != nil {
+		t.Fatal(err)
+	}
+	var refused *cms.PageWriteError
+	if _, err := site.Layouts().Update(ctx, "shell", map[string]any{"copyrite": "x"}); !errors.As(err, &refused) || refused.Status != 422 {
+		t.Errorf("unknown layout key = %v", err)
+	}
+	if _, err := site.Layouts().Update(ctx, "nope", map[string]any{}); !errors.As(err, &refused) || refused.Status != 404 {
+		t.Errorf("unknown layout = %v", err)
+	}
+
+	saved, err := site.SaveSettings(ctx, "site", map[string]any{"site_name": "Seeded site"})
+	if err != nil || !strings.Contains(asJSON(saved), "Seeded site") {
+		t.Fatalf("settings = %v (%v)", saved, err)
+	}
+
+	entries := site.Entries()
+	made, err := entries.Create(ctx, "socials", map[string]any{"data": map[string]any{"name": "Telegram", "label": "TG", "href": "https://t.me/seeded"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _ := made["id"].(float64)
+	if _, err := entries.Create(ctx, "emails", map[string]any{"data": map[string]any{"address": "not-an-email"}}); !errors.As(err, &refused) || len(refused.Errors["data.address"]) == 0 {
+		t.Errorf("bad email = %v", err)
+	}
+	if _, err := entries.Update(ctx, "socials", int64(id), map[string]any{"data": map[string]any{"label": "Tg"}}); err != nil {
+		t.Fatal(err)
+	}
+	list, err := entries.List(ctx, "socials")
+	if err != nil || len(list) != 1 || asJSON(list[0]["data"]) != `{"href":"https://t.me/seeded","label":"Tg","name":"Telegram"}` {
+		t.Fatalf("list = %v (%v)", list, err)
+	}
+
+	staleContent(t, client)
+	page := client.Get("/").AssertOK().Body
+	for _, want := range []string{"© Seeded shop", "Seeded site", "https://t.me/seeded"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the site does not show %q", want)
+		}
+	}
+
+	if err := entries.Delete(ctx, "socials", int64(id)); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := entries.List(ctx, "socials"); len(list) != 0 {
+		t.Errorf("deleted entry still listed: %v", list)
+	}
+}

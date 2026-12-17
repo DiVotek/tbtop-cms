@@ -1063,6 +1063,28 @@ if err == nil {
 }
 ```
 
+The rest of the content goes the same way, never through `db.Table`, which
+skips the forms, the content cache and the audit log:
+`site.Layouts().Update(ctx, "shell", values)` and `SetBlocks(ctx, layout,
+area, blocks)` (Design → Layouts), `site.SaveSettings(ctx, group, values)`
+(only the keys sent change), `site.Entries()` with `List`, `Create(ctx,
+collection, {data, status})`, `Update` and `Delete`. Values and refusals are
+the API's (`PATCH /layouts/{layout}`, `PATCH /settings/{group}`,
+`/collections/{collection}/entries`). A seeder is a laravel `Seeder` that calls
+them:
+
+```go
+_, err := site.SaveSettings(ctx, "site", map[string]any{"site_name": "Acme"})
+if err == nil {
+	_, err = site.Layouts().Update(ctx, "shell", map[string]any{
+		"copyright": map[string]any{"en": "© Acme"}})
+}
+if err == nil {
+	_, err = site.Entries().Create(ctx, "phones", map[string]any{
+		"data": map[string]any{"number": "+380 67 123 45 67"}})
+}
+```
+
 ### MCP for the owner's agent
 
 `site.MCP(userByID, mcp.Config{...})` is the panel's MCP config (tbtop
