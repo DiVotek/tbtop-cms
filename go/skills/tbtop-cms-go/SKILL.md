@@ -52,6 +52,9 @@ Done when the API you are about to call is in `go doc` output for the installed 
 - After changing a block's props, a page type's fields or a layout, run `cms:blocks:types` and commit the generated TS; CI runs it with `--check`.
 - The site's React parts come from npm `@tbtop/cms-client` at the same version as this module (`go/vX.Y.Z` ↔ `X.Y.Z`): bump it in `package.json` with every cms bump; never import them from a cms checkout or a git dependency.
 - The site's Inertia client needs `createInertiaApp({ serverHead: true, … })` so the cms's server-rendered SEO head wins.
+- A block's way to the site: its Go type (`Kind`, `Form`, a typed `Resolve`) in `Config.Blocks` → `cms:blocks:types` (`--components <folder>` when the components are not in `blocks/` next to the types) → `<Kind>.tsx` exporting `<Kind>` → `blockCatalog`/`blockComponents` from `registry.generated.ts` into `defineCatalog`/`defineRegistry`. Write neither the props schema nor the registry by hand.
+- On the site read the `cms` prop through the generated `useCms()`, system page URLs through `useSystemPath("cart")` (never a hard-coded `/cart`: editors rename slugs), contacts through `contactsOf(settings)` and media fields through `<CmsImage>`.
+- Seeders and imports write through `site.Pages()`, `site.Layouts()`, `site.SaveSettings`, `site.Entries()` and `site.SourcePages()`, never `db.Table("tbtop_…")`: that skips the forms, the content cache and the audit log.
 - Upgrade in dependency order: admin, then cms, then anything built on the cms.
 - This skill is installed by `skills:install`; rerun it after upgrading the module, never edit the installed copy.
 
