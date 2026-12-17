@@ -288,6 +288,29 @@
             "memory_description_php_process": "PHP process · :percent% of limit",
             "disk_title": "Disk",
             "disk_description": "used space"
+        },
+        "alerts": {
+            "dismiss": "Dismiss",
+            "failed_jobs": {
+                "title": "Background jobs are failing",
+                "message": "Jobs failed in the last day: :count. Mail or notifications may not have gone out."
+            },
+            "queue_stuck": {
+                "title": "The queue is stuck",
+                "message": "Jobs waiting over 10 minutes: :count. Check that queue:work is running."
+            },
+            "submissions_failed": {
+                "title": "Submissions not forwarded",
+                "message": "Submissions that could not be forwarded to staff: :count."
+            },
+            "telegram_blocked": {
+                "title": "Telegram blocked",
+                "message": "Staff who blocked the bot: :count. They get no notifications."
+            },
+            "not_found": {
+                "title": "New 404s",
+                "message": "New addresses answering “not found” in the last day: :count. Links may be broken."
+            }
         }
     },
     "errors": {

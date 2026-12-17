@@ -10,7 +10,7 @@ import (
 	"go.laravel.com/db"
 )
 
-/* The dashboard: four stat cards with a 14-day sparkline, the submissions
+/* The dashboard: the alerts, four stat cards with a 14-day sparkline, the submissions
 charts, the recently updated pages and latest submissions, and the System
 section. It is the panel's home when the host has none. */
 
@@ -24,7 +24,7 @@ var chartPeriods = []int{7, 30, 90}
 const dashboardPath = "dashboard"
 
 // dashboardPage is "cms.dashboard". Its keys, for a host's panel.Modify: the
-// rows stats, charts (only for a user who may read the inbox), recent and the
+// rows alerts (dashboard_alerts.go), stats, charts (only for a user who may read the inbox), recent and the
 // section system; a host puts its own tiles first with View.Prepend.
 func (c *CMS) dashboardPage() *admin.Page {
 	return &admin.Page{
@@ -49,7 +49,11 @@ func (c *CMS) dashboardView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) 
 	if err != nil {
 		return nil, err
 	}
-	rows := []admin.Node{s.Grid(admin.Breakpoints{SM: 1, MD: 2, LG: 4}, stats...).Gap(4).Key("stats")}
+	alerts, err := c.alertsRow(s, ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows := []admin.Node{alerts, s.Grid(admin.Breakpoints{SM: 1, MD: 2, LG: 4}, stats...).Gap(4).Key("stats")}
 	recent := []admin.Node{c.recentPagesCard(s, ctx.Ctx)}
 	if inbox {
 		rows = append(rows, s.Grid(admin.Breakpoints{SM: 1, LG: 2}, c.leadsChart(s, ctx.Ctx), c.submissionsChart(s, ctx.Ctx)).Gap(4).Key("charts"))

@@ -288,6 +288,29 @@
             "memory_description_php_process": "Процес PHP · :percent% від ліміту",
             "disk_title": "Диск",
             "disk_description": "зайнято місця"
+        },
+        "alerts": {
+            "dismiss": "Закрити",
+            "failed_jobs": {
+                "title": "Фонові задачі падають",
+                "message": "Упалих задач за добу: :count. Листи чи сповіщення могли не піти."
+            },
+            "queue_stuck": {
+                "title": "Черга стоїть",
+                "message": "Задач чекають понад 10 хвилин: :count. Перевірте, що queue:work запущений."
+            },
+            "submissions_failed": {
+                "title": "Заявки без сповіщення",
+                "message": "Заявок, які не вдалося переслати співробітникам: :count."
+            },
+            "telegram_blocked": {
+                "title": "Telegram заблоковано",
+                "message": "Співробітників, які заблокували бота: :count. Їм не приходять сповіщення."
+            },
+            "not_found": {
+                "title": "Нові 404",
+                "message": "Нових адрес із відповіддю «не знайдено» за добу: :count. Можливо, биті посилання."
+            }
         }
     },
     "errors": {
