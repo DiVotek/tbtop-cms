@@ -1,0 +1,36 @@
+{
+  "layout": {
+    "type": "Layout",
+    "props": {
+      "siteName": "Northwind Journal",
+      "nav": [
+        { "label": "Blog", "href": "/blog" },
+        { "label": "About", "href": "/about" },
+        { "label": "Contact", "href": "/contact" }
+      ]
+    }
+  },
+  "blocks": [
+    {
+      "type": "Hero",
+      "props": {
+        "title": "Stories about building calm software",
+        "subtitle": "Essays, notes and tutorials from a small team that ships every week.",
+        "cta": { "label": "Read the blog", "href": "/blog" }
+      }
+    },
+    { "type": "LatestPosts", "props": { "title": "Latest posts" } },
+    {
+      "type": "Faq",
+      "props": {
+        "title": "Questions",
+        "items": [
+          { "question": "How often do you publish?", "answer": "Every Tuesday, plus short notes when something is worth sharing." },
+          { "question": "Can I republish a post?", "answer": "Yes, with a link back to the original." },
+          { "question": "Do you take guest posts?", "answer": "Sometimes. Write to us with an outline first." }
+        ]
+      }
+    },
+    { "type": "Newsletter", "props": { "title": "Get new posts by email", "text": "One email a week. Unsubscribe in one click." } }
+  ]
+}

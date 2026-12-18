@@ -1,0 +1,15 @@
+{
+  "name": "live-frameworks-spike",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "preact": "^10",
+    "preact-render-to-string": "^6",
+    "svelte": "^5",
+    "esbuild": "^0.25"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  }
+}

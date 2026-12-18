@@ -1,0 +1,51 @@
+const { chromium } = require('playwright');
+(async () => {
+  const browser = await chromium.launch();
+  const out = {};
+  for (const fw of ['svelte', 'preact']) {
+    const r = out[fw] = { errors: [], checks: {} };
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
+    page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') r.errors.push(m.type() + ': ' + m.text()); });
+    page.on('pageerror', e => r.errors.push('pageerror: ' + e.message));
+    let jsBytes = 0;
+    page.on('response', async res => { if (res.url().endsWith('.js')) { try { jsBytes += (await res.body()).length; } catch {} } });
+    await page.goto('http://localhost:8090/' + fw, { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => document.documentElement.dataset.hydrated === '1', null, { timeout: 5000 }).catch(() => r.errors.push('not hydrated'));
+    r.jsRequests = jsBytes;
+    await page.screenshot({ path: `/tmp/pw/${fw}-desktop.png`, fullPage: true });
+    const cards = () => page.locator('article').count();
+    r.checks.cardsBefore = await cards();
+    await page.getByRole('button', { name: /show all/i }).click();
+    await page.waitForTimeout(150);
+    r.checks.cardsAfterShowAll = await cards();
+    r.checks.showFewerLabel = await page.getByRole('button', { name: /show fewer/i }).count();
+    const qs = page.locator('button[aria-expanded]').filter({ hasText: /\?/ });
+    await qs.nth(0).click(); await page.waitForTimeout(100);
+    await qs.nth(1).click(); await page.waitForTimeout(100);
+    r.checks.faqExpanded = await qs.evaluateAll(bs => bs.map(b => b.getAttribute('aria-expanded')).join(','));
+    const email = page.locator('input[type=email]');
+    await email.fill('nope');
+    await page.locator('form button[type=submit], form button').last().click();
+    await page.waitForTimeout(400);
+    r.checks.errorShown = await page.getByText('Enter a valid email address.').count();
+    const formNoValidate = await page.locator('form').evaluate(f => f.noValidate);
+    r.checks.formNoValidate = formNoValidate;
+    await email.fill('max@example.com');
+    await page.locator('form button').last().click();
+    await page.waitForTimeout(400);
+    r.checks.successShown = await page.getByText("You're subscribed").count();
+    // mobile menu
+    const m = await browser.newPage({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 2 });
+    m.on('pageerror', e => r.errors.push('mobile pageerror: ' + e.message));
+    await m.goto('http://localhost:8090/' + fw, { waitUntil: 'networkidle' });
+    await m.waitForFunction(() => document.documentElement.dataset.hydrated === '1').catch(() => {});
+    const menu = m.locator('header button[aria-expanded]');
+    r.checks.menuBefore = await menu.getAttribute('aria-expanded');
+    await menu.click(); await m.waitForTimeout(150);
+    r.checks.menuAfter = await menu.getAttribute('aria-expanded');
+    r.checks.mobileNavVisible = await m.locator('header').getByRole('link', { name: 'About' }).last().isVisible();
+    await m.screenshot({ path: `/tmp/pw/${fw}-mobile-menu.png` });
+  }
+  console.log(JSON.stringify(out, null, 1));
+  await browser.close();
+})();
