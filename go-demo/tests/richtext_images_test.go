@@ -10,6 +10,8 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 
+	"github.com/DiVotek/tbtop-cms/go/cms"
+
 	"demo/bootstrap"
 )
 
@@ -118,6 +120,12 @@ func TestTheAPIReadsAndWritesBodyPicturesByMediaID(t *testing.T) {
 	if s := stored; !strings.Contains(s, `"type":"image"`) || !strings.Contains(s, `"alt":"Sleepy"`) || !strings.Contains(s, `"mediaId":1`) {
 		t.Fatalf("stored body = %v", stored)
 	}
+	// The admin editor (Lexical) refuses a state without these fields.
+	for _, field := range lexicalFields {
+		if !strings.Contains(stored, field) {
+			t.Errorf("stored body lacks %s: %s", field, stored)
+		}
+	}
 	staleContent(t, client)
 	got, _ := inertiaProps(t, client, "/blog/first-post")["page"].(map[string]any)["body"].(string)
 	if want := "<p>New </p>" + strings.Replace(catFigure, `alt="A cat"`, `alt="Sleepy"`, 1) + "<p> text</p>"; got != want {
@@ -143,5 +151,48 @@ func TestThePageBodyInsertsPicturesFromTheMediaLibrary(t *testing.T) {
 	field := body[max(0, i-400):min(len(body), i+400)]
 	if !strings.Contains(field, `"images":true`) {
 		t.Errorf("body field without images: %s", field)
+	}
+}
+
+// What Lexical's parseEditorState needs of a stored state, and its
+// exportJSON writes.
+var lexicalFields = []string{
+	`"root":{"children":`, `"type":"root"`, `"direction":"ltr","format":"","indent":0,"textFormat":0,"textStyle":"","type":"paragraph","version":1`,
+	`"detail":0,"format":0,"mode":"normal","style":"","text":"New ","type":"text","version":1`,
+}
+
+// Rich text the API wrote as HTML before it filled in Lexical's fields is
+// completed by a migration, so the editor opens it.
+func TestTheMigrationCompletesRichTextTheAPIWroteWithoutLexicalFields(t *testing.T) {
+	options := bootstrap.OptionsWith(nil, nil)
+	site := options.Packages[0].(*cms.CMS)
+	client := newTestClient(t, options, testEnv(t), laraveltest.RefreshDatabase)
+	seedScenario(t, client, "blog")
+	var repair func(context.Context) error
+	for _, m := range site.Migrations() {
+		if m.Name == "2026_12_18_000002_repair_api_richtext_states" {
+			repair = m.Run
+		}
+	}
+	if repair == nil {
+		t.Fatal("the migration is not listed")
+	}
+	legacy := `{"en":{"root":{"children":[{"type":"paragraph","children":[{"type":"text","text":"New ","format":0}]},` +
+		`{"type":"image","version":1,"mediaId":1,"src":"","alt":"Sleepy"}]}}}`
+	exec(t, client, func() error {
+		_, err := db.Table("tbtop_pages").WhereEq("id", 11).Update(client.Context(), db.Values{"body": legacy, "lock_version": 7})
+
+		return err
+	})
+	exec(t, client, func() error { return repair(client.Context()) })
+
+	stored := asJSON(column(t, client, "tbtop_pages", "body", "id", 11))
+	for _, field := range append(lexicalFields, `"alt":"Sleepy"`, `"mediaId":1`) {
+		if !strings.Contains(stored, field) {
+			t.Errorf("repaired body lacks %s: %s", field, stored)
+		}
+	}
+	if v := column(t, client, "tbtop_pages", "lock_version", "id", 11); asJSON(v) != "7" {
+		t.Errorf("lock_version = %v, want 7 (a repair is no edit)", v)
 	}
 }

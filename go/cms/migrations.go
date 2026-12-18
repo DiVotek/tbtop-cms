@@ -54,6 +54,7 @@ func (c *CMS) Migrations() []db.Migration {
 		}},
 		{Name: "2026_12_16_000002_add_notifications_to_tbtop_user_profiles", Run: addProfileNotifications},
 		{Name: "2026_12_18_000001_create_tbtop_indexnow_urls_table", Run: createIndexNow},
+		{Name: "2026_12_18_000002_repair_api_richtext_states", Run: repairRichtextStates},
 	}
 	if c.cfg.Webhooks {
 		list = append(list, db.Migration{Name: "2026_12_07_000002_create_tbtop_webhook_tables", Run: createWebhookTables})

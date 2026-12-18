@@ -77,11 +77,53 @@ func Parse(source string) Fragment {
 // admin editor reads pasted HTML. No markup passes through; only a link's href
 // is kept, and an img with data-media-id (a media library id) becomes a
 // picture node at the top level with its alt; any other img is dropped.
+// Every node carries the fields Lexical's own JSON has (type root, version,
+// format, indent, ...), so the admin editor opens the state as it is stored.
 func FromHTML(source string) map[string]any {
 	c := &converter{}
 	children := c.children(Parse(source).Body, 0, 0)
+	root := map[string]any{"type": "root", "children": wrapInline(children, "paragraph")}
+	serialize(root)
 
-	return map[string]any{"root": map[string]any{"children": wrapInline(children, "paragraph")}}
+	return map[string]any{"root": root}
+}
+
+// serialize fills in the fields Lexical's parseEditorState needs and its
+// exportJSON writes: without them the editor refuses the state.
+func serialize(node map[string]any) {
+	node["version"] = float64(1)
+	switch str(node, "type") {
+	case "text":
+		node["detail"], node["mode"], node["style"] = float64(0), "normal", ""
+		if _, ok := node["format"]; !ok {
+			node["format"] = float64(0)
+		}
+
+		return
+	case "linebreak", "image":
+		return
+	case "paragraph":
+		node["textFormat"], node["textStyle"] = float64(0), ""
+	case "list":
+		node["start"], node["tag"] = float64(1), "ul"
+		if str(node, "listType") == "number" {
+			node["tag"] = "ol"
+		}
+	case "link":
+		node["rel"], node["target"], node["title"] = nil, nil, nil
+	}
+	node["direction"], node["format"], node["indent"] = "ltr", "", float64(0)
+	kids, _ := node["children"].([]any)
+	for i, kid := range kids {
+		child, ok := kid.(map[string]any)
+		if !ok {
+			continue
+		}
+		if str(child, "type") == "listitem" {
+			child["value"] = float64(i + 1)
+		}
+		serialize(child)
+	}
 }
 
 type converter struct {
@@ -299,4 +341,31 @@ func isBlankRun(run []any) bool {
 	}
 
 	return true
+}
+
+// Repair completes, anywhere in value (a decoded JSON column), each editor
+// state whose root has no type: [FromHTML] wrote those before it filled in
+// Lexical's fields, and the admin editor refuses them. It reports whether it
+// changed anything.
+func Repair(value any) bool {
+	changed := false
+	switch v := value.(type) {
+	case map[string]any:
+		if root, ok := v["root"].(map[string]any); ok && root["type"] == nil {
+			if _, ok := root["children"].([]any); ok {
+				root["type"] = "root"
+				serialize(root)
+				changed = true
+			}
+		}
+		for _, child := range v {
+			changed = Repair(child) || changed
+		}
+	case []any:
+		for _, child := range v {
+			changed = Repair(child) || changed
+		}
+	}
+
+	return changed
 }
