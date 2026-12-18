@@ -146,6 +146,16 @@ return [
                 'suspicious' => 'Set APP_URL in .env to the real production URL — it feeds canonical tags, sitemap entries, and Open Graph URLs.',
             ],
         ],
+        'indexnow' => [
+            'label' => 'IndexNow',
+            'off' => 'Off: search engines are not notified of page changes.',
+            'never' => 'On; nothing has been sent yet.',
+            'ok' => 'The last submission (:at) was accepted with HTTP :status.',
+            'refused' => 'The last submission (:at) was refused: :error.',
+            'hints' => [
+                'refused' => 'A 403 means the engine could not read the key file at /{key}.txt on APP_URL\'s host: check that APP_URL is the public address and that nothing in front of the site blocks .txt files. A 422 means a URL does not belong to that host.',
+            ],
+        ],
         'owner_and_default_language' => [
             'label' => 'Owner and default language',
             'ok' => 'An owner account and an active default frontend language both exist.',

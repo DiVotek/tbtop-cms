@@ -251,6 +251,9 @@ type SEOConfig struct {
 	// LlmsSections each add one "## title" file list to llms.txt after the
 	// page type sections.
 	LlmsSections []LlmsSection
+	// IndexNowEndpoint is where IndexNow submissions go ([IndexNowEndpoint]
+	// when empty); the editor turns them on under SEO → Indexing.
+	IndexNowEndpoint string
 }
 
 // LlmsSection is a host's own llms.txt section; no links leaves it out.
@@ -577,8 +580,9 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 	app.ViewFuncs(c.viewFuncs)
 	app.NotificationChannels(notificationChannels()...)
 	app.Mailer("smtp", newSMTPTransport(app.Env()))
-	app.Jobs(DeliverSubmission{}, DeliverWebhook{}, SendAnalytics{})
+	app.Jobs(DeliverSubmission{}, DeliverWebhook{}, SendAnalytics{}, SubmitIndexNow{})
 	app.Listeners(c.contentListeners()...)
+	app.Listeners(c.indexNowListeners()...)
 	app.Listeners(sourcesListeners()...)
 	if c.cfg.Webhooks {
 		app.Listeners(c.webhookListeners()...)

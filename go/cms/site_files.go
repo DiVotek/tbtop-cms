@@ -38,6 +38,9 @@ func (c *CMS) siteFile(ctx context.Context, path string, locales Locales, langua
 	if !disc.indexing {
 		return nil, nil
 	}
+	if file, err := c.indexNowKeyFile(ctx, path); file != nil || err != nil {
+		return file, err
+	}
 	if disc.llms && llmsPath(path, locales) {
 		body, err := rememberLive(ctx, c.store.content, "llms-txt:"+locales.Locale, func(ctx context.Context) (string, error) {
 			return c.llmsTxt(ctx, locales, languages, disc, at)

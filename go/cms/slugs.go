@@ -266,10 +266,15 @@ func (w slugWriter) write(ctx context.Context, pageID int64, locale, base, paren
 			if err := w.c.store.saveSlug(ctx, SlugRow{PageID: pageID, Locale: locale, Slug: slug, Path: path}); err != nil {
 				return false, err
 			}
+			oldPath := ""
 			if existing != nil && existing.Path != path {
 				if err := w.c.store.recordMove(ctx, locale, existing.Path, path); err != nil {
 					return false, err
 				}
+				oldPath = existing.Path
+			}
+			if err := w.c.indexNowPathChanged(ctx, pageID, locale, oldPath); err != nil {
+				return false, err
 			}
 
 			return true, w.c.store.clearRedirectAt(ctx, locale, path)

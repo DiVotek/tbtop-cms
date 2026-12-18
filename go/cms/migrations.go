@@ -53,6 +53,7 @@ func (c *CMS) Migrations() []db.Migration {
 			return createTelegramLinks(ctx, key, c.cfg.UsersTable)
 		}},
 		{Name: "2026_12_16_000002_add_notifications_to_tbtop_user_profiles", Run: addProfileNotifications},
+		{Name: "2026_12_18_000001_create_tbtop_indexnow_urls_table", Run: createIndexNow},
 	}
 	if c.cfg.Webhooks {
 		list = append(list, db.Migration{Name: "2026_12_07_000002_create_tbtop_webhook_tables", Run: createWebhookTables})

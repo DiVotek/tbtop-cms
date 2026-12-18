@@ -1,6 +1,8 @@
 package cms
 
 import (
+	"strconv"
+
 	"github.com/DiVotek/tbtop/packages/go/admin"
 )
 
@@ -12,6 +14,7 @@ var seoSettingKeys = [][2]string{
 	{"seo_indexing_enabled", "seo.indexing_enabled"},
 	{"seo_sitemap_per_chunk", "seo.sitemap_per_chunk"},
 	{"seo_robots_extra", "seo.robots_extra"},
+	{"seo_indexnow_enabled", indexNowEnabledKey},
 	{"seo_title_template", "seo.title_template"},
 	{"seo_description_template", "seo.description_template"},
 	{"seo_title_separator", "seo.title_separator"},
@@ -60,7 +63,17 @@ func (c *CMS) seoSettingsPage() *admin.Page {
 }
 
 func (c *CMS) seoSettingsSpec(s *admin.S, ctx *admin.Ctx) settingsSpec {
-	form := settingsForm{c: c, fields: append([][2]string{}, seoSettingKeys...), defaults: seoDefaults}
+	form := settingsForm{c: c, fields: append([][2]string{}, seoSettingKeys...), defaults: seoDefaults,
+		saved: func(actx *admin.ActionCtx, in map[string]any) (string, error) {
+			// The key file must answer before the first submission names it.
+			if Truthy(in["seo_indexnow_enabled"]) {
+				_, err := c.indexNowKey(actx)
+
+				return "", err
+			}
+
+			return "", nil
+		}}
 	for _, key := range c.typeOrder {
 		for _, slot := range []string{"title", "description"} {
 			form.fields = append(form.fields, [2]string{typeTemplateField(key, slot), "seo.type_templates." + key + "." + slot})
@@ -68,7 +81,7 @@ func (c *CMS) seoSettingsSpec(s *admin.S, ctx *admin.Ctx) settingsSpec {
 	}
 	t := func(key string) string { return tr(ctx, key) }
 	tabs := s.Tabs(
-		s.Tab(t("settings.seo.tabs.indexing")).Name("indexing").Children(seoIndexing(s, t)),
+		s.Tab(t("settings.seo.tabs.indexing")).Name("indexing").Children(c.seoIndexing(s, ctx, t)),
 		s.Tab(t("settings.port.titles")).Name("titles").Children(seoTitles(s, t)),
 		s.Tab(t("settings.port.page_types")).Name("types").Children(c.seoTypeTemplates(s, ctx, t)),
 		s.Tab(t("settings.port.social")).Name("social").Children(seoSocial(s, t)),
@@ -79,7 +92,7 @@ func (c *CMS) seoSettingsSpec(s *admin.S, ctx *admin.Ctx) settingsSpec {
 	return settingsSpec{key: "seo", label: t("settings.seo.title"), formName: "seoSettings", form: form, body: tabs}
 }
 
-func seoIndexing(s *admin.S, t func(string) string) admin.Node {
+func (c *CMS) seoIndexing(s *admin.S, ctx *admin.Ctx, t func(string) string) admin.Node {
 	return s.Stack(
 		s.Boolean("seo_indexing_enabled").Label(t("settings.seo.fields.indexing_enabled")).
 			HelperText(t("settings.seo.helpers.indexing_enabled")),
@@ -87,7 +100,39 @@ func seoIndexing(s *admin.S, t func(string) string) admin.Node {
 			Rules("integer", "min:1", "max:50000"),
 		s.Textarea("seo_robots_extra").Label(t("settings.seo.fields.robots_extra")).Placeholder("Crawl-delay: 10").
 			HelperText(t("settings.port.appended_to_robots_txt_below")).Rules("max:4000"),
+		s.Boolean("seo_indexnow_enabled").Label(t("settings.seo.fields.indexnow_enabled")).
+			HelperText(t("settings.seo.helpers.indexnow_enabled")),
+		c.indexNowStatus(s, ctx),
 	)
+}
+
+// indexNowStatus is the key file's address and the last submission, read on
+// render; nothing while IndexNow is off.
+func (c *CMS) indexNowStatus(s *admin.S, ctx *admin.Ctx) admin.Node {
+	state, err := c.indexNowState(ctx)
+	if err != nil || !state.active {
+		return s.Stack()
+	}
+	lines := []admin.Node{}
+	if state.key != "" {
+		lines = append(lines, muted(s, tr(ctx, "settings.seo.helpers.indexnow_key_file", "url", c.absolute("/"+state.key+".txt"))))
+	}
+	last, err := c.indexNowLast(ctx)
+	switch {
+	case err != nil:
+	case last == nil:
+		lines = append(lines, muted(s, tr(ctx, "settings.seo.helpers.indexnow_never")))
+	default:
+		at := last.at.In(zone(ctx.Timezone)).Format("02.01.2006 15:04")
+		if last.err != "" {
+			lines = append(lines, muted(s, tr(ctx, "settings.seo.helpers.indexnow_last_refused", "at", at, "error", last.err)))
+		} else {
+			lines = append(lines, muted(s, tr(ctx, "settings.seo.helpers.indexnow_last", "at", at,
+				"count", strconv.Itoa(last.urls), "status", strconv.Itoa(last.status))))
+		}
+	}
+
+	return s.Stack(lines...)
 }
 
 func seoTitles(s *admin.S, t func(string) string) admin.Node {

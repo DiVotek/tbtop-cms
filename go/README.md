@@ -245,6 +245,27 @@ keeps them, a JS-rendering crawler does not. One difference from PHP:
 `og:locale:alternate` names the first other language only (the head keeps
 one tag per meta name).
 
+**IndexNow.** Settings → SEO → Indexing → "Notify search engines of changes"
+(off by default) sends the URLs of a changed public page to IndexNow, which
+passes them to Bing, Yandex and the other engines that take part (Google does
+not). A page is sent, in every locale it has a path in, when it is public
+(published, live, indexable, not trashed) after a write or was before it:
+published, edited, renamed (the old URL too, for its redirect), unpublished,
+trashed, set to noindex. Drafts and error pages never. Only while indexing is
+on and `APP_ENV` is production. The key is generated once and served at
+`/{key}.txt`. Writes queue rows in `tbtop_indexnow_urls`; the
+`tbtop-cms.indexnow.submit` job is debounced (30 s, at most 5 min), so a
+bulk import is one request, and retries 429/5xx. On the sync queue driver it
+runs in the request, and a failure is only logged. The tab and `cms:doctor`
+show the last answer. A page whose content lives outside its row (a product's
+price or stock) is not written on such a change; the host sends it itself:
+
+```go
+cms.From(ctx).IndexNow(ctx, "/shop/plaid") // a path or an absolute URL; nothing while IndexNow is off
+```
+
+`SEOConfig.IndexNowEndpoint` replaces `https://api.indexnow.org/indexnow`.
+
 **Generated OG images.** Settings → SEO → Social → "Generate social images"
 (off by default) gives every page without a social image of its own a PNG
 drawn from an SVG template: the title, the site's name, logo and brand colour,
