@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.3.0 — 2026-12-18
+
+### Features
+
+- **go:** Cms:blocks:types --components reads the block components from another folder
+- **go:** Site client helpers: CmsImage, contactsOf, useCms and useSystemPath
+- **go:** Host code writes layouts, settings and collection entries as the API does
+- **go:** The dashboard's alerts: what is wrong on top, closable for the session
+- **go:** The dashboard drops its «Site settings» button
+- **go:** IndexNow tells Bing and Yandex about public page changes
+- **go:** IndexNow also sends pages whose schedule went by and editors' redirects
+- **go:** SourcePages.Touch moves the lastmod of source pages whose objects changed
+
+### Fixes
+
+- **go:** One broken source of the dashboard's alerts no longer takes the dashboard down
+- **go:** The dashboard's alerts reuse the health checks' outcome for two minutes
+- **go:** A Telegram link from the profile lives 30 minutes, and its hint says not to share it
+- **go:** A scheduled page reports its publish time as its last change in the sitemap and dateModified
+- **go:** A page's modified date moves only on a real change, and with the shared blocks it shows
+
+### Documentation
+
+- **go:** The tbtop-cms-go skill walks a block to the site and names the host write calls
+
 ## v0.2.0 — 2026-12-17
 
 ### Features
