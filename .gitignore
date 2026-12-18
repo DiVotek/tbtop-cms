@@ -2,15 +2,8 @@
 .claude
 .idea
 .vscode
-.phpunit.result.cache
-.phpunit.cache
 build
-composer.lock
 coverage
 node_modules
-phpunit.xml
-phpstan.neon
-vendor
-/workbench/public/
 /go-demo/public/build/
 /go-demo/public/hot

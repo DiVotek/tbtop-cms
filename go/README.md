@@ -2,8 +2,9 @@
 
 A port of `tbtop/cms` to [Laravel for Go](https://go.laravel.com) (`go.laravel.com`),
 with the Go admin from `github.com/DiVotek/tbtop/packages/go`. The PHP package
-stays the spec: `go-demo/tests` replays the golden fixtures of
-`tests/Golden/fixtures` and must answer what PHP answered.
+([DiVotek/tbtop-cms-php](https://github.com/DiVotek/tbtop-cms-php)) stays the
+spec: `go-demo/tests` replays its golden fixtures
+(`go-demo/tests/testdata/golden`) and must answer what PHP answered.
 
 Needs Go 1.27.1 (`GOTOOLCHAIN=auto` fetches it). Targets Linux (hosts) and macOS (development); Windows is not supported.
 

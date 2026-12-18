@@ -19,7 +19,7 @@ import (
 var Seeders = []laravel.Seeder{{Name: "demo", Run: seedDemo}}
 
 // demoFixture is the fixture db:seed loads, from go-demo's directory.
-const demoFixture = "../tests/Golden/fixtures/blog/input.json"
+const demoFixture = "tests/testdata/golden/blog/input.json"
 
 // demoSkipped are the fixture's tables the demo leaves out: its publisher
 // user, profile and token stand for the PHP host's own.

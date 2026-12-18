@@ -10,7 +10,8 @@
 // - phpASCIIByLanguage: a character where Str::ascii($c, $language) differs
 //   from 'en', and a run where it differs from what phpASCIIRuns or the
 //   joined characters give.
-// Run from the repo root after bin/vendor-cache, then gofmt the Go file:
+// Needs a composer vendor/ with laravel/framework in the repo root (e.g. a
+// symlink to DiVotek/tbtop-cms-php's). Run from the repo root, then gofmt:
 //   php go/bin/gen-ascii-languages.php && gofmt -w go/cms/ascii_languages.go
 
 require __DIR__ . '/../../vendor/autoload.php';

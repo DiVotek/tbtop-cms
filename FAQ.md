@@ -4,9 +4,9 @@ Short answers for agents working on the Go cms or building a host on it. Each an
 
 ## Orientation
 
-### The repo has PHP in `src/`, `tests/` and `workbench/`. Does it apply to me?
+### Where is the PHP package?
 
-Not for Go work. That is the PHP package `tbtop/cms`, kept for legacy projects and read as the spec. Go work happens in `go/` and `go-demo/`; the gate is `go/bin/check` (`bin/verify` runs it before a push to `main` when the Go paths change), not `composer test`. Two PHP-side folders feed the Go build: `resources/js/cms/admin` (the admin plugin, bundled by `go/bin/build-admin-client`) and `resources/lang` (the strings, copied by `go/bin/sync-lang`).
+In [DiVotek/tbtop-cms-php](https://github.com/DiVotek/tbtop-cms-php) (`tbtop/cms` on Packagist), kept for projects already on it and read as the spec: `go-demo/tests` replays its golden fixtures (`go-demo/tests/testdata/golden`). Two folders here feed the Go build: `resources/js/cms/admin` (the admin plugin, bundled by `go/bin/build-admin-client`) and `resources/lang` (the strings, copied by `go/bin/sync-lang`). The gate is `go/bin/check` (`bin/verify` runs it before a push to `main`).
 
 ### Where is the API reference?
 

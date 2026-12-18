@@ -3,8 +3,6 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "dev": "vite",
-        "build": "vite build",
         "build:go-demo": "vite build --config go-demo/vite.config.js",
         "typecheck": "tsc --noEmit",
         "test": "bun test resources"

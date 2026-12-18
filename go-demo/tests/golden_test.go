@@ -1,4 +1,4 @@
-// The golden replay: each scenario under tests/Golden/fixtures is loaded into
+// The golden replay: each scenario under testdata/golden is loaded into
 // a fresh database and its cases are replayed against the Go port; every
 // response must match what the PHP package answered.
 package tests
@@ -29,7 +29,7 @@ import (
 	"github.com/DiVotek/tbtop-cms/go/cms"
 )
 
-const fixtures = "../../tests/Golden/fixtures"
+const fixtures = "testdata/golden"
 
 // pending are cases a later slice ports, by prefix, or where Go parts from
 // PHP on purpose.
@@ -73,7 +73,7 @@ type goldenCase struct {
 func TestGoldenBlog(t *testing.T)    { replay(t, "blog", nil) }
 func TestGoldenLanding(t *testing.T) { replay(t, "landing", nil) }
 
-// The system-pages host declares tests/Golden/Host SearchPage and CartPage.
+// The system-pages host declares PHP tests/Golden/Host SearchPage and CartPage.
 func TestGoldenSystemPages(t *testing.T) {
 	replay(t, "system-pages", func(c *cms.Config) {
 		c.SystemPages = append(c.SystemPages,

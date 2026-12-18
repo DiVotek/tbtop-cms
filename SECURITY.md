@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-`tbtop/cms` is pre-1.0. Only the latest published `0.x` minor version receives
+The Go cms is pre-1.0. Only the latest `go/v0.x` minor version receives
 security fixes; older minors are not patched. Once the package reaches `1.0`,
 this policy moves to standard semver support (fixes on the latest major, with
 backports considered case by case).
@@ -28,9 +28,10 @@ before a fix ships.
 
 ## Scope
 
-This repository covers `tbtop/cms` itself: the page/block CMS core, its admin
-pages, and the frontend rendering it ships. The CMS runs inside a host Laravel
-application and depends on the `tbtop/admin` package for the admin DSL and
+This repository covers the Go cms (`github.com/DiVotek/tbtop-cms/go`) and the
+npm site client `@tbtop/cms-client`. The PHP package `tbtop/cms` lives in
+[DiVotek/tbtop-cms-php](https://github.com/DiVotek/tbtop-cms-php): report its
+issues there. The cms depends on the tbtop admin for the admin chrome and
 client. If you find an issue in `tbtop/admin` (the PHP DSL or the
 `@tbtop/inertia-admin` client), please report it to
 [DiVotek/tbtop](https://github.com/DiVotek/tbtop) instead.

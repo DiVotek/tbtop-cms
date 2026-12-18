@@ -43,40 +43,17 @@ bin/check-commits "$base..HEAD"
 
 touches() { $all || grep -qE "$1" <<<"$changed"; }
 
-# The same areas as the Path filter job in .github/workflows/ci.yml, plus
-# bin/ (this gate itself) under PHP.
-php_re='(^bin/|\.php$|^composer\.json$|^phpunit\.xml\.dist$|^testbench\.yaml$|^phpstan|^pint\.json$|^config/|^database/|^resources/(views|lang)/|^workbench/|^tests/|\.fixture\.json$|\.generated\.ts$|^\.github/workflows/)'
-front_re='(^resources/js/|^workbench/resources/js/|^package\.json$|^bun\.lock$|^bunfig\.toml$|^test-setup\.ts$|^tsconfig.*\.json$|^vite\.config\.|^\.github/workflows/)'
-node_re='(^packages/node/|^\.github/workflows/)'
+# The same areas as the Path filter job in .github/workflows/ci.yml.
+front_re='(^resources/js/|^package\.json$|^bun\.lock$|^bunfig\.toml$|^test-setup\.ts$|^tsconfig.*\.json$|^vite\.config\.|^\.github/workflows/)'
 go_re='(^go/|^go-demo/|^packages/cms-client/|^resources/js/cms/|^resources/lang/|^package\.json$|^bun\.lock$|^\.github/workflows/)'
 
 step() { echo; echo "== $*"; }
-
-if touches "$php_re"; then
-	step "PHP: lint, analyse, block types, tests"
-	composer validate --strict --no-check-publish -q
-	vendor/bin/pint --test
-	vendor/bin/phpstan analyse --no-progress
-	php bin/generate-block-types.php --check
-	vendor/bin/pest --parallel
-fi
 
 if touches "$front_re"; then
 	step "Frontend: typecheck, tests"
 	bun install --frozen-lockfile
 	bun run typecheck
 	bun run test
-fi
-
-if touches "$node_re"; then
-	step "Node: typecheck, tests (postgres, mysql and E2E stay in CI)"
-	(
-		cd packages/node
-		./scripts/fetch-admin.sh
-		bun install --frozen-lockfile
-		bun run typecheck
-		bun run test
-	)
 fi
 
 if touches "$go_re"; then
