@@ -1,0 +1,154 @@
+{
+    "format": 1,
+    "request": {
+        "method": "GET",
+        "uri": "/",
+        "headers": {
+            "X-Inertia": "true"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "x-robots-tag": "noindex",
+            "cache-control": "no-cache, private"
+        },
+        "body": {
+            "component": "Cms/Page",
+            "props": {
+                "cms": {
+                    "settings": {
+                        "site.name": "Acme",
+                        "seo.indexing_enabled": false,
+                        "seo.markdown.enabled": true,
+                        "seo.llms_txt.enabled": true,
+                        "site.contacts.phones": [],
+                        "site.contacts.emails": [],
+                        "site.contacts.socials": []
+                    },
+                    "locale": "en",
+                    "defaultLocale": "en",
+                    "languages": [
+                        {
+                            "locale": "en",
+                            "name": "English",
+                            "is_default": true
+                        }
+                    ],
+                    "shell": {
+                        "key": "shell",
+                        "data": {
+                            "header_links": [],
+                            "footer_links": [],
+                            "copyright": null
+                        }
+                    },
+                    "layout": [],
+                    "systemPages": {
+                        "home": "/"
+                    },
+                    "debug": false,
+                    "strings": {
+                        "previewBanner": "Draft preview — this page is not published."
+                    }
+                },
+                "errors": {},
+                "page": {
+                    "id": 1,
+                    "type": "page",
+                    "subtype": null,
+                    "status": "published",
+                    "name": "Home",
+                    "title": null,
+                    "heading": "Welcome",
+                    "summary": null,
+                    "body": "",
+                    "image": null,
+                    "fields": {},
+                    "layout": null
+                },
+                "render": {
+                    "root": "$root",
+                    "elements": {
+                        "01JGOLDEN00000000000HERO03": {
+                            "type": "Hero",
+                            "props": {
+                                "title": "Acme",
+                                "subtitle": null,
+                                "image": null,
+                                "cta": null
+                            }
+                        },
+                        "$root": {
+                            "type": "Fragment",
+                            "props": {},
+                            "children": [
+                                "01JGOLDEN00000000000HERO03"
+                            ]
+                        }
+                    }
+                },
+                "seo": {
+                    "title": "Home",
+                    "description": "",
+                    "canonical": "http://localhost",
+                    "ogImage": null,
+                    "ogImageAlt": null,
+                    "ogImageType": null,
+                    "ogImageWidth": null,
+                    "ogImageHeight": null,
+                    "ogTitle": "Home",
+                    "ogDescription": "",
+                    "noindex": true,
+                    "siteName": "Acme",
+                    "ogType": "website",
+                    "ogUrl": "http://localhost",
+                    "ogLocale": "en_US",
+                    "ogLocaleAlternates": [],
+                    "articlePublishedTime": null,
+                    "articleModifiedTime": null,
+                    "articleAuthor": null,
+                    "twitterCard": "summary",
+                    "alternates": [
+                        {
+                            "locale": "en",
+                            "url": "http://localhost"
+                        }
+                    ],
+                    "xDefault": "http://localhost",
+                    "ownTitle": "Home",
+                    "ownDescription": "",
+                    "favicon": null,
+                    "verificationGoogle": null,
+                    "verificationBing": null,
+                    "jsonLd": [
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "WebSite",
+                            "name": "Acme",
+                            "url": "http://localhost"
+                        },
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "WebPage",
+                            "name": "Welcome",
+                            "url": "http://localhost",
+                            "datePublished": "2026-01-10T09:00:00+00:00",
+                            "dateModified": "2026-01-15T10:00:00+00:00"
+                        }
+                    ]
+                },
+                "breadcrumbs": [],
+                "path": "",
+                "isPreview": false
+            },
+            "url": "/",
+            "version": "",
+            "sharedProps": [
+                "cms",
+                "errors"
+            ]
+        }
+    }
+}

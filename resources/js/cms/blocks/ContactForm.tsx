@@ -1,32 +1,10 @@
-import { useForm } from "@inertiajs/react";
-import { type FormEvent, useState } from "react";
 import type { ContactFormProps } from "../blocks.generated";
+import { useCmsForm } from "../useCmsForm";
 
 export function ContactForm({ props }: { props: ContactFormProps }) {
-    const initial: Record<string, string> = Object.fromEntries(
-        props.fields.map((field): [string, string] => [field.name, ""]),
-    );
-    if (props.honeypotField) {
-        initial[props.honeypotField] = "";
-    }
-    const form = useForm<Record<string, string>>(initial);
-    const [sent, setSent] = useState(false);
+    const form = useCmsForm(props, Object.fromEntries(props.fields.map((field) => [field.name, field.type === "checkbox" ? false : ""])));
 
-    function submit(event: FormEvent): void {
-        event.preventDefault();
-        if (!props.action) {
-            return;
-        }
-        form.post(props.action, {
-            preserveScroll: true,
-            onSuccess: () => {
-                setSent(true);
-                form.reset();
-            },
-        });
-    }
-
-    if (sent) {
+    if (form.isSent) {
         return (
             <p data-testid="contact-success" className="cms-contact-form__success">
                 {props.successMessage}
@@ -35,43 +13,27 @@ export function ContactForm({ props }: { props: ContactFormProps }) {
     }
 
     return (
-        <form data-testid="contact-form" className="cms-contact-form" onSubmit={submit}>
-            {form.errors.form ? (
+        <form data-testid="contact-form" className="cms-contact-form" onSubmit={form.submit}>
+            {form.formError ? (
                 <p role="alert" data-testid="contact-error" className="cms-contact-form__error">
-                    {form.errors.form}
+                    {form.formError}
                 </p>
             ) : null}
             {props.heading ? <h2>{props.heading}</h2> : null}
-            {props.honeypotField ? (
+            {form.honeypot ? (
                 <div aria-hidden="true" style={{ position: "absolute", left: "-9999px" }}>
-                    <input
-                        type="text"
-                        name={props.honeypotField}
-                        tabIndex={-1}
-                        autoComplete="off"
-                        value={form.data[props.honeypotField] ?? ""}
-                        onChange={(event) => form.setData(props.honeypotField!, event.target.value)}
-                    />
+                    <input {...form.honeypot} />
                 </div>
             ) : null}
             {props.fields.map((field) => (
                 <label key={field.name} className="cms-contact-form__field">
                     <span>{field.label}</span>
                     {field.type === "textarea" ? (
-                        <textarea
-                            name={field.name}
-                            required={field.required}
-                            value={form.data[field.name] ?? ""}
-                            onChange={(event) => form.setData(field.name, event.target.value)}
-                        />
+                        <textarea required={field.required} {...form.field(field.name)} />
+                    ) : field.type === "checkbox" ? (
+                        <input required={field.required} {...form.checkbox(field.name)} />
                     ) : (
-                        <input
-                            type={field.type}
-                            name={field.name}
-                            required={field.required}
-                            value={form.data[field.name] ?? ""}
-                            onChange={(event) => form.setData(field.name, event.target.value)}
-                        />
+                        <input type={field.type} required={field.required} {...form.field(field.name)} />
                     )}
                     {form.errors[field.name] ? <em>{form.errors[field.name]}</em> : null}
                 </label>

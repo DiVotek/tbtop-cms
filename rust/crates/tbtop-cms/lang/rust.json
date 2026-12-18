@@ -1,0 +1,302 @@
+{
+  "en": {
+    "health": {
+      "checks": {
+        "default_language": {
+          "label": "Default language",
+          "ok": "The default language \":locale\" is active on the site.",
+          "missing": "No language is both the default and active on the site.",
+          "hints": {
+            "missing": "Mark one row of tbtop_languages as is_default and is_frontend_active: every page answer falls back to it."
+          }
+        },
+        "page_types": {
+          "label": "Page types",
+          "ok": "Every page's type is registered.",
+          "warning": "Pages whose type is not registered: :pairs.",
+          "hints": {
+            "warning": "Such a page answers 404. Register the page type again (#[page_type]), or move the pages to a registered type."
+          }
+        }
+      },
+      "console": {
+        "title": "cms:doctor"
+      }
+    },
+    "collections": {
+      "rust": {
+        "add_the_first_one": "Add the first one.",
+        "it_disappears_from_every_block": "It disappears from every block that lists it.",
+        "no_entry": "No entry.",
+        "no_collection": "No collection.",
+        "someone_else_saved_this_entry": "Someone else saved this entry. Reload to see their changes.",
+        "new_entry": "New :label"
+      }
+    },
+    "common": {
+      "rust": {
+        "saved": "Saved.",
+        "deleted": "Deleted.",
+        "back": "Back",
+        "deleted_page": "Deleted page"
+      }
+    },
+    "layout": {
+      "rust": {
+        "no_such_layout": "No such layout.",
+        "no_page_type_uses_it": "No page type uses it yet",
+        "edit_blocks": "Edit blocks",
+        "fields": "Fields",
+        "no_such_area": "No such area.",
+        "areas": "Areas",
+        "what_wraps_a_page_filled": "What wraps a page, filled once for every page that uses it.",
+        "wraps": "Wraps: :types"
+      }
+    },
+    "not-found": {
+      "rust": {
+        "paths_visitors_asked_for_that": "Paths visitors asked for that no page or redirect answers show up here.",
+        "paths_that_answered_404_fix": "Paths that answered 404: fix the link, add a redirect, or ignore them.",
+        "no_404_row": "No 404 row.",
+        "redirect_to": "Redirect to",
+        "back_in_the_log": "Back in the log",
+        "it_comes_back_on_the": "It comes back on the next miss.",
+        "delete_the_selected_rows": "Delete the selected rows?",
+        "they_come_back_on_the": "They come back on the next miss.",
+        "deleted_count": "{1} Deleted :count row|[2,*] Deleted :count rows"
+      }
+    },
+    "pages": {
+      "rust": {
+        "drafts": "Drafts",
+        "sort": "Sort",
+        "the_shared_block_this_place": "The shared block this place pointed to no longer exists. The site skips it; remove it here.",
+        "shared_block_is_missing": "Shared block is missing",
+        "seo_title": "SEO title",
+        "social_image": "Social image",
+        "no_page": "No page.",
+        "or_place_a_shared_block": "Or place a shared block:",
+        "block_added": "Block added.",
+        "block_removed": "Block removed.",
+        "that_shared_block_is_gone": "That shared block is gone.",
+        "shared_block_placed": "Shared block placed.",
+        "detached_this_copy_is_edited": "Detached: this copy is edited here now.",
+        "shared_edit_it_on_its": "Shared: edit it on its own page from now on.",
+        "detach_this_block": "Detach this block?",
+        "this_place_gets_its_own": "This place gets its own copy; later edits to the shared block skip it.",
+        "its_content_moves_to_a": "Its content moves to a new shared block that other pages can place.",
+        "remove_this_block": "Remove this block?",
+        "unsaved_changes_here_are_saved": "Unsaved changes here are saved with it.",
+        "add_block": "Add block"
+      }
+    },
+    "shared-blocks": {
+      "rust": {
+        "make_a_block_once_and": "Make a block once and place it on many pages: an edit here shows everywhere.",
+        "blocks_placed_by_reference_edit": "Blocks placed by reference: edit one here and every page that places it changes.",
+        "name_too_long": "Give the block a name of at most 255 characters.",
+        "pick_a_block_type": "Pick a block type.",
+        "delete_this_shared_block": "Delete this shared block?",
+        "it_is_not_placed_anywhere": "It is not placed anywhere. This cannot be undone.",
+        "no_shared_block": "No shared block.",
+        "give_the_block_a_name": "Give the block a name.",
+        "someone_else_saved_this_block": "Someone else saved this block. Reload to see their changes.",
+        "placed_on": "Placed on",
+        "nowhere_yet": "Nowhere yet: add it from a page's or a layout area's \"+ Add block\" tab."
+      }
+    },
+    "redirects": {
+      "rust": {
+        "no_redirect": "No redirect.",
+        "redirects_from_old_urls_to": "Redirects from old URLs to new ones, created on slug changes or added by hand."
+      }
+    },
+    "settings": {
+      "rust": {
+        "settings_saved": "Settings saved.",
+        "no_group": "No group.",
+        "mail": "Mail",
+        "token_from_botfather_stored_encrypted": "Token from @BotFather. Stored encrypted; leave empty to keep the saved one.",
+        "titles": "Titles",
+        "page_types": "Page types",
+        "social": "Social",
+        "ai": "AI",
+        "sitemap_entries_per_file": "Sitemap entries per file",
+        "appended_to_robots_txt_below": "Appended to robots.txt below the rules this site writes itself.",
+        "shown_on_pages_with_no": "Shown on pages with no description of their own.",
+        "left_empty_a_page_type": "Left empty, a page type uses the site-wide templates from the Titles tab.",
+        "default_social_image": "Default social image",
+        "shared_links_show_it_when": "Shared links show it when a page has no image of its own.",
+        "automatic": "Automatic",
+        "serves_llms_txt_a_markdown": "Serves /llms.txt: a markdown map of the site for AI agents. Not served while indexing is off.",
+        "leave_all_unticked_to_list": "Leave all unticked to list every page type.",
+        "serves_every_live_page_as": "Serves every live page as markdown at its URL plus .md. Not served while indexing is off.",
+        "chat_ids_helper": "Type a chat ID and press Enter to add it; a label after # (\"123456789 # Dima\") is kept.",
+        "title_placeholders": "Placeholders: {title}, {site_name}, {sep}, {parent}, {date}.",
+        "description_placeholders": "Placeholders: {description}, {site_name}, {sep}, {parent}, {date}."
+      }
+    },
+    "form-submissions": {
+      "rust": {
+        "no_submission": "No submission.",
+        "error": "Error",
+        "submitted_values": "Submitted values",
+        "unknown_lead": "Unknown lead",
+        "everything_visitors_sent_through_the": "Everything visitors sent through the site's forms.",
+        "retry_failed": "Retry failed: :error",
+        "deleted_count": "{1} Deleted :count submission|[2,*] Deleted :count submissions",
+        "submission_number": "Submission #:id"
+      }
+    }
+  },
+  "uk": {
+    "health": {
+      "checks": {
+        "default_language": {
+          "label": "Мова за замовчуванням",
+          "ok": "Мова за замовчуванням \":locale\" активна на сайті.",
+          "missing": "Немає мови, яка водночас за замовчуванням і активна на сайті.",
+          "hints": {
+            "missing": "Позначте один рядок tbtop_languages як is_default і is_frontend_active: на неї спираються всі відповіді сторінок."
+          }
+        },
+        "page_types": {
+          "label": "Типи сторінок",
+          "ok": "Тип кожної сторінки зареєстрований.",
+          "warning": "Сторінки з незареєстрованим типом: :pairs.",
+          "hints": {
+            "warning": "Така сторінка відповідає 404. Зареєструйте тип сторінки знову (#[page_type]) або перенесіть сторінки на зареєстрований тип."
+          }
+        }
+      },
+      "console": {
+        "title": "cms:doctor"
+      }
+    },
+    "collections": {
+      "rust": {
+        "add_the_first_one": "Додайте перший.",
+        "it_disappears_from_every_block": "Він зникне з усіх блоків, що його показують.",
+        "no_entry": "Запису немає.",
+        "no_collection": "Колекції немає.",
+        "someone_else_saved_this_entry": "Хтось інший зберіг цей запис. Перезавантажте сторінку, щоб побачити зміни.",
+        "new_entry": "Новий запис: :label"
+      }
+    },
+    "common": {
+      "rust": {
+        "saved": "Збережено.",
+        "deleted": "Видалено.",
+        "back": "Назад",
+        "deleted_page": "Видалена сторінка"
+      }
+    },
+    "layout": {
+      "rust": {
+        "no_such_layout": "Такого макета немає.",
+        "no_page_type_uses_it": "Жоден тип сторінки його ще не використовує",
+        "edit_blocks": "Редагувати блоки",
+        "fields": "Поля",
+        "no_such_area": "Такої області немає.",
+        "areas": "Області",
+        "what_wraps_a_page_filled": "Те, що обрамлює сторінку: заповнюється один раз для всіх сторінок, які його використовують.",
+        "wraps": "Обрамлює: :types"
+      }
+    },
+    "not-found": {
+      "rust": {
+        "paths_visitors_asked_for_that": "Тут з’являться шляхи, на які не відповідає жодна сторінка чи перенаправлення.",
+        "paths_that_answered_404_fix": "Шляхи, що відповіли 404: виправте посилання, додайте перенаправлення або ігноруйте їх.",
+        "no_404_row": "Рядка 404 немає.",
+        "redirect_to": "Перенаправити на",
+        "back_in_the_log": "Повернуто в журнал",
+        "it_comes_back_on_the": "Він повернеться при наступному промаху.",
+        "delete_the_selected_rows": "Видалити вибрані рядки?",
+        "they_come_back_on_the": "Вони повернуться при наступному промаху.",
+        "deleted_count": "Видалено :count рядок|Видалено :count рядки|Видалено :count рядків"
+      }
+    },
+    "pages": {
+      "rust": {
+        "drafts": "Чернетки",
+        "sort": "Порядок",
+        "the_shared_block_this_place": "Спільного блоку, на який вказувало це місце, більше немає. Сайт його пропускає; видаліть його тут.",
+        "shared_block_is_missing": "Спільний блок відсутній",
+        "seo_title": "SEO-заголовок",
+        "social_image": "Зображення для соцмереж",
+        "no_page": "Сторінки немає.",
+        "or_place_a_shared_block": "Або розмістіть спільний блок:",
+        "block_added": "Блок додано.",
+        "block_removed": "Блок видалено.",
+        "that_shared_block_is_gone": "Цього спільного блоку вже немає.",
+        "shared_block_placed": "Спільний блок розміщено.",
+        "detached_this_copy_is_edited": "Від’єднано: тепер ця копія редагується тут.",
+        "shared_edit_it_on_its": "Спільний: відтепер редагуйте його на власній сторінці.",
+        "detach_this_block": "Від’єднати цей блок?",
+        "this_place_gets_its_own": "Це місце отримає власну копію; подальші зміни спільного блоку його не торкнуться.",
+        "its_content_moves_to_a": "Його вміст переходить у новий спільний блок, який можуть розміщувати інші сторінки.",
+        "remove_this_block": "Видалити цей блок?",
+        "unsaved_changes_here_are_saved": "Незбережені зміни тут збережуться разом із ним.",
+        "add_block": "Додати блок"
+      }
+    },
+    "shared-blocks": {
+      "rust": {
+        "make_a_block_once_and": "Створіть блок один раз і розміщуйте на багатьох сторінках: зміна тут видна всюди.",
+        "blocks_placed_by_reference_edit": "Блоки, розміщені за посиланням: змініть один тут, і зміниться кожна сторінка, де він стоїть.",
+        "name_too_long": "Дайте блоку назву не довшу за 255 символів.",
+        "pick_a_block_type": "Виберіть тип блоку.",
+        "delete_this_shared_block": "Видалити цей спільний блок?",
+        "it_is_not_placed_anywhere": "Він ніде не розміщений. Цю дію не можна скасувати.",
+        "no_shared_block": "Спільного блоку немає.",
+        "give_the_block_a_name": "Дайте блоку назву.",
+        "someone_else_saved_this_block": "Хтось інший зберіг цей блок. Перезавантажте сторінку, щоб побачити зміни.",
+        "placed_on": "Розміщений на",
+        "nowhere_yet": "Ще ніде: додайте його на вкладці «+ Додати блок» сторінки чи області макета."
+      }
+    },
+    "redirects": {
+      "rust": {
+        "no_redirect": "Перенаправлення немає.",
+        "redirects_from_old_urls_to": "Перенаправлення зі старих URL на нові: створюються при зміні slug або вручну."
+      }
+    },
+    "settings": {
+      "rust": {
+        "settings_saved": "Налаштування збережено.",
+        "no_group": "Групи немає.",
+        "mail": "Пошта",
+        "token_from_botfather_stored_encrypted": "Токен від @BotFather. Зберігається зашифрованим; залиште порожнім, щоб не змінювати збережений.",
+        "titles": "Заголовки",
+        "page_types": "Типи сторінок",
+        "social": "Соцмережі",
+        "ai": "ШІ",
+        "sitemap_entries_per_file": "Записів sitemap на файл",
+        "appended_to_robots_txt_below": "Додається в robots.txt після правил, які сайт пише сам.",
+        "shown_on_pages_with_no": "Показується на сторінках без власного опису.",
+        "left_empty_a_page_type": "Якщо порожньо, тип сторінки використовує загальні шаблони з вкладки «Заголовки».",
+        "default_social_image": "Зображення для соцмереж за замовчуванням",
+        "shared_links_show_it_when": "Показується в поширених посиланнях, коли сторінка не має власного зображення.",
+        "automatic": "Автоматично",
+        "serves_llms_txt_a_markdown": "Віддає /llms.txt: markdown-карту сайту для ШІ-агентів. Не віддається, поки індексацію вимкнено.",
+        "leave_all_unticked_to_list": "Не позначайте жодного, щоб показати всі типи сторінок.",
+        "serves_every_live_page_as": "Віддає кожну опубліковану сторінку як markdown за її URL із .md. Не віддається, поки індексацію вимкнено.",
+        "chat_ids_helper": "Введіть ID чату й натисніть Enter; підпис після # (\"123456789 # Dima\") зберігається.",
+        "title_placeholders": "Підстановки: {title}, {site_name}, {sep}, {parent}, {date}.",
+        "description_placeholders": "Підстановки: {description}, {site_name}, {sep}, {parent}, {date}."
+      }
+    },
+    "form-submissions": {
+      "rust": {
+        "no_submission": "Заявки немає.",
+        "error": "Помилка",
+        "submitted_values": "Надіслані значення",
+        "unknown_lead": "Невідомий лід",
+        "everything_visitors_sent_through_the": "Усе, що відвідувачі надіслали через форми сайту.",
+        "retry_failed": "Повтор не вдався: :error",
+        "deleted_count": "Видалено :count заявку|Видалено :count заявки|Видалено :count заявок",
+        "submission_number": "Заявка #:id"
+      }
+    }
+  }
+}
