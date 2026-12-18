@@ -10,14 +10,15 @@ import (
 // liveModuleGuide is how an agent writes a live component.
 const liveModuleGuide = `A live component is one TSX module, a block of the site. It may import only react, react/jsx-runtime and @tbtop/live.
 - export default: the React component (hooks, state, effects are fine); it gets the block's props.
-- export const fields: the editor's form, built with f from @tbtop/live: f.text(), f.textarea(), f.number(), f.boolean(), f.select(["a","b"]), each with .label(s) .help(s) .translatable() .required() .default(v). Field values arrive as props, in the page's locale.
+- export const fields: the editor's form, built with f from @tbtop/live. Types and the prop each gives: f.text(), f.textarea() → string; f.number() → number; f.boolean() → boolean; f.select(["a","b"]) → string (.multiple() → string[]); f.date() → "YYYY-MM-DD"; f.color() → "#rrggbb"; f.media() → image URL (.multiple() → URL[]); f.richtext() → sanitized HTML (render with dangerouslySetInnerHTML); f.link() → {href, type, label}; f.pages() → [{id, name, url}]; f.repeater({ ...fields }) → an array of objects of those fields (.min(n) .max(n)). Each takes .label(s) .help(s) .translatable() .required() .default(v). Values arrive as props, in the page's locale; a field left empty is null or missing.
+- Style with Tailwind classes (className): the cms compiles the classes it finds in the source against the site's theme, so write whole class names (not "bg-" + color). Inline styles work too.
 - export function loader({ props, locale, cms }) (optional, synchronous, runs on the server): its returned object is merged into the props. cms.pages({ type, limit }) lists live pages of a type as {id, name, url}.
 Example:
 import { f } from "@tbtop/live";
 import { useState } from "react";
 export const fields = { title: f.text().label("Title").translatable().required() };
 export function loader({ cms }) { return { posts: cms.pages({ type: "article", limit: 6 }) }; }
-export default function LatestPosts({ title, posts }) { const [n, setN] = useState(3); return <section><h2>{title}</h2>{posts.slice(0, n).map(p => <a key={p.id} href={p.url}>{p.name}</a>)}{n < posts.length && <button onClick={() => setN(n + 3)}>More</button>}</section>; }`
+export default function LatestPosts({ title, posts }) { const [n, setN] = useState(3); return <section className="grid gap-2 p-6"><h2 className="text-2xl font-bold">{title}</h2>{posts.slice(0, n).map(p => <a key={p.id} href={p.url}>{p.name}</a>)}{n < posts.length && <button onClick={() => setN(n + 3)}>More</button>}</section>; }`
 
 // liveTools are the MCP tools of live components (Config.Live).
 func liveTools() []mcpTool {
@@ -133,7 +134,7 @@ func (a *apiCall) livePut() (apiAnswer, error) {
 	}
 
 	return apiJSON(200, map[string]any{"name": name, "lock_version": row.LockVersion, "fields": build.fields, "loader": build.loader,
-		"draft_src": liveSrc(build.hash), "published": row.PublishedSource != nil, "next": "cms_publish_component to put it on the site"}), nil
+		"draft_src": liveSrc(build.hash), "css_bytes": len(build.css), "published": row.PublishedSource != nil, "next": "cms_publish_component to put it on the site"}), nil
 }
 
 func (a *apiCall) livePublish() (apiAnswer, error) {

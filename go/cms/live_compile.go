@@ -6,10 +6,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/evanw/esbuild/pkg/api"
+
+	"github.com/DiVotek/tbtop-cms/go/cms/livetw"
 	"github.com/fastschema/qjs"
 )
 
@@ -42,9 +45,15 @@ function field(type, extra) {
     required() { spec.required = true; return api; },
     default(v) { spec.default = v; return api; },
     help(v) { spec.help = v; return api; },
+    multiple() { spec.multiple = true; return api; },
+    min(n) { spec.min = n; return api; },
+    max(n) { spec.max = n; return api; },
     toJSON() { return spec; },
   };
   return api;
+}
+function entries(fields) {
+  return Object.entries(fields ?? {}).map(([name, f]) => ({ name, ...JSON.parse(JSON.stringify(f)) }));
 }
 export const f = {
   text: () => field("text"),
@@ -52,6 +61,13 @@ export const f = {
   number: () => field("number"),
   boolean: () => field("boolean"),
   select: (options) => field("select", { options }),
+  date: () => field("date"),
+  color: () => field("color"),
+  media: () => field("media"),
+  richtext: () => field("richtext"),
+  link: () => field("link"),
+  pages: () => field("pages"),
+  repeater: (fields) => field("repeater", { fields: entries(fields) }),
 };
 `
 
@@ -60,8 +76,11 @@ type liveBuild struct {
 	hash    string
 	browser string
 	server  string
-	fields  []liveField
-	loader  bool
+	// css is the Tailwind CSS of the class names in the source; "" when
+	// it has none.
+	css    string
+	fields []liveField
+	loader bool
 }
 
 // liveField is one entry of a module's `fields`.
@@ -74,11 +93,17 @@ type liveField struct {
 	Required     bool     `json:"required,omitempty"`
 	Default      any      `json:"default,omitempty"`
 	Options      []string `json:"options,omitempty"`
+	Multiple     bool     `json:"multiple,omitempty"`
+	Min          int      `json:"min,omitempty"`
+	Max          int      `json:"max,omitempty"`
+	// Fields are a repeater's item fields.
+	Fields []liveField `json:"fields,omitempty"`
 }
 
-// liveHash names a source: the browser module is served under it.
-func liveHash(source string) string {
-	sum := sha256.Sum256([]byte(source))
+// liveHash names a source compiled against a Tailwind entry: the browser
+// module and its CSS are served under it.
+func liveHash(source, cssEntry string) string {
+	sum := sha256.Sum256([]byte(source + "\x00" + cssEntry))
 
 	return hex.EncodeToString(sum[:8])
 }
@@ -86,7 +111,7 @@ func liveHash(source string) string {
 // compileLive builds source for both targets and reads its exports. The
 // errors are what the agent fixes: esbuild's with line and column, then
 // the module's own (no default export, a bad field).
-func compileLive(ctx context.Context, name, source string) (*liveBuild, []string) {
+func compileLive(ctx context.Context, name, source, cssEntry string) (*liveBuild, []string) {
 	browser, errs := esbuildLive(name, source, false)
 	if len(errs) > 0 {
 		return nil, errs
@@ -95,10 +120,18 @@ func compileLive(ctx context.Context, name, source string) (*liveBuild, []string
 	if len(errs) > 0 {
 		return nil, errs
 	}
-	b := &liveBuild{hash: liveHash(source), browser: browser, server: server}
+	b := &liveBuild{hash: liveHash(source, cssEntry), browser: browser, server: server}
 	if errs := b.inspect(ctx); len(errs) > 0 {
 		return nil, errs
 	}
+	css, err := livetw.Compile(ctx, cssEntry, livetw.Candidates(source))
+	if err != nil {
+		return nil, []string{"tailwind: " + err.Error()}
+	}
+	// The page may load this stylesheet before the host's: name Tailwind's
+	// layers in Tailwind's order first, or base (the host's preflight)
+	// would come after utilities and reset their padding and sizes.
+	b.css = "@layer properties, theme, base, components, utilities;\n" + css
 
 	return b, nil
 }
@@ -198,17 +231,32 @@ func (b *liveBuild) inspect(ctx context.Context) []string {
 	if !out.Component {
 		errs = append(errs, "the module has no default export: export default the React component")
 	}
-	for _, f := range out.Fields {
-		if !liveFieldTypes[f.Type] {
-			errs = append(errs, fmt.Sprintf("field %q: type %q is not one of text, textarea, number, boolean, select (build fields with f from @tbtop/live)", f.Name, f.Type))
-		}
-	}
+	errs = append(errs, checkLiveFields(out.Fields, "")...)
 	b.fields, b.loader = out.Fields, out.Loader
 
 	return errs
 }
 
-var liveFieldTypes = map[string]bool{"text": true, "textarea": true, "number": true, "boolean": true, "select": true}
+// liveFieldTypes are the field types of f in @tbtop/live.
+var liveFieldTypes = []string{"text", "textarea", "number", "boolean", "select", "date", "color", "media", "richtext", "link", "pages", "repeater"}
+
+func checkLiveFields(fields []liveField, prefix string) []string {
+	var errs []string
+	for _, f := range fields {
+		switch {
+		case !slices.Contains(liveFieldTypes, f.Type):
+			errs = append(errs, fmt.Sprintf("field %q: type %q is not one of %s (build fields with f from @tbtop/live)", prefix+f.Name, f.Type, strings.Join(liveFieldTypes, ", ")))
+		case f.Type == "repeater" && len(f.Fields) == 0:
+			errs = append(errs, fmt.Sprintf("field %q: a repeater needs its item fields: f.repeater({ ... })", prefix+f.Name))
+		case f.Type == "repeater":
+			errs = append(errs, checkLiveFields(f.Fields, prefix+f.Name+".")...)
+		case f.Type == "select" && len(f.Options) == 0:
+			errs = append(errs, fmt.Sprintf("field %q: a select needs its options: f.select([\"a\", \"b\"])", prefix+f.Name))
+		}
+	}
+
+	return errs
+}
 
 // runLiveVM evaluates the server bundle, then expr, in a fresh QuickJS VM;
 // funcs are Go functions the expression may call, each taking and

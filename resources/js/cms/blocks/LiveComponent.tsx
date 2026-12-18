@@ -15,6 +15,8 @@ export interface LiveComponentProps {
     kind: string;
     /** The compiled module's URL, /_cms/ui/<hash>.js; a new source is a new URL. */
     src: string;
+    /** Its Tailwind stylesheet, /_cms/ui/<hash>.css: the classes in its source, on the host's theme. */
+    css?: string;
     /** The block's props: its fields, then what its loader returned. */
     props: Record<string, unknown>;
 }
@@ -37,6 +39,8 @@ export function LiveComponent({ props }: { props: LiveComponentProps }) {
 
     return (
         <Suspense fallback={null}>
+            {/* React hoists it into the head once per href and holds the block until it has loaded. */}
+            {props.css ? <link rel="stylesheet" href={props.css} precedence="tbtop-live" /> : null}
             <div data-live-component={props.kind}>
                 <Live {...props.props} />
             </div>

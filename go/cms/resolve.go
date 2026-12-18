@@ -297,6 +297,8 @@ type resolvedBlock struct {
 	Props Props
 	// Live is a live component's module URL; the client imports it.
 	Live string
+	// LiveCSS is its stylesheet's URL; "" for none.
+	LiveCSS string
 }
 
 func resolvedBlockList(blocks []resolvedBlock) []any {
@@ -391,7 +393,7 @@ func (rc *ResolveContext) resolveOne(raw map[string]any) (resolvedBlock, bool) {
 
 	block := resolvedBlock{ID: id, Kind: kind, Props: props}
 	if entry.live != nil {
-		block.Live = liveSrc(entry.live.hash)
+		block.Live, block.LiveCSS = liveSrc(entry.live.hash), liveCSS(entry.live)
 	}
 
 	return block, true
@@ -448,7 +450,11 @@ func assembleSpec(blocks []resolvedBlock, rootKind string) map[string]any {
 			props = Props{}
 		}
 		if b.Live != "" {
-			elements[b.ID] = map[string]any{"type": "LiveComponent", "props": map[string]any{"kind": b.Kind, "src": b.Live, "props": map[string]any(props)}}
+			live := map[string]any{"kind": b.Kind, "src": b.Live, "props": map[string]any(props)}
+			if b.LiveCSS != "" {
+				live["css"] = b.LiveCSS
+			}
+			elements[b.ID] = map[string]any{"type": "LiveComponent", "props": live}
 
 			continue
 		}

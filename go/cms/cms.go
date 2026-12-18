@@ -138,6 +138,12 @@ type Config struct {
 	// loader an agent writes through MCP and the cms compiles at runtime.
 	// Experimental.
 	Live bool
+	// LiveCSS is the Tailwind v4 entry live components' classes compile
+	// against: the host's own @theme (and @utility, @custom-variant) so they
+	// match its design. "" takes the default theme and utilities. It may
+	// @import tailwindcss and its parts only; leave preflight to the host's
+	// CSS.
+	LiveCSS string
 	// Profile configures the admin's profile page.
 	Profile ProfileConfig
 	// Revisions configures the page editor's content snapshots.

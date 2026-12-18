@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
+
+	"github.com/DiVotek/tbtop-cms/go/cms/livetw"
 	"go.laravel.com/db"
 	"go.laravel.com/schema"
 	"go.laravel.com/web"
@@ -69,28 +71,79 @@ func (b liveBlock) Category() string    { return "live" }
 func (b liveBlock) Description() string { return "Live component, written by an agent." }
 
 // Form is the module's `fields` as admin fields.
-func (b liveBlock) Form(s *admin.S) []admin.Node {
-	nodes := make([]admin.Node, 0, len(b.build.fields))
-	for _, f := range b.build.fields {
-		switch f.Type {
-		case "text":
-			nodes = append(nodes, liveOpts(s.Text(f.Name), f))
-		case "textarea":
-			nodes = append(nodes, liveOpts(s.Textarea(f.Name), f))
-		case "number":
-			nodes = append(nodes, liveOpts(s.Number(f.Name), f))
-		case "boolean":
-			nodes = append(nodes, liveOpts(s.Boolean(f.Name), f))
-		case "select":
-			choices := make([]admin.Choice, len(f.Options))
-			for i, o := range f.Options {
-				choices[i] = admin.Choice{Value: o, Label: o}
-			}
-			nodes = append(nodes, liveOpts(s.Select(f.Name).Options(choices...), f))
+func (b liveBlock) Form(s *admin.S) []admin.Node { return liveNodes(s, b.build.fields) }
+
+func liveNodes(s *admin.S, fields []liveField) []admin.Node {
+	nodes := make([]admin.Node, 0, len(fields))
+	for _, f := range fields {
+		if n := liveNode(s, f); n != nil {
+			nodes = append(nodes, n)
 		}
 	}
 
 	return nodes
+}
+
+// liveNode is one field of a module as the admin field of its type.
+func liveNode(s *admin.S, f liveField) admin.Node {
+	switch f.Type {
+	case "text":
+		return liveOpts(s.Text(f.Name), f)
+	case "textarea":
+		return liveOpts(s.Textarea(f.Name), f)
+	case "number":
+		return liveOpts(s.Number(f.Name), f)
+	case "boolean":
+		return liveOpts(s.Boolean(f.Name), f)
+	case "date":
+		return liveOpts(s.Date(f.Name), f)
+	case "color":
+		return liveOpts(s.Colorpicker(f.Name), f)
+	case "richtext":
+		return liveOpts(Richtext{}.Field(s, f.Name), f)
+	case "link":
+		return liveOpts(Link{}.Field(s, f.Name), f)
+	case "pages":
+		return liveOpts(Pages{}.Field(s, f.Name), f)
+	case "media":
+		m := Media{}.Field(s, f.Name)
+		if f.Multiple {
+			m = m.Multiple()
+		}
+
+		return liveOpts(m, f)
+	case "select":
+		choices := make([]admin.Choice, len(f.Options))
+		for i, o := range f.Options {
+			choices[i] = admin.Choice{Value: o, Label: o}
+		}
+		sel := s.Select(f.Name).Options(choices...)
+		if f.Multiple {
+			sel = sel.Multiple()
+		}
+
+		return liveOpts(sel, f)
+	case "repeater":
+		r := s.Repeater(f.Name).Fields(liveNodes(s, f.Fields)...).Collapsible()
+		// The item's first text names it in the collapsed list.
+		for _, item := range f.Fields {
+			if item.Type == "text" {
+				r = r.Summary(item.Name)
+
+				break
+			}
+		}
+		if f.Min > 0 {
+			r = r.MinItems(f.Min)
+		}
+		if f.Max > 0 {
+			r = r.MaxItems(f.Max)
+		}
+
+		return liveOpts(r, f)
+	}
+
+	return nil
 }
 
 type liveFieldBuilder[F any] interface {
@@ -124,6 +177,15 @@ func liveOpts[F liveFieldBuilder[F]](field F, f liveField) admin.Node {
 
 // liveSrc is the URL the browser imports a build from.
 func liveSrc(hash string) string { return "/_cms/ui/" + hash + ".js" }
+
+// liveCSS is the URL of a build's stylesheet; "" when it has none.
+func liveCSS(b *liveBuild) string {
+	if b.css == "" {
+		return ""
+	}
+
+	return "/_cms/ui/" + b.hash + ".css"
+}
 
 // ensureLive compiles and registers the published live components once per
 // process; a failure is retried on the next request.
@@ -159,10 +221,14 @@ func (c *CMS) ensureLive(ctx context.Context) error {
 // compileLiveLocked compiles source, or takes the build of the same source
 // from before; c.live.mu is held.
 func (c *CMS) compileLiveLocked(ctx context.Context, name, source string) (*liveBuild, []string) {
-	if b, ok := c.live.builds[liveHash(source)]; ok {
+	entry := c.cfg.LiveCSS
+	if entry == "" {
+		entry = livetw.DefaultEntry
+	}
+	if b, ok := c.live.builds[liveHash(source, entry)]; ok {
 		return b, nil
 	}
-	b, errs := compileLive(ctx, name, source)
+	b, errs := compileLive(ctx, name, source, entry)
 	if len(errs) > 0 {
 		return nil, errs
 	}
@@ -203,16 +269,21 @@ func (c *CMS) liveMiddleware() web.Middleware {
 // serveLive answers /_cms/ui/{file}: a compiled browser module by hash.
 // The hash is of the source, so the answer never changes.
 func (c *CMS) serveLive(r *web.Request) *web.Response {
-	hash := strings.TrimSuffix(r.PathValue("file"), ".js")
+	file := r.PathValue("file")
+	hash, ext, _ := strings.Cut(file, ".")
 	c.live.mu.Lock()
 	b, ok := c.live.builds[hash]
 	c.live.mu.Unlock()
-	if !ok {
+	if !ok || (ext != "js" && ext != "css") || (ext == "css" && b.css == "") {
 		return web.Abort(404)
 	}
+	body, mime := b.browser, "text/javascript; charset=utf-8"
+	if ext == "css" {
+		body, mime = b.css, "text/css; charset=utf-8"
+	}
 
-	return web.Text(b.browser).
-		WithHeader("Content-Type", "text/javascript; charset=utf-8").
+	return web.Text(body).
+		WithHeader("Content-Type", mime).
 		WithHeader("Cache-Control", "public, max-age=31536000, immutable")
 }
 
