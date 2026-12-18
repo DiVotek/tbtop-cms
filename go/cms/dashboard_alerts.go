@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
+	"go.laravel.com/cache"
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 )
@@ -25,6 +26,10 @@ const (
 	alertWindow = 24 * time.Hour
 	// queueStuck is how long a job may wait before the queue counts as stopped.
 	queueStuck = 10 * time.Minute
+	// healthKeep is how long the alerts reuse the health checks' outcome: they
+	// write a probe to the media disk and scan the blocks, too much for every
+	// dashboard render. Site health itself always runs them.
+	healthKeep = 2 * time.Minute
 )
 
 // dashAlert is one problem: its id, what makes it new, its tint and texts.
@@ -94,11 +99,7 @@ func dismissed(r *web.Request) map[string]string {
 func (c *CMS) dashAlerts(ctx context.Context, actx *admin.Ctx) []dashAlert {
 	var out []dashAlert
 	t := func(key string, pairs ...string) string { return tr(actx, "dashboard.alerts."+key, pairs...) }
-	results, err := c.Health(ctx, actx.Locale)
-	if err != nil {
-		report(ctx, err, "dashboard alerts: health")
-	}
-	for _, r := range results {
+	for _, r := range c.alertHealth(ctx, actx.Locale) {
 		color := admin.ColorWarning
 		switch r.Status {
 		case HealthOK:
@@ -161,4 +162,24 @@ func countAndNewest(ctx context.Context, table string, q func() *db.Query, colum
 	last, err := q().Max[any](ctx, column)
 
 	return count, last, err
+}
+
+// alertHealth is the health checks' outcome in locale, kept healthKeep. A
+// failed run is reported and its partial outcome shown, not kept.
+func (c *CMS) alertHealth(ctx context.Context, locale string) []HealthResult {
+	key := "tbtop-cms.dashboard.health:" + locale
+	if kept, ok, err := cache.Get[[]HealthResult](ctx, key); err == nil && ok {
+		return kept
+	}
+	results, err := c.Health(ctx, locale)
+	if err != nil {
+		report(ctx, err, "dashboard alerts: health")
+
+		return results
+	}
+	if err := cache.Put(ctx, key, results, healthKeep); err != nil {
+		report(ctx, err, "dashboard alerts: keeping health")
+	}
+
+	return results
 }
