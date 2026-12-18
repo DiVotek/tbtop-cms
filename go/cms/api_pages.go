@@ -33,6 +33,12 @@ func (a *apiCall) s() *admin.S {
 	ctx := admin.NewCtx(a)
 	ctx.Locale = a.c.defaultUILocale()
 	ctx.Strings = a.c.cfg.Lang[ctx.Locale]
+	// A form's translatable rules (required in the default language) follow
+	// the site's languages, not admin.NewCtx's en.
+	if len(a.locales.writable) > 0 {
+		ctx.ContentLocales = a.locales.writable
+		ctx.DefaultContentLocale = a.locales.def
+	}
 
 	return admin.NewS(ctx)
 }

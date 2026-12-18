@@ -12,6 +12,8 @@ import (
 
 	"demo/bootstrap"
 
+	"github.com/DiVotek/tbtop/packages/go/admin"
+
 	"github.com/DiVotek/tbtop-cms/go/cms"
 )
 
@@ -125,5 +127,34 @@ func TestHostCodeSavesLayoutsSettingsAndEntriesAsTheAPIDoes(t *testing.T) {
 	}
 	if list, _ := entries.List(ctx, "socials"); len(list) != 0 {
 		t.Errorf("deleted entry still listed: %v", list)
+	}
+}
+
+// banner is a layout whose title must be filled in the default language.
+type banner struct{}
+
+func (banner) Key() string   { return "banner" }
+func (banner) Label() string { return "Banner" }
+func (banner) Fields(s *admin.S) []admin.Node {
+	return []admin.Node{s.Text("title").Translatable().Required()}
+}
+
+// Host writes check a translatable field's rules in the site's default
+// language, as the admin does: a uk site fills title.uk, not title.en.
+func TestHostCodeChecksTranslationsInTheDefaultLanguage(t *testing.T) {
+	opts := bootstrap.OptionsWith(func(c *cms.Config) { c.Layouts = append(c.Layouts, banner{}) }, nil)
+	site := opts.Packages[0].(*cms.CMS)
+	client := newTestClient(t, opts, testEnv(t), laraveltest.RefreshDatabase)
+	seedScenario(t, client, "blog")
+	ctx := client.Context()
+	setLanguage(t, client, "en", db.Values{"is_default": false, "is_admin_active": false, "is_frontend_active": false})
+	setLanguage(t, client, "uk", db.Values{"is_default": true, "is_admin_active": true, "is_frontend_active": true})
+
+	if _, err := site.Layouts().Update(ctx, "banner", map[string]any{"title": map[string]any{"uk": "Знижки"}}); err != nil {
+		t.Fatalf("a uk title: %v", err)
+	}
+	var refused *cms.PageWriteError
+	if _, err := site.Layouts().Update(ctx, "banner", map[string]any{"title": map[string]any{"uk": "", "en": "Sale"}}); !errors.As(err, &refused) || len(refused.Errors["values.title.uk"]) == 0 {
+		t.Errorf("an empty uk title = %v", err)
 	}
 }
