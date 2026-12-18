@@ -18,6 +18,10 @@ export const catalog = defineCatalog(schema, {
             props: contactFormProps,
             description: "Anonymous contact form that posts to the CMS submit endpoint.",
         },
+        LiveComponent: {
+            props: z.object({ kind: z.string(), src: z.string(), props: z.record(z.string(), z.unknown()) }),
+            description: "A live component: a block compiled by the cms from an agent's source and imported at runtime.",
+        },
     },
     actions: {},
 });

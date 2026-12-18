@@ -23,7 +23,7 @@ const (
 // blockProblem is why the site cannot render row, "" when it can; shared
 // are the shared blocks by id.
 func (c *CMS) blockProblem(row map[string]any, shared map[int64]SharedBlockRow) string {
-	if _, ok := c.blocks[rowKind(row)]; !ok {
+	if _, ok := c.blockMap()[rowKind(row)]; !ok {
 		return problemUnregistered
 	}
 	ref, ok := sharedRef(row)

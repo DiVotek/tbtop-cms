@@ -627,8 +627,8 @@ func (c *CMS) checkCollectionFields() error {
 
 		return nil
 	}
-	for _, kind := range c.blockOrder {
-		if err := check("Block ["+kind+"]", formFields(c.blocks[kind].fields(admin.NewS(nil)))); err != nil {
+	for _, kind := range c.blockOrderList() {
+		if err := check("Block ["+kind+"]", formFields(c.blockMap()[kind].fields(admin.NewS(nil)))); err != nil {
 			return err
 		}
 	}

@@ -4,6 +4,7 @@ go 1.27.1
 
 require (
 	github.com/DiVotek/tbtop/packages/go v0.9.3
+	github.com/evanw/esbuild v0.28.2
 	github.com/fastschema/qjs v0.0.6
 	github.com/google/uuid v1.6.0
 	github.com/spatie/db-dumper-go v0.1.1

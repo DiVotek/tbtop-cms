@@ -87,6 +87,9 @@ func (c *CMS) routes(route *routing.Router) {
 	route.Post(c.cfg.AdminPath+"/entry-search", c.entrySearch).Name("tbtop-cms.entry-search")
 	route.Post(c.cfg.AdminPath+linkPageSearchPath, c.linkPageSearch).Name("tbtop-cms.link.page-search")
 	route.Get("/_cms/og/{locale}/{page}/{file}", c.ogImageRoute).Name("tbtop-cms.og-image")
+	if c.cfg.Live {
+		route.Get("/_cms/ui/{file}", c.serveLive).Name("tbtop-cms.live")
+	}
 	route.Fallback(c.Show).Name("tbtop-cms.page")
 }
 

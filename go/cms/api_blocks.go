@@ -102,7 +102,7 @@ func isRequired(field admin.Field) bool {
 // apiBlockFields are block kind's fields as the API sees them; a field of a
 // kind the API does not map is "json": its value is stored as sent.
 func (c *CMS) apiBlockFields(s *admin.S, kind string) (apiTypeFields, bool) {
-	entry, ok := c.blocks[kind]
+	entry, ok := c.blockMap()[kind]
 	if !ok {
 		return nil, false
 	}
@@ -141,8 +141,8 @@ func looseAPIField(field admin.Field) apiField {
 func (a *apiCall) blockKinds() (apiAnswer, error) {
 	s := a.s()
 	data := []any{}
-	for _, kind := range a.c.blockOrder {
-		entry := a.c.blocks[kind]
+	for _, kind := range a.c.blockOrderList() {
+		entry := a.c.blockMap()[kind]
 		fields, _ := a.c.apiBlockFields(s, entry.kind)
 		list := make([]any, len(fields))
 		for i, f := range fields {
@@ -496,7 +496,7 @@ func (a *apiCall) blockRow(item map[string]any, key string, base map[string]any,
 		errs.add(key+".kind", msgRequired(key+".kind"))
 
 		return nil
-	} else if _, ok := a.c.blocks[kind]; !ok {
+	} else if _, ok := a.c.blockMap()[kind]; !ok {
 		errs.add(key+".kind", fmt.Sprintf("Block kind [%s] is not registered.", kind))
 
 		return nil

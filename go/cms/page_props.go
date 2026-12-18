@@ -119,7 +119,7 @@ func (c *CMS) typeFields(rc *ResolveContext, t *pageTypeEntry, page *PageRow, st
 func (c *CMS) bindActions(blocks []resolvedBlock, locale string, pageID int64) {
 	honeypot := c.cfg.Forms.honeypot()
 	for _, b := range blocks {
-		entry := c.blocks[b.Kind]
+		entry := c.blockMap()[b.Kind]
 		if entry == nil || entry.form == nil || b.Props == nil {
 			continue
 		}

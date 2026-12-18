@@ -58,7 +58,7 @@ func (e *blockEntry) fieldNames() []string {
 func (c *CMS) blocksRecord(rows []map[string]any) map[string]any {
 	values := map[string]any{}
 	for index, row := range rows {
-		entry, ok := c.blocks[rowKind(row)]
+		entry, ok := c.blockMap()[rowKind(row)]
 		if !ok {
 			continue
 		}
@@ -89,7 +89,7 @@ func (c *CMS) blocksRecord(rows []map[string]any) map[string]any {
 func (c *CMS) applyBlocks(rows []map[string]any, form map[string]any) []any {
 	out := make([]any, 0, len(rows))
 	for _, stored := range rows {
-		entry, ok := c.blocks[rowKind(stored)]
+		entry, ok := c.blockMap()[rowKind(stored)]
 		if !ok {
 			out = append(out, stored)
 
@@ -311,7 +311,7 @@ func (e *blockEditor) change(ctx *admin.ActionCtx, content []any, ch *blockChang
 
 // kindLabel is a block kind's label in the admin's locale, else the kind.
 func (c *CMS) kindLabel(ctx *admin.Ctx, kind string) string {
-	if entry, ok := c.blocks[kind]; ok {
+	if entry, ok := c.blockMap()[kind]; ok {
 		return entry.stockText(ctx, "label", entry.label())
 	}
 
@@ -367,7 +367,7 @@ func (e *blockEditor) addAction(s *admin.S) func(kind string) *admin.ActionBuild
 // shows them) or, for a shared one, where it comes from; active and sort, and
 // the row's actions. A row the site skips has none: Problem blocks lists it.
 func (e *blockEditor) tab(s *admin.S, ctx *admin.PageCtx, ec *EditorContext, row map[string]any) *admin.TabSpec {
-	entry, ok := e.c.blocks[rowKind(row)]
+	entry, ok := e.c.blockMap()[rowKind(row)]
 	if !ok {
 		return nil
 	}

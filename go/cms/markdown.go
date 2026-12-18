@@ -308,7 +308,7 @@ func (c *CMS) markdownAnswer(rc *ResolveContext, page *PageRow, languages []Lang
 // blockMarkdown is the block's own Markdown, else the text of its
 // translatable fields in form order.
 func (c *CMS) blockMarkdown(b resolvedBlock, mc *MarkdownContext) string {
-	entry := c.blocks[b.Kind]
+	entry := c.blockMap()[b.Kind]
 	if entry == nil {
 		return ""
 	}

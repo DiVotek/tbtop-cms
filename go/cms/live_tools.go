@@ -1,0 +1,165 @@
+package cms
+
+import (
+	"slices"
+	"strings"
+
+	"go.laravel.com/db"
+)
+
+// liveModuleGuide is how an agent writes a live component.
+const liveModuleGuide = `A live component is one TSX module, a block of the site. It may import only react, react/jsx-runtime and @tbtop/live.
+- export default: the React component (hooks, state, effects are fine); it gets the block's props.
+- export const fields: the editor's form, built with f from @tbtop/live: f.text(), f.textarea(), f.number(), f.boolean(), f.select(["a","b"]), each with .label(s) .help(s) .translatable() .required() .default(v). Field values arrive as props, in the page's locale.
+- export function loader({ props, locale, cms }) (optional, synchronous, runs on the server): its returned object is merged into the props. cms.pages({ type, limit }) lists live pages of a type as {id, name, url}.
+Example:
+import { f } from "@tbtop/live";
+import { useState } from "react";
+export const fields = { title: f.text().label("Title").translatable().required() };
+export function loader({ cms }) { return { posts: cms.pages({ type: "article", limit: 6 }) }; }
+export default function LatestPosts({ title, posts }) { const [n, setN] = useState(3); return <section><h2>{title}</h2>{posts.slice(0, n).map(p => <a key={p.id} href={p.url}>{p.name}</a>)}{n < posts.length && <button onClick={() => setN(n + 3)}>More</button>}</section>; }`
+
+// liveTools are the MCP tools of live components (Config.Live).
+func liveTools() []mcpTool {
+	name := map[string]any{"name": toolStr("The component's name, PascalCase (LatestPosts); it is the block kind pages store.")}
+
+	return []mcpTool{
+		{name: "cms_list_components", run: (*apiCall).liveList,
+			description: "List the live components (blocks written as code): name, whether published, whether the draft differs, their fields."},
+		{name: "cms_get_component", run: (*apiCall).liveGet, properties: name, required: []string{"name"},
+			description: "One live component: its draft source, its published source and lock_version."},
+		{name: "cms_put_component", writes: true, run: (*apiCall).livePut, required: []string{"name", "source"},
+			properties: map[string]any{"name": name["name"], "source": toolStr("The whole TSX module."),
+				"lock_version": map[string]any{"type": "integer", "description": "The lock_version you read; leave out for a new component."}},
+			description: "Create or change a live component's draft. The cms compiles it at once and answers with the compile errors (line:column) to fix, or with its fields. The site keeps the published version until cms_publish_component.\n\n" + liveModuleGuide},
+		{name: "cms_publish_component", writes: true, run: (*apiCall).livePublish, properties: name, required: []string{"name"},
+			description: "Publish a live component's draft: the site renders it from the next request, and the block kind appears in the editor and in cms_describe."},
+	}
+}
+
+func (a *apiCall) liveRow(name string) (*LiveComponentRow, error) {
+	return firstRow[LiveComponentRow](a, db.Table(tableLiveComponents).WhereEq("name", name))
+}
+
+func liveRefused(status int, message string, errs ...string) apiAnswer {
+	body := map[string]any{"message": message}
+	if len(errs) > 0 {
+		body["errors"] = errs
+	}
+
+	return apiJSON(status, body)
+}
+
+func (a *apiCall) liveList() (apiAnswer, error) {
+	if err := a.c.ensureLive(a); err != nil {
+		return apiAnswer{}, err
+	}
+	rows, err := db.Table(tableLiveComponents).OrderBy("name").Get[LiveComponentRow](a)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	out := make([]any, 0, len(rows))
+	for _, row := range rows {
+		item := map[string]any{"name": row.Name, "published": row.PublishedSource != nil,
+			"draft_differs": row.PublishedSource == nil || *row.PublishedSource != row.DraftSource, "lock_version": row.LockVersion}
+		if entry, ok := a.c.blockMap()[row.Name]; ok && entry.live != nil {
+			item["fields"] = entry.live.fields
+		}
+		out = append(out, item)
+	}
+
+	return apiJSON(200, map[string]any{"data": out}), nil
+}
+
+func (a *apiCall) liveGet() (apiAnswer, error) {
+	name, _ := a.input["name"].(string)
+	row, err := a.liveRow(name)
+	if err != nil || row == nil {
+		return liveRefused(404, "No live component ["+name+"]."), err
+	}
+
+	return apiJSON(200, map[string]any{"name": row.Name, "draft_source": row.DraftSource, "published_source": row.PublishedSource,
+		"lock_version": row.LockVersion, "published_at": row.PublishedAt}), nil
+}
+
+func (a *apiCall) livePut() (apiAnswer, error) {
+	if err := a.c.ensureLive(a); err != nil {
+		return apiAnswer{}, err
+	}
+	name, _ := a.input["name"].(string)
+	source, _ := a.input["source"].(string)
+	if !liveName.MatchString(name) || name == "LiveComponent" || name == "Fragment" {
+		return liveRefused(422, "name must be PascalCase letters and digits (LatestPosts)."), nil
+	}
+	if entry, ok := a.c.blockMap()[name]; ok && entry.live == nil {
+		return liveRefused(422, "["+name+"] is one of the host's blocks; pick another name."), nil
+	}
+	if strings.TrimSpace(source) == "" {
+		return liveRefused(422, "source is empty."), nil
+	}
+	a.c.live.mu.Lock()
+	build, errs := a.c.compileLiveLocked(a, name, source)
+	a.c.live.mu.Unlock()
+	if len(errs) > 0 {
+		return liveRefused(422, "The module does not compile; nothing was saved.", errs...), nil
+	}
+	row, err := a.liveRow(name)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	version, hasVersion := a.input["lock_version"]
+	if row == nil {
+		if _, err := db.Table(tableLiveComponents).InsertGetID(a, db.Values{"name": name, "draft_source": source, "lock_version": 0,
+			"created_at": now(a), "updated_at": now(a)}); err != nil {
+			return apiAnswer{}, err
+		}
+	} else {
+		v, _ := PHPString(version)
+		if !hasVersion || v != formatNumber(float64(row.LockVersion)) {
+			return liveRefused(409, "lock_version is missing or stale: read the component with cms_get_component first."), nil
+		}
+		n, err := db.Table(tableLiveComponents).WhereEq("id", row.ID).WhereEq("lock_version", row.LockVersion).
+			Update(a, db.Values{"draft_source": source, "lock_version": row.LockVersion + 1, "updated_at": now(a)})
+		if err != nil {
+			return apiAnswer{}, err
+		}
+		if n == 0 {
+			return liveRefused(409, "The component changed since you read it."), nil
+		}
+	}
+	row, err = a.liveRow(name)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+
+	return apiJSON(200, map[string]any{"name": name, "lock_version": row.LockVersion, "fields": build.fields, "loader": build.loader,
+		"draft_src": liveSrc(build.hash), "published": row.PublishedSource != nil, "next": "cms_publish_component to put it on the site"}), nil
+}
+
+func (a *apiCall) livePublish() (apiAnswer, error) {
+	if err := a.c.ensureLive(a); err != nil {
+		return apiAnswer{}, err
+	}
+	name, _ := a.input["name"].(string)
+	row, err := a.liveRow(name)
+	if err != nil || row == nil {
+		return liveRefused(404, "No live component ["+name+"]."), err
+	}
+	a.c.live.mu.Lock()
+	build, errs := a.c.compileLiveLocked(a, name, row.DraftSource)
+	a.c.live.mu.Unlock()
+	if len(errs) > 0 {
+		return liveRefused(422, "The draft does not compile.", errs...), nil
+	}
+	if _, err := db.Table(tableLiveComponents).WhereEq("id", row.ID).Update(a, db.Values{"published_source": row.DraftSource,
+		"published_at": now(a), "lock_version": row.LockVersion + 1, "updated_at": now(a)}); err != nil {
+		return apiAnswer{}, err
+	}
+	if err := a.c.registerLive(name, build); err != nil {
+		return liveRefused(422, err.Error()), nil
+	}
+	a.c.store.content.bump(a)
+
+	return apiJSON(200, map[string]any{"name": name, "lock_version": row.LockVersion + 1, "src": liveSrc(build.hash),
+		"block_kinds": slices.Clone(a.c.blockOrderList())}), nil
+}

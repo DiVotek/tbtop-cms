@@ -169,7 +169,7 @@ func (c *CMS) locate(ctx context.Context, page *PageRow, blockID string, locales
 		return nil, nil
 	}
 	kind := asString(raw["kind"])
-	entry, ok := c.blocks[kind]
+	entry, ok := c.blockMap()[kind]
 	if !ok || entry.form == nil {
 		return nil, nil
 	}

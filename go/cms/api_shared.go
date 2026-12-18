@@ -121,7 +121,7 @@ func invalidOr(errs *apiErrors) *apiAnswer {
 // createShared is POST shared-blocks: {kind, name, data}.
 func (a *apiCall) createShared() (apiAnswer, error) {
 	kind, _ := a.input["kind"].(string)
-	if _, ok := a.c.blocks[kind]; !ok {
+	if _, ok := a.c.blockMap()[kind]; !ok {
 		errs := &apiErrors{}
 		if kind == "" {
 			errs.add("kind", msgRequired("kind"))
