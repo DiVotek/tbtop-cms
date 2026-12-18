@@ -23,7 +23,7 @@ import (
 /* An admin's own Telegram: the site's bot (Settings → Notifications) sends
 each admin who linked a chat the notification types their profile's
 Notifications tab sends to Telegram. Linking: the profile's button opens t.me/<bot>?start=<token>, a
-single-use token that lives an hour; Telegram posts the /start to the
+single-use token that lives 30 minutes; Telegram posts the /start to the
 webhook, which ties the private chat to the token's admin (a chat belongs to
 one admin: linking it elsewhere takes it over). /stop or the profile's button
 unlinks; deleting the user drops the row. A chat Telegram calls unreachable
@@ -36,7 +36,7 @@ while its Telegram box is ticked there, whatever the admins picked. */
 const (
 	tableTelegramLinks  = "tbtop_telegram_links"
 	telegramWebhookPath = "/_cms/telegram/webhook"
-	telegramLinkTTL     = time.Hour
+	telegramLinkTTL     = 30 * time.Minute
 
 	settingBotToken      = "notifications.telegram.bot_token"
 	settingBotUsername   = "notifications.telegram.bot_username"
