@@ -328,6 +328,17 @@ func dataKey(key string) string {
 // writePage writes values to p at version expected (-1 for any) and answers
 // with the page, or 412 when it moved on meanwhile.
 func (a *apiCall) writePage(p *PageRow, values db.Values, expected int64, slugs map[string]string) (apiAnswer, error) {
+	// A write that leaves the page as it is writes nothing: its updated_at
+	// (the sitemap lastmod, dateModified) and version stay.
+	if (expected < 0 || expected == p.LockVersion) && !pageWriteChanges(p, values) {
+		moved, err := a.c.slugsMove(a, p, slugs)
+		if err != nil {
+			return apiAnswer{}, err
+		}
+		if !moved {
+			return a.pageAnswer(200, p)
+		}
+	}
 	var answer apiAnswer
 	err := audited(a, auditPage, p.ID, statusEvent(p.Status, asString(values["status"])), nil, func() error {
 		written, err := a.c.store.updatePageIf(a, p.ID, values, a.token.userID, expected)

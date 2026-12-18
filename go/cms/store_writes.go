@@ -50,11 +50,17 @@ func jsonColumn(v any) string {
 
 // savePage writes ch; false when the row moved past ch.ExpectedLock.
 func (s store) savePage(ctx context.Context, id int64, ch pageChanges) (bool, error) {
+	written, err := s.updatePageAt(ctx, id, ch.values(now(ctx)), ch.ExpectedLock)
+
+	return written, s.bumped(ctx, err)
+}
+
+// values are the columns a save of ch writes at at.
+func (ch pageChanges) values(at time.Time) db.Values {
 	var image any
 	if ch.Image != "" {
 		image = ch.Image
 	}
-	at := now(ctx)
 	values := db.Values{
 		"name":         jsonColumn(orEmptyMap(ch.Name)),
 		"heading":      jsonColumn(orEmptyMap(ch.Heading)),
@@ -86,9 +92,8 @@ func (s store) savePage(ctx context.Context, id int64, ch pageChanges) (bool, er
 	if ch.FirstPublish {
 		values["published_at"] = at
 	}
-	written, err := s.updatePageAt(ctx, id, values, ch.ExpectedLock)
 
-	return written, s.bumped(ctx, err)
+	return values
 }
 
 func orEmptyMap(m map[string]any) map[string]any {
@@ -139,18 +144,50 @@ func (s store) insertSharedBlock(ctx context.Context, name, kind string, data ma
 
 // updateSharedBlock saves name and data over the row at lockVersion; false
 // when someone else saved it in between.
+//
+// New data is a change to every page the block is placed on: their
+// updated_at (sitemap lastmod, dateModified) moves with it.
 func (s store) updateSharedBlock(ctx context.Context, id, lockVersion int64, name string, data map[string]any) (bool, error) {
-	changed := false
+	changed, dataChanged := false, false
+	encoded := jsonColumn(orEmptyMap(data))
 	err := audited(ctx, auditSharedBlock, id, "", nil, func() error {
 		var err error
 		changed, err = updateRow(ctx, id, db.Values{
-			"name": name, "data": jsonColumn(orEmptyMap(data)), "lock_version": lockVersion + 1, "updated_at": now(ctx),
-		}, func(b *SharedBlockRow) bool { return b.LockVersion == lockVersion })
+			"name": name, "data": encoded, "lock_version": lockVersion + 1, "updated_at": now(ctx),
+		}, func(b *SharedBlockRow) bool {
+			dataChanged = jsonColumn(orEmptyMap(asMap(decodeJSON(b.RawData)))) != encoded
 
-		return err
+			return b.LockVersion == lockVersion
+		})
+		if err != nil || !changed || !dataChanged {
+			return err
+		}
+
+		return s.touchPagesPlacing(ctx, id)
 	})
 
 	return changed, s.bumped(ctx, err)
+}
+
+// touchPagesPlacing moves updated_at of each page shared block id is placed
+// on, through the model, so the page's listeners (IndexNow) hear it; its
+// lock_version stays, so an editor open on it keeps saving.
+func (s store) touchPagesPlacing(ctx context.Context, id int64) error {
+	placements, err := s.sharedPlacements(ctx)
+	if err != nil {
+		return err
+	}
+	at := now(ctx)
+	for _, p := range placements {
+		if p.Shared != id || p.PageID == 0 {
+			continue
+		}
+		if _, err := s.updatePageRow(ctx, p.PageID, db.Values{"updated_at": at}); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func (s store) deleteSharedBlock(ctx context.Context, id int64) error {

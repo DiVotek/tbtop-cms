@@ -424,6 +424,10 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]
 		ch.FirstPublish = ch.Status == "published" && page.Status != "published" && ch.PublishedAt == nil
 	}
 	ch.UpdatedBy = auth.ID(ctx)
+	unchanged, err := c.editorSaveUnchanged(ctx, page, ch, form)
+	if unchanged || err != nil {
+		return refusal{}, err
+	}
 
 	return refusal{}, audited(ctx, auditPage, page.ID, statusEvent(page.Status, ch.Status), nil, func() error {
 		saved, err := c.store.savePage(ctx, page.ID, ch)
@@ -444,18 +448,44 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]
 			return err
 		}
 
-		slugs := translatedSlugs(form["slug"])
-		// The object owns its page's slug in the default language.
-		if c.slugFromSource(fresh.Type) {
-			def, err := c.DefaultLocale(ctx)
-			if err != nil {
-				return err
-			}
-			delete(slugs, def)
+		slugs, err := c.editorSlugs(ctx, fresh.Type, form)
+		if err != nil {
+			return err
 		}
 
 		return c.syncSlugs(ctx, fresh, slugs)
 	})
+}
+
+// editorSlugs are the slugs the editor's form sets for a page of typ.
+func (c *CMS) editorSlugs(ctx context.Context, typ string, form map[string]any) (map[string]string, error) {
+	slugs := translatedSlugs(form["slug"])
+	// The object owns its page's slug in the default language.
+	if c.slugFromSource(typ) {
+		def, err := c.DefaultLocale(ctx)
+		if err != nil {
+			return nil, err
+		}
+		delete(slugs, def)
+	}
+
+	return slugs, nil
+}
+
+// editorSaveUnchanged reports a save that would leave the page and its
+// slugs as they are: it writes nothing, no revision or audit entry, and
+// updated_at stays.
+func (c *CMS) editorSaveUnchanged(ctx context.Context, page *PageRow, ch pageChanges, form map[string]any) (bool, error) {
+	if pageWriteChanges(page, ch.values(now(ctx))) {
+		return false, nil
+	}
+	slugs, err := c.editorSlugs(ctx, page.Type, form)
+	if err != nil {
+		return false, err
+	}
+	moved, err := c.slugsMove(ctx, page, slugs)
+
+	return !moved, err
 }
 
 // statusEvent is the audit event of a save that moves a page from status

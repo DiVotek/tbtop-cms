@@ -948,7 +948,10 @@ to `published`; a trash or a restore is one whose `Changed("deleted_at")`.
 Models: `cms.PageRow`, `cms.SubmissionRow`, `cms.EntryRow`, `cms.LayoutRow`,
 `cms.SharedBlockRow`, `cms.RedirectRow`, `cms.LanguageRow`, `cms.ProfileRow`
 (admin access granted = created, revoked = deleted), and `cms.SettingRow` (one row
-per key).
+per key). New data in a shared block is an `Updated[cms.PageRow]` of each
+page it is placed on, with only `updated_at` changed. A save that changes
+nothing (the editor or the API sending a page back as it is) writes nothing
+and fires none.
 Bulk and derived writes fire none, as a Laravel mass update: a batch lead
 status, an entries reorder, the sole-default switch of languages, slugs, page
 references, slug-move redirect rewrites, counters (404 hits, a token's

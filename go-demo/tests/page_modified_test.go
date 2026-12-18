@@ -2,6 +2,7 @@ package tests
 
 import (
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -59,4 +60,64 @@ func TestAScheduledPublishIsThePagesModifiedDate(t *testing.T) {
 
 	client.Travel(48 * time.Hour)
 	assertModified(t, client, "after the scheduled publish", publishAt)
+}
+
+// A save that changes nothing, in the admin or over the API, writes nothing:
+// the page keeps its modified date and its version.
+func TestASaveWithoutChangesKeepsThePagesModifiedDate(t *testing.T) {
+	client, panel := blogAdmin(t)
+	bearer := issue(t, client, "agent@example.test", "")
+	// The first save in the editor stores the page the way the editor does.
+	pageEditor(panel, 11).Form("pageEditor").Submit().AssertHasNoErrors()
+	start := client.Now()
+	version := column(t, client, "tbtop_pages", "lock_version", "id", 11)
+
+	client.Travel(time.Hour)
+	pageEditor(panel, 11).Form("pageEditor").Submit().AssertHasNoErrors()
+	page := status(t, client.WithToken(bearer).GetJSON(api+"/pages/11"), 200)
+	status(t, client.WithToken(bearer).PatchJSON(api+"/pages/11", map[string]any{
+		"translations": map[string]any{"en": map[string]any{"name": page["translations"].(map[string]any)["en"].(map[string]any)["name"]}},
+		"fields":       page["fields"],
+	}), 200)
+	assertModified(t, client, "unchanged", start)
+	if got := column(t, client, "tbtop_pages", "lock_version", "id", 11); asJSON(got) != asJSON(version) {
+		t.Errorf("lock_version %v, was %v", got, version)
+	}
+
+	// A new slug alone is a change: the page shows at a new address.
+	pageEditor(panel, 11).Form("pageEditor").Fill(admintest.Bag{"slug": map[string]any{"en": "renamed"}}).Submit().AssertHasNoErrors()
+	if body := client.Get("/sitemap-1.xml").AssertOK().Body; !strings.Contains(body, "/blog/renamed</loc><lastmod>"+client.Now().UTC().Format("2006-01-02T15:04:05+00:00")) {
+		t.Errorf("a renamed page keeps its old lastmod: %s", truncate(body))
+	}
+}
+
+// A shared block shows on every page it is placed on: new data in it is a
+// change to those pages. A page that does not place it keeps its date.
+func TestASharedBlockEditMovesThePagesItIsOn(t *testing.T) {
+	client := blogClient(t)
+	bearer := issue(t, client, "agent@example.test", "")
+	shared, _ := toolCall(t, client, bearer, "cms_save_shared_block", map[string]any{"kind": "Hero", "name": "Sale banner",
+		"data": map[string]any{"title": map[string]any{"en": "Sale"}}})
+	if _, isErr := toolCall(t, client, bearer, "cms_set_blocks", map[string]any{"id": 11, "blocks": []any{map[string]any{"shared": shared["id"]}}}); isErr {
+		t.Fatal("placing the shared block refused")
+	}
+	placed := client.Now()
+	other := column(t, client, "tbtop_pages", "updated_at", "id", 1)
+
+	client.Travel(time.Hour)
+	if _, isErr := toolCall(t, client, bearer, "cms_save_shared_block", map[string]any{"id": shared["id"], "lock_version": 0, "name": "Renamed",
+		"data": map[string]any{"title": map[string]any{"en": "Sale"}}}); isErr {
+		t.Fatal("renaming the shared block refused")
+	}
+	assertModified(t, client, "a new name only", placed)
+
+	client.Travel(time.Hour)
+	if _, isErr := toolCall(t, client, bearer, "cms_save_shared_block", map[string]any{"id": shared["id"], "lock_version": 1,
+		"data": map[string]any{"title": map[string]any{"en": "Big sale"}}}); isErr {
+		t.Fatal("updating the shared block refused")
+	}
+	assertModified(t, client, "new data", client.Now())
+	if got := column(t, client, "tbtop_pages", "updated_at", "id", 1); asJSON(got) != asJSON(other) {
+		t.Errorf("a page without the block moved: %v, was %v", got, other)
+	}
 }
