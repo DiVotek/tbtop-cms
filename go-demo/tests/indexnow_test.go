@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
 	"go.laravel.com/db"
@@ -132,6 +133,37 @@ func TestIndexNowWaitsForAnOpenProductionSite(t *testing.T) {
 	status(t, staging.WithToken(goldenToken).PatchJSON(api+"/settings/seo", map[string]any{"values": map[string]any{"seo_indexnow_enabled": true}}), 200)
 	publishDraft(t, staging)
 	none.AssertNothingSent()
+}
+
+// A page whose publish time goes by is sent by the scheduler, with no write;
+// an editor's redirect sends its from address in its locale.
+func TestIndexNowSendsScheduledPagesAndRedirects(t *testing.T) {
+	client, fake := indexNowClient(t, 200)
+	last := func() []string {
+		sent := indexNowSent(t, fake)
+		if len(sent) == 0 {
+			return nil
+		}
+
+		return sent[len(sent)-1].URLList
+	}
+
+	status(t, client.WithToken(goldenToken).PostJSON(api+"/redirects", map[string]any{"from_path": "/old-promo", "to_path": "/bloh/pershyy-dopys", "locale": "uk"}), 201)
+	if got := last(); !sameSet(got, []string{"http://example.com/uk/old-promo"}) {
+		t.Errorf("the redirect sent %v", got)
+	}
+
+	client.TravelTo(time.Date(2026, 2, 1, 9, 0, 30, 0, time.UTC)) // the future post goes live at 09:00
+	client.Command("schedule:run").AssertSuccessful()
+	if got := last(); !sameSet(got, []string{"http://example.com/blog/future-post", "http://example.com/uk/bloh/future-post"}) {
+		t.Errorf("the scheduled page sent %v", got)
+	}
+	before := len(fake.Sent())
+	client.TravelTo(time.Date(2026, 2, 1, 9, 2, 0, 0, time.UTC))
+	client.Command("schedule:run").AssertSuccessful()
+	if len(fake.Sent()) != before {
+		t.Errorf("a later run sent the page again: %v", last())
+	}
 }
 
 // A refusal is kept for the settings page and doctor; the save still works.

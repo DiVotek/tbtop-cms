@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"go.laravel.com"
+	"go.laravel.com/cache"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/httpclient"
@@ -44,6 +45,10 @@ const (
 	indexNowMaxURLs = 10_000
 	// indexNowKeep is how long a submitted row stays, for the status line.
 	indexNowKeep = 30 * 24 * time.Hour
+	// indexNowScheduledKey keeps the end of the last schedule scan; a scan
+	// looks back at most indexNowScheduledMax.
+	indexNowScheduledKey = "tbtop-cms:indexnow:scheduled-at"
+	indexNowScheduledMax = 24 * time.Hour
 )
 
 // indexNowKeyPattern is the key this package generates: 32 lowercase hex.
@@ -222,7 +227,9 @@ func indexNowBefore(e model.Updated[PageRow]) PageRow {
 
 // indexNowListeners queue a page that is public after a write, or was public
 // before it (unpublished, trashed, set to noindex, scheduled out). A draft
-// that stays one, a noindex page and an error page are never queued.
+// that stays one, a noindex page and an error page are never queued. An
+// editor's redirect queues its from address when it is made, changed or
+// removed.
 func (c *CMS) indexNowListeners() []laravel.Listener {
 	return []laravel.Listener{
 		laravel.Listen(func(ctx context.Context, e model.Created[PageRow]) error {
@@ -231,6 +238,15 @@ func (c *CMS) indexNowListeners() []laravel.Listener {
 			}
 
 			return c.indexNowPage(ctx, &e.Model)
+		}),
+		laravel.Listen(func(ctx context.Context, e model.Created[RedirectRow]) error {
+			return c.indexNowRedirect(ctx, &e.Model)
+		}),
+		laravel.Listen(func(ctx context.Context, e model.Updated[RedirectRow]) error {
+			return c.indexNowRedirect(ctx, &e.Model)
+		}),
+		laravel.Listen(func(ctx context.Context, e model.Deleted[RedirectRow]) error {
+			return c.indexNowRedirect(ctx, &e.Model)
 		}),
 		laravel.Listen(func(ctx context.Context, e model.Updated[PageRow]) error {
 			at := now(ctx)
@@ -498,4 +514,70 @@ func (c *CMS) checkIndexNow(ctx context.Context, locale string) (HealthResult, e
 	}
 
 	return result(locale, id, HealthOK, "ok", "", "at", at, "status", strconv.Itoa(last.status)), nil
+}
+
+// indexNowScheduled queues the pages whose publish or unpublish time went by
+// since the last scan: no write marks that moment, yet the page appeared or
+// went away. Run every minute by the cms's schedule.
+func (c *CMS) indexNowScheduled(ctx context.Context) error {
+	at := now(ctx).UTC()
+	from := at.Add(-time.Minute)
+	if raw, ok, err := cache.Get[string](ctx, indexNowScheduledKey); err != nil {
+		return err
+	} else if last, perr := time.Parse(time.RFC3339Nano, raw); ok && perr == nil && last.Before(at) {
+		from = last
+		if floor := at.Add(-indexNowScheduledMax); from.Before(floor) {
+			from = floor
+		}
+	}
+	if err := cache.Put(ctx, indexNowScheduledKey, at.Format(time.RFC3339Nano), 2*indexNowScheduledMax); err != nil {
+		return err
+	}
+	state, err := c.indexNowState(ctx)
+	if err != nil || !state.active {
+		return err
+	}
+	pages, err := pagesQuery().WhereEq("status", "published").WhereEq("is_indexable", true).WhereGroup(func(q *db.Query) *db.Query {
+		return q.WhereGroup(func(q *db.Query) *db.Query {
+			return q.Where("published_at", ">", from).Where("published_at", "<=", at)
+		}).OrWhereGroup(func(q *db.Query) *db.Query {
+			return q.Where("unpublish_at", ">", from).Where("unpublish_at", "<=", at)
+		})
+	}).OrderBy("id").Get[PageRow](ctx)
+	if err != nil {
+		return err
+	}
+	rows := []db.Values{}
+	for i := range pages {
+		if pages[i].DeletedAt == nil && !pages[i].isErrorPage() {
+			rows = append(rows, db.Values{"page_id": pages[i].ID, "created_at": at})
+		}
+	}
+
+	return c.queueIndexNow(ctx, rows)
+}
+
+// indexNowRedirect queues an editor's redirect's from address, in its locale
+// or, for one in every locale, in each frontend locale. A slug change's own
+// redirect goes with its page (indexNowPathChanged).
+func (c *CMS) indexNowRedirect(ctx context.Context, r *RedirectRow) error {
+	if r.IsAuto {
+		return nil
+	}
+	if state, err := c.indexNowState(ctx); err != nil || !state.active {
+		return err
+	}
+	languages, err := c.store.languages(ctx)
+	if err != nil {
+		return err
+	}
+	def := defaultLocale(languages)
+	var urls []string
+	for _, l := range languages {
+		if l.IsFrontendActive && (r.Locale == nil || *r.Locale == l.Locale) {
+			urls = append(urls, c.absolute(c.urlPath(normalizePath(r.FromPath), l.Locale, def)))
+		}
+	}
+
+	return c.IndexNow(ctx, urls...)
 }

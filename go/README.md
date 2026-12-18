@@ -251,7 +251,9 @@ passes them to Bing, Yandex and the other engines that take part (Google does
 not). A page is sent, in every locale it has a path in, when it is public
 (published, live, indexable, not trashed) after a write or was before it:
 published, edited, renamed (the old URL too, for its redirect), unpublished,
-trashed, set to noindex. Drafts and error pages never. Only while indexing is
+trashed, set to noindex, and when its scheduled publish or unpublish time
+goes by (a scheduler task each minute). An editor's redirect sends its from
+address when it is made, changed or removed. Drafts and error pages never. Only while indexing is
 on and `APP_ENV` is production. The key is generated once and served at
 `/{key}.txt`. Writes queue rows in `tbtop_indexnow_urls`; the
 `tbtop-cms.indexnow.submit` job is debounced (30 s, at most 5 min), so a
