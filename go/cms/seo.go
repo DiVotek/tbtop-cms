@@ -71,7 +71,7 @@ func (c *CMS) resolveSeo(rc *ResolveContext, page *PageRow, in seoInput) (map[st
 		Source:      rc.source,
 		rc:          rc,
 	}
-	if t := page.UpdatedAt; t != nil {
+	if t := page.modifiedAt(rc.now); t != nil {
 		sc.Modified = atomString(*t)
 	}
 	if hasImage {

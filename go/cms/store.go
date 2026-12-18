@@ -89,6 +89,18 @@ func (p *PageRow) IsLive(now time.Time) bool {
 		(p.UnpublishAt == nil || p.UnpublishAt.After(now))
 }
 
+// modifiedAt is when the page last changed for a reader: updated_at, or
+// published_at once a scheduled publish that came later has passed, so a
+// page never claims its last change from before it went live (sitemap
+// lastmod, dateModified).
+func (p *PageRow) modifiedAt(now time.Time) *time.Time {
+	if p.PublishedAt != nil && !p.PublishedAt.After(now) && (p.UpdatedAt == nil || p.PublishedAt.After(*p.UpdatedAt)) {
+		return p.PublishedAt
+	}
+
+	return p.UpdatedAt
+}
+
 // IsHome reports the site root at /, whose slug is always empty.
 func (p *PageRow) IsHome() bool { return p.SystemKey != nil && *p.SystemKey == "home" }
 

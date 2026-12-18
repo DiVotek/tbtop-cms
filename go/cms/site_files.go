@@ -304,7 +304,7 @@ func (c *CMS) sitemapEntries(ctx context.Context, pages []PageRow, locales Local
 		}
 		priority := sitemapPriority(defaultPath, hasPath)
 		for _, a := range alternates {
-			entries = append(entries, sitemapEntry{loc: a.url, lastmod: atom(page.UpdatedAt), priority: priority, alternates: alternates, image: image})
+			entries = append(entries, sitemapEntry{loc: a.url, lastmod: atom(page.modifiedAt(at)), priority: priority, alternates: alternates, image: image})
 		}
 	}
 
