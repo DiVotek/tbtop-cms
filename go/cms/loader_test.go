@@ -112,10 +112,17 @@ func TestALoadOffTheResolvingGoroutineIsRefused(t *testing.T) {
 			// the task is parked in its own Load or still running: refused or served, never hung.
 			_, _, inner = rc.Load(src, 7)
 		}()
-		_, _, errs[i] = rc.Load(src, int64(i))
+		_, _, own := rc.Load(src, int64(i))
 		<-done
-		if inner != nil && !errors.Is(inner, ErrLoadOutsideResolve) {
+		// A task is not told apart from a goroutine it started: whichever
+		// loads first is served and the other, while it waits, is refused.
+		switch {
+		case own != nil && !errors.Is(own, ErrLoadOutsideResolve):
+			errs[i] = own
+		case inner != nil && !errors.Is(inner, ErrLoadOutsideResolve):
 			errs[i] = inner
+		case own != nil && inner != nil:
+			errs[i] = errors.New("both loads refused")
 		}
 	})
 	if errs[0] != nil || errs[1] != nil {
