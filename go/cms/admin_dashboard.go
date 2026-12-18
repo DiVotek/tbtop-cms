@@ -48,11 +48,7 @@ func (c *CMS) dashboardView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) 
 	if err != nil {
 		return nil, err
 	}
-	alerts, err := c.alertsRow(s, ctx)
-	if err != nil {
-		return nil, err
-	}
-	rows := []admin.Node{alerts, s.Grid(admin.Breakpoints{SM: 1, MD: 2, LG: 4}, stats...).Gap(4).Key("stats")}
+	rows := []admin.Node{c.alertsRow(s, ctx), s.Grid(admin.Breakpoints{SM: 1, MD: 2, LG: 4}, stats...).Gap(4).Key("stats")}
 	recent := []admin.Node{c.recentPagesCard(s, ctx.Ctx)}
 	if inbox {
 		rows = append(rows, s.Grid(admin.Breakpoints{SM: 1, LG: 2}, c.leadsChart(s, ctx.Ctx), c.submissionsChart(s, ctx.Ctx)).Gap(4).Key("charts"))

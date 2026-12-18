@@ -38,15 +38,11 @@ func (c *CMS) mayReadHealth(ctx *admin.Ctx) bool { return !c.cfg.Roles || allows
 
 // alertsRow is the alerts still open in this session, keyed "alerts" for a
 // host's panel.Modify; empty when nothing is wrong or all are closed.
-func (c *CMS) alertsRow(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
+func (c *CMS) alertsRow(s *admin.S, ctx *admin.PageCtx) admin.Node {
 	var nodes []admin.Node
 	if c.mayReadHealth(ctx.Ctx) {
-		alerts, err := c.dashAlerts(ctx, ctx.Ctx)
-		if err != nil {
-			return nil, err
-		}
 		closed := dismissed(ctx.Request)
-		for _, a := range alerts {
+		for _, a := range c.dashAlerts(ctx, ctx.Ctx) {
 			if closed[a.id] == a.fingerprint {
 				continue
 			}
@@ -56,18 +52,14 @@ func (c *CMS) alertsRow(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 		}
 	}
 
-	return s.Stack(nodes...).Gap(2).Key("alerts"), nil
+	return s.Stack(nodes...).Gap(2).Key("alerts")
 }
 
 // dismissAlert closes id at its current fingerprint for the session.
 func (c *CMS) dismissAlert(id string) admin.ActionHandler {
 	return func(actx *admin.ActionCtx) (admin.Outcome, error) {
-		alerts, err := c.dashAlerts(actx, actx.Ctx)
-		if err != nil {
-			return nil, err
-		}
 		closed := dismissed(actx.Request)
-		for _, a := range alerts {
+		for _, a := range c.dashAlerts(actx, actx.Ctx) {
 			if a.id == id {
 				closed[id] = a.fingerprint
 			}
@@ -96,13 +88,15 @@ func dismissed(r *web.Request) map[string]string {
 	return out
 }
 
-// dashAlerts are the problems now, in the order they show.
-func (c *CMS) dashAlerts(ctx context.Context, actx *admin.Ctx) ([]dashAlert, error) {
+// dashAlerts are the problems now, in the order they show. A source that
+// fails (a host that has not migrated its table, a health check that errors)
+// is reported and left out: one broken source never takes the dashboard down.
+func (c *CMS) dashAlerts(ctx context.Context, actx *admin.Ctx) []dashAlert {
 	var out []dashAlert
 	t := func(key string, pairs ...string) string { return tr(actx, "dashboard.alerts."+key, pairs...) }
 	results, err := c.Health(ctx, actx.Locale)
 	if err != nil {
-		return nil, err
+		report(ctx, err, "dashboard alerts: health")
 	}
 	for _, r := range results {
 		color := admin.ColorWarning
@@ -119,53 +113,52 @@ func (c *CMS) dashAlerts(ctx context.Context, actx *admin.Ctx) ([]dashAlert, err
 		out = append(out, dashAlert{id: "health-" + r.ID, fingerprint: string(r.Status) + ":" + r.Message, color: color, title: r.Label, message: message})
 	}
 	since := now(ctx).Add(-alertWindow)
-	add := func(id string, color admin.Color, q func() *db.Query, newest string) error {
-		count, err := q().Count(ctx)
-		if err != nil || count == 0 {
-			return err
-		}
-		last, err := q().Max[any](ctx, newest)
-		if err != nil {
-			return err
-		}
-		n := strconv.Itoa(count)
-		out = append(out, dashAlert{id: id, fingerprint: fmt.Sprint(last), color: color, title: t(id + ".title"), message: t(id+".message", "count", n)})
-
-		return nil
-	}
-	if ok, err := hasTable(ctx, "failed_jobs"); err != nil {
-		return nil, err
-	} else if ok {
-		if err := add("failed_jobs", admin.ColorDanger, func() *db.Query { return db.Table("failed_jobs").WhereGe("failed_at", since) }, "id"); err != nil {
-			return nil, err
-		}
-	}
-	if ok, err := hasTable(ctx, "jobs"); err != nil {
-		return nil, err
-	} else if ok {
-		stuck := func() *db.Query {
-			return db.Table("jobs").WhereNull("reserved_at").WhereLt("available_at", now(ctx).Add(-queueStuck).Unix())
-		}
-		if err := add("queue_stuck", admin.ColorDanger, stuck, "id"); err != nil {
-			return nil, err
-		}
-	}
-	checks := []struct {
-		id     string
-		q      func() *db.Query
-		newest string
+	sources := []struct {
+		id, table string
+		color     admin.Color
+		q         func() *db.Query
+		newest    string
 	}{
-		{"submissions_failed", func() *db.Query { return db.Table(tableSubmissions).WhereEq("status", string(SubmissionFailed)) }, "id"},
-		{"telegram_blocked", func() *db.Query { return db.Table(tableTelegramLinks).WhereNotNull("blocked_at") }, "blocked_at"},
-		{"not_found", func() *db.Query {
+		{"failed_jobs", "failed_jobs", admin.ColorDanger, func() *db.Query { return db.Table("failed_jobs").WhereGe("failed_at", since) }, "id"},
+		{"queue_stuck", "jobs", admin.ColorDanger, func() *db.Query {
+			return db.Table("jobs").WhereNull("reserved_at").WhereLt("available_at", now(ctx).Add(-queueStuck).Unix())
+		}, "id"},
+		{"submissions_failed", tableSubmissions, admin.ColorWarning, func() *db.Query {
+			return db.Table(tableSubmissions).WhereEq("status", string(SubmissionFailed))
+		}, "id"},
+		{"telegram_blocked", tableTelegramLinks, admin.ColorWarning, func() *db.Query { return db.Table(tableTelegramLinks).WhereNotNull("blocked_at") }, "blocked_at"},
+		{"not_found", tableNotFound, admin.ColorWarning, func() *db.Query {
 			return db.Table(tableNotFound).WhereEq("is_ignored", false).WhereGe("first_seen_at", since)
 		}, "id"},
 	}
-	for _, ch := range checks {
-		if err := add(ch.id, admin.ColorWarning, ch.q, ch.newest); err != nil {
-			return nil, err
+	for _, src := range sources {
+		count, last, err := countAndNewest(ctx, src.table, src.q, src.newest)
+		if err != nil {
+			report(ctx, err, "dashboard alert", "alert", src.id)
+
+			continue
 		}
+		if count == 0 {
+			continue
+		}
+		out = append(out, dashAlert{id: src.id, fingerprint: fmt.Sprint(last), color: src.color, title: t(src.id + ".title"),
+			message: t(src.id+".message", "count", strconv.Itoa(count))})
 	}
 
-	return out, nil
+	return out
+}
+
+// countAndNewest is q's row count and its newest value of column; zero when
+// table does not exist.
+func countAndNewest(ctx context.Context, table string, q func() *db.Query, column string) (int, any, error) {
+	if ok, err := hasTable(ctx, table); err != nil || !ok {
+		return 0, nil, err
+	}
+	count, err := q().Count(ctx)
+	if err != nil || count == 0 {
+		return 0, nil, err
+	}
+	last, err := q().Max[any](ctx, column)
+
+	return count, last, err
 }
