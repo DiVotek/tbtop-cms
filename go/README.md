@@ -766,6 +766,7 @@ got, err := pages.Ensure(ctx, cms.EnsureSourcePage{
 err = pages.Move(ctx, child, nil)                          // to the top level, paths rewritten
 _, err = pages.Trash(ctx, got.Page)                        // 404s, keeps its path; Ensure restores it
 urls, err := pages.URLs(ctx, "listing", ids, rc.Locale()) // live pages only
+err = pages.Touch(ctx, "listing", ids)                     // the objects changed: lastmod moves
 ```
 
 `Ensure` creates the page when it is missing (name and title from `Names`,
@@ -778,7 +779,11 @@ and `Children(ctx, parentID, typ)` the pages under one (`""`: any type).
 slugs kept and its subtree's paths rewritten; `Trash` refuses a page with
 live children, so a sync retiring a parent object moves them out first.
 A page the tree rules refuse, or a type that is not source-backed, is a
-`*cms.SourcePageError`. Every write moves the content cache.
+`*cms.SourcePageError`. `Touch` is for a write to the objects that their
+pages show (a price, the stock): it moves the pages' `updated_at`, so their
+sitemap `lastmod` and `dateModified` follow, in one bulk write with no model
+events; send their URLs with `site.IndexNow` yourself. Every write moves the
+content cache.
 
 A type that also implements `cms.SourceSlugged` (`SlugFromSource() bool`)
 gives its pages their default-language slug from the object (a product's

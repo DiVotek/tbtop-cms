@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
@@ -158,6 +159,15 @@ func TestASourcePageRendersItsObjectAndIsGoneWithIt(t *testing.T) {
 	}
 	if md := client.Get("/phone-a.md").AssertOK().Body; !strings.Contains(md, "Product: Phone A") {
 		t.Errorf("the markdown twin must read the source:\n%s", md)
+	}
+
+	// The object changed: Touch moves the page's sitemap lastmod.
+	client.Travel(time.Hour)
+	if err := site.SourcePages().Touch(client.Context(), "item", []string{"1"}); err != nil {
+		t.Fatal(err)
+	}
+	if lastmod := "<loc>http://localhost/phone-a</loc><lastmod>" + client.Now().UTC().Format("2006-01-02T15:04:05+00:00"); !strings.Contains(client.Get("/sitemap-1.xml").AssertOK().Body, lastmod) {
+		t.Errorf("a touched page keeps its old lastmod")
 	}
 
 	exec(t, client, func() error {

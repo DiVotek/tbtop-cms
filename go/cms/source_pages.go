@@ -554,6 +554,23 @@ func (sp SourcePages) URLs(ctx context.Context, typ string, sourceIDs []string, 
 	return out, nil
 }
 
+// Touch marks the pages of typ for sourceIDs as changed now: a write to
+// their objects that the pages show (an ecom product's price or stock)
+// moves their updated_at, so the sitemap lastmod and dateModified follow. It
+// is one bulk write, as a Laravel mass update: no model events, no version
+// change (an editor open on the page keeps saving), no IndexNow (the host
+// sends the URLs, see [CMS.IndexNow]).
+func (sp SourcePages) Touch(ctx context.Context, typ string, sourceIDs []string) error {
+	if len(sourceIDs) == 0 {
+		return nil
+	}
+	_, err := db.Table(tablePages).WhereEq("type", typ).
+		WhereIn("source_id", slices.Compact(slices.Sorted(slices.Values(sourceIDs)))).
+		Update(ctx, db.Values{"updated_at": now(ctx)})
+
+	return sp.c.store.bumped(ctx, err)
+}
+
 // Slug is the page's own segment in locale, live or not; "" when it has
 // none there. A host keeps it as its object's address where a page is not
 // made (an ecom product while the site shows only its variants).
