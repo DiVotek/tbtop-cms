@@ -1,5 +1,5 @@
-// Package lang holds the cms UI strings: the PHP package's resources/lang,
-// copied to {locale}.json by go/bin/sync-lang, looked up as "file.key.sub".
+// Package lang holds the cms UI strings, one {locale}.json per language
+// ({file: {key: ...}}), looked up as "file.key.sub".
 // laravel-go has no translator, so this is a small one: [T], [With] and
 // [Choice]. A missing key falls back to en, then to the key itself.
 package lang
@@ -30,21 +30,7 @@ var catalogs = sync.OnceValue(func() map[string]map[string]any {
 	out := map[string]map[string]any{}
 	entries, _ := files.ReadDir(".")
 	for _, e := range entries {
-		locale := strings.TrimSuffix(e.Name(), ".json")
-		if locale == "go" {
-			continue
-		}
-		out[locale] = read(e.Name())
-	}
-	// Strings only the Go port has, merged over the synced catalogs:
-	// {locale: {file: {...}}}.
-	for locale, extra := range read("go.json") {
-		if m, ok := extra.(map[string]any); ok {
-			if out[locale] == nil {
-				out[locale] = map[string]any{}
-			}
-			merge(out[locale], m)
-		}
+		out[strings.TrimSuffix(e.Name(), ".json")] = read(e.Name())
 	}
 
 	return out
@@ -61,19 +47,6 @@ func read(name string) map[string]any {
 	}
 
 	return m
-}
-
-func merge(into, from map[string]any) {
-	for key, value := range from {
-		if sub, ok := value.(map[string]any); ok {
-			if target, ok := into[key].(map[string]any); ok {
-				merge(target, sub)
-
-				continue
-			}
-		}
-		into[key] = value
-	}
 }
 
 // Messages are a host's strings over the bundled ones, by locale and

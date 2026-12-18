@@ -55,14 +55,13 @@ jobs:
               - 'tsconfig*.json'
               - 'vite.config.*'
             # The Go module embeds the cms admin plugin (resources/js/cms) and
-            # the strings (resources/lang), and builds @tbtop/cms-client.
+            # builds @tbtop/cms-client.
             go:
               - *workflows
               - 'go/**'
               - 'go-demo/**'
               - 'packages/cms-client/**'
               - 'resources/js/cms/**'
-              - 'resources/lang/**'
               - 'package.json'
               - 'bun.lock'
 

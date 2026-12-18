@@ -642,7 +642,7 @@ cms.Config{Messages: lang.Messages{ // lang is github.com/DiVotek/tbtop-cms/go/c
 }}
 ```
 
-The keys are the ones in `cms/lang/en.json` and `cms/lang/go.json`; one that
+The keys are the ones in `cms/lang/en.json`; one that
 is no cms string is a start error. Like Laravel's `Lang::addLines`, they join
 the process's strings. Plural lines (`a|b|c`) pick their form by Laravel's
 rule for the language (Polish, Czech, Lithuanian… included).
@@ -931,7 +931,7 @@ transaction; Settings → Audit log names and filters the type.
 | `cms/richtext` | Lexical JSON ↔ HTML ↔ markdown, pictures by media id (`MediaIDs`, `ToHTMLWith`) |
 | `cms/mdtext` | markdown escaping helpers |
 | `activitylog` | spatie/laravel-activitylog for laravel-go: model events and manual entries, the cms audit log writes through it |
-| `cms/lang` | the package strings (synced from `resources/lang` by `bin/sync-lang`) |
+| `cms/lang` | the package strings, `{locale}.json` |
 
 ```bash
 cd go-demo && GOTOOLCHAIN=auto go test ./...   # golden replay, site and admin tests

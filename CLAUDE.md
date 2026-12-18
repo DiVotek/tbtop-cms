@@ -19,7 +19,6 @@ go/                   # the module: go/cms the package, go/cms/blocks the stock 
 go-demo/              # demo host, feature tests (go-demo/tests), golden replay
 packages/cms-client/  # npm @tbtop/cms-client, built from resources/js/cms
 resources/js/cms/     # the site client and the admin plugin (resources/js/cms/admin)
-resources/lang/       # admin strings, the source of go/cms/lang (go/bin/sync-lang)
 bin/                  # verify, check-commits, git hooks
 ```
 
@@ -35,7 +34,6 @@ go/bin/check --no-bundle     # skip the admin bundle and cms-client builds (both
 (cd go-demo && GOTOOLCHAIN=auto go test ./...)   # golden replay, site and admin tests
 (cd go-demo && CMS_TEST_DATABASE_URL=mysql://127.0.0.1:3306/cms GOTOOLCHAIN=auto go test ./tests/)   # or postgres://
 go/bin/build-admin-client    # after a change in resources/js/cms/admin or a tbtop bump; commit the bundle
-go/bin/sync-lang             # after a change in resources/lang (needs the php CLI)
 go/bin/release v0.2.0        # go/CHANGELOG.md section + cms-client version, one commit; the Release workflow tags go/v0.2.0
 bun run typecheck && bun run test   # resources/js
 bin/verify                   # the gate before a push to main (see Pushing to main)
@@ -50,8 +48,7 @@ Postgres the test user needs `CREATE DATABASE`.
 - Every exported name has a doc comment (`go/cms/doc_coverage_test.go`); a
   host-facing change updates its doc comment and the part of `go/README.md`
   that covers it.
-- Strings come from `resources/lang` through `go/bin/sync-lang`; keep en and
-  uk together.
+- Strings live in `go/cms/lang/{en,uk}.json`; keep en and uk together.
 - Commit subjects use the `go` scope (`feat(go): …`, `fix(go): …`):
   `go/bin/release` builds `go/CHANGELOG.md` from the commits touching the Go
   paths.
@@ -77,7 +74,7 @@ Postgres the test user needs `CREATE DATABASE`.
 ## CI
 
 `ci.yml`: a `Path filter` job gates `Go` (`go/bin/check`; `go/`, `go-demo/`,
-`packages/cms-client`, `resources/js/cms`, `resources/lang`, the bun files) and
+`packages/cms-client`, `resources/js/cms`, the bun files) and
 `Frontend` (typecheck and `bun test resources`). `Commit format` checks the
 subjects, `Workflow lint` (actionlint) runs on workflow changes. `CI ok` sums
 them up and is the one required check (a skipped job counts as passed). A new

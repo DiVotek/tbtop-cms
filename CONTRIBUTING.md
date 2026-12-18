@@ -42,5 +42,4 @@ frontend checks (job `Frontend`) when their files change; `CI ok` sums them up.
 
 ### Translations
 
-Admin strings live under `resources/lang/{en,uk}` and reach Go through
-`go/bin/sync-lang` (needs the `php` CLI). Keep both locales together.
+Admin strings live in `go/cms/lang/{en,uk}.json`. Keep both locales together.

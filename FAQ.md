@@ -6,7 +6,7 @@ Short answers for agents working on the Go cms or building a host on it. Each an
 
 ### Where is the PHP package?
 
-In [DiVotek/tbtop-cms-php](https://github.com/DiVotek/tbtop-cms-php) (`tbtop/cms` on Packagist), kept for projects already on it and read as the spec: `go-demo/tests` replays its golden fixtures (`go-demo/tests/testdata/golden`). Two folders here feed the Go build: `resources/js/cms/admin` (the admin plugin, bundled by `go/bin/build-admin-client`) and `resources/lang` (the strings, copied by `go/bin/sync-lang`). The gate is `go/bin/check` (`bin/verify` runs it before a push to `main`).
+In [DiVotek/tbtop-cms-php](https://github.com/DiVotek/tbtop-cms-php) (`tbtop/cms` on Packagist), kept for projects already on it and read as the spec: `go-demo/tests` replays its golden fixtures (`go-demo/tests/testdata/golden`). One folder outside `go/` feeds the Go build: `resources/js/cms/admin` (the admin plugin, bundled by `go/bin/build-admin-client`); the strings are `go/cms/lang/{en,uk}.json`. The gate is `go/bin/check` (`bin/verify` runs it before a push to `main`).
 
 ### Where is the API reference?
 
@@ -59,7 +59,7 @@ The block embeds `cms.Accepts[R]`, R a laravel-go request. Submits go to `POST /
 
 ### How do I change the cms's own strings or add the host's?
 
-The cms's: `Config.Messages` by language and dotted key (keys in `go/cms/lang/en.json` and `go/cms/lang/go.json`). The host's own dictionaries: `Config.Lang`, as `go-demo/lang/lang.go` does.
+The cms's: `Config.Messages` by language and dotted key (keys in `go/cms/lang/en.json`). The host's own dictionaries: `Config.Lang`, as `go-demo/lang/lang.go` does.
 
 ## Content from code and agents
 

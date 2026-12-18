@@ -88,7 +88,8 @@
             "setting": "Setting",
             "submission": "Form submission",
             "not_found": "404 entry",
-            "user": "User"
+            "user": "User",
+            "entry": "Collection entry"
         },
         "events": {
             "created": "Created",
@@ -111,6 +112,14 @@
             "profile_updated": "Profile updated",
             "ignored": "Ignored",
             "unignored": "Unignored"
+        }
+    },
+    "backup": {
+        "port": {
+            "label": "Backups",
+            "backup_failed": "Backup failed",
+            "cleanup_failed": "Old backups were not cleaned up",
+            "unhealthy": "Backups are unhealthy"
         }
     },
     "blocks_showcase": {
@@ -144,6 +153,24 @@
         "field": {
             "required": "required",
             "translatable": "translatable"
+        },
+        "categories": {
+            "content": "Content",
+            "forms": "Forms",
+            "media": "Media",
+            "shop": "Shop",
+            "navigation": "Navigation",
+            "layout": "Layout"
+        },
+        "stock": {
+            "hero": {
+                "label": "Hero",
+                "description": "Full-width intro section: a headline, optional subtitle, image, and a call-to-action button."
+            },
+            "contact_form": {
+                "label": "Contact form",
+                "description": "Anonymous contact form. You edit the copy; the name, email, and message fields are built in. Submissions mail the global notification recipients."
+            }
         }
     },
     "chrome": {
@@ -223,11 +250,27 @@
                 "name": "Name",
                 "href": "Link"
             }
+        },
+        "port": {
+            "add_the_first_one": "Add the first one.",
+            "it_disappears_from_every_block": "It disappears from every block that lists it.",
+            "new_entry": "New :label",
+            "no_collection": "No collection.",
+            "no_entry": "No entry.",
+            "someone_else_saved_this_entry": "Someone else saved this entry. Reload to see their changes."
         }
     },
     "common": {
         "actions": {
             "cancel": "Cancel"
+        },
+        "port": {
+            "back": "Back",
+            "deleted": "Deleted.",
+            "deleted_page": "Deleted page",
+            "saved": "Saved.",
+            "actions": "Actions",
+            "save": "Save"
         }
     },
     "dashboard": {
@@ -310,6 +353,20 @@
                 "title": "New 404s",
                 "message": "New addresses answering “not found” in the last day: :count. Links may be broken."
             }
+        },
+        "port": {
+            "ago_seconds": ":count second ago|:count seconds ago",
+            "ago_minutes": ":count minute ago|:count minutes ago",
+            "ago_hours": ":count hour ago|:count hours ago",
+            "ago_days": ":count day ago|:count days ago",
+            "ago_weeks": ":count week ago|:count weeks ago",
+            "ago_months": ":count month ago|:count months ago",
+            "ago_years": ":count year ago|:count years ago",
+            "memory_description_go_process": "Go process · :percent% of its memory",
+            "go_version": "Go version",
+            "laravel_go_version": "laravel-go version",
+            "admin_go_version": "tbtop admin (Go) version",
+            "cms_go_version": "tbtop cms (Go) version"
         }
     },
     "errors": {
@@ -403,6 +460,16 @@
         "empty": {
             "title": "No submissions yet",
             "description": "Form submissions will appear here."
+        },
+        "port": {
+            "deleted_count": "{1} Deleted :count submission|[2,*] Deleted :count submissions",
+            "error": "Error",
+            "everything_visitors_sent_through_the": "Everything visitors sent through the site's forms.",
+            "no_submission": "No submission.",
+            "retry_failed": "Retry failed: :error",
+            "submission_number": "Submission #:id",
+            "submitted_values": "Submitted values",
+            "unknown_lead": "Unknown lead"
         }
     },
     "forms": {
@@ -440,7 +507,8 @@
             "ok": "OK",
             "warning": "WARN",
             "error": "FAIL",
-            "summary": ":ok ok, :warnings warning(s), :errors error(s)."
+            "summary": ":ok ok, :warnings warning(s), :errors error(s).",
+            "title": "cms:doctor"
         },
         "page": {
             "sqlite_missing": "The table view needs the sqlite PHP extension (pdo_sqlite), which this server does not have — showing the plain report instead. Install pdo_sqlite to get the full table, or use `php artisan cms:doctor`."
@@ -526,7 +594,7 @@
                 "write_verified_false": "the file was written but could not be found afterwards",
                 "hints": {
                     "delete_failed": "The credential for the \":disk\" disk can write but not delete — media replace and delete will leave files behind. Grant delete permission and remove the leftover probe files under tbtop-cms-health-check/.",
-                    "failed": "Check the \":disk\" disk configuration in config/filesystems.php and the tbtop-admin.media.disk setting — the media library and uploads will fail until this disk is writable."
+                    "failed": "Check the \":disk\" disk in the application's storage config and the panel's Media.Disk — the media library and uploads will fail until this disk is writable."
                 }
             },
             "notifications_configured": {
@@ -536,7 +604,7 @@
                 "hints": {
                     "combined": ":details",
                     "mail_no_recipients": "Mail notifications are enabled but no recipients are set — add at least one on the Notifications settings page.",
-                    "mail_no_from": "Mail notifications are enabled but no from-address is configured (neither the Notifications settings page nor config/mail.php).",
+                    "mail_no_from": "Mail notifications are enabled but no from-address is configured (MAIL_FROM_ADDRESS).",
                     "telegram_no_token": "Telegram notifications are enabled but no bot token is set — add one on the Notifications settings page.",
                     "telegram_no_chat_ids": "Telegram notifications are enabled but no chat ids are set — add at least one on the Notifications settings page."
                 }
@@ -547,8 +615,8 @@
                 "missing": "No scheduler heartbeat has been recorded yet.",
                 "stale": "The last scheduler heartbeat was :minutes minute(s) ago.",
                 "hints": {
-                    "missing": "This is expected right after install — the heartbeat only appears once the scheduler has run at least once. If it's still missing after a few minutes, make sure your server's cron runs `php artisan schedule:run` every minute (or `php artisan schedule:work` in development).",
-                    "stale": "The scheduler appears not to be running. Make sure your server's cron runs `php artisan schedule:run` every minute (or `php artisan schedule:work` in development)."
+                    "missing": "This is expected right after install — the heartbeat only appears once the scheduler has run at least once. If it's still missing after a few minutes, make sure your server's cron runs `<app> schedule:run` every minute (or `<app> schedule:work` in development).",
+                    "stale": "The scheduler appears not to be running. Make sure your server's cron runs `<app> schedule:run` every minute (or `<app> schedule:work` in development)."
                 }
             },
             "app_url": {
@@ -577,9 +645,9 @@
                 "ok": "An owner account and an active default frontend language both exist.",
                 "missing": "A required admin invariant is missing.",
                 "hints": {
-                    "owner_missing": "No user has is_owner set on their cms_user_profiles row. Run php artisan cms:admin:create to create one, or promote an existing admin in the database.",
+                    "owner_missing": "No user has is_owner set on their tbtop_user_profiles row. Run cms:admin:create to create one, or promote an existing admin in the database.",
                     "language_missing": "No frontend-active default language exists. Create or activate one from the Languages admin page.",
-                    "both_missing": "No owner account and no active default frontend language exist. Run php artisan cms:install and php artisan cms:admin:create to set up both."
+                    "both_missing": "No owner account and no active default frontend language exist. Run cms:install and cms:admin:create to set up both."
                 }
             },
             "pages_api": {
@@ -599,9 +667,11 @@
                 "cookie": "The session driver is \"cookie\", which stores the whole session in one browser cookie.",
                 "array": "The session driver is \"array\", which discards the session at the end of every request.",
                 "hints": {
-                    "cookie": "A cookie session is capped at roughly 4KB. Large page-editor forms flash more validation errors and old input than that, and the overflow is dropped silently — the form resets with no errors shown. Set SESSION_DRIVER to file, database, or redis.",
-                    "array": "An array session never survives a redirect, so logging in and every flash message silently fail. This driver is meant for tests — set SESSION_DRIVER to file, database, or redis."
-                }
+                    "cookie": "A cookie session is capped at roughly 4KB, so large page-editor forms lose their errors, and signing out does not end a copied cookie. Set SESSION_DRIVER to database, file or redis.",
+                    "array": "An array session never survives a redirect, so logging in and every flash message silently fail. This driver is meant for tests — set SESSION_DRIVER to file, database, or redis.",
+                    "memory": "A memory session is lost on every restart and is not shared between instances, so admins are signed out at random. It is meant for tests: set SESSION_DRIVER to database, file or redis."
+                },
+                "memory": "The session driver is \"memory\", which keeps sessions in this process only."
             },
             "agent_docs_pointer": {
                 "label": "Agent docs pointer",
@@ -659,8 +729,8 @@
                 "missing": "These system pages have no page yet: :pages.",
                 "invalid": "These system pages name a page type that is not registered or needs a parent (key → type): :pages.",
                 "hints": {
-                    "missing": "Run `php artisan cms:system-pages` to create them.",
-                    "invalid": "Make type() return a registered page type that can sit at the top level."
+                    "missing": "Run `cms:system-pages` to create them.",
+                    "invalid": "Register the page type the system page names (page) in cms.Config.PageTypes."
                 }
             },
             "orphaned_shell_blocks": {
@@ -686,6 +756,22 @@
                 "hints": {
                     "warning": "Such a key is skipped: the page publishes the next listed key, or WebPage when none is left. Fix the key or register its class in tbtop-cms.seo.schema_types."
                 }
+            },
+            "default_language": {
+                "hints": {
+                    "missing": "Mark one row of tbtop_languages as is_default and is_frontend_active: every page answer falls back to it."
+                },
+                "label": "Default language",
+                "missing": "No language is both the default and active on the site.",
+                "ok": "The default language \":locale\" is active on the site."
+            },
+            "page_types": {
+                "hints": {
+                    "warning": "Such a page answers 404. Register the page type again in cms.Config.PageTypes, or move the pages to a registered type."
+                },
+                "label": "Page types",
+                "ok": "Every page's type is registered.",
+                "warning": "Pages whose type is not registered: :pairs."
             }
         }
     },
@@ -754,6 +840,9 @@
             "locale_taken": "A language with this locale already exists.",
             "locale_unknown": "Unknown locale — pick a language from the list.",
             "og_locale_format": "Use language_TERRITORY, e.g. en_US."
+        },
+        "port": {
+            "no_language": "No language."
         }
     },
     "layout": {
@@ -788,7 +877,17 @@
             "save": "Save",
             "saved": "Layout saved"
         },
-        "edit_title": "Edit :slot layout"
+        "edit_title": "Edit :slot layout",
+        "port": {
+            "areas": "Areas",
+            "edit_blocks": "Edit blocks",
+            "fields": "Fields",
+            "no_page_type_uses_it": "No page type uses it yet",
+            "no_such_area": "No such area.",
+            "no_such_layout": "No such layout.",
+            "what_wraps_a_page_filled": "What wraps a page, filled once for every page that uses it.",
+            "wraps": "Wraps: :types"
+        }
     },
     "link": {
         "invalid": "This link is not valid.",
@@ -927,6 +1026,17 @@
         "fields": {
             "to_path": "To URL or path",
             "status_code": "Status"
+        },
+        "port": {
+            "back_in_the_log": "Back in the log",
+            "delete_the_selected_rows": "Delete the selected rows?",
+            "deleted_count": "{1} Deleted :count row|[2,*] Deleted :count rows",
+            "it_comes_back_on_the": "It comes back on the next miss.",
+            "no_404_row": "No 404 row.",
+            "paths_that_answered_404_fix": "Paths that answered 404: fix the link, add a redirect, or ignore them.",
+            "paths_visitors_asked_for_that": "Paths visitors asked for that no page or redirect answers show up here.",
+            "redirect_to": "Redirect to",
+            "they_come_back_on_the": "They come back on the next miss."
         }
     },
     "notifications": {
@@ -953,7 +1063,9 @@
         "channels": {
             "mail": "Email",
             "telegram": "Telegram",
-            "bell": "Bell"
+            "bell": "Bell",
+            "customer_mail": "Mail to the buyer",
+            "team_mail": "Mail to the team"
         },
         "errors": {
             "bell": "Bell notification failed: :error",
@@ -971,7 +1083,9 @@
         "tab_description": ":tab — categories group content, pages stand alone, articles live under a category.",
         "tabs": {
             "all": "All",
-            "deleted": "Deleted"
+            "deleted": "Deleted",
+            "pages": "Pages",
+            "system": "System"
         },
         "tabs_deleted_description": "Pages moved to the trash — restore them or delete permanently.",
         "columns": {
@@ -985,7 +1099,8 @@
             "updated_by": "Updated by",
             "deleted_at": "Deleted",
             "path": "Path",
-            "source_backed": "Source-backed"
+            "source_backed": "Source-backed",
+            "system_page": "System page"
         },
         "status": {
             "published": "Published",
@@ -1215,7 +1330,8 @@
             "system_key_immutable": "A system page's key cannot be changed.",
             "error_class_immutable": "An error page's class (4xx/5xx) cannot be changed after creation.",
             "restore_parent_trashed": "Restore the parent page first.",
-            "unpublish_before_published": "Unpublish date must be after the publish date."
+            "unpublish_before_published": "Unpublish date must be after the publish date.",
+            "duplicate_system": "A system page cannot be duplicated."
         },
         "serp_preview": {
             "section_title": "Search preview",
@@ -1321,7 +1437,28 @@
         "refs": {
             "invalid": "This page cannot be referenced here.",
             "create_needs_parent": "Create the first page of this type in Pages: new ones go under the same parent."
-        }
+        },
+        "port": {
+            "add_block": "Add block",
+            "block_added": "Block added.",
+            "block_removed": "Block removed.",
+            "detach_this_block": "Detach this block?",
+            "detached_this_copy_is_edited": "Detached: this copy is edited here now.",
+            "drafts": "Drafts",
+            "its_content_moves_to_a": "Its content moves to a new shared block that other pages can place.",
+            "no_page": "No page.",
+            "or_place_a_shared_block": "Or place a shared block:",
+            "remove_this_block": "Remove this block?",
+            "seo_title": "SEO title",
+            "shared_block_placed": "Shared block placed.",
+            "shared_edit_it_on_its": "Shared: edit it on its own page from now on.",
+            "social_image": "Social image",
+            "sort": "Sort",
+            "that_shared_block_is_gone": "That shared block is gone.",
+            "this_place_gets_its_own": "This place gets its own copy; later edits to the shared block skip it.",
+            "unsaved_changes_here_are_saved": "Unsaved changes here are saved with it."
+        },
+        "tabs_system_description": "Pages the site works on: the error pages, the cart and the like. They are not deleted."
     },
     "profile": {
         "title": "Profile",
@@ -1329,7 +1466,9 @@
         "sections": {
             "personal": "Personal info",
             "password": "Change password",
-            "preferences": "Preferences"
+            "preferences": "Preferences",
+            "telegram": "Telegram",
+            "notifications": "Notifications"
         },
         "fields": {
             "display_name": "Display name",
@@ -1350,6 +1489,27 @@
             "saved": "Saved",
             "update_password": "Update password",
             "password_updated": "Password updated."
+        },
+        "telegram": {
+            "not_configured": "The site's bot is not connected yet. The owner adds the bot token in Settings → Site → Notifications.",
+            "intro": "Get the site's notifications in your own Telegram from :bot.",
+            "connect": "Connect Telegram",
+            "after_start": "Telegram opens: press Start, then reload this page. The link works for 30 minutes: don't share it, whoever opens it gets your notifications.",
+            "linked": "Telegram is connected: :bot sends the notifications.",
+            "blocked": "Notifications are not delivered: :bot looks blocked. Write anything to the bot to resume.",
+            "test": "Send a test",
+            "test_message": "A test message from <b>:site</b>: notifications will arrive here.",
+            "test_sent": "Test message sent.",
+            "test_failed": "Could not send: :reason",
+            "disconnect": "Disconnect",
+            "disconnect_title": "Disconnect Telegram?",
+            "disconnect_confirm": "Notifications stop coming to this chat. You can connect again here.",
+            "disconnected": "Telegram disconnected.",
+            "types_hint": "Pick what comes here on the Notifications tab."
+        },
+        "notifications": {
+            "intro": "What reaches you, by type: the bell, mail to your account's address, your Telegram. Until you save, a type follows the site's settings.",
+            "telegram_hint": "Telegram reaches you once you connect it on the Telegram tab."
         }
     },
     "redirects": {
@@ -1406,6 +1566,10 @@
             "from_shadows_page": "A page already exists at this path.",
             "loop": "This redirect would create a loop.",
             "chain_too_long": "Redirect chain is too long."
+        },
+        "port": {
+            "no_redirect": "No redirect.",
+            "redirects_from_old_urls_to": "Redirects from old URLs to new ones, created on slug changes or added by hand."
         }
     },
     "seo_report": {
@@ -1472,6 +1636,9 @@
                 "label": "Missing translation",
                 "detail": "No title and no name set for this locale — a hreflang gap for active crawlers."
             }
+        },
+        "port": {
+            "worst_pages": "The :shown worst pages of :total with issues."
         }
     },
     "settings": {
@@ -1710,6 +1877,78 @@
             "errors": {
                 "template_invalid": "This template failed to render: :error",
                 "owner_only": "Only the site owner can edit notification templates."
+            },
+            "telegram_not_connected": "The bot is not connected: :reason",
+            "channels_helper": "The site's defaults: each admin changes what reaches them in their profile. The buyer's mail and the Telegram groups follow these ticks.",
+            "extra": {
+                "label": "Extra addresses",
+                "helper": "Addresses that are not admins: a shared support box, an accountant, a contractor. Each gets only the types ticked for it. Admins get mail at their own account address.",
+                "email": "Address",
+                "types": "What to send"
+            }
+        },
+        "port": {
+            "ai": "AI",
+            "appended_to_robots_txt_below": "Appended to robots.txt below the rules this site writes itself.",
+            "automatic": "Automatic",
+            "chat_ids_helper": "For groups: type a chat ID and press Enter; a label after # (\"-100123456789 # Managers\") is kept. Everyone connects their own Telegram in their profile.",
+            "default_social_image": "Default social image",
+            "description_placeholders": "Placeholders: {description}, {site_name}, {sep}, {parent}, {date}.",
+            "leave_all_unticked_to_list": "Leave all unticked to list every page type.",
+            "left_empty_a_page_type": "Left empty, a page type uses the site-wide templates from the Titles tab.",
+            "mail": "Mail",
+            "no_group": "No group.",
+            "og_color": "Brand colour of social images",
+            "og_color_helper": "A hex colour such as #2563eb.",
+            "og_generate": "Generate social images",
+            "og_generate_helper": "Pages with no social image of their own get one drawn from a template: the title, the site's name and logo, the page's image. An image uploaded to a page still wins.",
+            "page_types": "Page types",
+            "serves_every_live_page_as": "Serves every live page as markdown at its URL plus .md. Not served while indexing is off.",
+            "serves_llms_txt_a_markdown": "Serves /llms.txt: a markdown map of the site for AI agents. Not served while indexing is off.",
+            "settings_saved": "Settings saved.",
+            "shared_links_show_it_when": "Shared links show it when a page has no image of its own.",
+            "shown_on_pages_with_no": "Shown on pages with no description of their own.",
+            "sitemap_entries_per_file": "Sitemap entries per file",
+            "social": "Social",
+            "title_placeholders": "Placeholders: {title}, {site_name}, {sep}, {parent}, {date}.",
+            "titles": "Titles",
+            "token_from_botfather_stored_encrypted": "Token from @BotFather. Stored encrypted; leave empty to keep the saved one."
+        },
+        "analytics": {
+            "title": "Analytics",
+            "subtitle": "Enter the IDs and the site measures: page views in the browser, leads and other key events from the server too.",
+            "sections": {
+                "mode": "How tags get on the site",
+                "consent": "Cookie consent"
+            },
+            "modes": {
+                "direct": "Directly: the cms puts GA4 and the Meta Pixel on the site",
+                "gtm": "Through Google Tag Manager: the cms puts only the container, the tags are set up in GTM"
+            },
+            "fields": {
+                "mode": "Mode",
+                "ga4_id": "Measurement ID",
+                "ga4_api_secret": "Measurement Protocol API secret",
+                "meta_pixel_id": "Pixel ID",
+                "meta_capi_token": "Conversions API access token",
+                "meta_test_code": "Test event code",
+                "gtm_id": "Container ID",
+                "sgtm_url": "Server-side GTM URL",
+                "consent": "Ask visitors for consent",
+                "consent_title": "Banner title",
+                "consent_text": "Banner text",
+                "consent_accept": "Accept button",
+                "consent_reject": "Reject button",
+                "consent_policy_url": "Privacy policy URL"
+            },
+            "helpers": {
+                "mode": "Pick one: with GTM the cms does not add GA4 or the Pixel itself, so nothing is counted twice.",
+                "ga4_api_secret": "GA4 → Admin → Data streams → Measurement Protocol API secrets. Lets the server send leads and purchases. Stored encrypted.",
+                "meta_capi_token": "Events Manager → the pixel → Settings → Conversions API. Lets the server send events; Meta matches them with the browser's. Stored encrypted.",
+                "meta_test_code": "From Events Manager → Test events, to check the server events; clear it afterwards.",
+                "sgtm_url": "Optional. Server events go here instead of straight to GA4 and Meta.",
+                "gtm": "Used only in the GTM mode.",
+                "consent": "Required for visitors from the EU: nothing is measured with cookies until they agree. The site shows the banner with these texts."
             }
         }
     },
@@ -1779,11 +2018,33 @@
             "detach_title": "Detach from the shared block?",
             "detach_confirm": "The current content of \":name\" is copied into this page. Later edits to the shared block will no longer reach this page.",
             "detached": "Block detached — it now has its own content"
+        },
+        "port": {
+            "blocks_placed_by_reference_edit": "Blocks placed by reference: edit one here and every page that places it changes.",
+            "delete_this_shared_block": "Delete this shared block?",
+            "give_the_block_a_name": "Give the block a name.",
+            "it_is_not_placed_anywhere": "It is not placed anywhere. This cannot be undone.",
+            "make_a_block_once_and": "Make a block once and place it on many pages: an edit here shows everywhere.",
+            "name_too_long": "Give the block a name of at most 255 characters.",
+            "no_shared_block": "No shared block.",
+            "nowhere_yet": "Nowhere yet: add it from a page's or a layout area's \"+ Add block\" tab.",
+            "pick_a_block_type": "Pick a block type.",
+            "placed_on": "Placed on",
+            "someone_else_saved_this_block": "Someone else saved this block. Reload to see their changes."
         }
     },
     "sources": {
         "title": "Where they came from",
         "direct": "Direct visit"
+    },
+    "telegram": {
+        "bot": {
+            "start_from_profile": "This bot sends the site's notifications to staff. To connect, open your profile in the admin and press «Connect Telegram».",
+            "link_expired": "The link is invalid or expired. Open your profile in the admin and press «Connect Telegram» again.",
+            "linked": "✅ Telegram is connected to :site. Pick the notifications in your profile. /stop disconnects.",
+            "unlinked": "Telegram disconnected: notifications no longer come here.",
+            "help_linked": "This bot only sends notifications. Pick them in your profile; /stop disconnects."
+        }
     },
     "users": {
         "title": "Users",
@@ -1846,6 +2107,9 @@
         "errors": {
             "not_allowed": "You can't edit this user.",
             "revoke_not_allowed": "You can't change this user's access."
+        },
+        "port": {
+            "no_user": "No user."
         }
     }
 }

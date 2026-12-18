@@ -45,7 +45,7 @@ touches() { $all || grep -qE "$1" <<<"$changed"; }
 
 # The same areas as the Path filter job in .github/workflows/ci.yml.
 front_re='(^resources/js/|^package\.json$|^bun\.lock$|^bunfig\.toml$|^test-setup\.ts$|^tsconfig.*\.json$|^vite\.config\.|^\.github/workflows/)'
-go_re='(^go/|^go-demo/|^packages/cms-client/|^resources/js/cms/|^resources/lang/|^package\.json$|^bun\.lock$|^\.github/workflows/)'
+go_re='(^go/|^go-demo/|^packages/cms-client/|^resources/js/cms/|^package\.json$|^bun\.lock$|^\.github/workflows/)'
 
 step() { echo; echo "== $*"; }
 
