@@ -6,7 +6,7 @@ Short answers for agents working on the Go cms or building a host on it. Each an
 
 ### Where is the PHP package?
 
-In [DiVotek/tbtop-cms-php](https://github.com/DiVotek/tbtop-cms-php) (`tbtop/cms` on Packagist), kept for projects already on it and read as the spec: `go-demo/tests` replays its golden fixtures (`go-demo/tests/testdata/golden`). One folder outside `go/` feeds the Go build: `resources/js/cms/admin` (the admin plugin, bundled by `go/bin/build-admin-client`); the strings are `go/cms/lang/{en,uk}.json`. The gate is `go/bin/check` (`bin/verify` runs it before a push to `main`).
+In [DiVotek/tbtop-cms-php](https://github.com/DiVotek/tbtop-cms-php) (`tbtop/cms` on Packagist), kept for projects already on it. `go-demo/tests` replays golden fixtures (`go-demo/tests/testdata/golden`) first recorded from it; Go owns them now (`UPDATE_GOLDEN=1` rewrites the cases a change alters). One folder outside `go/` feeds the Go build: `resources/js/cms/admin` (the admin plugin, bundled by `go/bin/build-admin-client`); the strings are `go/cms/lang/{en,uk}.json`. The gate is `go/bin/check` (`bin/verify` runs it before a push to `main`).
 
 ### Where is the API reference?
 

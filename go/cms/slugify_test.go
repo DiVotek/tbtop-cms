@@ -7,7 +7,7 @@ import (
 )
 
 // Slugify matches PHP Str::slug(text, '-', language) on the samples
-// go/bin/gen-ascii-languages.php recorded from PHP (testdata/slugify.json):
+// recorded from PHP (testdata/slugify.json):
 // uk, ru, kk, bg, de, el, tr, pl, en, a locale with a region, an unknown
 // language and none.
 func TestSlugifyIsPHPStrSlug(t *testing.T) {

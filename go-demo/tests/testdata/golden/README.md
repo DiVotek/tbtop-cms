@@ -1,12 +1,22 @@
 # Golden fixtures
 
-What the PHP package `tbtop/cms` answered for a known database, captured so
-the Go port can prove it answers the same. `go-demo/tests/golden_test.go`
+What the cms answers for a known database. `go-demo/tests/golden_test.go`
 loads `input.json`, replays each request and compares its response with the
-captured one. Frozen: the PHP package and the Pest files that wrote them
-(`tests/Golden`) now live in
-[DiVotek/tbtop-cms-php](https://github.com/DiVotek/tbtop-cms-php), so don't
-edit a fixture to make a Go test pass.
+recorded one. They were first recorded from the PHP package `tbtop/cms`
+(its Pest files `tests/Golden` live in
+[DiVotek/tbtop-cms-php](https://github.com/DiVotek/tbtop-cms-php)); Go owns
+them now. A change that means to alter an answer rewrites the cases that
+differ:
+
+```bash
+cd go-demo && UPDATE_GOLDEN=1 GOTOOLCHAIN=auto go test ./tests/ -run Golden
+```
+
+It rewrites the response (status, the compared headers, the body; an
+Inertia visit's `component`, `url`, `props`) and the pinned columns of the
+`db` rows, then the diff goes in the same commit. A new case, a new
+scenario or a changed row count is written by hand. The sections below
+keep the format and the PHP host the cases were recorded on.
 
 ## Layout
 

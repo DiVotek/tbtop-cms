@@ -1,6 +1,8 @@
 // The golden replay: each scenario under testdata/golden is loaded into
-// a fresh database and its cases are replayed against the Go port; every
-// response must match what the PHP package answered.
+// a fresh database and its cases are replayed against the cms; every
+// response must match the recorded one. The fixtures were first recorded
+// from the PHP package; Go owns them now: UPDATE_GOLDEN=1 rewrites each case
+// that differs with what Go answers, for a change that means to.
 package tests
 
 import (
@@ -30,6 +32,9 @@ import (
 )
 
 const fixtures = "testdata/golden"
+
+// updateGolden rewrites a differing case with Go's answer instead of failing.
+var updateGolden = os.Getenv("UPDATE_GOLDEN") != ""
 
 // pending are cases a later slice ports, by prefix, or where Go parts from
 // PHP on purpose.
@@ -130,10 +135,12 @@ func replay(t *testing.T, scenario string, withCMS func(*cms.Config)) {
 		}
 		t.Run(name, func(t *testing.T) {
 			res := client.Command(c.Request.URI)
+			var problems []string
 			if res.Code != c.Response.Status {
-				t.Errorf("exit %d, want %d\n%s%s", res.Code, c.Response.Status, res.Stdout, res.Stderr)
+				problems = append(problems, fmt.Sprintf("exit %d, want %d\n%s%s", res.Code, c.Response.Status, res.Stdout, res.Stderr))
 			}
-			checkDB(t, client, c.DB, ids)
+			problems = append(problems, checkDB(t, client, c.DB, ids)...)
+			settle(t, file, client, problems, &answer{Status: res.Code}, c.DB)
 		})
 	}
 	for _, file := range cases {
@@ -165,7 +172,8 @@ func replay(t *testing.T, scenario string, withCMS func(*cms.Config)) {
 				seed(t, on, input)
 				c.Request.URI = "http://localhost" + c.Request.URI // APP_URL's host, trusted in production
 			}
-			check(t, on, c, ids)
+			got, problems := check(t, on, c, ids)
+			settle(t, file, on, problems, got, c.DB)
 		})
 	}
 }
@@ -236,7 +244,16 @@ func seed(t testing.TB, client *laraveltest.Client, input goldenInput) {
 	syncSequences(t, client)
 }
 
-func check(t *testing.T, client *laraveltest.Client, c goldenCase, ids *aliases) {
+// answer is what Go answered to a case: the parts a fixture records.
+type answer struct {
+	Status  int
+	Headers map[string]string
+	Body    any // decoded JSON; a string for any other body
+	Inertia bool
+}
+
+// check replays a case and lists where Go's answer parts from the fixture.
+func check(t *testing.T, client *laraveltest.Client, c goldenCase, ids *aliases) (*answer, []string) {
 	t.Helper()
 	req := client.WithoutRedirects()
 	for k, v := range c.Request.Headers {
@@ -260,57 +277,142 @@ func check(t *testing.T, client *laraveltest.Client, c goldenCase, ids *aliases)
 	default:
 		t.Skipf("method %s is not replayed yet", c.Request.Method)
 	}
-	defer checkDB(t, client, c.DB, ids)
+	got := &answer{Status: res.Status, Headers: map[string]string{}}
+	var problems []string
 	if res.Status != c.Response.Status {
-		t.Errorf("status %d, want %d\n%s", res.Status, c.Response.Status, truncate(res.Body))
+		problems = append(problems, fmt.Sprintf("status %d, want %d\n%s", res.Status, c.Response.Status, truncate(res.Body)))
 	}
 	for _, name := range comparedHeaders {
 		want, pinned := c.Response.Headers[name]
-		got := res.Header.Get(name)
-		if !pinned && got == "" {
+		value := res.Header.Get(name)
+		if value != "" {
+			got.Headers[name] = value
+		}
+		if !pinned && value == "" {
 			continue
 		}
-		if got != want {
-			t.Errorf("header %s = %q, want %q", name, got, want)
+		if value != want {
+			problems = append(problems, fmt.Sprintf("header %s = %q, want %q", name, value, want))
 		}
 	}
+	problems = append(problems, checkDB(t, client, c.DB, ids)...)
 	if want, ok := c.Response.Body.(string); ok {
+		got.Body = res.Body
 		if res.Body != want {
-			t.Errorf("body differs:\n--- got\n%s\n--- want\n%s", res.Body, want)
+			problems = append(problems, fmt.Sprintf("body differs:\n--- got\n%s\n--- want\n%s", res.Body, want))
 		}
 
-		return
+		return got, problems
 	}
-	if strings.HasPrefix(c.Request.URI, "/api/") {
-		var got any
-		if err := json.Unmarshal([]byte(res.Body), &got); err != nil {
-			t.Fatalf("body is not JSON: %v\n%s", err, truncate(res.Body))
-		}
-		for _, d := range diff("body", unsigned(got), unsigned(c.Response.Body), ids) {
-			t.Error(d)
-		}
-
-		return
-	}
-	var got map[string]any
-	if err := json.Unmarshal([]byte(res.Body), &got); err != nil {
+	var body any
+	if err := json.Unmarshal([]byte(res.Body), &body); err != nil {
 		t.Fatalf("body is not JSON: %v\n%s", err, truncate(res.Body))
 	}
+	if strings.HasPrefix(c.Request.URI, "/api/") {
+		got.Body = unsigned(body)
+		problems = append(problems, diff("body", got.Body, unsigned(c.Response.Body), ids)...)
+
+		return got, problems
+	}
+	page, _ := body.(map[string]any)
 	want, _ := c.Response.Body.(map[string]any)
 	// head is laravel-go's own prop (the server-rendered <head> tags); PHP has none.
-	if props, ok := got["props"].(map[string]any); ok {
+	if props, ok := page["props"].(map[string]any); ok {
 		delete(props, "head")
 	}
+	got.Body, got.Inertia = page, true
 	for _, key := range []string{"component", "url", "props"} {
-		for _, d := range diff(key, got[key], want[key], ids) {
-			t.Error(d)
-		}
+		problems = append(problems, diff(key, page[key], want[key], ids)...)
 	}
+
+	return got, problems
 }
 
-// checkDB compares the rows a case pins with the database.
-func checkDB(t *testing.T, client *laraveltest.Client, tables map[string][]map[string]any, ids *aliases) {
+// settle fails the case on its problems or, with UPDATE_GOLDEN, rewrites
+// its fixture with Go's answer and the pinned columns of the tables it
+// lists (a change in their row count is still the fixture's to make).
+func settle(t *testing.T, file string, client *laraveltest.Client, problems []string, got *answer, tables map[string][]map[string]any) {
 	t.Helper()
+	if len(problems) == 0 {
+		return
+	}
+	if !updateGolden {
+		for _, p := range problems {
+			t.Error(p)
+		}
+
+		return
+	}
+	var fixture map[string]any
+	readJSON(t, file, &fixture)
+	response, _ := fixture["response"].(map[string]any)
+	response["status"] = got.Status
+	if got.Headers != nil {
+		headers, _ := response["headers"].(map[string]any)
+		if headers == nil {
+			headers = map[string]any{}
+		}
+		for _, name := range comparedHeaders {
+			delete(headers, name)
+			if v, ok := got.Headers[name]; ok {
+				headers[name] = v
+			}
+		}
+		response["headers"] = headers
+	}
+	if page, ok := got.Body.(map[string]any); ok && got.Inertia {
+		body, _ := response["body"].(map[string]any)
+		if body == nil {
+			body = map[string]any{}
+		}
+		for _, key := range []string{"component", "url", "props"} {
+			body[key] = page[key]
+		}
+		response["body"] = body
+	} else if got.Body != nil {
+		response["body"] = got.Body
+	}
+	if len(tables) > 0 {
+		fixture["db"] = currentDB(t, client, tables)
+	}
+	var out strings.Builder
+	enc := json.NewEncoder(&out)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "    ")
+	if err := enc.Encode(fixture); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(out.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("rewrote %s (UPDATE_GOLDEN): %s", file, strings.Join(problems, "; "))
+}
+
+// currentDB is tables with each pinned column read again from the database.
+func currentDB(t *testing.T, client *laraveltest.Client, tables map[string][]map[string]any) map[string][]map[string]any {
+	t.Helper()
+	out := map[string][]map[string]any{}
+	for table, rows := range tables {
+		for _, want := range rows {
+			row := map[string]any{}
+			for col := range want {
+				got, err := db.Table(table).WhereEq("id", want["id"]).Value[any](client.Context(), col)
+				if err != nil {
+					t.Fatalf("%s #%v.%s: %v", table, want["id"], col, err)
+				}
+				row[col] = dbValue(got)
+			}
+			out[table] = append(out[table], row)
+		}
+	}
+
+	return out
+}
+
+// checkDB lists where the rows a case pins part from the database.
+func checkDB(t *testing.T, client *laraveltest.Client, tables map[string][]map[string]any, ids *aliases) []string {
+	t.Helper()
+	var problems []string
 	ctx := client.Context()
 	for table, rows := range tables {
 		count, err := db.Table(table).Count(ctx)
@@ -318,13 +420,13 @@ func checkDB(t *testing.T, client *laraveltest.Client, tables map[string][]map[s
 			t.Fatal(err)
 		}
 		if int(count) != len(rows) {
-			t.Errorf("%s: %d rows, want %d", table, count, len(rows))
+			problems = append(problems, fmt.Sprintf("%s: %d rows, want %d", table, count, len(rows)))
 		}
 		for _, want := range rows {
 			for col, value := range want {
 				got, err := db.Table(table).WhereEq("id", want["id"]).Value[any](ctx, col)
 				if err != nil {
-					t.Errorf("%s #%v.%s: %v", table, want["id"], col, err)
+					problems = append(problems, fmt.Sprintf("%s #%v.%s: %v", table, want["id"], col, err))
 
 					continue
 				}
@@ -337,18 +439,18 @@ func checkDB(t *testing.T, client *laraveltest.Client, tables map[string][]map[s
 					if ws, ok := value.(string); ok {
 						var gj, wj any
 						if json.Unmarshal([]byte(gs), &gj) == nil && json.Unmarshal([]byte(ws), &wj) == nil && gj != nil {
-							for _, d := range diff(fmt.Sprintf("%s #%v.%s", table, want["id"], col), gj, wj, ids) {
-								t.Error(d)
-							}
+							problems = append(problems, diff(fmt.Sprintf("%s #%v.%s", table, want["id"], col), gj, wj, ids)...)
 
 							continue
 						}
 					}
 				}
-				t.Errorf("%s #%v.%s = %#v, want %#v", table, want["id"], col, g, value)
+				problems = append(problems, fmt.Sprintf("%s #%v.%s = %#v, want %#v", table, want["id"], col, g, value))
 			}
 		}
 	}
+
+	return problems
 }
 
 // dbValue is a column value as the fixture's JSON has it.

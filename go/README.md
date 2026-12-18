@@ -2,9 +2,10 @@
 
 A port of `tbtop/cms` to [Laravel for Go](https://go.laravel.com) (`go.laravel.com`),
 with the Go admin from `github.com/DiVotek/tbtop/packages/go`. The PHP package
-([DiVotek/tbtop-cms-php](https://github.com/DiVotek/tbtop-cms-php)) stays the
-spec: `go-demo/tests` replays its golden fixtures
-(`go-demo/tests/testdata/golden`) and must answer what PHP answered.
+lives in [DiVotek/tbtop-cms-php](https://github.com/DiVotek/tbtop-cms-php).
+`go-demo/tests` replays golden fixtures (`go-demo/tests/testdata/golden`),
+first recorded from PHP and now Go's own: `UPDATE_GOLDEN=1` rewrites the
+cases a change means to alter.
 
 Needs Go 1.27.1 (`GOTOOLCHAIN=auto` fetches it). Targets Linux (hosts) and macOS (development); Windows is not supported.
 
@@ -178,8 +179,8 @@ block, a field type or a type's `ResolveFields` reads:
   transliterated per language as Laravel does (uk "Щастя" → `shchastia`,
   ru → `schastya`, en → `shhastia`); "" keeps the letters as typed. Pass
   `rc.Locale()` for a heading anchor so links to a section match the PHP
-  site's. `go/bin/gen-ascii-languages.php` regenerates the tables and the
-  PHP samples the tests compare with.
+  site's. The tables are `cms/ascii_languages.go`, checked against the PHP
+  samples in `cms/testdata/slugify.json`.
 
 A page's breadcrumbs (the `breadcrumbs` prop and the BreadcrumbList
 JSON-LD) are home, its live ancestors and the page. A type whose pages sit

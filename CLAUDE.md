@@ -6,10 +6,12 @@ The cms on Laravel for Go (`go.laravel.com`) with the Go admin
 (`packages/cms-client`). Start with `go/README.md` (long-form host guide) and
 `FAQ.md`; the API reference is `go doc github.com/DiVotek/tbtop-cms/go/cms`.
 
-The PHP package `tbtop/cms` lives in DiVotek/tbtop-cms-php (maintenance only)
-and is the spec: `go-demo/tests` replays its golden fixtures
-(`go-demo/tests/testdata/golden`), so a Go change must not change what PHP
-answered (don't edit the fixtures to make a Go test pass).
+The PHP package `tbtop/cms` lives in DiVotek/tbtop-cms-php (maintenance only).
+`go-demo/tests` replays golden fixtures (`go-demo/tests/testdata/golden`),
+recorded from PHP first and owned by Go now. A change that means to alter an
+answer rewrites its cases with `UPDATE_GOLDEN=1 go test ./tests/` (from
+`go-demo`) and the fixture diff goes in the same commit; a fixture that
+changes by surprise is a bug.
 
 ## Structure
 
@@ -32,6 +34,7 @@ go/bin/check                 # the Go gate, as CI runs it: gofmt, mod tidy, vet,
 go/bin/check --no-bundle     # skip the admin bundle and cms-client builds (both need bun and network)
 (cd go && GOTOOLCHAIN=auto go test ./...)        # unit tests
 (cd go-demo && GOTOOLCHAIN=auto go test ./...)   # golden replay, site and admin tests
+(cd go-demo && UPDATE_GOLDEN=1 GOTOOLCHAIN=auto go test ./tests/)   # rewrite the golden cases a change alters
 (cd go-demo && CMS_TEST_DATABASE_URL=mysql://127.0.0.1:3306/cms GOTOOLCHAIN=auto go test ./tests/)   # or postgres://
 go/bin/build-admin-client    # after a change in resources/js/cms/admin or a tbtop bump; commit the bundle
 go/bin/release v0.2.0        # go/CHANGELOG.md section + cms-client version, one commit; the Release workflow tags go/v0.2.0
