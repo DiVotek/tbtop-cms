@@ -238,6 +238,43 @@ export default function Broken({ note, items }) { return <ul>{items.map((i) => <
 		}
 	}
 
+	// A new version, a release per publish, and back.
+	got, _ := toolCall(t, client, bearer, "cms_get_component", map[string]any{"name": "News"})
+	v2 := strings.Replace(newsBlock, `<h2 className="text-3xl">{title}</h2>`, `<h2 className="text-4xl">{title === "Boom" ? null.x : title}</h2>`, 1)
+	if put, isErr := toolCall(t, client, bearer, "cms_put_component", map[string]any{"name": "News", "source": v2, "lock_version": got["lock_version"]}); isErr {
+		t.Fatalf("put v2 = %v", put)
+	}
+	toolCall(t, client, bearer, "cms_publish_component", map[string]any{"name": "News"})
+	if html := client.Get(link.Path).Body; !strings.Contains(html, `<h2 class="text-4xl">News</h2>`) {
+		t.Errorf("v2 is not on the page: %s", truncate(html[strings.Index(html, `id="app"`):]))
+	}
+	releases, _ := toolCall(t, client, bearer, "cms_list_component_releases", map[string]any{})
+	list := releases["data"].([]any)
+	if len(list) != 2 || list[1].(map[string]any)["note"] != "publish News" {
+		t.Fatalf("releases = %v", asJSON(releases))
+	}
+	if back, isErr := toolCall(t, client, bearer, "cms_rollback_components", map[string]any{"release": list[1].(map[string]any)["id"]}); isErr {
+		t.Fatalf("rollback = %v", back)
+	}
+	if html := client.Get(link.Path).Body; !strings.Contains(html, `<h2 class="text-3xl">News</h2>`) {
+		t.Errorf("the rollback is not on the page: %s", truncate(html[strings.Index(html, `id="app"`):]))
+	}
+
+	// A component that throws on the page leaves the rest of the page, and
+	// the agent reads the error.
+	toolCall(t, client, bearer, "cms_rollback_components", map[string]any{"release": list[0].(map[string]any)["id"]})
+	fresh, _ := toolCall(t, client, bearer, "cms_get_page", map[string]any{"id": page["id"]})
+	toolCall(t, client, bearer, "cms_set_blocks", map[string]any{"id": page["id"], "lock_version": fresh["lock_version"], "blocks": []any{
+		map[string]any{"kind": "News", "data": map[string]any{"title": map[string]any{"en": "Boom", "uk": "Бум"}}}}})
+	toolCall(t, client, bearer, "cms_publish_page", map[string]any{"id": page["id"]})
+	if html := client.Get(link.Path).Body; !strings.Contains(html, `data-server-rendered="true"`) || strings.Contains(html, `data-live-component="News"`) {
+		t.Errorf("a throwing block: %s", truncate(html[strings.Index(html, `id="app"`):]))
+	}
+	errs, _ := toolCall(t, client, bearer, "cms_component_errors", map[string]any{})
+	if !strings.Contains(asJSON(errs), "/blog/news") || !strings.Contains(asJSON(errs), "null") {
+		t.Errorf("errors = %v", asJSON(errs))
+	}
+
 	ok := client.PostJSON("/_cms/actions/subscribe", map[string]any{"email": "ann@example.test"})
 	if ok.Status != 200 || !strings.Contains(ok.Body, `"data":{"email":"ann@example.test"}`) {
 		t.Errorf("subscribe = %d %s", ok.Status, ok.Body)

@@ -58,11 +58,35 @@ function component(src: string) {
     return found;
 }
 
+const guards = new WeakMap<object, ComponentType<Record<string, unknown>>>();
+
+/**
+ * On the server a throw inside the Suspense boundary only turns the block into a client render, silently: call the
+ * component as a function (the server renders once, so its hooks stay in order) and tell the cms what threw.
+ */
+function serverGuard(kind: string, Live: ComponentType<Record<string, unknown>>) {
+    let guard = guards.get(Live);
+    if (guard === undefined) {
+        guard = (p: Record<string, unknown>) => {
+            try {
+                return (Live as (p: Record<string, unknown>) => React.ReactNode)(p);
+            } catch (error) {
+                console.error(`[live ${kind}]`, error);
+                throw error;
+            }
+        };
+        guards.set(Live, guard);
+    }
+
+    return guard;
+}
+
 /** A live component: a block the cms compiled from source an agent wrote, imported at runtime. */
 export function LiveComponent({ props }: { props: LiveComponentProps }) {
     // The cms's server render loads the component's SSR build before the page, so it renders in place there;
     // the browser imports it, and until then keeps the server's HTML of this Suspense boundary.
-    const Live = shared.__tbtopLive?.components?.[props.src] ?? component(props.src);
+    const onServer = shared.__tbtopLive?.components?.[props.src];
+    const Live = onServer ? serverGuard(props.kind, onServer) : component(props.src);
 
     return (
         <Suspense fallback={null}>

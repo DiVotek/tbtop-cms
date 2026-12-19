@@ -60,6 +60,8 @@ type liveState struct {
 	// request on.
 	ssr      liveSSR
 	ssrServe sync.Once
+	// errors are the server render's last errors, for the agent.
+	errors liveErrors
 }
 
 var liveName = regexp.MustCompile(`^[A-Z][A-Za-z0-9]{1,63}$`)
@@ -223,13 +225,19 @@ func (c *CMS) ensureLive(ctx context.Context) error {
 	return nil
 }
 
+// liveEntry is the Tailwind entry live components compile against.
+func (c *CMS) liveEntry() string {
+	if c.cfg.LiveCSS == "" {
+		return livetw.DefaultEntry
+	}
+
+	return c.cfg.LiveCSS
+}
+
 // compileLiveLocked compiles source, or takes the build of the same source
 // from before; c.live.mu is held.
 func (c *CMS) compileLiveLocked(ctx context.Context, name, source string) (*liveBuild, []string) {
-	entry := c.cfg.LiveCSS
-	if entry == "" {
-		entry = livetw.DefaultEntry
-	}
+	entry := c.liveEntry()
 	if b, ok := c.live.builds[liveHash(source, entry)]; ok {
 		return b, nil
 	}

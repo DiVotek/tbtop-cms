@@ -181,7 +181,10 @@ func (c *CMS) renderSSR(ctx context.Context, page []byte) (*ssrPage, error) {
 			continue
 		}
 		if _, err := r.rt.RunScript(script); err != nil {
-			return nil, fmt.Errorf("live component %s: %w", src, err)
+			err = fmt.Errorf("live component %s: %w", src, err)
+			c.live.errors.add(page, err.Error())
+
+			return nil, err
 		}
 		r.loaded[src] = true
 	}
@@ -189,12 +192,20 @@ func (c *CMS) renderSSR(ctx context.Context, page []byte) (*ssrPage, error) {
 	out, err := r.render(s, page)
 	if !stop.Stop() || err != nil {
 		// An interrupted or failed runtime may hold half a render.
+		if err == nil {
+			err = errors.New("the render took too long")
+		}
+		c.live.errors.add(page, err.Error())
+
 		return nil, err
 	}
 	s.put(r)
 	if out.Error != "" {
+		c.live.errors.add(page, out.Error)
+
 		return nil, errors.New(out.Error)
 	}
+	c.live.errors.add(page, out.Logs...)
 	for _, line := range out.Logs {
 		report(ctx, errors.New(line), "server-rendering a page")
 	}

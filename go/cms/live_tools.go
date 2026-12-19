@@ -37,7 +37,14 @@ func liveTools() []mcpTool {
 				"lock_version": map[string]any{"type": "integer", "description": "The lock_version you read; leave out for a new component."}},
 			description: "Create or change a live component's draft. The cms compiles it at once and answers with the compile errors (line:column) to fix, or with its fields. The site keeps the published version until cms_publish_component.\n\n" + liveModuleGuide},
 		{name: "cms_publish_component", writes: true, run: (*apiCall).livePublish, properties: name, required: []string{"name"},
-			description: "Publish a live component's draft: the site renders it from the next request, and the block kind appears in the editor and in cms_describe."},
+			description: "Publish a live component's draft: the site renders it from the next request, and the block kind appears in the editor and in cms_describe. Each publish is a release (cms_list_component_releases) you can go back to."},
+		{name: "cms_list_component_releases", run: (*apiCall).liveReleases,
+			description: "The last 20 releases of live components, newest first: id, note, and the module URL of every component it published."},
+		{name: "cms_rollback_components", writes: true, run: (*apiCall).liveRollback, required: []string{"release"},
+			properties:  map[string]any{"release": map[string]any{"type": "integer", "description": "The release id from cms_list_component_releases."}},
+			description: "Put every live component of a release back as it was published then (a component it did not have stays as it is). The rollback is a release too."},
+		{name: "cms_component_errors", run: (*apiCall).liveErrorList,
+			description: "The server render's last errors and warnings (a component that threw, React's warnings), with the page URL: check after a publish."},
 	}
 }
 
@@ -179,7 +186,11 @@ func (a *apiCall) livePublish() (apiAnswer, error) {
 	}
 	a.c.live.ssr.invalidate()
 	a.c.store.content.bump(a)
+	release, err := a.c.recordLiveRelease(a, "publish "+name)
+	if err != nil {
+		return apiAnswer{}, err
+	}
 
-	return apiJSON(200, map[string]any{"name": name, "lock_version": row.LockVersion + 1, "src": liveSrc(build.hash),
+	return apiJSON(200, map[string]any{"name": name, "lock_version": row.LockVersion + 1, "src": liveSrc(build.hash), "release": release,
 		"block_kinds": slices.Clone(a.c.blockOrderList())}), nil
 }
