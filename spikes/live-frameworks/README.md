@@ -52,3 +52,20 @@ page `pages/page-uisdk.json`, test `uisdk-test.cjs`:
 - Weight: ui-sdk (3 components) + compat = 95 KB gz in the browser; loading
   it into a new QuickJS VM takes the cold SSR from ~25 ms to ~180 ms, so a
   pool of warm VMs is a must with it.
+
+## QuickJS vs moejs (2026-12-19)
+
+`/tmp/livefw engines` renders the same resolved page in fastschema/qjs
+(QuickJS compiled to wasm, run by wazero) and moejs v0.1.1 (a JS engine in
+pure Go, alpha). Same HTML from both.
+
+| page | engine | compile scripts once | new runtime + page | page, warm VM |
+|---|---|---|---|---|
+| Svelte (layout + 4 blocks) | QuickJS | | 22.8 ms | 1.05 ms |
+| Svelte | moejs | 9 ms | 1.6 ms | 0.17 ms |
+| Preact + ui-sdk in the bundle | QuickJS | | 149 ms | 4.5 ms |
+| Preact + ui-sdk in the bundle | moejs | 51 ms | 4.5 ms | 0.67 ms |
+| Preact page with the ui-sdk block | QuickJS | | 130 ms | 12.5 ms |
+| Preact page with the ui-sdk block | moejs | 55 ms | 8.1 ms | 2.8 ms |
+
+Svelte compiler in moejs: 179 ms to load, 9.8 ms per component (QuickJS: ~1 s, ~72 ms).
