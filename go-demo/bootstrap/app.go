@@ -36,7 +36,8 @@ func Config() cms.Config {
 	return cms.Config{
 		API: cms.APIConfig{Enabled: true},
 		// The spike of live components (spike/live-components branch).
-		Live: true,
+		Live:    true,
+		LiveSSR: ssrBundle,
 		Blocks: []cms.Block{
 			blocks.Hero{},
 			blocks.ContactForm{},

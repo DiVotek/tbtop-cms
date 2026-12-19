@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"net"
 	"net/url"
 	"strings"
 	"testing"
@@ -43,15 +44,22 @@ export default function LatestPosts({ title, posts }: { title: string; posts: Po
 
 // An agent writes a block as code through MCP: a broken module comes back
 // with its line, a good one compiles, publishes and renders with its
-// loader's data, and the browser gets its module by hash.
+// loader's data, on the server (the cms is the Inertia SSR server) and in
+// the browser, which gets its module by hash.
 func TestLiveComponentFromMCPToThePage(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ssrURL := "http://" + ln.Addr().String()
+	_ = ln.Close()
 	client := newTestClient(t,
 		bootstrap.OptionsWith(func(c *cms.Config) {
 			c.Live = true
 			c.LiveCSS = `@import "tailwindcss/theme" layer(theme); @import "tailwindcss/utilities" layer(utilities); @theme { --color-brand: #6d28d9; }`
 			c.API.PerMinute = -1
 		}, nil),
-		testEnv(t),
+		testEnv(t, "INERTIA_SSR", "true", "INERTIA_SSR_URL", ssrURL),
 		laraveltest.RefreshDatabase,
 	)
 	seedScenario(t, client, "blog")
@@ -114,6 +122,13 @@ func TestLiveComponentFromMCPToThePage(t *testing.T) {
 	if props["title"] != "Latest" || len(props["posts"].([]any)) != 2 || asJSON(props["features"]) != `[{"color":"#ff0000","name":"Fast"}]` ||
 		props["intro"] != "<p>Fresh <strong>posts</strong></p>" {
 		t.Errorf("props = %v", asJSON(props))
+	}
+
+	html := client.Get(link.Path)
+	for _, want := range []string{`data-server-rendered="true"`, `data-live-component="LatestPosts"`, `<h2 class="text-brand">Latest</h2>`, `href="/blog/first-post"`} {
+		if !strings.Contains(html.Body, want) {
+			t.Errorf("the server render misses %s: %s", want, truncate(html.Body[strings.Index(html.Body, "<body"):]))
+		}
 	}
 
 	module := client.Get(live["src"].(string))

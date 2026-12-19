@@ -7,7 +7,9 @@ import * as jsxRuntime from "react/jsx-runtime";
  * globalThis.__tbtopLive (the cms compiles `import { useState } from "react"` to that), so the page has one
  * React, not two.
  */
-const shared = globalThis as typeof globalThis & { __tbtopLive?: Record<string, unknown> };
+const shared = globalThis as typeof globalThis & {
+    __tbtopLive?: Record<string, unknown> & { components?: Record<string, ComponentType<Record<string, unknown>>> };
+};
 shared.__tbtopLive ??= { react: React, "react/jsx-runtime": jsxRuntime };
 
 export interface LiveComponentProps {
@@ -35,7 +37,9 @@ function component(src: string) {
 
 /** A live component: a block the cms compiled from source an agent wrote, imported at runtime. */
 export function LiveComponent({ props }: { props: LiveComponentProps }) {
-    const Live = component(props.src);
+    // The cms's server render loads the component's SSR build before the page, so it renders in place there;
+    // the browser imports it, and until then keeps the server's HTML of this Suspense boundary.
+    const Live = shared.__tbtopLive?.components?.[props.src] ?? component(props.src);
 
     return (
         <Suspense fallback={null}>

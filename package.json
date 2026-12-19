@@ -4,6 +4,7 @@
     "type": "module",
     "scripts": {
         "build:go-demo": "vite build --config go-demo/vite.config.js",
+        "build:go-demo-ssr": "vite build --config go-demo/vite.config.js --ssr resources/js/ssr.tsx",
         "typecheck": "tsc --noEmit",
         "test": "bun test resources"
     },

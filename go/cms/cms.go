@@ -144,6 +144,13 @@ type Config struct {
 	// @import tailwindcss and its parts only; leave preflight to the host's
 	// CSS.
 	LiveCSS string
+	// LiveSSR is the host's server bundle, which sets
+	// globalThis.__inertiaRender(page) to createInertiaApp with
+	// renderToString (vite --ssr, built as one script). With it and
+	// INERTIA_SSR on, the cms is the Inertia SSR server on INERTIA_SSR_URL:
+	// it renders in moejs inside this process, live components included.
+	// Experimental.
+	LiveSSR []byte
 	// Profile configures the admin's profile page.
 	Profile ProfileConfig
 	// Revisions configures the page editor's content snapshots.

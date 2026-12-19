@@ -13,6 +13,7 @@ import (
 	"github.com/DiVotek/tbtop/packages/go/admin"
 
 	"github.com/DiVotek/tbtop-cms/go/cms/livetw"
+	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/schema"
 	"go.laravel.com/web"
@@ -55,6 +56,10 @@ type liveState struct {
 	// builds are every source compiled so far, by hash: the published ones
 	// and the drafts an agent saved.
 	builds map[string]*liveBuild
+	// ssr is the server render (Config.LiveSSR), served from the first
+	// request on.
+	ssr      liveSSR
+	ssrServe sync.Once
 }
 
 var liveName = regexp.MustCompile(`^[A-Z][A-Za-z0-9]{1,63}$`)
@@ -258,6 +263,10 @@ func (c *CMS) registerLive(name string, build *liveBuild) error {
 // request reads the block kinds.
 func (c *CMS) liveMiddleware() web.Middleware {
 	return web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+		c.live.ssrServe.Do(func() {
+			cfg := config.From(r).Inertia
+			c.serveSSR(r.Context(), cfg.SSR, cfg.SSRURL)
+		})
 		if err := c.ensureLive(r.Context()); err != nil {
 			report(r.Context(), err, "loading live components")
 		}

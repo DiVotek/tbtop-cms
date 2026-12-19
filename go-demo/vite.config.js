@@ -18,7 +18,7 @@ const clientAlias = tbtopClient
       ]
     : [];
 
-export default defineConfig({
+export default defineConfig(({ isSsrBuild }) => ({
     root: local("."),
     plugins: [
         laravel({
@@ -39,4 +39,10 @@ export default defineConfig({
         ],
     },
     optimizeDeps: tbtopClient ? { exclude: ["@tbtop/inertia-admin"] } : {},
-});
+    // The server render (spike): one self-contained script that the cms's JS
+    // engine runs inside the Go process, no Node: `bun run build:go-demo-ssr`.
+    ssr: { noExternal: true, target: "webworker" },
+    build: isSsrBuild
+        ? { outDir: "bootstrap/ssr", emptyOutDir: true, minify: true, ssrManifest: false, rollupOptions: { output: { format: "iife", entryFileNames: "ssr.js" } } }
+        : {},
+}));

@@ -159,6 +159,7 @@ func (a *apiCall) livePublish() (apiAnswer, error) {
 	if err := a.c.registerLive(name, build); err != nil {
 		return liveRefused(422, err.Error()), nil
 	}
+	a.c.live.ssr.invalidate()
 	a.c.store.content.bump(a)
 
 	return apiJSON(200, map[string]any{"name": name, "lock_version": row.LockVersion + 1, "src": liveSrc(build.hash),

@@ -76,6 +76,10 @@ type liveBuild struct {
 	hash    string
 	browser string
 	server  string
+	// ssr is the component for the server render: a script that puts the
+	// default export in globalThis.__tbtopLive.components under its URL,
+	// with the host bundle's React.
+	ssr string
 	// css is the Tailwind CSS of the class names in the source; "" when
 	// it has none.
 	css    string
@@ -112,15 +116,20 @@ func liveHash(source, cssEntry string) string {
 // errors are what the agent fixes: esbuild's with line and column, then
 // the module's own (no default export, a bad field).
 func compileLive(ctx context.Context, name, source, cssEntry string) (*liveBuild, []string) {
-	browser, errs := esbuildLive(name, source, false)
+	browser, errs := esbuildLive(name, source, liveBrowser)
 	if len(errs) > 0 {
 		return nil, errs
 	}
-	server, errs := esbuildLive(name, source, true)
+	server, errs := esbuildLive(name, source, liveServer)
+	if len(errs) > 0 {
+		return nil, errs
+	}
+	ssr, errs := esbuildLive(name, source, liveSSRTarget)
 	if len(errs) > 0 {
 		return nil, errs
 	}
 	b := &liveBuild{hash: liveHash(source, cssEntry), browser: browser, server: server}
+	b.ssr = ssr + fmt.Sprintf(";\n(globalThis.__tbtopLive.components ??= {})[%q] = __mod.default;\n", liveSrc(b.hash))
 	if errs := b.inspect(ctx); len(errs) > 0 {
 		return nil, errs
 	}
@@ -136,7 +145,22 @@ func compileLive(ctx context.Context, name, source, cssEntry string) (*liveBuild
 	return b, nil
 }
 
-func esbuildLive(name, source string, server bool) (string, []string) {
+// liveTarget is what esbuildLive builds a module for.
+type liveTarget int
+
+const (
+	// liveBrowser is the ES module the browser imports.
+	liveBrowser liveTarget = iota
+	// liveServer is the script whose fields and loader run in QuickJS,
+	// with React stubbed out.
+	liveServer
+	// liveSSRTarget is the script the server render runs, with the host
+	// bundle's React.
+	liveSSRTarget
+)
+
+func esbuildLive(name, source string, target liveTarget) (string, []string) {
+	server := target == liveServer
 	opts := api.BuildOptions{
 		Stdin:    &api.StdinOptions{Contents: source, Sourcefile: name + ".tsx", Loader: api.LoaderTSX},
 		Bundle:   true,
@@ -147,7 +171,7 @@ func esbuildLive(name, source string, server bool) (string, []string) {
 		LogLevel: api.LogLevelSilent,
 		Plugins:  []api.Plugin{livePlugin(server)},
 	}
-	if server {
+	if target != liveBrowser {
 		opts.Format, opts.GlobalName = api.FormatIIFE, "__mod"
 	} else {
 		opts.Format = api.FormatESModule
