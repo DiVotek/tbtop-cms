@@ -67,7 +67,7 @@ type page struct {
 
 func readPage() (page, error) {
 	var p page
-	raw, err := os.ReadFile("pages/page.json")
+	raw, err := os.ReadFile(envOr("LIVEFW_PAGE", "pages/page.json"))
 	if err != nil {
 		return p, err
 	}

@@ -3,10 +3,12 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "preact": "^10",
-    "preact-render-to-string": "^6",
-    "svelte": "^5",
-    "esbuild": "^0.25"
+    "@ui-sdk/core": "^0.1.0-beta.26",
+    "@ui-sdk/react": "^0.1.0-beta.26",
+    "esbuild": "^0.25",
+    "preact": "^11.3.0",
+    "preact-render-to-string": "^6.8.4",
+    "svelte": "^5"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.5",

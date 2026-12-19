@@ -34,12 +34,16 @@ await esbuild.build({
   external: ["svelte", "svelte/*"], plugins: [sveltePlugin("client")], define: prod, outdir: `${out}/browser/svelte`,
 });
 await esbuild.build({
-  entryPoints: { preact: "preact", hooks: "preact/hooks", "jsx-runtime": "preact/jsx-runtime" },
+  entryPoints: { preact: "preact", hooks: "preact/hooks", "jsx-runtime": "preact/jsx-runtime", compat: "preact/compat" },
   bundle: true, splitting: true, format: "esm", minify: true, platform: "browser", define: prod, outdir: `${out}/browser/preact`,
 });
 await esbuild.build({
   entryPoints: { ui: "dev/ui/preact/index.jsx" }, bundle: true, format: "esm", minify: true, platform: "browser", jsx: "automatic", jsxImportSource: "preact",
   external: ["preact", "preact/*"], define: prod, outdir: `${out}/browser/preact`,
+});
+await esbuild.build({
+  entryPoints: { uisdk: "dev/ui/preact/uisdk.js" }, bundle: true, format: "esm", minify: true, platform: "browser", conditions: ["browser"],
+  alias: { react: "preact/compat", "react-dom": "preact/compat", "react-dom/client": "preact/compat", "react/jsx-runtime": "preact/jsx-runtime", "react/jsx-dev-runtime": "preact/jsx-runtime" }, external: ["preact", "preact/hooks", "preact/jsx-runtime", "preact/compat"], define: prod, outdir: `${out}/browser/preact`,
 });
 await esbuild.build({ entryPoints: { actions: "dev/actions.js" }, bundle: true, format: "esm", minify: true, outdir: `${out}/browser` });
 
@@ -54,10 +58,11 @@ globalThis.__vendor = { "svelte/internal/server": server, "svelte/server": rende
 fs.writeFileSync("dev/.entry/preact-server.js", `
 import * as preact from "preact"; import * as hooks from "preact/hooks"; import * as jsx from "preact/jsx-runtime";
 import * as rts from "preact-render-to-string"; import * as ui from "../ui/preact/index.jsx"; import * as actions from "../actions.js";
-globalThis.__vendor = { preact, "preact/hooks": hooks, "preact/jsx-runtime": jsx, "preact-render-to-string": rts, "@site/ui": ui, "@site/actions": actions };
+import * as uisdk from "../ui/preact/uisdk.js";
+globalThis.__vendor = { "@site/ui-sdk": uisdk, preact, "preact/hooks": hooks, "preact/jsx-runtime": jsx, "preact-render-to-string": rts, "@site/ui": ui, "@site/actions": actions };
 `);
 fs.writeFileSync("dev/.entry/svelte-compiler.js", `import { compile } from "svelte/compiler"; globalThis.__svelteCompiler = { compile };`);
-for (const [name, extra] of [["svelte-server", { plugins: [sveltePlugin("server")] }], ["preact-server", { jsx: "automatic", jsxImportSource: "preact" }], ["svelte-compiler", {}]]) {
+for (const [name, extra] of [["svelte-server", { plugins: [sveltePlugin("server")] }], ["preact-server", { jsx: "automatic", jsxImportSource: "preact", alias: { react: "preact/compat", "react-dom": "preact/compat", "react-dom/client": "preact/compat", "react/jsx-runtime": "preact/jsx-runtime", "react/jsx-dev-runtime": "preact/jsx-runtime" } }], ["svelte-compiler", {}]]) {
   await esbuild.build({ entryPoints: [`dev/.entry/${name}.js`], bundle: true, format: "iife", minify: true, platform: "neutral", mainFields: ["module", "main"], define: prod, outfile: `${out}/server/${name}.js`, ...extra });
 }
 for (const f of fs.readdirSync(`${out}/server`)) console.log(f, fs.statSync(`${out}/server/${f}`).size);

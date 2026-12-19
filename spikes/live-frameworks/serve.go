@@ -29,6 +29,8 @@ func importMap(fw string) map[string]string {
 		m["preact/hooks"] = "/_vendor/preact/hooks.js"
 		m["preact/jsx-runtime"] = "/_vendor/preact/jsx-runtime.js"
 		m["@site/ui"] = "/_vendor/preact/ui.js"
+		m["@site/ui-sdk"] = "/_vendor/preact/uisdk.js"
+		m["preact/compat"] = "/_vendor/preact/compat.js"
 	}
 
 	return m
@@ -52,7 +54,12 @@ func hydrateJS(s *site, p page) string {
 		b.WriteString("hydrate(Root, { target: app, props: { Layout: L.default, layoutProps: page.layout.props, blocks: page.blocks.map((bl, i) => ({ C: mods[i].default, props: bl.props })) } });\n")
 	} else {
 		b.WriteString("import { hydrate, h } from 'preact';\n")
-		b.WriteString("hydrate(h(L.default, page.layout.props, page.blocks.map((bl, i) => h(mods[i].default, { key: i, ...bl.props }))), app);\n")
+		mode := "hydrate"
+		if os.Getenv("LIVEFW_RENDER") != "" {
+			mode = "render"
+			b.WriteString("app.textContent = '';\nimport { render } from 'preact';\n")
+		}
+		b.WriteString(mode + "(h(L.default, page.layout.props, page.blocks.map((bl, i) => h(mods[i].default, { key: i, ...bl.props }))), app);\n")
 	}
 	b.WriteString("document.documentElement.dataset.hydrated = '1';\n")
 
@@ -73,7 +80,7 @@ func serve() error {
 		if err != nil {
 			return err
 		}
-		s, errs := loadSite(fw, filepath.Join("pages", name), c)
+		s, errs := loadSite(fw, envOr("LIVEFW_"+strings.ToUpper(name)+"_DIR", filepath.Join("pages", name)), c)
 		if len(errs) > 0 {
 			return fmt.Errorf("%s: %s", name, strings.Join(errs, "; "))
 		}

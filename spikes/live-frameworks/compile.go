@@ -23,7 +23,7 @@ type framework struct {
 
 var frameworks = map[string]framework{
 	"svelte": {name: "svelte", ext: ".svelte", imports: []string{"svelte", "svelte/internal/*", "@site/ui", "@site/data", "@site/actions"}},
-	"preact": {name: "preact", ext: ".jsx", imports: []string{"preact", "preact/hooks", "preact/jsx-runtime", "@site/ui", "@site/data", "@site/actions"}},
+	"preact": {name: "preact", ext: ".jsx", imports: []string{"preact", "preact/hooks", "preact/jsx-runtime", "@site/ui", "@site/ui-sdk", "@site/data", "@site/actions"}},
 }
 
 func (f framework) allowed(path string) bool {

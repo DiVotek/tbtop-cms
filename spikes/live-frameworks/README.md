@@ -20,7 +20,7 @@ node browser-test.cjs                             # hydration + clicks, while se
 
 ## Results (2026-12-19, cloud container)
 
-| | Svelte 5.61 | Preact 10.29 |
+| | Svelte 5.61 | Preact 10.29 (now 11.3) |
 |---|---|---|
 | agent: failed checks before all 5 passed | 0 | 0 |
 | source written (5 files) | 7.6 KB | 8.4 KB |
@@ -35,3 +35,20 @@ node browser-test.cjs                             # hydration + clicks, while se
 The Svelte runtime is big because an import map cannot tree-shake: every
 export of `svelte/internal/client` ships. Bundling the runtime per site on
 publish (only the internals the components use) would shrink it.
+
+## ui-sdk on Preact (2026-12-19)
+
+`@site/ui-sdk` = `@ui-sdk/react` 0.1.0-beta.26 (accordion, dialog, select)
+built with `react` aliased to `preact/compat`; block `pages/preact-uisdk/Widgets.jsx`,
+page `pages/page-uisdk.json`, test `uisdk-test.cjs`:
+
+    LIVEFW_PAGE=pages/page-uisdk.json LIVEFW_PREACT_DIR=pages/preact-uisdk PORT=8091 /tmp/livefw serve
+    PORT=8091 node uisdk-test.cjs
+
+- Preact 11.3: SSR in QuickJS, hydration, accordion, select (choose an option),
+  dialog (open, Esc, close button) all work, no console errors.
+- Preact 10.29: the dialog opens but never takes focus and ignores Esc; the
+  spike now pins Preact 11.
+- Weight: ui-sdk (3 components) + compat = 95 KB gz in the browser; loading
+  it into a new QuickJS VM takes the cold SSR from ~25 ms to ~180 ms, so a
+  pool of warm VMs is a must with it.

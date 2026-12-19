@@ -16,7 +16,7 @@ func bench() error {
 	}
 	fmt.Println("| | svelte | preact |\n|---|---|---|")
 	rows := map[string][2]string{}
-	order := []string{"compiler VM start", "compile per component", "SSR page, new VM", "SSR page, warm VM", "HTML bytes", "browser JS, runtime gz", "browser JS, components gz"}
+	order := []string{"compiler VM start", "compile per component", "SSR page, new VM", "SSR page, warm VM", "HTML bytes", "browser JS, runtime gz", "browser JS, components gz", "browser JS, ui-sdk + compat gz"}
 	for i, name := range []string{"svelte", "preact"} {
 		fw := frameworks[name]
 		c, err := newCompiler(fw)
@@ -67,8 +67,14 @@ func bench() error {
 		runtime := 0
 		files, _ := filepath.Glob(filepath.Join("dist/browser", name, "*.js"))
 		files = append(files, "dist/browser/actions.js")
+		extra := 0
 		for _, f := range files {
 			b, _ := os.ReadFile(f)
+			if base := filepath.Base(f); base == "uisdk.js" || base == "compat.js" {
+				extra += gzSize(string(b))
+
+				continue
+			}
 			runtime += gzSize(string(b))
 		}
 		comps := 0
@@ -82,6 +88,7 @@ func bench() error {
 		set("SSR page, warm VM", warm.Round(10*time.Microsecond).String())
 		set("HTML bytes", fmt.Sprint(len(body)))
 		set("browser JS, runtime gz", fmt.Sprintf("%.1f KB", float64(runtime)/1024))
+		set("browser JS, ui-sdk + compat gz", fmt.Sprintf("%.1f KB", float64(extra)/1024))
 		set("browser JS, components gz", fmt.Sprintf("%.1f KB", float64(comps)/1024))
 	}
 	for _, k := range order {
