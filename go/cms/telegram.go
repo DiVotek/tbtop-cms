@@ -2,9 +2,7 @@ package cms
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/subtle"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -186,9 +184,7 @@ func (c *CMS) connectBot(ctx context.Context) (string, error) {
 		return err.Error(), nil
 	}
 	values := map[string]any{settingBotUsername: me.Username}
-	key := make([]byte, 24)
-	_, _ = rand.Read(key)
-	plain := hex.EncodeToString(key)
+	plain := randomHex(24)
 	note := ""
 	if err := telegramCall(ctx, token, "setWebhook", map[string]any{
 		"url": c.baseURL() + telegramWebhookPath, "secret_token": plain, "allowed_updates": []string{"message"},
@@ -331,9 +327,7 @@ func (c *CMS) telegramStartToken(ctx context.Context, userID string, l *telegram
 	if l != nil && l.LinkToken != nil && l.LinkExpiresAt != nil && l.LinkExpiresAt.After(now(ctx).Add(10*time.Minute)) {
 		return *l.LinkToken, nil
 	}
-	key := make([]byte, 16)
-	_, _ = rand.Read(key)
-	token := hex.EncodeToString(key)
+	token := randomHex(16)
 	values := db.Values{"link_token": token, "link_expires_at": now(ctx).Add(telegramLinkTTL), "updated_at": now(ctx)}
 	if l == nil {
 		values["user_id"] = userKeyValue(userID)

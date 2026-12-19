@@ -3,8 +3,6 @@ package cms
 import (
 	"cmp"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -110,11 +108,7 @@ func (c *CMS) indexNowKey(ctx context.Context) (string, error) {
 	if err != nil || state.key != "" {
 		return state.key, err
 	}
-	raw := make([]byte, 16)
-	if _, err := rand.Read(raw); err != nil {
-		return "", err
-	}
-	key := hex.EncodeToString(raw)
+	key := randomHex(16)
 
 	return key, c.store.saveSettings(ctx, map[string]any{indexNowKeyKey: key})
 }

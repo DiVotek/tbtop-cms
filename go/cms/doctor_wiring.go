@@ -2,8 +2,6 @@ package cms
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"fmt"
 	"net/url"
 	"slices"
@@ -29,9 +27,7 @@ func (c *CMS) checkMediaDisk(ctx context.Context, locale string) (HealthResult, 
 	if c.panel != nil && c.panel.Media != nil && c.panel.Media.Disk != "" {
 		name = c.panel.Media.Disk
 	}
-	raw := make([]byte, 10)
-	_, _ = rand.Read(raw)
-	probe := "tbtop-cms-health-check/" + hex.EncodeToString(raw) + ".txt"
+	probe := "tbtop-cms-health-check/" + randomHex(10) + ".txt"
 	written, cleaned, err := probeDisk(ctx, storage.Use(name), probe)
 	switch {
 	case err != nil:

@@ -2,6 +2,7 @@ package cms
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
@@ -53,6 +54,14 @@ func sha256Hex(text string) string {
 	sum := sha256.Sum256([]byte(text))
 
 	return hex.EncodeToString(sum[:])
+}
+
+// randomHex is n random bytes as hex (crypto/rand.Read never fails).
+func randomHex(n int) string {
+	raw := make([]byte, n)
+	_, _ = rand.Read(raw)
+
+	return hex.EncodeToString(raw)
 }
 
 // apiToken is the token a bearer names, if it exists, belongs to the host's
