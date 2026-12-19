@@ -104,7 +104,7 @@ func TestABlockResolveIsFoundAtStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r := site.blocks["typed"].resolver; r == nil || r.In.Name() != "typedFields" || r.Out.String() != "map[string]string" {
+	if r := site.blockMap()["typed"].resolver; r == nil || r.In.Name() != "typedFields" || r.Out.String() != "map[string]string" {
 		t.Fatalf("typed resolver = %+v", r)
 	}
 	for block, want := range map[Block]string{
@@ -146,7 +146,7 @@ func TestATypedResolveDecodesItsInputAndSkipsAnEmptyResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	rc := site.newResolveContext(context.Background(), Locales{Locale: "en"}, time.Now())
-	entry := site.blocks["list"]
+	entry := site.blockMap()["list"]
 	props, skip, err := rc.resolveBlock(entry, nil, Input{"title": "T", "items": []any{map[string]any{"name": "a"}}})
 	if err != nil || skip || fmt.Sprint(props["value"]) != "[T a]" {
 		t.Fatalf("props %v skip %v err %v", props, skip, err)

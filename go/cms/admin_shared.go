@@ -83,7 +83,7 @@ func (c *CMS) createSharedAction(s *admin.S, ctx *admin.PageCtx) *admin.ActionBu
 			if name == "" || utf8.RuneCountInString(name) > 255 {
 				return admin.NewEffects().HaltModal(tr(actx.Ctx, "shared-blocks.port.name_too_long")), nil
 			}
-			if _, ok := c.blocks[kind]; !ok {
+			if _, ok := c.blockMap()[kind]; !ok {
 				return admin.NewEffects().HaltModal(tr(actx.Ctx, "shared-blocks.port.pick_a_block_type")), nil
 			}
 			id, err := c.store.insertSharedBlock(actx, name, kind, nil)
@@ -94,7 +94,7 @@ func (c *CMS) createSharedAction(s *admin.S, ctx *admin.PageCtx) *admin.ActionBu
 			return admin.NewEffects().CloseModal().Redirect(actx.URL("cms.shared-blocks.edit", id)), nil
 		}, admin.NeedForm)
 	var kinds []admin.Choice
-	for _, kind := range c.blockOrder {
+	for _, kind := range c.blockOrderList() {
 		kinds = append(kinds, admin.Opt(kind, c.kindLabel(ctx.Ctx, kind)))
 	}
 	slices.SortStableFunc(kinds, func(a, b admin.Choice) int { return cmp.Compare(a.Label, b.Label) })
@@ -157,7 +157,7 @@ func (c *CMS) sharedBlockEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, err
 		return nil, err
 	}
 	var fields []admin.Node
-	entry, registered := c.blocks[block.Kind]
+	entry, registered := c.blockMap()[block.Kind]
 	if registered {
 		fields = c.renamedForm(entry.fields(s), func(name string) string { return sharedDataPrefix + name }, ec)
 	}
@@ -215,7 +215,7 @@ func truncateRunes(s string, n int) string {
 // block's fields renamed.
 func (c *CMS) sharedRecord(b *SharedBlockRow) map[string]any {
 	record := map[string]any{"name": b.Name, "lock_version": b.LockVersion}
-	entry, ok := c.blocks[b.Kind]
+	entry, ok := c.blockMap()[b.Kind]
 	if !ok {
 		return record
 	}

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
@@ -133,6 +134,16 @@ type Config struct {
 	API APIConfig
 	// Webhooks turns on signed event webhooks (cms:webhook:add). Experimental.
 	Webhooks bool
+	// Live turns on live components: blocks whose React component, form and
+	// loader an agent writes through MCP and the cms compiles at runtime.
+	// Experimental.
+	Live bool
+	// LiveCSS is the Tailwind v4 entry live components' classes compile
+	// against: the host's own @theme (and @utility, @custom-variant) so they
+	// match its design. "" takes the default theme and utilities. It may
+	// @import tailwindcss and its parts only; leave preflight to the host's
+	// CSS.
+	LiveCSS string
 	// Profile configures the admin's profile page.
 	Profile ProfileConfig
 	// Revisions configures the page editor's content snapshots.
@@ -294,8 +305,10 @@ func (f FormsConfig) honeypot() string {
 type CMS struct {
 	cfg Config
 
-	blocks     map[string]*blockEntry
-	blockOrder []string
+	// blockReg is the block kinds by key and in order. The host's are added
+	// before the cms serves; live components swap a new registry in.
+	blockReg atomic.Pointer[blockRegistry]
+	live     liveState
 	// namedForms are the blocks reachable by FormName, with their names in order.
 	namedForms map[string]*blockEntry
 	formNames  []string
@@ -366,7 +379,6 @@ func build(cfg Config) (*CMS, error) {
 	}
 	c := &CMS{
 		cfg:             cfg,
-		blocks:          map[string]*blockEntry{},
 		namedForms:      map[string]*blockEntry{},
 		fieldTypes:      map[string]*fieldTypeEntry{},
 		pageTypes:       map[string]*pageTypeEntry{},
@@ -376,6 +388,7 @@ func build(cfg Config) (*CMS, error) {
 		collections:     map[string]Collection{},
 		store:           store{content: contentCache{cfg.Cache}},
 	}
+	c.blockReg.Store(&blockRegistry{byKind: map[string]*blockEntry{}})
 	if err := addEach(append(builtInCollections(), cfg.Collections...), c.addCollection); err != nil {
 		return nil, err
 	}
@@ -504,7 +517,7 @@ func (c *CMS) addBlock(b Block) error {
 	if err := checkKey("Block", entry.kind); err != nil {
 		return err
 	}
-	if _, taken := c.blocks[entry.kind]; taken {
+	if _, taken := c.blockMap()[entry.kind]; taken {
 		return fmt.Errorf("Block [%s] is already registered", entry.kind)
 	}
 	if named, ok := b.(NamedForm); ok {
@@ -512,8 +525,9 @@ func (c *CMS) addBlock(b Block) error {
 			return err
 		}
 	}
-	c.blocks[entry.kind] = entry
-	c.blockOrder = append(c.blockOrder, entry.kind)
+	reg := c.blockReg.Load()
+	reg.byKind[entry.kind] = entry
+	reg.order = append(reg.order, entry.kind)
 
 	return nil
 }
@@ -605,6 +619,9 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 	// The admin client reads and writes its theme cookie in JS.
 	app.Middleware(func(m *laravel.Middleware) {
 		m.Web.Append(c.trackSources())
+		if c.cfg.Live {
+			m.Web.Append(c.liveMiddleware())
+		}
 		for _, mw := range m.Web {
 			if enc, ok := mw.(middleware.EncryptCookies); ok && !slices.Contains(enc.Except, themeCookie) {
 				enc.Except = append(slices.Clone(enc.Except), themeCookie)
@@ -661,7 +678,7 @@ func (c *CMS) debug() bool {
 }
 
 // BlockKinds are the registered block kinds, in registration order.
-func (c *CMS) BlockKinds() []string { return append([]string(nil), c.blockOrder...) }
+func (c *CMS) BlockKinds() []string { return append([]string(nil), c.blockOrderList()...) }
 
 // PageTypeKeys are the registered page type keys, built-ins first.
 func (c *CMS) PageTypeKeys() []string { return append([]string(nil), c.typeOrder...) }

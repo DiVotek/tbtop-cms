@@ -91,8 +91,8 @@ func (g *zodGen) blocksFile() string {
 	var b strings.Builder
 	b.WriteString(generatedHeader + "\nimport { z } from \"zod\";\n")
 	var registry []string
-	for _, kind := range g.c.blockOrder {
-		entry := g.c.blocks[kind]
+	for _, kind := range g.c.blockOrderList() {
+		entry := g.c.blockMap()[kind]
 		props := g.blockProps(entry)
 		b.WriteString("\n")
 		if entry.form != nil {
@@ -345,7 +345,7 @@ func (c *CMS) registryFile(g *zodGen, dir, componentsDir string) (string, error)
 	lines := []string{generatedHeader}
 	var catalog, components []string
 	seen := map[string]string{}
-	for _, kind := range c.blockOrder {
+	for _, kind := range c.blockOrderList() {
 		component := identifier(str.Studly(kind))
 		if component == "" {
 			return "", fmt.Errorf("Block [%s] cannot be mapped to a component name: the kind has no letters or digits", kind)
@@ -366,7 +366,7 @@ func (c *CMS) registryFile(g *zodGen, dir, componentsDir string) (string, error)
 			access = "[" + key + "]"
 		}
 		description := ""
-		if d, ok := c.blocks[kind].block.(Described); ok && d.Description() != "" {
+		if d, ok := c.blockMap()[kind].block.(Described); ok && d.Description() != "" {
 			raw, _ := json.Marshal(c.adminText(d.Description()))
 			description = ", description: " + string(raw)
 		}

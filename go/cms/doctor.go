@@ -184,7 +184,7 @@ func (c *CMS) checkBlockRows(shared bool) func(ctx context.Context, locale strin
 					continue
 				}
 				kind := rowKind(row)
-				_, registered := c.blocks[kind]
+				_, registered := c.blockMap()[kind]
 				if !shared {
 					if !registered {
 						n++

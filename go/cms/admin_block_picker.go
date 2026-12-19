@@ -18,10 +18,10 @@ category. */
 func (c *CMS) blockPicker(s *admin.S, ctx *admin.Ctx, add func(kind string) *admin.ActionBuilder) admin.Node {
 	var order []string
 	groups := map[string][]admin.Node{}
-	for _, kind := range c.blockOrder {
+	for _, kind := range c.blockOrderList() {
 		// grouped by the key, so every locale groups alike; only the title is translated.
 		category := ""
-		if b, ok := c.blocks[kind].block.(Categorized); ok {
+		if b, ok := c.blockMap()[kind].block.(Categorized); ok {
 			category = b.Category()
 		}
 		if _, seen := groups[category]; !seen && category != "" {
@@ -54,8 +54,8 @@ func (c *CMS) pickerCard(s *admin.S, ctx *admin.Ctx, kind string, action *admin.
 	rows := []admin.Node{
 		s.Flex(s.DisplayText(c.kindLabel(ctx, kind)).Variant("subheading"), s.Spacer(), action.Label(tr(ctx, "pages.blocks.add"))).Align("center").Gap(2),
 	}
-	if d, ok := c.blocks[kind].block.(Described); ok && d.Description() != "" {
-		rows = append(rows, muted(s, c.blocks[kind].stockText(ctx, "description", d.Description())))
+	if d, ok := c.blockMap()[kind].block.(Described); ok && d.Description() != "" {
+		rows = append(rows, muted(s, c.blockMap()[kind].stockText(ctx, "description", d.Description())))
 	}
 
 	return s.Flex(rows...).Direction("col").Gap(2).Card()

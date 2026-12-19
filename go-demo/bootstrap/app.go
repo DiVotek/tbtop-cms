@@ -35,6 +35,8 @@ func CMS() *cms.CMS { return cms.New(Config()) }
 func Config() cms.Config {
 	return cms.Config{
 		API: cms.APIConfig{Enabled: true},
+		// The spike of live components (spike/live-components branch).
+		Live: true,
 		Blocks: []cms.Block{
 			blocks.Hero{},
 			blocks.ContactForm{},

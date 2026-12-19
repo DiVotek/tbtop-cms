@@ -162,6 +162,8 @@ type blockEntry struct {
 	form     *formSpec
 	// formName is the block's FormName when it is a NamedForm.
 	formName string
+	// live is a live component's build; nil for a host block.
+	live *liveBuild
 }
 
 func newBlockEntry(b Block) (*blockEntry, error) {

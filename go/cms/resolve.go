@@ -295,6 +295,10 @@ type resolvedBlock struct {
 	ID    string
 	Kind  string
 	Props Props
+	// Live is a live component's module URL; the client imports it.
+	Live string
+	// LiveCSS is its stylesheet's URL; "" for none.
+	LiveCSS string
 }
 
 func resolvedBlockList(blocks []resolvedBlock) []any {
@@ -358,7 +362,7 @@ func (rc *ResolveContext) resolveOne(raw map[string]any) (resolvedBlock, bool) {
 	if kind == "" || id == "" || raw["active"] == false {
 		return resolvedBlock{}, false
 	}
-	entry, ok := rc.site.blocks[kind]
+	entry, ok := rc.site.blockMap()[kind]
 	if !ok {
 		return resolvedBlock{}, false
 	}
@@ -387,12 +391,22 @@ func (rc *ResolveContext) resolveOne(raw map[string]any) (resolvedBlock, bool) {
 		return resolvedBlock{}, false
 	}
 
-	return resolvedBlock{ID: id, Kind: kind, Props: props}, true
+	block := resolvedBlock{ID: id, Kind: kind, Props: props}
+	if entry.live != nil {
+		block.Live, block.LiveCSS = liveSrc(entry.live.hash), liveCSS(entry.live)
+	}
+
+	return block, true
 }
 
 // resolveBlock is the block's props; skip true when its Resolve returned no
 // data (nil or an empty list), which leaves the block out without a warning.
 func (rc *ResolveContext) resolveBlock(entry *blockEntry, nodes []admin.Node, input Input) (props Props, skip bool, err error) {
+	if entry.live != nil {
+		props, err := rc.resolveLive(entry.live, nodes, input)
+
+		return props, false, err
+	}
 	if entry.resolver == nil {
 		return resolveForm(rc, nodes, input), false, nil
 	}
@@ -434,6 +448,15 @@ func assembleSpec(blocks []resolvedBlock, rootKind string) map[string]any {
 		props := b.Props
 		if props == nil {
 			props = Props{}
+		}
+		if b.Live != "" {
+			live := map[string]any{"kind": b.Kind, "src": b.Live, "props": map[string]any(props)}
+			if b.LiveCSS != "" {
+				live["css"] = b.LiveCSS
+			}
+			elements[b.ID] = map[string]any{"type": "LiveComponent", "props": live}
+
+			continue
 		}
 		elements[b.ID] = map[string]any{"type": b.Kind, "props": map[string]any(props)}
 	}

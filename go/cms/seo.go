@@ -150,7 +150,7 @@ func (c *CMS) jsonLd(siteName string, in seoInput, schema SchemaType, sc SchemaC
 		}
 	}
 	for _, b := range in.blocks {
-		entry := c.blocks[b.Kind]
+		entry := c.blockMap()[b.Kind]
 		if entry == nil {
 			continue
 		}
