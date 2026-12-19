@@ -275,6 +275,28 @@ export default function Broken({ note, items }) { return <ul>{items.map((i) => <
 		t.Errorf("errors = %v", asJSON(errs))
 	}
 
+	// The cms ships PostList; forking it replaces it on the site.
+	listed, _ := toolCall(t, client, bearer, "cms_list_components", map[string]any{})
+	if !strings.Contains(asJSON(listed), `"name":"PostList","published":true,"shipped":true`) {
+		t.Errorf("list = %v", truncate(asJSON(listed)))
+	}
+	fresh, _ = toolCall(t, client, bearer, "cms_get_page", map[string]any{"id": page["id"]})
+	toolCall(t, client, bearer, "cms_set_blocks", map[string]any{"id": page["id"], "lock_version": fresh["lock_version"], "blocks": []any{
+		map[string]any{"kind": "PostList", "data": map[string]any{"title": map[string]any{"en": "All posts", "uk": "Усі"}}}}})
+	toolCall(t, client, bearer, "cms_publish_page", map[string]any{"id": page["id"]})
+	if html := client.Get(link.Path).Body; !strings.Contains(html, `<h2 class="mb-4 text-2xl font-semibold">All posts</h2>`) || !strings.Contains(html, `>First post</a>`) {
+		t.Errorf("shipped PostList: %s", truncate(html[strings.Index(html, `id="app"`):]))
+	}
+	shipped, _ := toolCall(t, client, bearer, "cms_get_component", map[string]any{"name": "PostList"})
+	fork := strings.Replace(asText(shipped["published_source"]), `className="mb-4 text-2xl font-semibold"`, `className="mb-4 text-5xl"`, 1)
+	if put, isErr := toolCall(t, client, bearer, "cms_put_component", map[string]any{"name": "PostList", "source": fork}); isErr {
+		t.Fatalf("fork = %v", put)
+	}
+	toolCall(t, client, bearer, "cms_publish_component", map[string]any{"name": "PostList"})
+	if html := client.Get(link.Path).Body; !strings.Contains(html, `<h2 class="mb-4 text-5xl">All posts</h2>`) {
+		t.Errorf("forked PostList: %s", truncate(html[strings.Index(html, `id="app"`):]))
+	}
+
 	ok := client.PostJSON("/_cms/actions/subscribe", map[string]any{"email": "ann@example.test"})
 	if ok.Status != 200 || !strings.Contains(ok.Body, `"data":{"email":"ann@example.test"}`) {
 		t.Errorf("subscribe = %d %s", ok.Status, ok.Body)

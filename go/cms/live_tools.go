@@ -1,6 +1,7 @@
 package cms
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -29,7 +30,7 @@ func liveTools() []mcpTool {
 
 	return []mcpTool{
 		{name: "cms_list_components", run: (*apiCall).liveList,
-			description: "List the live components (blocks written as code): name, whether published, whether the draft differs, their fields."},
+			description: "List the live components (blocks written as code): name, whether published, whether the draft differs, their fields. shipped ones come with the cms and follow its updates; save a source under a shipped name to fork it (fork_of_shipped), which stops following them."},
 		{name: "cms_get_component", run: (*apiCall).liveGet, properties: name, required: []string{"name"},
 			description: "One live component: its draft source, its published source and lock_version."},
 		{name: "cms_put_component", writes: true, run: (*apiCall).livePut, required: []string{"name", "source"},
@@ -70,10 +71,25 @@ func (a *apiCall) liveList() (apiAnswer, error) {
 		return apiAnswer{}, err
 	}
 	out := make([]any, 0, len(rows))
+	shipped := shippedLive()
+	forked := map[string]bool{}
 	for _, row := range rows {
 		item := map[string]any{"name": row.Name, "published": row.PublishedSource != nil,
 			"draft_differs": row.PublishedSource == nil || *row.PublishedSource != row.DraftSource, "lock_version": row.LockVersion}
+		if _, ok := shipped[row.Name]; ok {
+			item["fork_of_shipped"], forked[row.Name] = true, true
+		}
 		if entry, ok := a.c.blockMap()[row.Name]; ok && entry.live != nil {
+			item["fields"] = entry.live.fields
+		}
+		out = append(out, item)
+	}
+	for _, name := range slices.Sorted(maps.Keys(shipped)) {
+		if forked[name] {
+			continue
+		}
+		item := map[string]any{"name": name, "published": true, "shipped": true}
+		if entry, ok := a.c.blockMap()[name]; ok && entry.live != nil {
 			item["fields"] = entry.live.fields
 		}
 		out = append(out, item)
@@ -85,12 +101,25 @@ func (a *apiCall) liveList() (apiAnswer, error) {
 func (a *apiCall) liveGet() (apiAnswer, error) {
 	name, _ := a.input["name"].(string)
 	row, err := a.liveRow(name)
-	if err != nil || row == nil {
-		return liveRefused(404, "No live component ["+name+"]."), err
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	shipped, isShipped := shippedLive()[name]
+	if row == nil && isShipped {
+		return apiJSON(200, map[string]any{"name": name, "shipped": true, "published_source": shipped,
+			"note": "Shipped with the cms and updated with it. To change it, save your source under this name (no lock_version): that fork replaces it and stops following updates."}), nil
+	}
+	if row == nil {
+		return liveRefused(404, "No live component ["+name+"]."), nil
+	}
+	answer := map[string]any{"name": row.Name, "draft_source": row.DraftSource, "published_source": row.PublishedSource,
+		"lock_version": row.LockVersion, "published_at": row.PublishedAt}
+	if isShipped {
+		answer["fork_of_shipped"] = true
+		answer["shipped_source"] = shipped
 	}
 
-	return apiJSON(200, map[string]any{"name": row.Name, "draft_source": row.DraftSource, "published_source": row.PublishedSource,
-		"lock_version": row.LockVersion, "published_at": row.PublishedAt}), nil
+	return apiJSON(200, answer), nil
 }
 
 func (a *apiCall) livePut() (apiAnswer, error) {

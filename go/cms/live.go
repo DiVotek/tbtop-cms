@@ -12,6 +12,7 @@ import (
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 
+	"github.com/DiVotek/tbtop-cms/go/cms/liveshipped"
 	"github.com/DiVotek/tbtop-cms/go/cms/livetw"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
@@ -205,6 +206,19 @@ func (c *CMS) ensureLive(ctx context.Context) error {
 	if c.live.loaded {
 		return nil
 	}
+	// The shipped components first; a published fork of the same name
+	// replaces one.
+	for name, source := range shippedLive() {
+		build, errs := c.compileLiveLocked(ctx, name, source)
+		if len(errs) > 0 {
+			report(ctx, fmt.Errorf("%s", strings.Join(errs, "; ")), "compiling a shipped live component", "cms.live.name", name)
+
+			continue
+		}
+		if err := c.registerLive(name, build); err != nil {
+			report(ctx, err, "registering a shipped live component", "cms.live.name", name)
+		}
+	}
 	rows, err := db.Table(tableLiveComponents).WhereNotNull("published_source").OrderBy("name").Get[LiveComponentRow](ctx)
 	if err != nil {
 		return err
@@ -223,6 +237,20 @@ func (c *CMS) ensureLive(ctx context.Context) error {
 	c.live.loaded = true
 
 	return nil
+}
+
+// shippedLive are the live components the cms ships, by name.
+func shippedLive() map[string]string {
+	out := map[string]string{}
+	entries, _ := liveshipped.Sources.ReadDir(".")
+	for _, e := range entries {
+		raw, err := liveshipped.Sources.ReadFile(e.Name())
+		if err == nil {
+			out[strings.TrimSuffix(e.Name(), ".tsx")] = string(raw)
+		}
+	}
+
+	return out
 }
 
 // liveEntry is the Tailwind entry live components compile against.
