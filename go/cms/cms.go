@@ -151,6 +151,16 @@ type Config struct {
 	// it renders in moejs inside this process, live components included.
 	// Experimental.
 	LiveSSR []byte
+	// LiveData are the data functions live components call through
+	// @site/data (LiveData), resolved on the server before the render.
+	LiveData []LiveFunc
+	// LiveActions are the actions live components call through
+	// @site/actions (LiveAction), at /_cms/actions/{name}.
+	LiveActions []LiveFunc
+	// LiveModules are the modules of the host's bundles live components may
+	// import, such as "@site/ui"; both bundles register them with
+	// registerLiveModule.
+	LiveModules []LiveModule
 	// Profile configures the admin's profile page.
 	Profile ProfileConfig
 	// Revisions configures the page editor's content snapshots.

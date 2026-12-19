@@ -32,8 +32,21 @@ globalThis.__tbtopLive, and a script for QuickJS, where the cms reads
 	export default function LatestPosts({ title, posts }) { … }
 */
 
-// liveImports are the modules a live component may import.
-var liveImports = []string{"react", "react/jsx-runtime", "@tbtop/live"}
+// liveEnv is what a host gives live components to import: the generated
+// @site/data and @site/actions, and the names of its own modules.
+type liveEnv struct {
+	dataJS, actionsJS string
+	modules           []string
+}
+
+func (c *CMS) liveEnv() liveEnv {
+	return liveEnv{dataJS: c.liveDataJS(), actionsJS: c.liveActionsJS(), modules: c.liveModuleNames()}
+}
+
+// imports are the modules a live component may import.
+func (e liveEnv) imports() []string {
+	return append([]string{"react", "react/jsx-runtime", "@tbtop/live"}, e.modules...)
+}
 
 // liveFieldsJS is the @tbtop/live module: the field builder `f`.
 const liveFieldsJS = `
@@ -115,16 +128,16 @@ func liveHash(source, cssEntry string) string {
 // compileLive builds source for both targets and reads its exports. The
 // errors are what the agent fixes: esbuild's with line and column, then
 // the module's own (no default export, a bad field).
-func compileLive(ctx context.Context, name, source, cssEntry string) (*liveBuild, []string) {
-	browser, errs := esbuildLive(name, source, liveBrowser)
+func compileLive(ctx context.Context, env liveEnv, name, source, cssEntry string) (*liveBuild, []string) {
+	browser, errs := esbuildLive(env, name, source, liveBrowser)
 	if len(errs) > 0 {
 		return nil, errs
 	}
-	server, errs := esbuildLive(name, source, liveServer)
+	server, errs := esbuildLive(env, name, source, liveServer)
 	if len(errs) > 0 {
 		return nil, errs
 	}
-	ssr, errs := esbuildLive(name, source, liveSSRTarget)
+	ssr, errs := esbuildLive(env, name, source, liveSSRTarget)
 	if len(errs) > 0 {
 		return nil, errs
 	}
@@ -159,7 +172,7 @@ const (
 	liveSSRTarget
 )
 
-func esbuildLive(name, source string, target liveTarget) (string, []string) {
+func esbuildLive(env liveEnv, name, source string, target liveTarget) (string, []string) {
 	server := target == liveServer
 	opts := api.BuildOptions{
 		Stdin:    &api.StdinOptions{Contents: source, Sourcefile: name + ".tsx", Loader: api.LoaderTSX},
@@ -169,7 +182,7 @@ func esbuildLive(name, source string, target liveTarget) (string, []string) {
 		Target:   api.ES2020,
 		Platform: api.PlatformBrowser,
 		LogLevel: api.LogLevelSilent,
-		Plugins:  []api.Plugin{livePlugin(server)},
+		Plugins:  []api.Plugin{livePlugin(env, server)},
 	}
 	if target != liveBrowser {
 		opts.Format, opts.GlobalName = api.FormatIIFE, "__mod"
@@ -196,21 +209,29 @@ func esbuildLive(name, source string, target liveTarget) (string, []string) {
 
 // livePlugin resolves the allowed imports to built-in modules and refuses
 // every other one.
-func livePlugin(server bool) api.Plugin {
+func livePlugin(env liveEnv, server bool) api.Plugin {
 	return api.Plugin{Name: "tbtop-live", Setup: func(b api.PluginBuild) {
 		b.OnResolve(api.OnResolveOptions{Filter: ".*"}, func(args api.OnResolveArgs) (api.OnResolveResult, error) {
-			for _, allowed := range liveImports {
+			for _, allowed := range env.imports() {
 				if args.Path == allowed {
 					return api.OnResolveResult{Path: allowed, Namespace: "tbtop-live"}, nil
 				}
 			}
 
-			return api.OnResolveResult{}, fmt.Errorf("import %q is not available; a live component may import %s", args.Path, strings.Join(liveImports, ", "))
+			return api.OnResolveResult{}, fmt.Errorf("import %q is not available; a live component may import %s", args.Path, strings.Join(env.imports(), ", "))
 		})
 		b.OnLoad(api.OnLoadOptions{Filter: ".*", Namespace: "tbtop-live"}, func(args api.OnLoadArgs) (api.OnLoadResult, error) {
 			contents := liveFieldsJS
 			switch {
 			case args.Path == "@tbtop/live":
+			case args.Path == "@site/data":
+				contents = env.dataJS
+			case args.Path == "@site/actions":
+				contents = env.actionsJS
+			case server && args.Path != "react" && args.Path != "react/jsx-runtime":
+				// A host module (its UI kit): the server reads fields
+				// and runs data only.
+				contents = "module.exports = new Proxy({}, { get: () => () => null });"
 			case server && args.Path == "react/jsx-runtime":
 				contents = "module.exports = { jsx() {}, jsxs() {}, Fragment: null };"
 			case server:
@@ -242,7 +263,7 @@ func (b *liveBuild) inspect(ctx context.Context) []string {
 	}
 	raw, err := runLiveVM(ctx, b.server, `JSON.stringify({
   fields: Object.entries(__mod.fields ?? {}).map(([name, f]) => ({ name, ...JSON.parse(JSON.stringify(f)) })),
-  loader: typeof __mod.loader === "function",
+  loader: typeof (__mod.data ?? __mod.loader) === "function",
   component: typeof __mod.default === "function",
 })`, nil)
 	if err != nil {

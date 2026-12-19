@@ -89,6 +89,8 @@ func (c *CMS) routes(route *routing.Router) {
 	route.Get("/_cms/og/{locale}/{page}/{file}", c.ogImageRoute).Name("tbtop-cms.og-image")
 	if c.cfg.Live {
 		route.Get("/_cms/ui/{file}", c.serveLive).Name("tbtop-cms.live")
+		route.Middleware(middleware.Throttle{Limit: rate.PerMinute(60), Bucket: "tbtop-cms.actions"}).
+			Post("/_cms/actions/{name}", c.serveAction).Name("tbtop-cms.live.action")
 	}
 	route.Fallback(c.Show).Name("tbtop-cms.page")
 }

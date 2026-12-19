@@ -146,3 +146,99 @@ func TestLiveComponentFromMCPToThePage(t *testing.T) {
 		t.Error("an unknown hash is served")
 	}
 }
+
+const newsBlock = `import { f } from "@tbtop/live";
+import { latestPosts } from "@site/data";
+import { subscribe } from "@site/actions";
+import { Button, Card, Container } from "@site/ui";
+import { useState } from "react";
+
+export const fields = { title: f.text().translatable().required() };
+
+export function data({ props }) {
+  return { posts: latestPosts({ limit: 2 }) };
+}
+
+export default function News({ title, posts }) {
+  const [email, setEmail] = useState("");
+  const [done, setDone] = useState(false);
+  return (
+    <Container>
+      <h2 className="text-3xl">{title}</h2>
+      {posts.map((p) => <Card key={p.id} title={p.title} href={p.url} />)}
+      {done ? <p>Thanks</p> : <form onSubmit={async (e) => { e.preventDefault(); await subscribe({ email }); setDone(true); }}>
+        <input value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Button type="submit">Subscribe</Button>
+      </form>}
+    </Container>
+  );
+}
+`
+
+// A live component builds on what the host gives it: its UI kit, its data
+// functions (resolved in Go before the server render) and its actions, all
+// typed for the agent in cms_describe.
+func TestLiveComponentUsesTheHostAPI(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ssrURL := "http://" + ln.Addr().String()
+	_ = ln.Close()
+	client := newTestClient(t,
+		bootstrap.OptionsWith(func(c *cms.Config) { c.API.PerMinute = -1 }, nil),
+		testEnv(t, "INERTIA_SSR", "true", "INERTIA_SSR_URL", ssrURL),
+		laraveltest.RefreshDatabase,
+	)
+	seedScenario(t, client, "blog")
+	bearer := issue(t, client, "agent@example.test", "")
+
+	site, _ := toolCall(t, client, bearer, "cms_describe", map[string]any{})
+	var modules string
+	for _, dts := range site["live_components"].(map[string]any)["modules"].(map[string]any) {
+		modules += dts.(string)
+	}
+	for _, want := range []string{
+		`export interface PostCard { id: string; title: string; url: string }`,
+		`export declare function latestPosts(input: { limit?: number }): PostCard[];`,
+		`export declare function subscribe(input: { email: string }): Promise<Subscribed>;`,
+		`export declare function Card(props: { title: string; href?: string; children?: ReactNode }): JSX.Element;`,
+		`export declare function pages(input: { type: string; limit?: number }): PageRef[];`,
+	} {
+		if !strings.Contains(modules, want) {
+			t.Errorf("describe misses %s: %s", want, truncate(modules))
+		}
+	}
+
+	if put, isErr := toolCall(t, client, bearer, "cms_put_component", map[string]any{"name": "News", "source": newsBlock}); isErr {
+		t.Fatalf("put = %v", put)
+	}
+	toolCall(t, client, bearer, "cms_publish_component", map[string]any{"name": "News"})
+	page, _ := toolCall(t, client, bearer, "cms_create_page", map[string]any{"parent_id": 10, "translations": map[string]any{
+		"en": map[string]any{"name": "News"}, "uk": map[string]any{"name": "Новини"}}})
+	toolCall(t, client, bearer, "cms_set_blocks", map[string]any{"id": page["id"], "lock_version": page["lock_version"], "blocks": []any{
+		map[string]any{"kind": "News", "data": map[string]any{"title": map[string]any{"en": "News", "uk": "Новини"}}}}})
+	published, _ := toolCall(t, client, bearer, "cms_publish_page", map[string]any{"id": page["id"]})
+	link, _ := url.Parse(published["url"].(map[string]any)["en"].(string))
+
+	html := client.Get(link.Path).Body
+	for _, want := range []string{`data-live-component="News"`, `<div class="mx-auto max-w-5xl px-4"><h2 class="text-3xl">News</h2>`,
+		`<article class="rounded-lg border p-4" data-ui="card"><h3 class="font-semibold"><a href="/blog/first-post">First post</a>`,
+		`data-ui="button">Subscribe</button>`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the server render misses %s: %s", want, truncate(html[strings.Index(html, `id="app"`):]))
+		}
+	}
+
+	ok := client.PostJSON("/_cms/actions/subscribe", map[string]any{"email": "ann@example.test"})
+	if ok.Status != 200 || !strings.Contains(ok.Body, `"data":{"email":"ann@example.test"}`) {
+		t.Errorf("subscribe = %d %s", ok.Status, ok.Body)
+	}
+	bad := client.PostJSON("/_cms/actions/subscribe", map[string]any{"email": "nope"})
+	if bad.Status != 422 || !strings.Contains(bad.Body, `"email":"Enter a valid email."`) {
+		t.Errorf("a bad email = %d %s", bad.Status, bad.Body)
+	}
+	if client.PostJSON("/_cms/actions/nothing", nil).Status != 404 {
+		t.Error("an unknown action answers")
+	}
+}

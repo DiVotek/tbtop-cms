@@ -1,5 +1,9 @@
 import { createInertiaApp, type ResolvedComponent } from "@inertiajs/react";
+import { registerLiveModule } from "@tbtop/cms-client";
 import { renderToString } from "react-dom/server";
+import * as ui from "./site/ui";
+
+registerLiveModule("@site/ui", ui);
 
 // The go-demo's server render, run inside the Go process by the cms's JS
 // engine (spike): globalThis.__inertiaRender(page) answers Inertia's

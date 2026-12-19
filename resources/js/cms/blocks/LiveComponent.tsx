@@ -12,6 +12,14 @@ const shared = globalThis as typeof globalThis & {
 };
 shared.__tbtopLive ??= { react: React, "react/jsx-runtime": jsxRuntime };
 
+/**
+ * Lets live components import one of the host's modules, such as its UI kit: call it in the client entry and in the
+ * server entry with the same name as the cms's Config.LiveModules.
+ */
+export function registerLiveModule(name: string, module: unknown) {
+    (shared.__tbtopLive as Record<string, unknown>)[name] = module;
+}
+
 export interface LiveComponentProps {
     /** The block kind, the component's name. */
     kind: string;

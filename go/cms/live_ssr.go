@@ -35,7 +35,10 @@ globalThis.setTimeout = (f, ms, ...a) => { __timers.push(() => f(...a)); return 
 globalThis.clearTimeout = () => {};
 globalThis.setImmediate = globalThis.setTimeout;
 globalThis.queueMicrotask ??= (f) => Promise.resolve().then(f);
-globalThis.console ??= { log() {}, warn() {}, error() {}, info() {}, debug() {} };
+globalThis.__ssrLogs = [];
+globalThis.console = { log() {}, info() {}, debug() {},
+  warn: (...a) => __ssrLogs.push(a.map((x) => x && x.stack || String(x)).join(" ")),
+  error: (...a) => __ssrLogs.push(a.map((x) => x && x.stack || String(x)).join(" ")) };
 globalThis.MessageChannel ??= class { constructor() { const p1 = { onmessage: null }; this.port1 = p1; this.port2 = { postMessage: (data) => setTimeout(() => p1.onmessage && p1.onmessage({ data })) }; } };
 if (typeof TextEncoder === "undefined") {
   globalThis.TextEncoder = class { encode(s) { const b = unescape(encodeURIComponent(s)); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; } encodeInto(s, u) { const e = this.encode(s); u.set(e); return { read: s.length, written: e.length }; } };
@@ -46,9 +49,9 @@ if (typeof TextEncoder === "undefined") {
 // ssrCall starts a render of globalThis.__page; ssrDrain runs the timers it
 // queued and answers the result once it settled, null before.
 const (
-	ssrCall = `globalThis.__ssrOut = null;
+	ssrCall = `globalThis.__ssrOut = null; globalThis.__ssrLogs = [];
 Promise.resolve(globalThis.__inertiaRender(JSON.parse(globalThis.__page))).then(
-  (r) => { globalThis.__ssrOut = JSON.stringify(r); },
+  (r) => { globalThis.__ssrOut = JSON.stringify({ ...r, logs: __ssrLogs }); },
   (e) => { globalThis.__ssrOut = JSON.stringify({ error: String(e && e.stack || e) }); });`
 	ssrDrain = `{ let n = 0; while (__timers.length && n++ < 10000) __timers.shift()(); } globalThis.__ssrOut`
 )
@@ -139,6 +142,9 @@ type ssrPage struct {
 	Head  []string `json:"head"`
 	Body  string   `json:"body"`
 	Error string   `json:"error,omitempty"`
+	// Logs are what the render wrote with console.error and warn: a
+	// component that threw, React's warnings.
+	Logs []string `json:"logs,omitempty"`
 }
 
 // render is the page's {head, body}; the live components it names are
@@ -178,6 +184,10 @@ func (c *CMS) renderSSR(ctx context.Context, page []byte) (*ssrPage, error) {
 	if out.Error != "" {
 		return nil, errors.New(out.Error)
 	}
+	for _, line := range out.Logs {
+		report(ctx, errors.New(line), "server-rendering a page")
+	}
+	out.Logs = nil
 
 	return out, nil
 }

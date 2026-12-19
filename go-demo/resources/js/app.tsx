@@ -3,7 +3,11 @@ import "@tbtop/inertia-admin/styles.css";
 import { createInertiaApp, type ResolvedComponent } from "@inertiajs/react";
 import { AdminErrorPage, AdminPage } from "@tbtop/inertia-admin";
 import "@cms/admin/blocks";
-import { createRoot } from "react-dom/client";
+import { registerLiveModule } from "@tbtop/cms-client";
+import { createRoot, hydrateRoot } from "react-dom/client";
+import * as ui from "./site/ui";
+
+registerLiveModule("@site/ui", ui);
 
 // The go-demo's client: the tbtop admin and the cms site page, as the PHP
 // workbench's app.tsx.
@@ -27,6 +31,11 @@ createInertiaApp({
         return pages[`./pages/${name}.tsx`]().then((module) => module.default);
     },
     setup({ el, App, props }) {
+        // The cms server-renders site pages when INERTIA_SSR is on (live components spike).
+        if (el.hasAttribute("data-server-rendered")) {
+            hydrateRoot(el, <App {...props} />);
+            return;
+        }
         createRoot(el).render(<App {...props} />);
     },
 });

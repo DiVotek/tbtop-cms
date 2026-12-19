@@ -233,7 +233,7 @@ func (c *CMS) compileLiveLocked(ctx context.Context, name, source string) (*live
 	if b, ok := c.live.builds[liveHash(source, entry)]; ok {
 		return b, nil
 	}
-	b, errs := compileLive(ctx, name, source, entry)
+	b, errs := compileLive(ctx, c.liveEnv(), name, source, entry)
 	if len(errs) > 0 {
 		return nil, errs
 	}
@@ -309,15 +309,20 @@ func (rc *ResolveContext) resolveLive(b *liveBuild, nodes []admin.Node, input In
 	}
 	expr := fmt.Sprintf(`const __in = %s;
 const cms = { pages: (a) => JSON.parse(__pages(JSON.stringify(a ?? {}))) };
-JSON.stringify(__mod.loader({ ...__in, cms }) ?? {})`, in)
+JSON.stringify((__mod.data ?? __mod.loader)({ ...__in, cms }) ?? {})`, in)
 	raw, err := runLiveVM(rc, b.server, expr, map[string]func(string) (any, error){"__pages": rc.livePages})
 	if err != nil {
 		return nil, fmt.Errorf("live component loader: %w", err)
 	}
-	var loaded map[string]any
-	if err := json.Unmarshal([]byte(raw), &loaded); err != nil {
-		return nil, fmt.Errorf("live component loader must return an object: %w", err)
+	var returned map[string]any
+	if err := json.Unmarshal([]byte(raw), &returned); err != nil {
+		return nil, fmt.Errorf("live component data must return an object: %w", err)
 	}
+	resolved, err := rc.resolveLiveData(returned)
+	if err != nil {
+		return nil, fmt.Errorf("live component data: %w", err)
+	}
+	loaded := resolved.(map[string]any)
 	out := maps.Clone(props)
 	if out == nil {
 		out = Props{}

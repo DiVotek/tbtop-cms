@@ -8,16 +8,18 @@ import (
 )
 
 // liveModuleGuide is how an agent writes a live component.
-const liveModuleGuide = `A live component is one TSX module, a block of the site. It may import only react, react/jsx-runtime and @tbtop/live.
+const liveModuleGuide = `A live component is one TSX module, a block of the site, rendered on the server and hydrated in the browser. It may import react, react/jsx-runtime, @tbtop/live, @site/data, @site/actions and the host's modules (their d.ts are in cms_describe, live_components.modules).
 - export default: the React component (hooks, state, effects are fine); it gets the block's props.
 - export const fields: the editor's form, built with f from @tbtop/live. Types and the prop each gives: f.text(), f.textarea() → string; f.number() → number; f.boolean() → boolean; f.select(["a","b"]) → string (.multiple() → string[]); f.date() → "YYYY-MM-DD"; f.color() → "#rrggbb"; f.media() → image URL (.multiple() → URL[]); f.richtext() → sanitized HTML (render with dangerouslySetInnerHTML); f.link() → {href, type, label}; f.pages() → [{id, name, url}]; f.repeater({ ...fields }) → an array of objects of those fields (.min(n) .max(n)). Each takes .label(s) .help(s) .translatable() .required() .default(v). Values arrive as props, in the page's locale; a field left empty is null or missing.
+- export function data({ props, locale }) (optional, synchronous, runs on the server): the object it returns is merged into the props. Its values may be calls of @site/data functions (latestPosts({ limit: 3 })): the cms runs them in Go before the render and puts their answers in their place. Do the rest of the work in the component.
+- Actions run in the browser: import { subscribe } from "@site/actions"; await subscribe({ email }) answers the action's data or throws an Error with .status and .errors (by field) on a refusal.
 - Style with Tailwind classes (className): the cms compiles the classes it finds in the source against the site's theme, so write whole class names (not "bg-" + color). Inline styles work too.
-- export function loader({ props, locale, cms }) (optional, synchronous, runs on the server): its returned object is merged into the props. cms.pages({ type, limit }) lists live pages of a type as {id, name, url}.
 Example:
 import { f } from "@tbtop/live";
+import { pages } from "@site/data";
 import { useState } from "react";
-export const fields = { title: f.text().label("Title").translatable().required() };
-export function loader({ cms }) { return { posts: cms.pages({ type: "article", limit: 6 }) }; }
+export const fields = { title: f.text().label("Title").translatable().required(), limit: f.number().default(6) };
+export function data({ props }) { return { posts: pages({ type: "article", limit: props.limit ?? 6 }) }; }
 export default function LatestPosts({ title, posts }) { const [n, setN] = useState(3); return <section className="grid gap-2 p-6"><h2 className="text-2xl font-bold">{title}</h2>{posts.slice(0, n).map(p => <a key={p.id} href={p.url}>{p.name}</a>)}{n < posts.length && <button onClick={() => setN(n + 3)}>More</button>}</section>; }`
 
 // liveTools are the MCP tools of live components (Config.Live).
