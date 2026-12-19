@@ -210,7 +210,15 @@ func TestLiveComponentUsesTheHostAPI(t *testing.T) {
 		}
 	}
 
-	if put, isErr := toolCall(t, client, bearer, "cms_put_component", map[string]any{"name": "News", "source": newsBlock}); isErr {
+	throws := `import { f } from "@tbtop/live";
+export const fields = { note: f.text() };
+export default function Broken({ note, items }) { return <ul>{items.map((i) => <li>{i}</li>)}</ul>; }`
+	refused, isErr := toolCall(t, client, bearer, "cms_put_component", map[string]any{"name": "Broken", "source": throws})
+	if !isErr || !strings.Contains(asJSON(refused), "throws when rendered with sample values") || !strings.Contains(asJSON(refused), "reading 'map'") {
+		t.Errorf("a component that throws = %v", refused)
+	}
+	put, isErr := toolCall(t, client, bearer, "cms_put_component", map[string]any{"name": "News", "source": newsBlock})
+	if isErr || !strings.Contains(asText(put["sample_html"]), `<h2 class="text-3xl">Sample title</h2>`) || !strings.Contains(asText(put["sample_html"]), `First post`) {
 		t.Fatalf("put = %v", put)
 	}
 	toolCall(t, client, bearer, "cms_publish_component", map[string]any{"name": "News"})

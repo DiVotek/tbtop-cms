@@ -13,6 +13,7 @@ const liveModuleGuide = `A live component is one TSX module, a block of the site
 - export const fields: the editor's form, built with f from @tbtop/live. Types and the prop each gives: f.text(), f.textarea() → string; f.number() → number; f.boolean() → boolean; f.select(["a","b"]) → string (.multiple() → string[]); f.date() → "YYYY-MM-DD"; f.color() → "#rrggbb"; f.media() → image URL (.multiple() → URL[]); f.richtext() → sanitized HTML (render with dangerouslySetInnerHTML); f.link() → {href, type, label}; f.pages() → [{id, name, url}]; f.repeater({ ...fields }) → an array of objects of those fields (.min(n) .max(n)). Each takes .label(s) .help(s) .translatable() .required() .default(v). Values arrive as props, in the page's locale; a field left empty is null or missing.
 - export function data({ props, locale }) (optional, synchronous, runs on the server): the object it returns is merged into the props. Its values may be calls of @site/data functions (latestPosts({ limit: 3 })): the cms runs them in Go before the render and puts their answers in their place. Do the rest of the work in the component.
 - Actions run in the browser: import { subscribe } from "@site/actions"; await subscribe({ email }) answers the action's data or throws an Error with .status and .errors (by field) on a refusal.
+- cms_put_component renders the module on the server with sample values for its fields and its data from the site, and refuses it when that throws; sample_html in the answer is the markup it rendered.
 - Style with Tailwind classes (className): the cms compiles the classes it finds in the source against the site's theme, so write whole class names (not "bg-" + color). Inline styles work too.
 Example:
 import { f } from "@tbtop/live";
@@ -106,6 +107,12 @@ func (a *apiCall) livePut() (apiAnswer, error) {
 	if len(errs) > 0 {
 		return liveRefused(422, "The module does not compile; nothing was saved.", errs...), nil
 	}
+	html, logs, err := a.c.liveCheck(a, a.locales.def, build)
+	if err != nil {
+		const why = "render: the module compiles but throws when rendered with sample values for its fields and its data from the site (fields an editor leaves empty arrive as null): "
+
+		return liveRefused(422, "The module does not render; nothing was saved.", append([]string{why + err.Error()}, logs...)...), nil
+	}
 	row, err := a.liveRow(name)
 	if err != nil {
 		return apiAnswer{}, err
@@ -135,8 +142,17 @@ func (a *apiCall) livePut() (apiAnswer, error) {
 		return apiAnswer{}, err
 	}
 
-	return apiJSON(200, map[string]any{"name": name, "lock_version": row.LockVersion, "fields": build.fields, "loader": build.loader,
-		"draft_src": liveSrc(build.hash), "css_bytes": len(build.css), "published": row.PublishedSource != nil, "next": "cms_publish_component to put it on the site"}), nil
+	answer := map[string]any{"name": name, "lock_version": row.LockVersion, "fields": build.fields, "loader": build.loader,
+		"draft_src": liveSrc(build.hash), "css_bytes": len(build.css), "published": row.PublishedSource != nil, "next": "cms_publish_component to put it on the site"}
+	if html != "" {
+		// What it renders with sample values: check the markup.
+		answer["sample_html"] = truncateRunes(html, 2000)
+	}
+	if len(logs) > 0 {
+		answer["warnings"] = logs
+	}
+
+	return apiJSON(200, answer), nil
 }
 
 func (a *apiCall) livePublish() (apiAnswer, error) {

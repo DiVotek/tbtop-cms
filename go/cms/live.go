@@ -299,7 +299,12 @@ func (c *CMS) serveLive(r *web.Request) *web.Response {
 // resolveLive is a live block's props: its fields resolved by kind, then
 // what its loader returns on top.
 func (rc *ResolveContext) resolveLive(b *liveBuild, nodes []admin.Node, input Input) (Props, error) {
-	props := resolveForm(rc, nodes, input)
+	return rc.liveData(b, resolveForm(rc, nodes, input))
+}
+
+// liveData is props with what the module's data export returns on top,
+// its data functions resolved.
+func (rc *ResolveContext) liveData(b *liveBuild, props Props) (Props, error) {
 	if !b.loader {
 		return props, nil
 	}

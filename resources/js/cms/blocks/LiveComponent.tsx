@@ -20,6 +20,21 @@ export function registerLiveModule(name: string, module: unknown) {
     (shared.__tbtopLive as Record<string, unknown>)[name] = module;
 }
 
+/**
+ * The server entry's half of the cms's check of a live component: with it, the cms renders a component the agent
+ * just saved with sample props, and the agent gets what threw. Pass react-dom/server's renderToString.
+ */
+export function installLiveSSR(render: (node: React.ReactElement) => string) {
+    (globalThis as Record<string, unknown>).__renderLive = (src: string, props: string) => {
+        const Live = shared.__tbtopLive?.components?.[src];
+        if (Live === undefined) {
+            throw new Error(`no live component at ${src}`);
+        }
+
+        return render(React.createElement(Live, JSON.parse(props) as Record<string, unknown>));
+    };
+}
+
 export interface LiveComponentProps {
     /** The block kind, the component's name. */
     kind: string;

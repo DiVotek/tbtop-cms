@@ -64,8 +64,8 @@ type liveSSR struct {
 	once sync.Once
 	err  error
 	// scripts are compiled once and run in every runtime.
-	polyfill, bundle, call, drain *moejs.Script
-	pool                          chan *ssrRuntime
+	polyfill, bundle, call, drain, logs *moejs.Script
+	pool                                chan *ssrRuntime
 	// gen counts the publishes: a runtime of an older generation is
 	// dropped, so a replaced component's code does not stay around.
 	mu  sync.Mutex
@@ -85,8 +85,8 @@ var liveSrcPattern = regexp.MustCompile(`/_cms/ui/[0-9a-f]{16}\.js`)
 // setup compiles the scripts every runtime runs.
 func (s *liveSSR) setup(bundle []byte) error {
 	s.once.Do(func() {
-		scripts := []**moejs.Script{&s.polyfill, &s.bundle, &s.call, &s.drain}
-		for i, src := range []string{ssrPolyfill, string(bundle), ssrCall, ssrDrain} {
+		scripts := []**moejs.Script{&s.polyfill, &s.bundle, &s.call, &s.drain, &s.logs}
+		for i, src := range []string{ssrPolyfill, string(bundle), ssrCall, ssrDrain, "globalThis.__ssrLogs"} {
 			if *scripts[i], s.err = moejs.CompileScript(fmt.Sprintf("ssr%d.js", i), src); s.err != nil {
 				s.err = fmt.Errorf("compiling the server bundle: %w", s.err)
 
@@ -118,16 +118,27 @@ func (s *liveSSR) take() (*ssrRuntime, error) {
 				return r, nil
 			}
 		default:
-			rt := moejs.NewRuntime(moejs.Options{MutableIntrinsics: true})
-			for _, sc := range []*moejs.Script{s.polyfill, s.bundle} {
-				if _, err := rt.RunScript(sc); err != nil {
-					return nil, fmt.Errorf("running the server bundle: %w", err)
-				}
+			r, err := s.fresh()
+			if err != nil {
+				return nil, err
 			}
+			r.gen = gen
 
-			return &ssrRuntime{rt: rt, gen: gen, loaded: map[string]bool{}}, nil
+			return r, nil
 		}
 	}
+}
+
+// fresh is a new runtime with the server bundle loaded.
+func (s *liveSSR) fresh() (*ssrRuntime, error) {
+	rt := moejs.NewRuntime(moejs.Options{MutableIntrinsics: true})
+	for _, sc := range []*moejs.Script{s.polyfill, s.bundle} {
+		if _, err := rt.RunScript(sc); err != nil {
+			return nil, fmt.Errorf("running the server bundle: %w", err)
+		}
+	}
+
+	return &ssrRuntime{rt: rt, loaded: map[string]bool{}}, nil
 }
 
 func (s *liveSSR) put(r *ssrRuntime) {
@@ -293,4 +304,109 @@ func (c *CMS) serveSSR(ctx context.Context, on bool, ssrURL string) {
 		return
 	}
 	go func() { _ = http.Serve(ln, c.SSRHandler()) }()
+}
+
+// liveSample is a value of each field as an editor might leave it, for
+// the check of a module the agent saved.
+func liveSample(fields []liveField) Props {
+	out := Props{}
+	for _, f := range fields {
+		var v any
+		switch f.Type {
+		case "text", "textarea":
+			v = "Sample " + f.Name
+		case "number":
+			v = 3
+		case "boolean":
+			v = true
+		case "select":
+			v = f.Options[0]
+			if f.Multiple {
+				v = f.Options[:1]
+			}
+		case "date":
+			v = "2026-01-31"
+		case "color":
+			v = "#336699"
+		case "media":
+			v = "/sample.jpg"
+			if f.Multiple {
+				v = []any{"/sample.jpg", "/sample-2.jpg"}
+			}
+		case "richtext":
+			v = "<p>Sample <strong>text</strong></p>"
+		case "link":
+			v = map[string]any{"href": "/", "type": "url", "label": "Sample link"}
+		case "pages":
+			v = []any{map[string]any{"id": "1", "name": "Sample page", "url": "/"}}
+		case "repeater":
+			v = []any{liveSample(f.Fields), liveSample(f.Fields)}
+		}
+		if f.Default != nil {
+			v = f.Default
+		}
+		out[f.Name] = v
+	}
+
+	return out
+}
+
+// liveCheck renders a build the way a page would, with sample values for
+// its fields and its data resolved on the site as it is: the HTML, or what
+// failed, for the agent. It needs the host's server bundle; without one it
+// answers "", nil.
+func (c *CMS) liveCheck(ctx context.Context, locale string, b *liveBuild) (string, []string, error) {
+	if len(c.cfg.LiveSSR) == 0 {
+		return "", nil, nil
+	}
+	rc := c.newResolveContext(ctx, Locales{Locale: locale}, now(ctx))
+	props, err := rc.liveData(b, liveSample(b.fields))
+	if err != nil {
+		return "", nil, err
+	}
+	raw, err := json.Marshal(props)
+	if err != nil {
+		return "", nil, err
+	}
+	s := &c.live.ssr
+	if err := s.setup(c.cfg.LiveSSR); err != nil {
+		return "", nil, err
+	}
+	script, err := moejs.CompileScript(liveSrc(b.hash), b.ssr)
+	if err != nil {
+		return "", nil, err
+	}
+	// A fresh runtime: the draft must not stay in one the site renders with.
+	r, err := s.fresh()
+	if err != nil {
+		return "", nil, err
+	}
+	if _, err := r.rt.RunScript(script); err != nil {
+		return "", nil, fmt.Errorf("loading the component: %w", err)
+	}
+	stop := time.AfterFunc(ssrTimeout, func() { r.rt.Interrupt(errors.New("the render took too long")) })
+	defer stop.Stop()
+	if err := r.rt.SetGlobal("__liveProps", string(raw)); err != nil {
+		return "", nil, err
+	}
+	check, err := moejs.CompileScript("check.js", fmt.Sprintf(`globalThis.__ssrLogs = []; globalThis.__renderLive(%q, globalThis.__liveProps)`, liveSrc(b.hash)))
+	if err != nil {
+		return "", nil, err
+	}
+	v, err := r.rt.RunScript(check)
+	if err != nil {
+		return "", nil, err
+	}
+	html, _ := r.rt.ToGo(v)
+	logsV, _ := r.rt.RunScript(s.logs)
+	logs, _ := r.rt.ToGo(logsV)
+	var lines []string
+	if list, ok := logs.([]any); ok {
+		for _, l := range list {
+			lines = append(lines, fmt.Sprint(l))
+		}
+	}
+	out, _ := html.(string)
+
+	return out, lines, nil
 }
