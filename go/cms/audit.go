@@ -316,12 +316,12 @@ func rowMap(row any, jsonColumns ...string) map[string]any {
 // loadRow reads one row of table by key into T and maps it.
 func loadRow[T any](table, key string, jsonColumns ...string) func(ctx context.Context, id any) (map[string]any, error) {
 	return func(ctx context.Context, id any) (map[string]any, error) {
-		rows, err := db.Table(table).WhereEq(key, id).Limit(1).Get[T](ctx)
-		if err != nil || len(rows) == 0 {
+		row, err := firstRow[T](ctx, db.Table(table).WhereEq(key, id))
+		if err != nil || row == nil {
 			return nil, err
 		}
 
-		return rowMap(rows[0], jsonColumns...), nil
+		return rowMap(*row, jsonColumns...), nil
 	}
 }
 

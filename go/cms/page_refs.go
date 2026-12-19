@@ -57,11 +57,11 @@ func (p pageRefSource) row() *PageRow {
 
 // writePageRefs rewrites the index rows of page id after a save.
 func (c *CMS) writePageRefs(ctx context.Context, id int64) error {
-	sources, err := db.Table(tablePages).Select("id", "type", "subtype", "fields").WhereEq("id", id).Limit(1).Get[pageRefSource](ctx)
-	if err != nil || len(sources) == 0 {
+	source, err := firstRow[pageRefSource](ctx, db.Table(tablePages).Select("id", "type", "subtype", "fields").WhereEq("id", id))
+	if err != nil || source == nil {
 		return err
 	}
-	rows := c.pageRefRows(sources[0].row())
+	rows := c.pageRefRows(source.row())
 
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		if _, err := db.Table(tablePageRefs).WhereEq("page_id", id).Delete(ctx); err != nil {

@@ -178,13 +178,7 @@ type EnsuredSourcePage struct {
 // set); nil when there is none. (type, source_id) is unique: an object has
 // one page at most.
 func (sp SourcePages) Find(ctx context.Context, typ, sourceID string) (*PageRow, error) {
-	rows, err := db.Table(tablePages).Select(pageColumns...).WhereEq("type", typ).WhereEq("source_id", sourceID).
-		Limit(1).Get[PageRow](ctx)
-	if err != nil || len(rows) == 0 {
-		return nil, err
-	}
-
-	return &rows[0], nil
+	return firstRow[PageRow](ctx, db.Table(tablePages).Select(pageColumns...).WhereEq("type", typ).WhereEq("source_id", sourceID))
 }
 
 // SourceIDs are the source ids of the pages of typ out of the trash, for a
@@ -575,12 +569,12 @@ func (sp SourcePages) Touch(ctx context.Context, typ string, sourceIDs []string)
 // none there. A host keeps it as its object's address where a page is not
 // made (an ecom product while the site shows only its variants).
 func (sp SourcePages) Slug(ctx context.Context, page *PageRow, locale string) (string, error) {
-	rows, err := db.Table(tableSlugs).WhereEq("page_id", page.ID).WhereEq("locale", locale).Limit(1).Get[SlugRow](ctx)
-	if err != nil || len(rows) == 0 {
+	row, err := firstRow[SlugRow](ctx, db.Table(tableSlugs).WhereEq("page_id", page.ID).WhereEq("locale", locale))
+	if err != nil || row == nil {
 		return "", err
 	}
 
-	return rows[0].Slug, nil
+	return row.Slug, nil
 }
 
 // sourcePageKey is a source-backed page by its type and source id.

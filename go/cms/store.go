@@ -323,12 +323,12 @@ func liveLanguages(ctx context.Context) ([]LanguageRow, error) {
 }
 
 func (store) pageIDByPath(ctx context.Context, locale, path string) (int64, bool, error) {
-	rows, err := db.Table(tableSlugs).WhereEq("locale", locale).WhereEq("path", path).Limit(1).Get[SlugRow](ctx)
-	if err != nil || len(rows) == 0 {
+	row, err := firstRow[SlugRow](ctx, db.Table(tableSlugs).WhereEq("locale", locale).WhereEq("path", path))
+	if err != nil || row == nil {
 		return 0, false, err
 	}
 
-	return rows[0].PageID, true, nil
+	return row.PageID, true, nil
 }
 
 // pageByPath is the page whose slug in locale is path, in one query; nil

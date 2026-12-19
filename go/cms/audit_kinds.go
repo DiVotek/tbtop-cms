@@ -23,12 +23,12 @@ var (
 		},
 		markers: []string{"body", "content", "fields", "seo"},
 		load: func(ctx context.Context, id any) (map[string]any, error) {
-			rows, err := db.Table(tablePages).Select(pageColumns...).WhereEq("id", id).Limit(1).Get[PageRow](ctx)
-			if err != nil || len(rows) == 0 {
+			row, err := firstRow[PageRow](ctx, db.Table(tablePages).Select(pageColumns...).WhereEq("id", id))
+			if err != nil || row == nil {
 				return nil, err
 			}
 
-			return rowMap(rows[0], "name", "title", "heading", "summary", "body", "content", "fields", "seo"), nil
+			return rowMap(*row, "name", "title", "heading", "summary", "body", "content", "fields", "seo"), nil
 		},
 		label: func(row map[string]any, id any, locale string) string {
 			names := asMap(row["name"])

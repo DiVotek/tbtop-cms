@@ -144,11 +144,11 @@ func (c *CMS) revisions(ctx context.Context, pageID int64) ([]RevisionRow, error
 // and records the restore, even when nothing changed. false: no such
 // revision of this page.
 func (c *CMS) restoreRevision(ctx context.Context, pageID, id int64, userID string) (bool, error) {
-	rows, err := db.Table(tableRevisions).WhereEq("page_id", pageID).WhereEq("id", id).Limit(1).Get[RevisionRow](ctx)
-	if err != nil || len(rows) == 0 {
+	row, err := firstRow[RevisionRow](ctx, db.Table(tableRevisions).WhereEq("page_id", pageID).WhereEq("id", id))
+	if err != nil || row == nil {
 		return false, err
 	}
-	payload := rows[0].payload()
+	payload := row.payload()
 	values := db.Values{}
 	for _, column := range revisionTranslatable {
 		if m, ok := payload[column].(map[string]any); ok {
