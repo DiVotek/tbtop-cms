@@ -421,3 +421,45 @@ func (c *CMS) liveCheck(ctx context.Context, locale string, b *liveBuild) (strin
 
 	return out, lines, nil
 }
+
+// liveDataCall runs the module's data export on globalThis.__in; cms.pages
+// in an older module is the pages data function.
+const liveDataCall = `(() => {
+  const cms = { pages: (args) => ({ $tbtopData: "pages", args }) };
+  return JSON.stringify((__mod.data ?? __mod.loader)({ ...JSON.parse(globalThis.__in), cms }) ?? {});
+})()`
+
+var liveDataScript = sync.OnceValues(func() (*moejs.Script, error) { return moejs.CompileScript("data.js", liveDataCall) })
+
+// runData runs the module's data export with in (props and locale, JSON)
+// in a fresh moejs runtime, compiled once per build: its answer as JSON.
+func (b *liveBuild) runData(in string) (string, error) {
+	b.dataOnce.Do(func() { b.dataScript, b.dataErr = moejs.CompileScript(liveSrc(b.hash)+".server.js", b.server) })
+	if b.dataErr != nil {
+		return "", b.dataErr
+	}
+	call, err := liveDataScript()
+	if err != nil {
+		return "", err
+	}
+	rt := moejs.NewRuntime(moejs.Options{MemoryLimit: int64(liveVMLimits.memory)})
+	stop := time.AfterFunc(liveVMLimits.time, func() { rt.Interrupt(fmt.Errorf("took more than %s", liveVMLimits.time)) })
+	defer stop.Stop()
+	if err := rt.SetGlobal("__in", in); err != nil {
+		return "", err
+	}
+	if _, err := rt.RunScript(b.dataScript); err != nil {
+		return "", err
+	}
+	v, err := rt.RunScript(call)
+	if err != nil {
+		return "", err
+	}
+	out, err := rt.ToGo(v)
+	if err != nil {
+		return "", err
+	}
+	s, _ := out.(string)
+
+	return s, nil
+}

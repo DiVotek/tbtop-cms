@@ -8,7 +8,10 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
+
+	"github.com/MoeForge/moejs"
 
 	"github.com/evanw/esbuild/pkg/api"
 
@@ -93,6 +96,10 @@ type liveBuild struct {
 	// default export in globalThis.__tbtopLive.components under its URL,
 	// with the host bundle's React.
 	ssr string
+	// dataScript is server compiled for moejs, on its first data call.
+	dataOnce   sync.Once
+	dataScript *moejs.Script
+	dataErr    error
 	// css is the Tailwind CSS of the class names in the source; "" when
 	// it has none.
 	css    string

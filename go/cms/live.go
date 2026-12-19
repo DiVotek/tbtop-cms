@@ -348,12 +348,9 @@ func (rc *ResolveContext) liveData(b *liveBuild, props Props) (Props, error) {
 	if err != nil {
 		return nil, err
 	}
-	expr := fmt.Sprintf(`const __in = %s;
-const cms = { pages: (a) => JSON.parse(__pages(JSON.stringify(a ?? {}))) };
-JSON.stringify((__mod.data ?? __mod.loader)({ ...__in, cms }) ?? {})`, in)
-	raw, err := runLiveVM(rc, b.server, expr, map[string]func(string) (any, error){"__pages": rc.livePages})
+	raw, err := b.runData(string(in))
 	if err != nil {
-		return nil, fmt.Errorf("live component loader: %w", err)
+		return nil, fmt.Errorf("live component data: %w", err)
 	}
 	var returned map[string]any
 	if err := json.Unmarshal([]byte(raw), &returned); err != nil {
@@ -371,25 +368,4 @@ JSON.stringify((__mod.data ?? __mod.loader)({ ...__in, cms }) ?? {})`, in)
 	maps.Copy(out, loaded)
 
 	return out, nil
-}
-
-// livePages is cms.pages({type, limit}) in a loader: links to the live
-// pages of a type.
-func (rc *ResolveContext) livePages(raw string) (any, error) {
-	var args struct {
-		Type  string `json:"type"`
-		Limit int    `json:"limit"`
-	}
-	if err := json.Unmarshal([]byte(raw), &args); err != nil {
-		return nil, err
-	}
-	pages, err := rc.PagesOf(args.Type)
-	if err != nil {
-		return nil, err
-	}
-	if args.Limit > 0 && len(pages) > args.Limit {
-		pages = pages[:args.Limit]
-	}
-
-	return rc.pageLinks(pages)
 }
