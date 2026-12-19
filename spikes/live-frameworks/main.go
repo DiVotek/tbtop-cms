@@ -34,6 +34,8 @@ func main() {
 		err = bench()
 	case "engines":
 		err = engines()
+	case "ssr":
+		err = ssrBench()
 	case "serve":
 		err = serve()
 	default:
