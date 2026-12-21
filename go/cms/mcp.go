@@ -172,6 +172,52 @@ func (c *CMS) runTool(r *web.Request, t mcpTool, args map[string]any) (any, erro
 	return toolResult(answer)
 }
 
+// briefIndex is the pages list for an agent: what tells one page from another.
+// The whole rows, mostly empty SEO texts in every locale, take most of its
+// context on a site of some fifty pages.
+func (a *apiCall) briefIndex() (apiAnswer, error) {
+	answer, err := a.index()
+	body, ok := answer.body.(*Object)
+	if err != nil || !ok || answer.status >= 400 || a.input["details"] == true {
+		return answer, err
+	}
+	list, _ := body.Get("data")
+	rows := []any{}
+	for _, item := range anyList(list) {
+		page, ok := item.(*Object)
+		if !ok {
+			continue
+		}
+		row := &Object{}
+		for _, key := range []string{"id", "parent_id", "type", "subtype", "status", "url", "lock_version"} {
+			v, _ := page.Get(key)
+			row.Set(key, v)
+			if key == "status" {
+				row.Set("name", pageRowName(page, a.locales.def))
+			}
+		}
+		rows = append(rows, row)
+	}
+	body.Set("data", rows)
+
+	return answer, nil
+}
+
+// pageRowName is the name of an API page in locale.
+func pageRowName(page *Object, locale string) any {
+	texts, _ := page.Get("translations")
+	if byLocale, ok := texts.(*Object); ok {
+		of, _ := byLocale.Get(locale)
+		if o, ok := of.(*Object); ok {
+			name, _ := o.Get("name")
+
+			return name
+		}
+	}
+
+	return nil
+}
+
 // compactPage is a write's answer to an agent: what it needs for the next
 // call (id, lock_version, the block ids), not the whole page it just sent.
 // {"return": "page"} asks for the whole page.
@@ -279,12 +325,13 @@ func cmsTools() []mcpTool {
 			description: "Start here. What the site is made of: locales, page fields, page types and subtypes (their fields, which children they take), block kinds, page counts. Pass blocks to get the fields of those block kinds.",
 			properties: map[string]any{"blocks": map[string]any{"type": "array", "items": map[string]any{"type": "string"},
 				"description": `Block kinds whose fields to include, or ["all"].`}}},
-		{name: "cms_list_pages", run: (*apiCall).index,
-			description: "List pages, 50 a page, in tree order. Filters: parent_id, type, status (draft|published), q (name or heading), updated_since (date), external_id.",
+		{name: "cms_list_pages", run: (*apiCall).briefIndex,
+			description: "List pages, 50 a page, in tree order: id, parent_id, type, status, name, url, lock_version; the rest with details, or cms_get_page for one. Filters: parent_id, type, status (draft|published), q (name or heading), updated_since (date), external_id.",
 			properties: map[string]any{
 				"parent_id": toolInt(""), "type": toolStr("A page type key."), "status": toolStr("draft or published."),
 				"q": toolStr("Text in the name or heading."), "updated_since": toolStr("A date or date-time."), "external_id": toolStr("Your own id."),
 				"page": toolInt(""), "per_page": toolInt(""),
+				"details": map[string]any{"type": "boolean", "description": "Every text, SEO value and field of each page: long."},
 			}},
 		{name: "cms_get_page", page: true, run: (*apiCall).show,
 			description: "One page: its texts by locale, fields, blocks (in order, with data), URLs, preview_url for a draft and lock_version."},
