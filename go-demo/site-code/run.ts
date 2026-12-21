@@ -37,7 +37,9 @@ const names: Record<string, string> = { "pages/home.tsx": `pages/${home.id}.tsx`
 const current = (await call("cms_list_files")).body.data as any[];
 const files = (readdirSync(site, { recursive: true }) as string[]).filter((p) => /\.(tsx|css)$/.test(p)).map((p) => {
     const path = names[p] ?? p;
-    return { path, source: readFileSync(`${site}/${p}`, "utf8").replace("ARTICLE", String(article.id)), lock_version: current.find((f) => f.path === path)?.lock_version };
+    // A new comment, so that a second run has something to publish.
+    const mark = path === "theme.css" ? `\n/* ${Date.now()} */\n` : "";
+    return { path, source: readFileSync(`${site}/${p}`, "utf8").replace("ARTICLE", String(article.id)) + mark, lock_version: current.find((f) => f.path === path)?.lock_version };
 });
 const before = await html("/");
 const write = await call("cms_write_files", { files });
