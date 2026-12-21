@@ -6,7 +6,7 @@ import { CmsHead, type Seo } from "./CmsHead";
 import { type LayoutComponent, useCmsRender, withCmsLayouts } from "./CmsLayout";
 import { CmsRenderer } from "./CmsRenderer";
 
-interface CmsPageProps {
+export interface CmsPageProps {
     page?: { id: number | null; heading?: string | null };
     render: RenderSpec;
     seo: Seo;

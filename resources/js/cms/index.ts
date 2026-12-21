@@ -5,8 +5,8 @@
 export { CmsHead, type Seo, type SeoAlternate } from "./CmsHead";
 export { CmsImage, type MediaImage } from "./CmsImage";
 export { type ContactSettings, type Contacts, contactsOf, telOf } from "./contacts";
-export { CmsBlocks, type CmsLayouts, type LayoutComponent, type LayoutProp, useCmsRender, withCmsLayouts } from "./CmsLayout";
-export { default as CmsPage, CmsPageContent, DefaultShell } from "./CmsPage";
+export { CmsBlocks, type CmsLayouts, type LayoutComponent, type LayoutPageProps, type LayoutProp, useCmsRender, withCmsLayouts } from "./CmsLayout";
+export { default as CmsPage, CmsPageContent, type CmsPageProps, DefaultShell } from "./CmsPage";
 export { CmsRenderer } from "./CmsRenderer";
 export { type CatalogLike, type DroppedBlock, dropBrokenBlocks, hasElements, type RenderSpec } from "./blockErrors";
 
