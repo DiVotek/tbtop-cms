@@ -272,6 +272,15 @@ func TestAnAgentChangesSettings(t *testing.T) {
 	if !strings.Contains(asJSON(set), "Agent's site") {
 		t.Errorf("site = %s", asJSON(set))
 	}
+	// A number may be blank: the site then uses its default.
+	set, isErr = toolCall(t, client, bearer, "cms_set_settings", map[string]any{"group": "seo", "values": map[string]any{
+		"seo_default_description":      map[string]any{"en": "What we do"},
+		"seo_sitemap_per_chunk":        nil,
+		"seo_not_found_retention_days": nil,
+	}})
+	if isErr || !strings.Contains(asJSON(set), "What we do") {
+		t.Errorf("seo = %s", asJSON(set))
+	}
 	again := client.WithToken(bearer).GetJSON(cms.APIPrefix + "/settings/shop").AssertOK().Body
 	if !strings.Contains(again, `"api_key":true`) || !strings.Contains(again, `"currency":"USD"`) {
 		t.Errorf("GET settings/shop = %s", again)
