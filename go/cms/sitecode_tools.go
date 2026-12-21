@@ -363,7 +363,10 @@ func (a *apiCall) siteCheck(v, before *siteView, paths map[string]bool) (map[str
 // panic of the host's own code is the page's error, not the check's end.
 func (a *apiCall) siteRender(r *siteRenderer, v *siteView, page *PageRow, locale string) (html string, logs []string, err error) {
 	defer recoverHost(&err)
-	rc := a.siteContext(v, page, locale)
+	rc, err := a.siteContext(v, page, locale)
+	if err != nil || rc == nil {
+		return "", nil, err
+	}
 	code, err := a.c.sitePageCode(rc, page, pageBody(rc, page))
 	if err != nil || code == nil || r == nil {
 		return "", nil, err
@@ -375,7 +378,10 @@ func (a *apiCall) siteRender(r *siteRenderer, v *siteView, page *PageRow, locale
 // siteTextOf is the page's text with the files of v.
 func (a *apiCall) siteTextOf(r *siteRenderer, v *siteView, page *PageRow, locale string) (text *siteText, err error) {
 	defer recoverHost(&err)
-	rc := a.siteContext(v, page, locale)
+	rc, err := a.siteContext(v, page, locale)
+	if err != nil || rc == nil {
+		return nil, err
+	}
 
 	return a.c.siteText(rc, page, pageBody(rc, page), r)
 }
@@ -386,14 +392,21 @@ func recoverHost(err *error) {
 	}
 }
 
-func (a *apiCall) siteContext(v *siteView, page *PageRow, locale string) *ResolveContext {
+// siteContext renders page as the site does, with the files of v; nil when the
+// page's source object is gone, which the site answers with a 404.
+func (a *apiCall) siteContext(v *siteView, page *PageRow, locale string) (*ResolveContext, error) {
 	rc := a.c.newResolveContext(a, Locales{Locale: locale, Fallback: a.locales.def, All: a.locales.active}, now(a)).forPage(page)
 	rc.draftFiles = v
+	source, ok, err := a.c.pageSource(rc, page)
+	if err != nil || !ok {
+		return nil, err
+	}
+	rc.source = source
 	if types := a.c.typesOf(page); len(types) > 0 {
 		rc.Fields = a.c.pageFields(rc, types, page)
 	}
 
-	return rc
+	return rc, nil
 }
 
 // siteDraftLinks are signed links to the page drawn with the draft files.
