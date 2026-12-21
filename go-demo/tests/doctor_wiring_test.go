@@ -13,19 +13,20 @@ import (
 	"github.com/DiVotek/tbtop-cms/go/cms"
 )
 
-// The cms puts the daily 404-log prune and the minute heartbeat on the
-// host's scheduler (PHP ScheduleWiring); NoNotFoundPrune leaves the prune off.
+// The cms puts the daily 404-log and audit-log prunes and the minute
+// heartbeat on the host's scheduler (PHP ScheduleWiring); NoNotFoundPrune and
+// NoAuditPrune leave the prunes off.
 func TestTheCmsSchedulesItsTasks(t *testing.T) {
 	client := newClient(t)
 	res := client.Command("schedule:list")
-	for _, want := range []string{"tbtop-cms:not-found:prune", "tbtop-cms:health:scheduler-heartbeat"} {
+	for _, want := range []string{"tbtop-cms:not-found:prune", "tbtop-cms:audit:prune", "tbtop-cms:health:scheduler-heartbeat"} {
 		if !strings.Contains(res.Stdout, want) {
 			t.Errorf("schedule:list lacks %q:\n%s", want, res.Stdout)
 		}
 	}
 
-	off := newTestClient(t, bootstrap.OptionsWith(func(c *cms.Config) { c.NoNotFoundPrune = true }, nil), testEnv(t), laraveltest.RefreshDatabase)
-	if res := off.Command("schedule:list"); strings.Contains(res.Stdout, "not-found:prune") {
+	off := newTestClient(t, bootstrap.OptionsWith(func(c *cms.Config) { c.NoNotFoundPrune, c.NoAuditPrune = true, true }, nil), testEnv(t), laraveltest.RefreshDatabase)
+	if res := off.Command("schedule:list"); strings.Contains(res.Stdout, "not-found:prune") || strings.Contains(res.Stdout, "audit:prune") {
 		t.Errorf("the prune is still scheduled:\n%s", res.Stdout)
 	}
 }

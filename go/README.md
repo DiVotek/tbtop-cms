@@ -856,9 +856,11 @@ Setup and upkeep commands: `cms:install` (runs `migrate --force` unless
 `--skip-migrations`, seeds `Config.Languages`, creates the home and error
 pages; a configured default goes in as non-default, with a warning, when the
 database already has another default), `cms:system-pages` (the missing system pages), `cms:doctor` (health
-checks, exit 1 on an error), `cms:page-refs:rebuild` and `cms:not-found:prune` (it
-keeps `seo.not_found.retention_days`, 90 by default). The cms puts the prune
-on the host's scheduler daily (`Config.NoNotFoundPrune` leaves it off) and a
+checks, exit 1 on an error), `cms:page-refs:rebuild`, `cms:not-found:prune` (it
+keeps `seo.not_found.retention_days`, 90 by default) and `cms:audit:prune` (it
+keeps `Config.AuditRetentionDays` of the audit log, 365 by default). The cms
+puts both prunes on the host's scheduler daily (`Config.NoNotFoundPrune` and
+`Config.NoAuditPrune` leave them off) and a
 heartbeat every minute, which `cms:doctor` reads: run `schedule:run` from
 cron every minute. Doctor also probes the media disk, the enabled
 notification channels' settings, APP_URL in production and Shell block lists

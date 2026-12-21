@@ -9,10 +9,10 @@ import (
 )
 
 /* The tasks the cms puts on the host's scheduler: the daily 404-log prune,
-unless Config.NoNotFoundPrune, the backups with Config.Backup (backup.go), and
-the scheduler heartbeat cms:doctor reads, and IndexNow for the pages whose
-schedule went by. Not ported: the audit-log prune (Go
-has no audit log). laravel-go's cache has no Forever, so the heartbeat is kept
+unless Config.NoNotFoundPrune, the daily audit-log prune, unless
+Config.NoAuditPrune, the backups with Config.Backup (backup.go), the
+scheduler heartbeat cms:doctor reads, and IndexNow for the pages whose
+schedule went by. laravel-go's cache has no Forever, so the heartbeat is kept
 a year: past five minutes doctor calls it stale long before it expires. */
 
 const (
@@ -24,6 +24,9 @@ const (
 func (c *CMS) schedule(_ context.Context, s *schedule.Schedule) {
 	if !c.cfg.NoNotFoundPrune {
 		s.Command(notFoundPruneCommand{}.Name()).Daily().Name("tbtop-cms:not-found:prune")
+	}
+	if !c.cfg.NoAuditPrune {
+		s.Command(auditPruneCommand{}.Name()).Daily().Name("tbtop-cms:audit:prune")
 	}
 	if c.cfg.Backup != nil {
 		c.scheduleBackup(s)

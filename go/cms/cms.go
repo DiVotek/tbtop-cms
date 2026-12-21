@@ -100,6 +100,12 @@ type Config struct {
 	// NoNotFoundPrune leaves cms:not-found:prune off the scheduler, for a host
 	// that prunes the 404 log another way or keeps every row.
 	NoNotFoundPrune bool
+	// AuditRetentionDays is how long cms:audit:prune keeps audit-log entries;
+	// 0 means 365.
+	AuditRetentionDays int
+	// NoAuditPrune leaves cms:audit:prune off the scheduler, for a host that
+	// keeps the whole audit log or prunes it another way.
+	NoAuditPrune bool
 	// Languages are what cms:install seeds, in sort order.
 	Languages []LanguageRow
 	// UsersTable is the host's users table cms:admin:* reads and writes ("users").
@@ -588,7 +594,7 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 		app.Listeners(c.webhookListeners()...)
 		app.Commands(&webhookAddCommand{})
 	}
-	app.Commands(&adminCreateCommand{}, adminGrantCommand{}, adminRevokeCommand{}, adminPasswordCommand{}, &apiTokenCommand{}, notFoundPruneCommand{}, pageRefsRebuildCommand{}, &installCommand{}, systemPagesCommand{}, doctorCommand{}, &blockTypesCommand{}, seoSnapshotCommand{})
+	app.Commands(&adminCreateCommand{}, adminGrantCommand{}, adminRevokeCommand{}, adminPasswordCommand{}, &apiTokenCommand{}, notFoundPruneCommand{}, auditPruneCommand{}, pageRefsRebuildCommand{}, &installCommand{}, systemPagesCommand{}, doctorCommand{}, &blockTypesCommand{}, seoSnapshotCommand{})
 	app.Schedule(c.schedule)
 	if c.cfg.Backup != nil {
 		if err := c.registerBackup(app); err != nil {

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/httpclienttest"
@@ -308,4 +309,28 @@ func TestAHostLogsItsOwnRecords(t *testing.T) {
 		}
 	}()
 	cms.New(cms.Config{PageTypes: cms.DefaultPageTypes(), SchemaTypes: cms.DefaultSchemaTypes(), AuditTypes: []cms.AuditType{{Key: "page"}}})
+}
+
+// cms:audit:prune drops the cms's entries older than the retention and keeps
+// the rest, another log's too.
+func TestAuditPruneDropsOldEntries(t *testing.T) {
+	client := newClientOn(t, "storage/testing.sqlite", func(c *cms.Config) { c.AuditRetentionDays = 30 })
+	exec(t, client, func() error {
+		for _, row := range []db.Values{
+			{"log_name": "tbtop-cms", "description": "old", "created_at": "2000-01-01 00:00:00", "updated_at": "2000-01-01 00:00:00"},
+			{"log_name": "tbtop-cms", "description": "recent", "created_at": time.Now().UTC().Format(time.DateTime), "updated_at": time.Now().UTC().Format(time.DateTime)},
+			{"log_name": "host", "description": "other", "created_at": "2000-01-01 00:00:00", "updated_at": "2000-01-01 00:00:00"},
+		} {
+			if err := db.Table("activity_log").Insert(client.Context(), row); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+	client.Command("cms:audit:prune").AssertSuccessful().AssertErrorOutputContains("Deleted 1 audit-log entry older than 30 days.")
+	left, err := db.Table("activity_log").OrderBy("id").Pluck[string](client.Context(), "description")
+	if err != nil || !slices.Equal(left, []string{"recent", "other"}) {
+		t.Errorf("left = %v (%v), want recent and other", left, err)
+	}
 }
