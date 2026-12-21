@@ -106,7 +106,8 @@ func (n FormSubmissionNotification) Messages(to Recipient) (notification.Message
 // to it: each cms admin's bell, the mail to their account's address and their
 // own linked Telegram chat, in their admin language; the extra mail addresses
 // (notifications.mail.recipients) and, with a bot token, the Telegram groups
-// (notifications.telegram.chat_ids), in the panel's default one. site.Notify
+// (notifications.telegram.chat_ids), in the panel's default one; a chat both
+// listed there and linked by an admin is the admin's. site.Notify
 // then keeps the routes the type goes to (an admin's own picks, an address's
 // types, the site's ticks for a group), and a type's Messages builds the
 // channels EnabledChannels names.
@@ -170,14 +171,18 @@ func (c *CMS) staffRecipients(ctx context.Context, settings map[string]any) ([]R
 		list = append(list, r)
 	}
 	if token, _ := settings["notifications.telegram.bot_token"].(string); token != "" {
-		for _, chat := range chatIDs(settings["notifications.telegram.chat_ids"]) {
-			r := staff()
-			r.ChatID = chat
-			list = append(list, r)
-		}
 		own, err := c.telegramStaff(ctx)
 		if err != nil {
 			return nil, err
+		}
+		for _, chat := range chatIDs(settings["notifications.telegram.chat_ids"]) {
+			// An admin's own chat listed here too gets one message, by their picks.
+			if slices.ContainsFunc(own, func(r Recipient) bool { return r.ChatID == chat }) {
+				continue
+			}
+			r := staff()
+			r.ChatID = chat
+			list = append(list, r)
 		}
 		list = append(list, own...)
 	}
