@@ -24,8 +24,11 @@ resources/js/cms/     # the site client and the admin plugin (resources/js/cms/a
 bin/                  # verify, check-commits, git hooks
 ```
 
-`resources/js/cms/*.generated.ts` and the `*.fixture.json` next to them were
-written by the PHP package; Go tests compare its generators with them.
+`resources/js/cms/*.generated.ts` are what Go's `cms:blocks:types` writes
+(recorded from PHP first): Go tests compare its generators with them, and
+`pages.generated.ts` keeps `page.layout` a loose record because the npm
+package cannot import a host's `cms.generated.ts`. The `*.fixture.json` next
+to them and `testing/formBlocks.generated.ts` are PHP's.
 
 ## Commands
 
