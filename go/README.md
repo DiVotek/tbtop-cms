@@ -862,8 +862,10 @@ keeps `Config.AuditRetentionDays` of the audit log, 365 by default). The cms
 puts both prunes on the host's scheduler daily (`Config.NoNotFoundPrune` and
 `Config.NoAuditPrune` leave them off) and a
 heartbeat every minute, which `cms:doctor` reads: run `schedule:run` from
-cron every minute. Doctor also probes the media disk, the enabled
-notification channels' settings, APP_URL in production and Shell block lists
+cron every minute. Doctor also probes the media disk, the backups with
+`Config.Backup` (spatie's backup:monitor checks, read without notifying: a
+warning before the first archive, an error for an unreachable disk or a stale
+archive), the enabled notification channels' settings, APP_URL in production and Shell block lists
 the Shell no longer declares. The site counts every
 404 past the redirects in the 404 log (Content → 404 log), except scanner
 noise (`Config.NotFoundIgnore`) and while `seo.not_found.enabled` is off.

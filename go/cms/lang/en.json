@@ -640,6 +640,17 @@
                     "refused": "A 403 means the engine could not read the key file at /{key}.txt on APP_URL's host: check that APP_URL is the public address and that nothing in front of the site blocks .txt files. A 422 means a URL does not belong to that host."
                 }
             },
+            "backups": {
+                "label": "Backups",
+                "off": "Off: no backups are made (Config.Backup is not set).",
+                "ok": "Every backup disk is reachable; the newest archive is from :at.",
+                "failing": "Backups on the disk \":disk\" fail their check: :error",
+                "none": "Backups are on, but no disk holds an archive yet.",
+                "hints": {
+                    "failing": "Run backup:list and backup:run on the server to see why: the disk may be unreachable (credentials, a full disk) or the scheduler may not be running backup:run.",
+                    "none": "backup:run runs daily at Config.Backup.At (01:30 by default) once schedule:run is on cron; run it once by hand to check the disk now."
+                }
+            },
             "owner_and_default_language": {
                 "label": "Owner and default language",
                 "ok": "An owner account and an active default frontend language both exist.",

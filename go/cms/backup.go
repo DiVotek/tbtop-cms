@@ -306,3 +306,38 @@ func deliverBackupNotice(ctx context.Context, notice backup.Notice) error {
 
 	return nil
 }
+
+// checkBackups is spatie's backup:monitor read without notifying: every
+// backup disk reachable and passing its checks (by default a backup newer
+// than a day and under 5 GB in all). A backup that silently stopped shows on
+// Site health and in cms:doctor, not only in a mail that may not arrive.
+func (c *CMS) checkBackups(ctx context.Context, locale string) (HealthResult, error) {
+	const id = "backups"
+	if c.cfg.Backup == nil {
+		return result(locale, id, HealthOK, "off", ""), nil
+	}
+	statuses, err := backup.From(ctx).Statuses(ctx, "")
+	if err != nil {
+		return HealthResult{}, err
+	}
+	// No archive anywhere is a site whose first backup:run is still ahead
+	// (a fresh install): a warning. A disk that fails otherwise is an error.
+	var newest time.Time
+	for _, s := range statuses {
+		for _, b := range s.Backups {
+			if b.Date.After(newest) {
+				newest = b.Date
+			}
+		}
+	}
+	for _, s := range statuses {
+		if len(s.Failures) > 0 && (!s.Reachable || len(s.Backups) > 0 || !newest.IsZero()) {
+			return result(locale, id, HealthError, "failing", "hints.failing", "disk", s.Disk, "error", s.Failures[0].Message), nil
+		}
+	}
+	if newest.IsZero() {
+		return result(locale, id, HealthWarning, "none", "hints.none"), nil
+	}
+
+	return result(locale, id, HealthOK, "ok", "", "at", newest.UTC().Format("2006-01-02 15:04 UTC")), nil
+}

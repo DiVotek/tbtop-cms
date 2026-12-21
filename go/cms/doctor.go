@@ -73,6 +73,7 @@ func (c *CMS) healthChecks() []healthCheck {
 		{"scheduler_heartbeat", checkSchedulerHeartbeat},
 		{"app_url", c.checkAppURL},
 		{"indexnow", c.checkIndexNow},
+		{"backups", c.checkBackups},
 		{"owner_and_default_language", c.checkOwnerAndLanguage},
 		{"system_pages", c.checkSystemPages},
 		{"unregistered_block_rows", c.checkBlockRows(false)},
