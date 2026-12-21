@@ -57,21 +57,40 @@ func (a *apiCall) collectionBriefs() ([]any, error) {
 }
 
 func entryJSON(e EntryRow, fs apiTypeFields) *Object {
-	return Obj("id", e.ID, "status", e.Status, "lock_version", e.LockVersion, "title", e.Title, "data", fs.present(e.Data()))
+	return Obj("id", e.ID, "status", e.Status, "lock_version", e.LockVersion, "title", e.Title, "data", fs.present(e.Data()),
+		"created_at", isoTime(e.CreatedAt), "updated_at", isoTime(e.UpdatedAt))
 }
 
-// entries is GET collections/{collection}/entries: every entry, drafts too,
-// in the editor's order.
+// entries is GET collections/{collection}/entries: the entries, drafts
+// too, in the editor's order, 50 a page (page, per_page); status filters,
+// updated_since keeps the entries changed at or after a date, as for pages.
 func (a *apiCall) entries() (apiAnswer, error) {
 	col, missing := a.collection()
 	if missing != nil {
 		return *missing, nil
 	}
+	var errs apiErrors
+	q := entriesQuery(col.Key())
+	per := perPage(a.input, &errs)
+	if text, ok := stringFilter(a.input, "status", &errs); ok {
+		q = q.WhereEq("status", text)
+	}
+	if at, ok := dateFilter(a.input, "updated_since", &errs); ok {
+		q = q.Where("updated_at", ">=", at)
+	}
+	if !errs.empty() {
+		return apiInvalid(&errs), nil
+	}
 	_, fs, err := a.entryForm(col)
 	if err != nil {
 		return apiAnswer{}, err
 	}
-	rows, err := a.c.store.entries(a, col.Key(), true)
+	total, err := q.Count(a)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	page := pageNumber(a.input)
+	rows, err := q.Offset(int((page - 1) * per)).Limit(int(per)).Get[EntryRow](a)
 	if err != nil {
 		return apiAnswer{}, err
 	}
@@ -80,7 +99,7 @@ func (a *apiCall) entries() (apiAnswer, error) {
 		data[i] = entryJSON(e, fs)
 	}
 
-	return apiJSON(200, Obj("key", col.Key(), "fields", briefFields(fs, ""), "data", data)), nil
+	return apiJSON(200, Obj("key", col.Key(), "fields", briefFields(fs, ""), "data", data, "meta", pageMeta(page, per, int64(total)))), nil
 }
 
 // entryInput is the {data, status} sent, laid over stored and checked by

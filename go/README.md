@@ -1125,7 +1125,9 @@ area, blocks)` (Design → Layouts), `site.SaveSettings(ctx, group, values)`
 (only the keys sent change), `site.Entries()` with `List`, `Create(ctx,
 collection, {data, status})`, `Update` and `Delete`. Values and refusals are
 the API's (`PATCH /layouts/{layout}`, `PATCH /settings/{group}`,
-`/collections/{collection}/entries`). A seeder is a laravel `Seeder` that calls
+`/collections/{collection}/entries`: its GET answers 50 a page with `meta`,
+takes `page`, `per_page`, `status` and `updated_since`, and gives each
+entry's `created_at` and `updated_at`; `List` reads every page). A seeder is a laravel `Seeder` that calls
 them:
 
 ```go

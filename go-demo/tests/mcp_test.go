@@ -323,6 +323,15 @@ func TestAnAgentKeepsCollections(t *testing.T) {
 	if got := asJSON(list["data"]); !strings.Contains(got, `"label":"Tg"`) || !strings.Contains(got, `"href":"https://t.me/acme"`) || !strings.Contains(got, `"draft"`) {
 		t.Errorf("list = %s", got)
 	}
+	if meta := asJSON(list["meta"]); !strings.Contains(meta, `"total":1`) || !strings.Contains(asJSON(list["data"]), `"updated_at":"`) {
+		t.Errorf("meta = %s, data = %s", meta, asJSON(list["data"]))
+	}
+	if published, _ := toolCall(t, client, bearer, "cms_list_entries", map[string]any{"collection": "socials", "status": "published"}); asJSON(published["data"]) != "[]" {
+		t.Errorf("status=published = %s", asJSON(published["data"]))
+	}
+	if later, _ := toolCall(t, client, bearer, "cms_list_entries", map[string]any{"collection": "socials", "updated_since": "2999-01-01"}); asJSON(later["data"]) != "[]" {
+		t.Errorf("updated_since = %s", asJSON(later["data"]))
+	}
 	if gone, isErr := toolCall(t, client, bearer, "cms_delete_entry", map[string]any{"collection": "socials", "entry": id}); isErr {
 		t.Fatalf("delete = %v", gone)
 	}

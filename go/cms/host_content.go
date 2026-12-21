@@ -49,22 +49,27 @@ type HostEntries struct{ c *CMS }
 
 // Entries reads and writes a collection's entries from host code with the
 // collections API's rules. An entry answers as the API gives it: id, status,
-// lock_version, title, data.
+// lock_version, title, data, created_at, updated_at.
 func (c *CMS) Entries() HostEntries { return HostEntries{c} }
 
 // List is every entry of the collection, drafts too, in the editor's order:
 // what a seeder reads to skip an entry it already wrote.
 func (e HostEntries) List(ctx context.Context, collection string) ([]map[string]any, error) {
-	out, err := e.c.hostCall(ctx, map[string]string{"collection": collection}, map[string]any{}, (*apiCall).entries)
-	if err != nil {
-		return nil, err
-	}
 	list := []map[string]any{}
-	for _, item := range anyList(out["data"]) {
-		list = append(list, asMap(item))
+	// The API answers a page at a time: read them all.
+	for page := 1; ; page++ {
+		out, err := e.c.hostCall(ctx, map[string]string{"collection": collection}, map[string]any{"page": page, "per_page": 100}, (*apiCall).entries)
+		if err != nil {
+			return nil, err
+		}
+		for _, item := range anyList(out["data"]) {
+			list = append(list, asMap(item))
+		}
+		last, _ := asInteger(asMap(out["meta"])["last_page"])
+		if int64(page) >= last {
+			return list, nil
+		}
 	}
-
-	return list, nil
 }
 
 // Create adds an entry from {data, status}: status published unless

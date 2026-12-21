@@ -333,8 +333,11 @@ func cmsTools() []mcpTool {
 				"values": toolObj("Field values by key, as cms_get_settings lists them; translatable ones by locale.")},
 			required: []string{"group", "values"}},
 		{name: "cms_list_entries", run: (*apiCall).entries, args: []string{"collection"},
-			description: "The entries of a collection (phones, emails, social links, the site's own lists; cms_describe lists them), drafts too, in the site's order, with their fields.",
-			properties:  map[string]any{"collection": toolStr("A collection key from cms_describe.")}, required: []string{"collection"}},
+			description: "The entries of a collection (phones, emails, social links, the site's own lists; cms_describe lists them), drafts too, in the site's order, with their fields, 50 a page.",
+			properties: map[string]any{
+				"collection": toolStr("A collection key from cms_describe."), "status": toolStr("published or draft."),
+				"updated_since": toolStr("A date or date-time: only the entries changed since."), "page": toolInt(""), "per_page": toolInt(""),
+			}, required: []string{"collection"}},
 		{name: "cms_save_entry", writes: true, versioned: true, run: (*apiCall).saveEntry, args: []string{"collection", "entry"},
 			description: "Create an entry (no entry) or change one (entry = its id; only the fields sent change). status: published (default for a new one) or draft. Checked by the entry form's own rules.",
 			properties: map[string]any{"collection": toolStr("A collection key."), "entry": toolInt("The entry's id; leave out to create."),
