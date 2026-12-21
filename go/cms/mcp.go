@@ -25,7 +25,7 @@ const mcpInstructions = "This is a website's CMS. Start with cms_describe: page 
 	"Collections: cms_list_entries, cms_save_entry, cms_delete_entry. " +
 	"Layouts (header, footer): cms_get_layout, cms_update_layout, cms_set_layout_blocks. " +
 	"Shared blocks: cms_get_shared_blocks, cms_save_shared_block, cms_delete_shared_block. " +
-	"Redirects: cms_list_redirects, cms_save_redirect, cms_delete_redirect. Pages: cms_list_pages, cms_get_page, " +
+	"Redirects: cms_list_redirects, cms_save_redirect, cms_delete_redirect. Media: cms_list_media, cms_import_media. Pages: cms_list_pages, cms_get_page, " +
 	"cms_create_page, cms_update_page, cms_set_blocks (the whole block list), cms_publish_page. " +
 	"Pass the lock_version you read to every write. Translatable values are objects by locale. " +
 	"A write answers with id, status, lock_version, url and block ids; add return: \"page\" for the whole page. " +
@@ -367,6 +367,9 @@ func cmsTools() []mcpTool {
 		{name: "cms_delete_shared_block", writes: true, run: (*apiCall).deleteShared, args: []string{"id"},
 			description: "Delete a shared block that no page or layout places.",
 			properties:  map[string]any{"id": toolInt("")}, required: []string{"id"}},
+		{name: "cms_list_media", run: (*apiCall).mediaIndex,
+			description: "The media library, the last added first, 50 a page: id, name, url, alt, mime, width, height. Find a file already uploaded here and pass its id as a media value instead of importing it again.",
+			properties:  map[string]any{"q": toolStr("Part of the name or alt text, any case."), "page": toolInt(""), "per_page": toolInt("")}},
 		{name: "cms_list_redirects", run: (*apiCall).redirects,
 			description: "The site's redirects, the last made first, 50 a page: from_path, to_path, status_code, locale, is_own (made by this token: only those can be changed or deleted here).",
 			properties:  map[string]any{"locale": toolStr("A site locale."), "page": toolInt(""), "per_page": toolInt("")}},

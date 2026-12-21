@@ -19,6 +19,7 @@ reaches everything that admin sees.
 	| GET token, locales, pages, pages/{id}, types/{type}/fields | read   |
 	| GET blocks, describe, pages/{id}/check, pages/{id}/markdown | read |
 	| GET not-found, redirects, settings, settings/{group}     | read   |
+	| GET media, media/{id}                                    | read   |
 	| POST pages, PATCH pages/{id}, DELETE pages/{id}          | write  |
 	| POST pages/{id}/publish, pages/{id}/unpublish            | write  |
 	| POST pages/{id}/restore (out of the trash)               | write  |
@@ -89,6 +90,8 @@ func (c *CMS) apiRoutes(route *routing.Router) {
 		route.Post("/pages/{page}/publish", c.apiHandler((*apiCall).publish)).Name("tbtop-cms.api.pages.publish")
 		route.Put("/pages/{page}/blocks", c.apiHandler((*apiCall).putBlocks)).Name("tbtop-cms.api.pages.blocks")
 		route.Post("/pages/{page}/unpublish", c.apiHandler((*apiCall).unpublish)).Name("tbtop-cms.api.pages.unpublish")
+		route.Get("/media", c.apiHandler((*apiCall).mediaIndex)).Name("tbtop-cms.api.media.index")
+		route.Get("/media/{media}", c.apiHandler((*apiCall).mediaShow)).Name("tbtop-cms.api.media.show")
 		route.Post("/media", c.apiHandler((*apiCall).importMedia)).Name("tbtop-cms.api.media.store")
 		route.Get("/blocks", c.apiHandler((*apiCall).blockKinds)).Name("tbtop-cms.api.blocks")
 		route.Get("/describe", c.apiHandler((*apiCall).describe)).Name("tbtop-cms.api.describe")

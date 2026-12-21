@@ -1041,7 +1041,9 @@ the page and its subtree, and the leaf rule turns a page moved under a category
 into an article; create and PATCH take `published_at` and `unpublish_at`, a
 date or date-time or null to clear, the unpublish time after the publish time
 as in the editor; a new page goes after its siblings), `POST pages/{id}/publish`,
-`POST pages/{id}/unpublish`, `POST media` (a file imported from a public URL
+`POST pages/{id}/unpublish`, `GET media` (the library, the last added first,
+`q` on the name or alt text, `page`, `per_page`; MCP `cms_list_media`) and
+`GET media/{id}`, `POST media` (a file imported from a public URL
 into the admin's media library, `admin.Panel.ImportMedia`),
 `GET types/{type}/fields` (a pages field is kind `ref`: page ids or
 `{"external_id": …}`, checked against live and draft pages, the field's
