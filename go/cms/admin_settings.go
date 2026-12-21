@@ -406,6 +406,14 @@ func (c *CMS) notificationSettingsSpec(s *admin.S, ctx *admin.Ctx) settingsSpec 
 		if _, saved := stored["notifications.mail.recipients"]; saved {
 			record["mail_recipients"] = rows
 		}
+		// Chats saved as one string show as tags.
+		if chats, ok := stored["notifications.telegram.chat_ids"].(string); ok {
+			tags := []any{}
+			for _, chat := range listSetting(chats) {
+				tags = append(tags, chat)
+			}
+			record["telegram_chat_ids"] = tags
+		}
 	}}
 	var typeFields []admin.Node
 	for _, key := range c.typeKeys {
