@@ -1054,10 +1054,12 @@ lazy part is missing from the first render of every runtime, without an error.
   and 32 MB, and at most four run at once. A save past them is refused; a
   published page past them renders in the browser, for the next 30 s without a
   try on the server.
-- **A save** (`cms_write_files`) takes several files or none: it compiles them,
-  refuses new type errors and renders the pages they change. Drafts show under
-  a signed preview link; `cms_publish_files` makes a release,
-  `cms_rollback_files` brings one back. The admin has the same under Content →
+- **A save** (`cms_write_files`) takes several files or none, each as its whole
+  `source` or as `edits` (`[{old, new}]`): it compiles them, refuses new type
+  errors, renders the pages they change and answers what changed in their text
+  and schema.org markup. Drafts show under a signed preview link;
+  `cms_publish_files` makes a release of the drafts it is given, so two people
+  can work at once, and `cms_rollback_files` brings a release back. The admin has the same under Content →
   Site code.
 - **Text.** `/path.md` is the page's HTML without the Shell, as markdown. A
   component file may `export const markdown = (props) => …` (text, JSX, or
@@ -1210,7 +1212,8 @@ collections, layouts, shared blocks, redirects (`cms_list_redirects`,
 `cms_save_redirect`, `cms_delete_redirect`) and `cms_import_media`; with
 [site code](#site-code) also its files (`cms_list_files`, `cms_read_files`,
 `cms_write_files`, `cms_publish_files`, `cms_list_file_releases`,
-`cms_rollback_files`, `cms_ui_docs`). The
+`cms_rollback_files`, `cms_ui_docs`). `cms_list_pages` answers
+short rows, whole ones with `details: true`. The
 panel's generic tools (`search`, `query`, `execute`) only with
 `Config.API.PanelTools`.
 A write tool takes `lock_version` as the HTTP API takes If-Match. A `--read`

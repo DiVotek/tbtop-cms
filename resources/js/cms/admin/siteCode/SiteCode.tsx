@@ -173,7 +173,9 @@ export function SiteCodeBlock({ options }: RenderProps<SiteCodeOptions>) {
 	}
 
 	async function publish() {
-		const body = await call("publish", { note: "admin" });
+		// The drafts on this screen: one an agent saved since stays a draft.
+		const drafts = [...listing.data.filter((f) => f.state !== "same").map((f) => f.path), ...listing.deleted];
+		const body = await call("publish", { note: "admin", paths: drafts });
 		if (body !== null) {
 			setNotice({ kind: "ok", text: `${labels.published}${body.release}` });
 			setPreviews([]);

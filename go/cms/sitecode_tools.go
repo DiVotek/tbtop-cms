@@ -1,6 +1,7 @@
 package cms
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -10,6 +11,7 @@ import (
 	"maps"
 	"net/url"
 	"slices"
+	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/urls"
@@ -25,37 +27,53 @@ Each file default-exports a React component. Besides site files it may import re
 - Server data: export const data = ({ locale, record }) => ({ posts: latestPosts({ limit: 3 }) }) in a page, a template or the Shell; Go runs the functions before the render and the component gets the object as props. Only those three have data: pass it on to components as props. data sees no answers, and no other site file.
 - From @tbtop/site: t({ uk: "…", en: "…" }) picks the language, link(17) is a page's URL, media(42) a file's. Ids must be literals. Call them inside a component, never at the top level of a file.
 - Interactive parts (dialog, select, menu, tabs, accordion, tooltip, date picker) come from @ui-sdk/react: import { Dialog, DialogTrigger, DialogContent } from "@ui-sdk/react/dialog". It has no styles: wrap it in a ui/*.tsx file with the site's classes and use that. A DialogContent has no place of its own: "fixed inset-0 m-auto h-fit w-full max-w-md" centers it. Read cms_ui_docs first; do not write focus or keyboard handling by hand.
-- Type a component's props: function Button({ children, variant = "primary" }: { children: ReactNode; variant?: "primary" | "ghost" }). A save refuses new type errors: a misspelled or missing prop, a wrong value, wherever the component is used. cms_list_files shows each component's props under types; import type { SiteRecord } from "@tbtop/site" is a template's record.
+- Type a component's props: function Button({ children, variant = "primary" }: { children: ReactNode; variant?: "primary" | "ghost" }). A save refuses new type errors: a misspelled or missing prop, a wrong value, wherever the component is used. cms_read_files with types: true shows the props of the components you name; import type { SiteRecord } from "@tbtop/site" is a template's record.
 - The page's text for agents (its .md) is made from its HTML without the Shell. A component file may say it better, from the same props: export const markdown = ({ items }: Props) => items.map((i) => "### " + i.q + "\n\n" + i.a).join("\n\n"), JSX instead of a string, or export const markdown = false to leave the component out. Write it only where the HTML is not enough (tabs, charts, a calculator) or is of no use to a reader (decoration, sharing, related links).
 - export const schema = ({ items }: Props) => ({ "@type": "FAQPage", mainEntity: […] }) adds schema.org markup from the component's props. Neither reaches the browser.
 - Write whole Tailwind class names.
-cms_write_files saves drafts of several files at once, or none of them: it compiles them and renders the pages they change, and answers the errors or the preview links.`
+cms_write_files saves drafts of several files at once, or none of them: it compiles them and renders the pages they change, and answers the errors, or the preview links and what changed in the text and the schema.org markup of the first pages (without the Shell; a change of looks shows only in the preview). For a small change send edits, not the whole source. Others may have drafts too: cms_publish_files publishes only the paths you name.`
 
 const siteCheckedPages = 20
+
+// siteDiffedPages are the pages whose text a save compares with the one before.
+const siteDiffedPages = 3
 
 func siteFileTools() []mcpTool {
 	return []mcpTool{
 		{name: "cms_list_files", run: (*apiCall).siteList,
-			description: "The site's front files (drafts): path, lock_version, state against the published release (same, changed, new), the page a pages/ file belongs to, types: the props a component, template or layout takes; deleted lists published files a draft removes."},
+			description: "The site's front files (drafts): path, lock_version, state against the published release (same, changed, new), the page a pages/ file belongs to; deleted lists published files a draft removes."},
 		{name: "cms_read_files", run: (*apiCall).siteRead, required: []string{"paths"},
-			properties:  map[string]any{"paths": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}},
+			properties: map[string]any{"paths": toolPaths(""),
+				"types": map[string]any{"type": "boolean", "description": "Instead of the sources, only the declarations: the props each component, template or layout takes. Enough to use a component you do not change."}},
 			description: "Draft sources of the site's front files, with lock_version."},
 		{name: "cms_write_files", writes: true, run: (*apiCall).siteWrite, required: []string{"files"},
 			properties: map[string]any{"files": map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{
 				"path": toolStr("layout/Shell.tsx, components/Faq.tsx, pages/17.tsx, theme.css"), "source": map[string]any{"type": []any{"string", "null"}, "description": "The whole file; null deletes it."},
-				"lock_version": toolInt("The one you read; leave out for a new file.")}, "required": []string{"path", "source"}}}},
+				"edits": map[string]any{"type": "array", "description": "Instead of source, for a file that exists: replacements made in order. old is copied exactly and is in the file once.",
+					"items": map[string]any{"type": "object", "properties": map[string]any{"old": toolStr(""), "new": toolStr("")}, "required": []string{"old", "new"}}},
+				"lock_version": toolInt("The one you read; leave out for a new file.")}, "required": []string{"path"}}}},
 			description: "Save drafts of one or several files.\n\n" + siteFilesGuide},
 		{name: "cms_ui_docs", run: (*apiCall).uiDocs,
 			properties: map[string]any{"page": toolStr("dialog, select, menu … or a guide: styling-and-animation, parts-and-composition, forms. Leave out for the list."),
 				"section": toolStr("A heading of the page, for the sections the answer lists under more.")},
 			description: "Docs of @ui-sdk/react, the library of behaviours (focus, keyboard, ARIA) site files import for a dialog, select, menu, tabs, calendar and the like. Read a component's page before you use it."},
-		{name: "cms_publish_files", writes: true, run: (*apiCall).sitePublish, properties: map[string]any{"note": toolStr("What changed, for the release list.")},
-			description: "Publish every draft file as one release."},
+		{name: "cms_publish_files", writes: true, run: (*apiCall).sitePublish, required: []string{"paths"},
+			properties:  map[string]any{"paths": toolPaths("The drafts to publish, a deleted file too."), "note": toolStr("What changed, for the release list.")},
+			description: "Publish the drafts you name as one release; the others stay drafts (drafts_left). Refused when what you name does not work without another draft."},
 		{name: "cms_list_file_releases", run: (*apiCall).siteReleases, description: "The last 20 releases of the site's front files."},
 		{name: "cms_rollback_files", writes: true, run: (*apiCall).siteRollback, required: []string{"release"},
 			properties:  map[string]any{"release": toolInt("A release id."), "discard_drafts": map[string]any{"type": "boolean", "description": "Drop the unpublished drafts."}},
 			description: "Put every file back as a release had it, as a new release. Page rows (texts, slugs, SEO) stay as they are."},
 	}
+}
+
+func toolPaths(description string) map[string]any {
+	out := map[string]any{"type": "array", "items": map[string]any{"type": "string"}}
+	if description != "" {
+		out["description"] = description
+	}
+
+	return out
 }
 
 func blobHash(source string) string {
@@ -101,7 +119,6 @@ func (a *apiCall) siteList() (apiAnswer, error) {
 		return apiAnswer{}, err
 	}
 	changed, added, deleted := siteDiff(draftSources(rows), published)
-	signatures := a.siteSignatures(draftSources(rows))
 	out := make([]any, 0, len(rows))
 	for _, p := range slices.Sorted(maps.Keys(rows)) {
 		state := "same"
@@ -111,9 +128,6 @@ func (a *apiCall) siteList() (apiAnswer, error) {
 			state = "new"
 		}
 		item := map[string]any{"path": p, "lock_version": rows[p].LockVersion, "state": state}
-		if types, ok := signatures[p]; ok {
-			item["types"] = types
-		}
 		var id int64
 		if _, err := fmt.Sscanf(p, "pages/%d.", &id); err == nil {
 			if page, err := a.c.store.page(a, id); err == nil && page != nil {
@@ -132,18 +146,39 @@ func (a *apiCall) siteRead() (apiAnswer, error) {
 	if err != nil {
 		return apiAnswer{}, err
 	}
-	paths, _ := a.input["paths"].([]any)
+	var signatures map[string]string
+	isTypes := a.input["types"] == true
+	if isTypes {
+		if signatures = a.siteSignatures(draftSources(rows)); signatures == nil {
+			return siteRefused(422, "This site does not check types: read the sources."), nil
+		}
+	}
 	out, missing := []any{}, []string{}
-	for _, p := range paths {
-		path := fmt.Sprint(p)
-		if row, ok := rows[path]; ok {
-			out = append(out, map[string]any{"path": path, "source": row.Source, "lock_version": row.LockVersion})
-		} else {
+	for _, path := range a.inputPaths() {
+		row, ok := rows[path]
+		switch {
+		case !ok:
 			missing = append(missing, path)
+		case isTypes:
+			out = append(out, map[string]any{"path": path, "types": signatures[path]})
+		default:
+			out = append(out, map[string]any{"path": path, "source": row.Source, "lock_version": row.LockVersion})
 		}
 	}
 
 	return apiJSON(200, map[string]any{"data": out, "missing": missing}), nil
+}
+
+func (a *apiCall) inputPaths() []string {
+	var out []string
+	list, _ := a.input["paths"].([]any)
+	for _, p := range list {
+		if path, ok := p.(string); ok && !slices.Contains(out, path) {
+			out = append(out, path)
+		}
+	}
+
+	return out
 }
 
 type siteChange struct {
@@ -158,18 +193,26 @@ func (a *apiCall) siteChanges(rows map[string]SiteFileRow) ([]siteChange, []stri
 	for _, item := range list {
 		f, _ := item.(map[string]any)
 		path, _ := f["path"].(string)
-		source, isText := f["source"].(string)
+		raw, hasSource := f["source"]
+		source, isText := raw.(string)
+		edits, hasEdits := f["edits"].([]any)
 		switch row, exists := rows[path]; {
 		case !sitePath.MatchString(path):
 			errs = append(errs, fmt.Sprintf("%q: a path is theme.css or layout|components|ui|templates|pages/Name.tsx", path))
 		case slices.ContainsFunc(changes, func(c siteChange) bool { return c.path == path }):
 			errs = append(errs, path+": listed twice")
-		case !isText && f["source"] != nil:
+		case hasSource == hasEdits:
+			errs = append(errs, path+": send source (null deletes the file) or edits, one of them")
+		case !hasEdits && !isText && raw != nil:
 			errs = append(errs, path+": source is text, or null to delete")
 		case !exists && !isText:
 			errs = append(errs, path+": no such file")
 		case exists && f["lock_version"] != float64(row.LockVersion):
 			errs = append(errs, path+": lock_version is missing or stale, read the file first")
+		case hasEdits:
+			edited, bad := siteEdits(path, row.Source, edits)
+			errs = append(errs, bad...)
+			changes = append(changes, siteChange{path: path, source: edited})
 		default:
 			changes = append(changes, siteChange{path: path, source: source, isDelete: !isText})
 		}
@@ -182,7 +225,7 @@ func (a *apiCall) siteChanges(rows map[string]SiteFileRow) ([]siteChange, []stri
 }
 
 func (a *apiCall) siteWrite() (apiAnswer, error) {
-	rows, err := siteDrafts(a)
+	rows, published, err := a.siteTree(a)
 	if err != nil {
 		return apiAnswer{}, err
 	}
@@ -248,7 +291,9 @@ func (a *apiCall) siteWrite() (apiAnswer, error) {
 		}
 	}
 	check["saved"] = saved
-	check["next"] = "Look at the previews, then cms_publish_files."
+	changed, added, deleted := siteDiff(files, published)
+	check["other_drafts"] = orEmpty(slices.DeleteFunc(slices.Concat(changed, added, deleted), func(p string) bool { return paths[p] }))
+	check["next"] = "Look at the previews (they show every draft, other_drafts too), then cms_publish_files with your paths."
 
 	return apiJSON(200, check), nil
 }
@@ -309,7 +354,7 @@ func (a *apiCall) siteCheck(v, before *siteView, paths map[string]bool) (map[str
 	}
 	affected, checked := 0, 0
 	previews := []any{}
-	sample, sampleText := "", ""
+	texts := []any{}
 	for i := range pages {
 		page := &pages[i]
 		// A page only the old files drew (its code is deleted) changes too.
@@ -327,7 +372,7 @@ func (a *apiCall) siteCheck(v, before *siteView, paths map[string]bool) (map[str
 		}
 		checked++
 		for _, locale := range a.locales.active {
-			html, logs, err := a.siteRender(renderer, v, page, locale)
+			_, logs, err := a.siteRender(renderer, v, page, locale)
 			if err != nil {
 				errs = append(errs, fmt.Sprintf("page %d (%s): %v", page.ID, locale, err))
 
@@ -339,8 +384,13 @@ func (a *apiCall) siteCheck(v, before *siteView, paths map[string]bool) (map[str
 
 				continue
 			}
-			if sample == "" && text != nil {
-				sample, sampleText = html, text.Markdown
+			if checked <= siteDiffedPages {
+				// The files before may be broken by the host's change: then all of the text is new.
+				old, _ := a.siteTextOf(renderer, before, page, locale)
+				if change := siteTextChange(old, text); change != nil {
+					change["page"], change["locale"] = page.ID, locale
+					texts = append(texts, change)
+				}
 			}
 			for _, l := range logs {
 				warnings = append(warnings, fmt.Sprintf("page %d (%s): %s", page.ID, locale, truncateRunes(l, 300)))
@@ -356,7 +406,7 @@ func (a *apiCall) siteCheck(v, before *siteView, paths map[string]bool) (map[str
 	}
 
 	return map[string]any{"pages_affected": affected, "pages_checked": checked, "previews": previews, "warnings": orEmpty(warnings), "types_checked": isTyped,
-		"sample_html": truncateRunes(sample, 2000), "sample_markdown": truncateRunes(sampleText, 2000)}, errs, nil
+		"text_changes": texts}, errs, nil
 }
 
 // siteRender is the page's HTML with the files of v, and what React logged. A
@@ -427,21 +477,71 @@ func (a *apiCall) siteDraftLinks(page *PageRow) (map[string]string, error) {
 }
 
 func (a *apiCall) sitePublish() (apiAnswer, error) {
-	rows, published, err := a.siteTree(a)
+	rows, err := siteDrafts(a)
 	if err != nil {
 		return apiAnswer{}, err
 	}
-	changed, added, deleted := siteDiff(draftSources(rows), published)
+	live, err := a.c.publishedSite(a)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	if live == nil {
+		live = newSiteView(map[string]string{})
+	}
+	drafts := draftSources(rows)
+	next, paths := maps.Clone(live.files), map[string]bool{}
+	var unknown []string
+	for _, p := range a.inputPaths() {
+		source, isDraft := drafts[p]
+		_, isLive := live.files[p]
+		switch {
+		case isDraft:
+			next[p] = source
+		case isLive:
+			delete(next, p)
+		default:
+			unknown = append(unknown, p+": no such file")
+		}
+		paths[p] = true
+	}
+	if len(unknown) > 0 {
+		return siteRefused(422, "Nothing was published.", unknown...), nil
+	}
+	changed, added, deleted := siteDiff(next, live.files)
+	restChanged, restAdded, restDeleted := siteDiff(drafts, next)
+	left := slices.Concat(restChanged, restAdded, restDeleted)
 	if len(changed)+len(added)+len(deleted) == 0 {
-		return siteRefused(422, "Nothing to publish: the drafts are the published files."), nil
+		return siteRefused(422, "Nothing was published.", "paths names no draft that differs from the site; the drafts are: "+cmp.Or(strings.Join(left, ", "), "none")), nil
+	}
+	// The drafts were checked together when they were saved, a part of them was not.
+	if len(left) > 0 {
+		_, errs, err := a.siteCheck(newSiteView(next), live, paths)
+		if err != nil {
+			return apiAnswer{}, err
+		}
+		if len(errs) > 0 {
+			return siteRefused(422, "Nothing was published.", append(errs, "These files were checked without the drafts you left out: "+strings.Join(left, ", "))...), nil
+		}
 	}
 	note, _ := a.input["note"].(string)
-	id, err := a.siteRelease(draftSources(rows), published, note, nil)
+	stale := errors.New("stale")
+	id, err := a.siteRelease(next, live.files, note, func(ctx context.Context) error {
+		// A release made since live was read is not in next: this one would undo it.
+		ids, err := db.Table(tableSiteReleases).OrderByDesc("id").Limit(1).Pluck[int64](ctx, "id")
+		if err == nil && len(ids) > 0 && ids[0] != live.release {
+			return stale
+		}
+
+		return err
+	})
+	if errors.Is(err, stale) {
+		return siteRefused(409, "Somebody published meanwhile; nothing was published. Try again."), nil
+	}
 	if err != nil {
 		return apiAnswer{}, err
 	}
 
-	return apiJSON(200, map[string]any{"release": id, "changed": orEmpty(changed), "added": orEmpty(added), "deleted": orEmpty(deleted)}), nil
+	return apiJSON(200, map[string]any{"release": id, "changed": orEmpty(changed), "added": orEmpty(added), "deleted": orEmpty(deleted), "drafts_left": orEmpty(left)}), nil
 }
 
 // siteRelease records files as the newest release; also runs in its transaction.

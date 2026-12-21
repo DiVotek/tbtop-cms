@@ -27,7 +27,7 @@ function check(what: string, ok: boolean, detail: unknown = "") {
 const html = async (url: string) => (await fetch(url.startsWith("http") ? url : base + url)).text();
 const pageJSON = (body: string) => JSON.parse(body.match(/<script[^>]*data-page[^>]*>([\s\S]*?)<\/script>/)?.[1] ?? "{}");
 
-const pages = (await call("cms_list_pages")).body.data as any[];
+const pages = (await call("cms_list_pages", { details: true })).body.data as any[];
 const home = pages.find((p) => p.type === "home" || p.url?.en === `${base}/` || p.url?.en === base) ?? pages.find((p) => p.system_key === "home");
 const article = pages.find((p) => p.type === "article" && p.status === "published");
 console.log("home", home?.id, "article", article?.id, article?.url?.en);
@@ -49,7 +49,7 @@ check("drafts are not on the site", (await html("/")).includes("We make furnitur
 const preview = write.body.previews.find((p: any) => p.page === home.id).urls.en;
 check("the draft preview shows them", (await html(preview)).includes("We make furniture"));
 check("an unsigned ?draft=1 does not", !pageJSON(await html("/?draft=1")).props?.isPreview);
-const publish = await call("cms_publish_files", { note: "first" });
+const publish = await call("cms_publish_files", { note: "first", paths: files.map((f) => f.path) });
 check(`publish (${publish.ms} ms)`, !publish.isError, publish.body);
 
 const en = await html("/");
@@ -69,9 +69,9 @@ check("a file in use cannot be deleted", removed.isError && JSON.stringify(remov
 
 // Types: needs CMS_TSC on the server.
 if (write.body.types_checked) {
-    const listed = (await call("cms_list_files")).body.data as any[];
-    const signature = listed.find((f) => f.path === "components/Faq.tsx").types ?? "";
-    check("the list shows a component's props", signature.includes("q: string"), signature);
+    const listed = (await call("cms_read_files", { paths: ["components/Faq.tsx"], types: true })).body.data as any[];
+    const signature = listed[0].types ?? "";
+    check("types show a component's props", signature.includes("q: string"), signature);
     const refused = async (what: string, source: string, want: string, path = "components/Try.tsx", lock_version?: number) => {
         const res = await call("cms_write_files", { files: [{ path, source, lock_version }] });
         check(`${what} (${res.ms} ms)`, res.isError && JSON.stringify(res.body).includes(want), res.body);
@@ -91,7 +91,7 @@ const two = await call("cms_write_files", {
     ],
 });
 check(`edit Faq and Button together (${two.ms} ms), ${two.body.pages_affected} pages affected`, !two.isError, two.body);
-const second = await call("cms_publish_files", { note: "faq v2, round buttons" });
+const second = await call("cms_publish_files", { note: "faq v2, round buttons", paths: ["components/Faq.tsx", "ui/Button.tsx"] });
 const en2 = await html("/");
 check("both are on the home page", en2.includes('data-faq="v2"') && en2.includes("rounded-full"));
 check("the Faq is new in the article too", (await html(articlePath)).includes('data-faq="v2"'));
