@@ -68,11 +68,19 @@ func (c *CMS) checkNotifications(ctx context.Context, locale string) (HealthResu
 	if err != nil {
 		return HealthResult{}, err
 	}
+	staff, err := c.staffRecipients(ctx, settings)
+	if err != nil {
+		return HealthResult{}, err
+	}
+	routed, err := c.routeRecipients(ctx, FormSubmission, staff)
+	if err != nil {
+		return HealthResult{}, err
+	}
 	enabled := enabledChannels(FormSubmission, typeDefaultChannels(c.notificationTypes[FormSubmission]), settings)
 	hint := func(key string) string { return lang.T(locale, "health.checks."+id+".hints."+key) }
 	var problems []string
 	if slices.Contains(enabled, "mail") {
-		if len(listSetting(settings["notifications.mail.recipients"])) == 0 {
+		if !slices.ContainsFunc(routed, func(r Recipient) bool { return r.Email != "" }) {
 			problems = append(problems, hint("mail_no_recipients"))
 		}
 		if strings.TrimSpace(config.From(ctx).Mail.FromAddress) == "" {
@@ -83,7 +91,7 @@ func (c *CMS) checkNotifications(ctx context.Context, locale string) (HealthResu
 		if token, _ := settings["notifications.telegram.bot_token"].(string); strings.TrimSpace(token) == "" {
 			problems = append(problems, hint("telegram_no_token"))
 		}
-		if len(chatIDs(settings["notifications.telegram.chat_ids"])) == 0 {
+		if !slices.ContainsFunc(routed, func(r Recipient) bool { return r.ChatID != "" }) {
 			problems = append(problems, hint("telegram_no_chat_ids"))
 		}
 	}
