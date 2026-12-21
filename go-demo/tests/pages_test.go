@@ -238,10 +238,10 @@ func TestAPageOfAnUnregisteredTypeIsNotDuplicated(t *testing.T) {
 	}
 }
 
-// The list reads as the tree: a child right after its parent, siblings oldest
-// first (PHP PageSortKey), not by id.
+// The list reads as the tree: a child right after its parent, siblings in
+// the order the site lists them (sort_order, then id).
 func TestThePagesListSortsByTheTree(t *testing.T) {
-	_, panel := blogAdmin(t)
+	client, panel := blogAdmin(t)
 	create := func(bag admintest.Bag) {
 		panel.Page("cms/pages").OpenAction("pageCreate").Fill(bag).CallAction("pageCreateSave").AssertNotified("Page created")
 	}
@@ -250,6 +250,14 @@ func TestThePagesListSortsByTheTree(t *testing.T) {
 		"name": map[string]any{"en": "Late post"}, "slug": map[string]any{"en": "late-post"}, "type": "article", "parent_id": "10",
 	})
 	panel.Page("cms/pages").Table("cms_pages").Fetch().AssertCanSeeRecordsInOrder(1, 10, 11, 12, 13, 14, 16, 15)
+
+	// The first post moved last: the list follows, as the blog's archive does.
+	exec(t, client, func() error {
+		_, err := db.Table("tbtop_pages").WhereEq("id", 11).Update(client.Context(), db.Values{"sort_order": 5})
+
+		return err
+	})
+	panel.Page("cms/pages").Table("cms_pages").Fetch().AssertCanSeeRecordsInOrder(1, 10, 12, 13, 14, 16, 11, 15)
 }
 
 // A leaf's type follows its place (PHP PageLeafType): an article whose
