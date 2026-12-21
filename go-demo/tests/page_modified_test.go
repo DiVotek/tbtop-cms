@@ -53,7 +53,7 @@ func TestEveryEditMovesThePagesModifiedDate(t *testing.T) {
 // it reports its publish time as its last change, never the earlier save.
 func TestAScheduledPublishIsThePagesModifiedDate(t *testing.T) {
 	client, panel := blogAdmin(t)
-	publishAt := client.Now().Add(24 * time.Hour).Truncate(time.Minute)
+	publishAt := client.Now().UTC().Add(24 * time.Hour).Truncate(time.Minute)
 	pageEditor(panel, 11).Form("pageEditor").Fill(admintest.Bag{
 		"status": "published", "published_at": publishAt.Format("2006-01-02 15:04:05"),
 	}).Submit().AssertHasNoErrors()
