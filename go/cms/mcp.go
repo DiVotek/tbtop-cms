@@ -81,7 +81,11 @@ type mcpTool struct {
 
 func (c *CMS) mcpTools() []mcp.Tool {
 	var out []mcp.Tool
-	for _, t := range cmsTools() {
+	tools := cmsTools()
+	if c.cfg.SiteCode.Enabled {
+		tools = append(tools, siteFileTools()...)
+	}
+	for _, t := range tools {
 		properties := map[string]any{}
 		required := append([]string(nil), t.required...)
 		if t.page {

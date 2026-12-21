@@ -133,6 +133,10 @@ type Config struct {
 	API APIConfig
 	// Webhooks turns on signed event webhooks (cms:webhook:add). Experimental.
 	Webhooks bool
+	// SiteCode turns on pages written as code: an agent edits the site's
+	// front (layout, components, pages) through MCP, without a deploy.
+	// Experimental: its names may change.
+	SiteCode SiteCodeConfig
 	// Profile configures the admin's profile page.
 	Profile ProfileConfig
 	// Revisions configures the page editor's content snapshots.
@@ -296,6 +300,8 @@ type CMS struct {
 
 	blocks     map[string]*blockEntry
 	blockOrder []string
+	files      siteState
+	modules    siteModules
 	// namedForms are the blocks reachable by FormName, with their names in order.
 	namedForms map[string]*blockEntry
 	formNames  []string
@@ -589,6 +595,9 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 		app.Commands(&webhookAddCommand{})
 	}
 	app.Commands(&adminCreateCommand{}, adminGrantCommand{}, adminRevokeCommand{}, adminPasswordCommand{}, &apiTokenCommand{}, notFoundPruneCommand{}, pageRefsRebuildCommand{}, &installCommand{}, systemPagesCommand{}, doctorCommand{}, &blockTypesCommand{}, seoSnapshotCommand{})
+	if c.cfg.SiteCode.Enabled {
+		app.Commands(siteCheckCommand{})
+	}
 	app.Schedule(c.schedule)
 	if c.cfg.Backup != nil {
 		if err := c.registerBackup(app); err != nil {
@@ -605,6 +614,9 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 	// The admin client reads and writes its theme cookie in JS.
 	app.Middleware(func(m *laravel.Middleware) {
 		m.Web.Append(c.trackSources())
+		if c.cfg.SiteCode.Enabled {
+			m.Web.Append(c.siteSSRMiddleware())
+		}
 		for _, mw := range m.Web {
 			if enc, ok := mw.(middleware.EncryptCookies); ok && !slices.Contains(enc.Except, themeCookie) {
 				enc.Except = append(slices.Clone(enc.Except), themeCookie)

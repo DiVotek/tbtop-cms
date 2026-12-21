@@ -1007,6 +1007,63 @@ components and the files `cms:blocks:types` writes; see the package README.
 bun add @tbtop/cms-client @inertiajs/react @json-render/core @json-render/react react zod
 ```
 
+## Site code
+
+Experimental: names and formats may change until it leaves this section.
+
+With `Config.SiteCode` the site's front is TSX files kept in the database, and
+an agent edits them through MCP without a developer or a deploy. A page is its
+row (slug, status, SEO) plus a file; a page without one keeps its blocks and
+layout, so a site moves over page by page.
+
+| File | What it is |
+|---|---|
+| `layout/Shell.tsx` | header and footer around every page with code |
+| `templates/{type}.tsx` | around every page of a type, its row in `record` |
+| `pages/{id}.tsx`, `pages/{id}.{locale}.tsx` | one page |
+| `components/*.tsx`, `ui/*.tsx` | anything the files import |
+| `theme.css` | the Tailwind v4 entry |
+
+```go
+cms.Config{SiteCode: cms.SiteCodeConfig{
+	Enabled:    true,
+	SSR:        ssrBundle,             // the host's server bundle, one script
+	TypeScript: os.Getenv("CMS_TSC"), // TypeScript 7's lib/tsc; "" checks no types
+	Data:       host.SiteData(),       // import { latestPosts } from "@site/data"
+	Actions:    host.SiteActions(),    // import { subscribe } from "@site/actions"
+	Modules:    []cms.SiteModule{{Name: "@site/ui", Types: host.UITypes}},
+}}
+```
+
+The developer writes the data functions (`cms.SiteData`), the actions
+(`cms.SiteAction`) and the modules of the bundle; the agent writes the rest.
+`go-demo` has all of it: `host/sitecode.go`, `bootstrap/ssr.go`,
+`resources/js/{app,ssr}.tsx` and an example front in `site-code/`. Run the
+migrations after turning it on, and set `INERTIA_SSR=true` with a free
+`INERTIA_SSR_URL`: the cms answers it itself, without Node. The server bundle
+has to import eagerly: `renderToString` does not wait for `React.lazy`, so a
+lazy part is missing from the first render of every runtime, without an error.
+
+- **Trust.** Whoever holds a write token of the API, or the admin's Design
+  ability, writes code that runs in this process and in visitors' browsers.
+  Give it to people you would give the repository.
+- **A save** (`cms_write_files`) takes several files or none: it compiles them,
+  refuses new type errors and renders the pages they change. Drafts show under
+  a signed preview link; `cms_publish_files` makes a release,
+  `cms_rollback_files` brings one back. The admin has the same under Content →
+  Site code.
+- **Text.** `/path.md` is the page's HTML without the Shell, as markdown. A
+  component file may `export const markdown = (props) => …` (text, JSX, or
+  `false` to leave it out) and `export const schema = (props) => …`, schema.org
+  nodes that replace the page type's node of the same `@type`. `rc.TextOf(page)`
+  is a page's text as last published, for a reading time or a search index.
+- **Deploys.** Before a new build goes live, run its `cms:site-code:check` on
+  the live database, after the migrations: it compiles and renders every
+  published page on that build, writes nothing, and exits 1 when one breaks.
+- **Behaviours.** Files import `@ui-sdk/react/<entry>` (dialog, select,
+  tabs …), which the cms serves as many small files: the server in front has to
+  speak HTTP/2 and compress.
+
 ## Admin client
 
 The admin needs no client build of the host. The panel serves tbtop's
@@ -1143,7 +1200,10 @@ tools, which run the handlers above: pages (`cms_describe`, `cms_list_pages`,
 `cms_trash_page`, `cms_restore_page`), settings groups (`cms_get_settings`,
 `cms_set_settings`: site, seo, identity, notifications, the host's),
 collections, layouts, shared blocks, redirects (`cms_list_redirects`,
-`cms_save_redirect`, `cms_delete_redirect`) and `cms_import_media`. The
+`cms_save_redirect`, `cms_delete_redirect`) and `cms_import_media`; with
+[site code](#site-code) also its files (`cms_list_files`, `cms_read_files`,
+`cms_write_files`, `cms_publish_files`, `cms_list_file_releases`,
+`cms_rollback_files`, `cms_ui_docs`). The
 panel's generic tools (`search`, `query`, `execute`) only with
 `Config.API.PanelTools`.
 A write tool takes `lock_version` as the HTTP API takes If-Match. A `--read`

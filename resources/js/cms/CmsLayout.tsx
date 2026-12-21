@@ -35,6 +35,7 @@ interface LayoutPageProps {
     page?: { layout?: LayoutProp | null };
     cms?: { shell?: LayoutProp; debug?: boolean };
     isPreview?: boolean;
+    code?: unknown;
     [key: string]: unknown;
 }
 
@@ -77,10 +78,11 @@ export function withCmsLayouts<P extends object, M extends LayoutDataMap = Recor
 }
 
 function CmsLayoutFrame({ layouts, children }: { layouts: CmsLayouts; children: ReactNode }) {
-    const { page, cms } = usePage<LayoutPageProps>().props;
+    const { page, cms, code } = usePage<LayoutPageProps>().props;
     const layout = page?.layout ?? null;
     const Layout = layout ? (layouts.layouts as Record<string, LayoutComponent | undefined> | undefined)?.[layout.key] : undefined;
-    const Shell = layouts.shell;
+    // A page drawn from site files brings its own Shell.
+    const Shell = code ? undefined : layouts.shell;
 
     const inner = Layout && layout ? <Layout data={layout.data}>{children}</Layout> : children;
 

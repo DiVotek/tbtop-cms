@@ -3,6 +3,7 @@ import { JSONUIProvider } from "@json-render/react";
 import type { CSSProperties } from "react";
 import { hasElements, type RenderSpec } from "./blockErrors";
 import { CmsHead, type Seo } from "./CmsHead";
+import { SiteCode, type SiteCodeProps } from "./SiteCode";
 import { type LayoutComponent, useCmsRender, withCmsLayouts } from "./CmsLayout";
 import { CmsRenderer } from "./CmsRenderer";
 
@@ -12,6 +13,8 @@ interface CmsPageProps {
     seo: Seo;
     isPreview?: boolean;
     path?: string | null;
+    /** A page drawn from the site files an agent writes: its modules, layout included. */
+    code?: SiteCodeProps;
     cms?: { debug?: boolean; locale?: string; strings?: { previewBanner?: string } };
     [key: string]: unknown;
 }
@@ -39,7 +42,7 @@ function hasBlocks(spec: unknown): boolean {
 
 /** The page itself, without layouts: wrap it with withCmsLayouts() for your own Shell and Layouts. */
 export function CmsPageContent() {
-    const { page, render, seo, isPreview, path, cms } = usePage<CmsPageProps>().props;
+    const { page, render, seo, isPreview, path, cms, code } = usePage<CmsPageProps>().props;
     const { catalog, registry } = useCmsRender();
     // A 404/500 with no error page in the database comes with no blocks, only a heading (FallbackProps);
     // an error page (no path of its own) whose editor added no blocks shows its heading the same way.
@@ -51,9 +54,13 @@ export function CmsPageContent() {
             <CmsHead seo={seo} />
             {isPreview ? <div style={bannerStyle}>{cms?.strings?.previewBanner ?? "Draft preview — this page is not published."}</div> : null}
             {fallbackHeading ? <h1>{fallbackHeading}</h1> : null}
-            <JSONUIProvider registry={registry}>
-                <CmsRenderer spec={render} catalog={catalog} registry={registry} showErrors={isPreview === true || cms?.debug === true} />
-            </JSONUIProvider>
+            {code ? (
+                <SiteCode props={code} />
+            ) : (
+                <JSONUIProvider registry={registry}>
+                    <CmsRenderer spec={render} catalog={catalog} registry={registry} showErrors={isPreview === true || cms?.debug === true} />
+                </JSONUIProvider>
+            )}
         </>
     );
 }

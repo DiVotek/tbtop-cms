@@ -59,6 +59,9 @@ func (c *CMS) Migrations() []db.Migration {
 	if c.cfg.Webhooks {
 		list = append(list, db.Migration{Name: "2026_12_07_000002_create_tbtop_webhook_tables", Run: createWebhookTables})
 	}
+	if c.cfg.SiteCode.Enabled {
+		list = append(list, db.Migration{Name: "2026_12_21_000001_create_tbtop_site_files_tables", Run: createSiteFiles})
+	}
 
 	return list
 }

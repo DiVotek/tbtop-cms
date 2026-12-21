@@ -983,7 +983,8 @@
             "notification_settings": "Notifications",
             "users": "Users",
             "audit_log": "Audit log",
-            "site_health": "Site health"
+            "site_health": "Site health",
+            "site_code": "Site code"
         }
     },
     "not-found": {
@@ -2111,5 +2112,29 @@
         "port": {
             "no_user": "No user."
         }
+    },
+    "site_code": {
+        "title": "Site code",
+        "intro": "The site's front as TSX files. Save keeps a draft; the site changes when you publish.",
+        "save": "Save drafts",
+        "publish": "Publish",
+        "new_file": "New file",
+        "create": "Create",
+        "delete": "Delete file",
+        "restore": "Keep file",
+        "releases": "Releases",
+        "rollback": "Roll back",
+        "preview": "Preview",
+        "empty": "No file is open.",
+        "errors": "Nothing was saved",
+        "warnings": "Warnings",
+        "saved": "Drafts saved. Pages changed: ",
+        "published": "Published as release ",
+        "unsaved": "Unsaved changes will be lost. Leave?",
+        "failed": "The request failed. Try again.",
+        "path_hint": "components/Faq.tsx",
+        "bad_path": "A path is theme.css or layout|components|ui|templates|pages/Name.tsx",
+        "drafts": "drafts to publish",
+        "deleted": "Deleted in the drafts"
     }
 }

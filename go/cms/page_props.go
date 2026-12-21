@@ -164,7 +164,7 @@ func (c *CMS) pageProps(rc *ResolveContext, page *PageRow, path string, language
 		subtype = *page.Subtype
 	}
 
-	return map[string]any{
+	props := map[string]any{
 		"page": map[string]any{
 			"id":      page.ID,
 			"type":    page.Type,
@@ -184,7 +184,22 @@ func (c *CMS) pageProps(rc *ResolveContext, page *PageRow, path string, language
 		"breadcrumbs": resolved.trail,
 		"path":        path,
 		"isPreview":   false,
-	}, nil
+	}
+	// A page with code draws itself, its layout included.
+	code, err := c.sitePageCode(resolved.ctx, page, resolved.body)
+	if err != nil {
+		return nil, err
+	}
+	if code != nil {
+		props["code"], props["render"] = code, assembleSpec(nil, c.cfg.RootKind)
+		asMap(props["page"])["layout"] = nil
+		if err := c.addSiteSchema(resolved, page); err != nil {
+			// The visitor's page stands without its markup.
+			report(resolved.ctx, err, "reading the schema of a page written as code", "cms.page.id", page.ID)
+		}
+	}
+
+	return props, nil
 }
 
 // pageBody is the body's HTML in the locale, else the default locale.

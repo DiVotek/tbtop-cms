@@ -1,0 +1,540 @@
+package cms
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"net/url"
+	"slices"
+
+	"go.laravel.com/db"
+	"go.laravel.com/urls"
+)
+
+const siteFilesGuide = `The site's front is TSX files in the cms; you edit them with cms_read_files, cms_write_files and cms_publish_files.
+- layout/Shell.tsx: header and footer around every page with code; gets children.
+- templates/{type}.tsx: around every page of a type (article, page); gets { record, children }. record is the page's row: id, name, title, heading, summary, body (HTML), image, url, published_at, fields. children is the page's own code; null without any: show record.body then.
+- pages/{id}.tsx: the code of one page, or pages/{id}.{locale}.tsx for one language. Create the page first (cms_create_page): its slug, status, name and SEO live in its row, not in code.
+- components/*.tsx, ui/*.tsx: anything you import, as import Faq from "@site/components/Faq".
+- theme.css: the site's Tailwind v4 entry (@import, @theme).
+Each file default-exports a React component. Besides site files it may import react, @tbtop/site, @site/data, @site/actions and the host's modules (d.ts under modules).
+- Server data: export const data = ({ locale, record }) => ({ posts: latestPosts({ limit: 3 }) }) in a page, a template or the Shell; Go runs the functions before the render and the component gets the object as props. Only those three have data: pass it on to components as props. data sees no answers, and no other site file.
+- From @tbtop/site: t({ uk: "…", en: "…" }) picks the language, link(17) is a page's URL, media(42) a file's. Ids must be literals. Call them inside a component, never at the top level of a file.
+- Interactive parts (dialog, select, menu, tabs, accordion, tooltip, date picker) come from @ui-sdk/react: import { Dialog, DialogTrigger, DialogContent } from "@ui-sdk/react/dialog". It has no styles: wrap it in a ui/*.tsx file with the site's classes and use that. A DialogContent has no place of its own: "fixed inset-0 m-auto h-fit w-full max-w-md" centers it. Read cms_ui_docs first; do not write focus or keyboard handling by hand.
+- Type a component's props: function Button({ children, variant = "primary" }: { children: ReactNode; variant?: "primary" | "ghost" }). A save refuses new type errors: a misspelled or missing prop, a wrong value, wherever the component is used. cms_list_files shows each component's props under types; import type { SiteRecord } from "@tbtop/site" is a template's record.
+- The page's text for agents (its .md) is made from its HTML without the Shell. A component file may say it better, from the same props: export const markdown = ({ items }: Props) => items.map((i) => "### " + i.q + "\n\n" + i.a).join("\n\n"), JSX instead of a string, or export const markdown = false to leave the component out. Write it only where the HTML is not enough (tabs, charts, a calculator) or is of no use to a reader (decoration, sharing, related links).
+- export const schema = ({ items }: Props) => ({ "@type": "FAQPage", mainEntity: […] }) adds schema.org markup from the component's props. Neither reaches the browser.
+- Write whole Tailwind class names.
+cms_write_files saves drafts of several files at once, or none of them: it compiles them and renders the pages they change, and answers the errors or the preview links.`
+
+const siteCheckedPages = 20
+
+func siteFileTools() []mcpTool {
+	return []mcpTool{
+		{name: "cms_list_files", run: (*apiCall).siteList,
+			description: "The site's front files (drafts): path, lock_version, state against the published release (same, changed, new), the page a pages/ file belongs to, types: the props a component, template or layout takes; deleted lists published files a draft removes."},
+		{name: "cms_read_files", run: (*apiCall).siteRead, required: []string{"paths"},
+			properties:  map[string]any{"paths": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}},
+			description: "Draft sources of the site's front files, with lock_version."},
+		{name: "cms_write_files", writes: true, run: (*apiCall).siteWrite, required: []string{"files"},
+			properties: map[string]any{"files": map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{
+				"path": toolStr("layout/Shell.tsx, components/Faq.tsx, pages/17.tsx, theme.css"), "source": map[string]any{"type": []any{"string", "null"}, "description": "The whole file; null deletes it."},
+				"lock_version": toolInt("The one you read; leave out for a new file.")}, "required": []string{"path", "source"}}}},
+			description: "Save drafts of one or several files.\n\n" + siteFilesGuide},
+		{name: "cms_ui_docs", run: (*apiCall).uiDocs,
+			properties: map[string]any{"page": toolStr("dialog, select, menu … or a guide: styling-and-animation, parts-and-composition, forms. Leave out for the list."),
+				"section": toolStr("A heading of the page, for the sections the answer lists under more.")},
+			description: "Docs of @ui-sdk/react, the library of behaviours (focus, keyboard, ARIA) site files import for a dialog, select, menu, tabs, calendar and the like. Read a component's page before you use it."},
+		{name: "cms_publish_files", writes: true, run: (*apiCall).sitePublish, properties: map[string]any{"note": toolStr("What changed, for the release list.")},
+			description: "Publish every draft file as one release."},
+		{name: "cms_list_file_releases", run: (*apiCall).siteReleases, description: "The last 20 releases of the site's front files."},
+		{name: "cms_rollback_files", writes: true, run: (*apiCall).siteRollback, required: []string{"release"},
+			properties:  map[string]any{"release": toolInt("A release id."), "discard_drafts": map[string]any{"type": "boolean", "description": "Drop the unpublished drafts."}},
+			description: "Put every file back as a release had it, as a new release. Page rows (texts, slugs, SEO) stay as they are."},
+	}
+}
+
+func blobHash(source string) string {
+	sum := sha256.Sum256([]byte(source))
+
+	return hex.EncodeToString(sum[:])
+}
+
+// siteDiff is the drafts against the published files.
+func siteDiff(drafts, published map[string]string) (changed, added, deleted []string) {
+	for _, p := range slices.Sorted(maps.Keys(drafts)) {
+		if old, ok := published[p]; !ok {
+			added = append(added, p)
+		} else if old != drafts[p] {
+			changed = append(changed, p)
+		}
+	}
+	for _, p := range slices.Sorted(maps.Keys(published)) {
+		if _, ok := drafts[p]; !ok {
+			deleted = append(deleted, p)
+		}
+	}
+
+	return changed, added, deleted
+}
+
+// siteTree is the drafts and the published files.
+func (a *apiCall) siteTree(ctx context.Context) (rows map[string]SiteFileRow, published map[string]string, err error) {
+	if rows, err = siteDrafts(ctx); err != nil {
+		return nil, nil, err
+	}
+	v, err := a.c.publishedSite(ctx)
+	if err != nil || v == nil {
+		return rows, map[string]string{}, err
+	}
+
+	return rows, v.files, nil
+}
+
+func (a *apiCall) siteList() (apiAnswer, error) {
+	rows, published, err := a.siteTree(a)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	changed, added, deleted := siteDiff(draftSources(rows), published)
+	signatures := a.siteSignatures(draftSources(rows))
+	out := make([]any, 0, len(rows))
+	for _, p := range slices.Sorted(maps.Keys(rows)) {
+		state := "same"
+		if slices.Contains(changed, p) {
+			state = "changed"
+		} else if slices.Contains(added, p) {
+			state = "new"
+		}
+		item := map[string]any{"path": p, "lock_version": rows[p].LockVersion, "state": state}
+		if types, ok := signatures[p]; ok {
+			item["types"] = types
+		}
+		var id int64
+		if _, err := fmt.Sscanf(p, "pages/%d.", &id); err == nil {
+			if page, err := a.c.store.page(a, id); err == nil && page != nil {
+				name, _ := pageText(page, "name", Locales{Locale: a.locales.def, Fallback: a.locales.def})
+				item["page"] = name
+			}
+		}
+		out = append(out, item)
+	}
+
+	return apiJSON(200, map[string]any{"data": out, "deleted": orEmpty(deleted)}), nil
+}
+
+func (a *apiCall) siteRead() (apiAnswer, error) {
+	rows, err := siteDrafts(a)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	paths, _ := a.input["paths"].([]any)
+	out, missing := []any{}, []string{}
+	for _, p := range paths {
+		path := fmt.Sprint(p)
+		if row, ok := rows[path]; ok {
+			out = append(out, map[string]any{"path": path, "source": row.Source, "lock_version": row.LockVersion})
+		} else {
+			missing = append(missing, path)
+		}
+	}
+
+	return apiJSON(200, map[string]any{"data": out, "missing": missing}), nil
+}
+
+type siteChange struct {
+	path, source string
+	isDelete     bool
+}
+
+func (a *apiCall) siteChanges(rows map[string]SiteFileRow) ([]siteChange, []string) {
+	list, _ := a.input["files"].([]any)
+	var changes []siteChange
+	var errs []string
+	for _, item := range list {
+		f, _ := item.(map[string]any)
+		path, _ := f["path"].(string)
+		source, isText := f["source"].(string)
+		switch row, exists := rows[path]; {
+		case !sitePath.MatchString(path):
+			errs = append(errs, fmt.Sprintf("%q: a path is theme.css or layout|components|ui|templates|pages/Name.tsx", path))
+		case slices.ContainsFunc(changes, func(c siteChange) bool { return c.path == path }):
+			errs = append(errs, path+": listed twice")
+		case !isText && f["source"] != nil:
+			errs = append(errs, path+": source is text, or null to delete")
+		case !exists && !isText:
+			errs = append(errs, path+": no such file")
+		case exists && f["lock_version"] != float64(row.LockVersion):
+			errs = append(errs, path+": lock_version is missing or stale, read the file first")
+		default:
+			changes = append(changes, siteChange{path: path, source: source, isDelete: !isText})
+		}
+	}
+	if len(list) == 0 {
+		errs = append(errs, "files is empty")
+	}
+
+	return changes, errs
+}
+
+func (a *apiCall) siteWrite() (apiAnswer, error) {
+	rows, err := siteDrafts(a)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	changes, errs := a.siteChanges(rows)
+	if len(errs) > 0 {
+		return siteRefused(422, "Nothing was saved.", errs...), nil
+	}
+	files := draftSources(rows)
+	before := maps.Clone(files)
+	paths := map[string]bool{}
+	for _, ch := range changes {
+		paths[ch.path] = true
+		if ch.isDelete {
+			delete(files, ch.path)
+		} else {
+			files[ch.path] = ch.source
+		}
+	}
+	check, errs, err := a.siteCheck(newSiteView(files), newSiteView(before), paths)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	if len(errs) > 0 {
+		return siteRefused(422, "The files do not compile or render; nothing was saved.", errs...), nil
+	}
+	stale := errors.New("stale")
+	err = db.Transaction(a, func(ctx context.Context) error {
+		for _, ch := range changes {
+			row, exists := rows[ch.path]
+			q := db.Table(tableSiteFiles).WhereEq("id", row.ID).WhereEq("lock_version", row.LockVersion)
+			var n int64 = 1
+			var err error
+			switch {
+			case ch.isDelete:
+				n, err = q.Delete(ctx)
+			case exists:
+				n, err = q.Update(ctx, db.Values{"source": ch.source, "lock_version": row.LockVersion + 1, "updated_at": now(ctx)})
+			default:
+				_, err = db.Table(tableSiteFiles).InsertGetID(ctx, db.Values{"path": ch.path, "source": ch.source, "lock_version": 0, "updated_at": now(ctx)})
+			}
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				return stale
+			}
+		}
+
+		return nil
+	})
+	if errors.Is(err, stale) {
+		return siteRefused(409, "A file changed since you read it; nothing was saved."), nil
+	}
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	saved := []any{}
+	for _, ch := range changes {
+		if row, exists := rows[ch.path]; exists && !ch.isDelete {
+			saved = append(saved, map[string]any{"path": ch.path, "lock_version": row.LockVersion + 1})
+		} else if !ch.isDelete {
+			saved = append(saved, map[string]any{"path": ch.path, "lock_version": 0})
+		}
+	}
+	check["saved"] = saved
+	check["next"] = "Look at the previews, then cms_publish_files."
+
+	return apiJSON(200, check), nil
+}
+
+// uses reports whether the page's files in v reach one of paths.
+func (a *apiCall) siteUses(v *siteView, page *PageRow, locale string, paths map[string]bool) bool {
+	f, ok := v.pageFiles(page, locale)
+
+	return ok && a.siteFilesUse(v, f, paths)
+}
+
+func (a *apiCall) siteFilesUse(v *siteView, f pageFiles, paths map[string]bool) bool {
+	for _, p := range f.list() {
+		if paths[p] {
+			return true
+		}
+		linked, err := a.c.linkFile(v, p)
+		if err != nil {
+			return true
+		}
+		if slices.ContainsFunc(linked.closure, func(m *siteLinked) bool { return paths[m.path] }) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// siteCheck links every file of v, then renders the pages that paths change,
+// each with its own data: the errors, or the answer's affected pages.
+func (a *apiCall) siteCheck(v, before *siteView, paths map[string]bool) (map[string]any, []string, error) {
+	var errs []string
+	for _, p := range slices.Sorted(maps.Keys(v.files)) {
+		if p == "theme.css" {
+			continue
+		}
+		if _, err := a.c.linkFile(v, p); err != nil && !slices.Contains(errs, err.Error()) {
+			errs = append(errs, err.Error())
+		}
+	}
+	if len(errs) > 0 {
+		return nil, errs, nil
+	}
+	errs, warnings, isTyped, err := a.siteTypeCheck(v, before)
+	if err != nil || len(errs) > 0 {
+		return nil, errs, err
+	}
+	if _, err := a.c.siteCSS(a, v); err != nil {
+		return nil, []string{err.Error()}, nil
+	}
+	pages, err := pagesQuery().OrderBy("id").Get[PageRow](a)
+	if err != nil {
+		return nil, nil, err
+	}
+	renderer, err := a.c.newSiteRenderer()
+	if err != nil {
+		return nil, nil, err
+	}
+	affected, checked := 0, 0
+	previews := []any{}
+	sample, sampleText := "", ""
+	for i := range pages {
+		page := &pages[i]
+		// A page only the old files drew (its code is deleted) changes too.
+		isAffected := slices.ContainsFunc(a.locales.active, func(l string) bool {
+			return paths["theme.css"] && len(v.files) > 0 && a.siteUses(v, page, l, map[string]bool{}) ||
+				a.siteUses(v, page, l, paths) || a.siteUses(before, page, l, paths)
+		})
+		if !isAffected {
+			continue
+		}
+		affected++
+		// One bad file fails every page the same way: a few errors are enough.
+		if checked == siteCheckedPages || len(errs) >= 3 {
+			continue
+		}
+		checked++
+		for _, locale := range a.locales.active {
+			html, logs, err := a.siteRender(renderer, v, page, locale)
+			if err != nil {
+				errs = append(errs, fmt.Sprintf("page %d (%s): %v", page.ID, locale, err))
+
+				continue
+			}
+			text, err := a.siteTextOf(renderer, v, page, locale)
+			if err != nil {
+				errs = append(errs, fmt.Sprintf("page %d (%s): its markdown: %v", page.ID, locale, err))
+
+				continue
+			}
+			if sample == "" && text != nil {
+				sample, sampleText = html, text.Markdown
+			}
+			for _, l := range logs {
+				warnings = append(warnings, fmt.Sprintf("page %d (%s): %s", page.ID, locale, truncateRunes(l, 300)))
+			}
+		}
+		if len(previews) < 5 {
+			links, err := a.siteDraftLinks(page)
+			if err != nil {
+				return nil, nil, err
+			}
+			previews = append(previews, map[string]any{"page": page.ID, "urls": links})
+		}
+	}
+
+	return map[string]any{"pages_affected": affected, "pages_checked": checked, "previews": previews, "warnings": orEmpty(warnings), "types_checked": isTyped,
+		"sample_html": truncateRunes(sample, 2000), "sample_markdown": truncateRunes(sampleText, 2000)}, errs, nil
+}
+
+// siteRender is the page's HTML with the files of v, and what React logged. A
+// panic of the host's own code is the page's error, not the check's end.
+func (a *apiCall) siteRender(r *siteRenderer, v *siteView, page *PageRow, locale string) (html string, logs []string, err error) {
+	defer recoverHost(&err)
+	rc := a.siteContext(v, page, locale)
+	code, err := a.c.sitePageCode(rc, page, pageBody(rc, page))
+	if err != nil || code == nil || r == nil {
+		return "", nil, err
+	}
+
+	return r.render(code)
+}
+
+// siteTextOf is the page's text with the files of v.
+func (a *apiCall) siteTextOf(r *siteRenderer, v *siteView, page *PageRow, locale string) (text *siteText, err error) {
+	defer recoverHost(&err)
+	rc := a.siteContext(v, page, locale)
+
+	return a.c.siteText(rc, page, pageBody(rc, page), r)
+}
+
+func recoverHost(err *error) {
+	if p := recover(); p != nil {
+		*err = fmt.Errorf("the host's code panicked: %v", p)
+	}
+}
+
+func (a *apiCall) siteContext(v *siteView, page *PageRow, locale string) *ResolveContext {
+	rc := a.c.newResolveContext(a, Locales{Locale: locale, Fallback: a.locales.def, All: a.locales.active}, now(a)).forPage(page)
+	rc.draftFiles = v
+	if types := a.c.typesOf(page); len(types) > 0 {
+		rc.Fields = a.c.pageFields(rc, types, page)
+	}
+
+	return rc
+}
+
+// siteDraftLinks are signed links to the page drawn with the draft files.
+func (a *apiCall) siteDraftLinks(page *PageRow) (map[string]string, error) {
+	languages, paths, def, err := a.c.previewLocales(a, page)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, l := range languages {
+		path := (&url.URL{Path: a.c.urlPath(paths[l.Locale], l.Locale, def)}).EscapedPath()
+		if out[l.Locale], err = urls.TemporarySignedURL(a, path, a.c.previewTTL(), url.Values{"draft": {"1"}}); err != nil {
+			return nil, err
+		}
+	}
+
+	return out, nil
+}
+
+func (a *apiCall) sitePublish() (apiAnswer, error) {
+	rows, published, err := a.siteTree(a)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	changed, added, deleted := siteDiff(draftSources(rows), published)
+	if len(changed)+len(added)+len(deleted) == 0 {
+		return siteRefused(422, "Nothing to publish: the drafts are the published files."), nil
+	}
+	note, _ := a.input["note"].(string)
+	id, err := a.siteRelease(draftSources(rows), published, note, nil)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+
+	return apiJSON(200, map[string]any{"release": id, "changed": orEmpty(changed), "added": orEmpty(added), "deleted": orEmpty(deleted)}), nil
+}
+
+// siteRelease records files as the newest release; also runs in its transaction.
+func (a *apiCall) siteRelease(files, before map[string]string, note string, also func(context.Context) error) (int64, error) {
+	manifest := map[string]string{}
+	updated, added, deleted := siteDiff(files, before)
+	changed := map[string]bool{}
+	for _, p := range slices.Concat(updated, added, deleted) {
+		changed[p] = true
+	}
+	var id int64
+	err := db.Transaction(a, func(ctx context.Context) error {
+		for path, source := range files {
+			manifest[path] = blobHash(source)
+			if _, err := db.Table(tableSiteBlobs).InsertOrIgnore(ctx, db.Values{"hash": manifest[path], "source": source}); err != nil {
+				return err
+			}
+		}
+		raw, err := json.Marshal(manifest)
+		if err != nil {
+			return err
+		}
+		if also != nil {
+			if err := also(ctx); err != nil {
+				return err
+			}
+		}
+		id, err = db.Table(tableSiteReleases).InsertGetID(ctx, db.Values{"note": truncateRunes(note, 190), "manifest": string(raw), "created_at": now(ctx)})
+
+		return err
+	})
+	if err == nil {
+		a.c.modules.ssr.invalidate()
+		a.c.store.content.bump(a)
+		// The release stands without them; the next one tries again.
+		if err := a.storeSiteTexts(changed); err != nil {
+			report(a, err, "storing the texts of pages written as code")
+		}
+		a.c.store.content.bump(a)
+	}
+
+	return id, err
+}
+
+func (a *apiCall) siteReleases() (apiAnswer, error) {
+	rows, err := db.Table(tableSiteReleases).OrderByDesc("id").Limit(20).Get[SiteReleaseRow](a)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	out := make([]any, 0, len(rows))
+	for _, r := range rows {
+		var manifest map[string]string
+		_ = json.Unmarshal([]byte(r.Manifest), &manifest)
+		out = append(out, map[string]any{"id": r.ID, "note": r.Note, "created_at": r.CreatedAt, "files": len(manifest)})
+	}
+
+	return apiJSON(200, map[string]any{"data": out}), nil
+}
+
+func (a *apiCall) siteRollback() (apiAnswer, error) {
+	id, _ := a.input["release"].(float64)
+	row, err := firstRow[SiteReleaseRow](a, db.Table(tableSiteReleases).WhereEq("id", int64(id)))
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	if row == nil {
+		return siteRefused(404, "No such release: list them with cms_list_file_releases."), nil
+	}
+	rows, published, err := a.siteTree(a)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	if changed, added, deleted := siteDiff(draftSources(rows), published); a.input["discard_drafts"] != true && len(changed)+len(added)+len(deleted) > 0 {
+		return siteRefused(409, "There are unpublished drafts a rollback would drop: publish them, or send discard_drafts.", slices.Concat(changed, added, deleted)...), nil
+	}
+	files, err := siteReleaseFiles(a, row)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	release, err := a.siteRelease(files, published, fmt.Sprintf("rollback to release %d", row.ID), func(ctx context.Context) error {
+		for path, r := range rows {
+			if _, ok := files[path]; !ok {
+				if _, err := db.Table(tableSiteFiles).WhereEq("id", r.ID).Delete(ctx); err != nil {
+					return err
+				}
+			}
+		}
+		for path, source := range files {
+			r, exists := rows[path]
+			var err error
+			switch {
+			case !exists:
+				_, err = db.Table(tableSiteFiles).InsertGetID(ctx, db.Values{"path": path, "source": source, "lock_version": 0, "updated_at": now(ctx)})
+			case r.Source != source:
+				_, err = db.Table(tableSiteFiles).WhereEq("id", r.ID).Update(ctx, db.Values{"source": source, "lock_version": r.LockVersion + 1, "updated_at": now(ctx)})
+			}
+			if err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		return apiAnswer{}, err
+	}
+
+	return apiJSON(200, map[string]any{"release": release, "restored": row.ID}), nil
+}

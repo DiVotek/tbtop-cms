@@ -1,11 +1,20 @@
 {
   "plugin.ts": {
-    "file": "assets/plugin-vtBdPnO6.js",
+    "file": "assets/plugin-DT-AqOWG.js",
     "name": "plugin",
     "src": "plugin.ts",
     "isEntry": true,
+    "dynamicImports": [
+      "siteCode/CodeEditor.tsx"
+    ],
     "css": [
-      "assets/plugin-BQUg9CYC.css"
+      "assets/plugin-Bn5io57E.css"
     ]
+  },
+  "siteCode/CodeEditor.tsx": {
+    "file": "assets/CodeEditor-Cus16Sak.js",
+    "name": "CodeEditor",
+    "src": "siteCode/CodeEditor.tsx",
+    "isDynamicEntry": true
   }
 }

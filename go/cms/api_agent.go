@@ -63,7 +63,7 @@ func (a *apiCall) describe() (apiAnswer, error) {
 		return apiAnswer{}, err
 	}
 
-	return apiJSON(200, Obj(
+	answer := Obj(
 		"site", Obj("name", nullable(siteNameIn(settings, Locales{Locale: a.locales.def, Fallback: a.locales.def})), "url", a.c.absolute("/")),
 		"locales", Obj("default", a.locales.def, "active", orEmpty(a.locales.active), "writable", orEmpty(a.locales.writable)),
 		"page_fields", briefFields(commonAPIFields(a.translate()), ""),
@@ -89,7 +89,12 @@ func (a *apiCall) describe() (apiAnswer, error) {
 			"Form submissions (visitors' personal data): GET forms/{form}/submissions (cms_list_submissions), DELETE submissions/{id} (cms_delete_submission), only with a token issued with --submissions.",
 			"A category's page answer has starter_blocks: by child type, the blocks ({id, kind}, empty) a new child page starts with; they are set in the admin. Fill them, or swap one for a shared block with {\"shared\": id}, through cms_set_blocks.",
 		},
-	)), nil
+	)
+	if a.c.cfg.SiteCode.Enabled {
+		answer.Set("site_files", Obj("guide", siteFilesGuide, "modules", a.c.siteTypes()))
+	}
+
+	return apiJSON(200, answer), nil
 }
 
 // pageCounts are the pages out of the trash by type and status.

@@ -266,14 +266,27 @@ func (c *CMS) markdownAnswer(rc *ResolveContext, page *PageRow, languages []Lang
 		heading = asString(seo["ownTitle"])
 	}
 	summary, _ := pageText(page, "summary", rc.Locales)
-	parts := []string{frontmatter(mc, seo), mdtext.Heading(1, heading), mc.Text(summary)}
-	if body, ok := bodyValue(page, rc.Locales); ok {
+	parts := []string{frontmatter(mc, seo)}
+	code, err := c.siteText(resolved.ctx, page, resolved.body, nil)
+	if err != nil {
+		return nil, err
+	}
+	// The code's own title is the page's.
+	if code == nil || !mdTitle.MatchString(code.Markdown) {
+		parts = append(parts, mdtext.Heading(1, heading), mc.Text(summary))
+	}
+	if body, ok := bodyValue(page, rc.Locales); ok && code == nil {
 		parts = append(parts, mc.Richtext(body))
 	}
 	for _, b := range resolved.blocks {
-		parts = append(parts, c.blockMarkdown(b, mc))
+		if code == nil {
+			parts = append(parts, c.blockMarkdown(b, mc))
+		}
 	}
-	if m := c.pageMarkdown(page); m != nil {
+	if code != nil {
+		parts = append(parts, code.Markdown)
+		seo["jsonLd"] = withSiteSchema(seo["jsonLd"], canonical, code.Schema)
+	} else if m := c.pageMarkdown(page); m != nil {
 		if md, ok := m.Markdown(mc); ok {
 			parts = append(parts, strings.TrimSpace(md))
 		}

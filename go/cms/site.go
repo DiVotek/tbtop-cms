@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -87,6 +88,13 @@ func (c *CMS) routes(route *routing.Router) {
 	route.Post(c.cfg.AdminPath+"/entry-search", c.entrySearch).Name("tbtop-cms.entry-search")
 	route.Post(c.cfg.AdminPath+linkPageSearchPath, c.linkPageSearch).Name("tbtop-cms.link.page-search")
 	route.Get("/_cms/og/{locale}/{page}/{file}", c.ogImageRoute).Name("tbtop-cms.og-image")
+	if c.cfg.SiteCode.Enabled {
+		route.Post(c.cfg.AdminPath+siteCodePath, c.siteCodeCall).Name("tbtop-cms.site-code")
+		route.Get("/_cms/ui-sdk/{hash}/{file}", c.serveUI).Name("tbtop-cms.ui-sdk")
+		route.Get("/_cms/ui/{file}", c.serveModule).Name("tbtop-cms.site-code.module")
+		route.Middleware(middleware.Throttle{Limit: rate.PerMinute(60), Bucket: "tbtop-cms.actions"}).
+			Post("/_cms/actions/{name}", c.serveAction).Name("tbtop-cms.site-code.action")
+	}
 	route.Fallback(c.Show).Name("tbtop-cms.page")
 }
 
@@ -189,6 +197,13 @@ func (c *CMS) answer(ctx context.Context, req siteRequest, at time.Time) (*answe
 	if err != nil {
 		return nil, err
 	}
+	if query, _ := url.ParseQuery(req.query()); req.preview && c.cfg.SiteCode.Enabled && query.Get("draft") != "" {
+		drafts, err := siteDrafts(ctx)
+		if err != nil {
+			return nil, err
+		}
+		rc.draftFiles = newSiteView(draftSources(drafts))
+	}
 	if page != nil {
 		// A source-backed page whose object is gone renders nothing: the same
 		// answer as an unpublished page, for the gap until host code retires it.
@@ -239,7 +254,7 @@ func (c *CMS) answer(ctx context.Context, req siteRequest, at time.Time) (*answe
 		return nil, err
 	}
 	headers := c.advertise(props, path, locales, disc)
-	if !page.IsLive(at) {
+	if !page.IsLive(at) || rc.draftFiles != nil {
 		// Reaching a page that is not live means preview access.
 		props["isPreview"] = true
 		asMap(props["seo"])["noindex"] = true
