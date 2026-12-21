@@ -73,6 +73,13 @@ func (c *CMS) seoSettingsSpec(s *admin.S, ctx *admin.Ctx) settingsSpec {
 			}
 
 			return "", nil
+		}, show: func(record, _ map[string]any) {
+			// The site reads a stored null as unset, so the form shows its fallback.
+			for field, fallback := range seoDefaults {
+				if record[field] == nil {
+					record[field] = fallback
+				}
+			}
 		}}
 	for _, key := range c.typeOrder {
 		for _, slot := range []string{"title", "description"} {
