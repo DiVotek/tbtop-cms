@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-	"runtime"
 	"sync"
 	"time"
 
@@ -86,9 +85,6 @@ Promise.resolve(globalThis.__inertiaRender(JSON.parse(globalThis.__page))).then(
 	ssrDrain = `{ let n = 0; while (__timers.length && n++ < 10000) __timers.shift()(); } globalThis.__ssrOut`
 )
 
-// ssrTimeout bounds one render; past it Inertia renders in the browser.
-const ssrTimeout = 2 * time.Second
-
 // siteSSR renders pages with a pool of moejs runtimes.
 type siteSSR struct {
 	once sync.Once
@@ -102,6 +98,9 @@ type siteSSR struct {
 	gen int
 	// compiled are the site files' SSR scripts by URL.
 	compiled map[string]*moejs.Script
+	// resting are the pages stopped at their limit, by the URL of their
+	// module, until when.
+	resting map[string]time.Time
 }
 
 type ssrRuntime struct {
@@ -111,6 +110,13 @@ type ssrRuntime struct {
 }
 
 var siteSrcPattern = regexp.MustCompile(`/_cms/ui/[0-9a-f]{16}\.js`)
+
+// siteEntryPattern finds the module of a page written as code in its props.
+var siteEntryPattern = regexp.MustCompile(`"src":"(/_cms/ui/[0-9a-f]{16}\.js)"`)
+
+// errPageRests is reported by Inertia's client, once per visit, as any failed
+// server render is; the reason was reported when the page hit its limit.
+var errPageRests = errors.New("the page hit a limit just now, it renders in the browser")
 
 // setup compiles the scripts every runtime runs.
 func (s *siteSSR) setup(bundle []byte) error {
@@ -123,8 +129,9 @@ func (s *siteSSR) setup(bundle []byte) error {
 				return
 			}
 		}
-		s.pool = make(chan *ssrRuntime, runtime.GOMAXPROCS(0))
+		s.pool = make(chan *ssrRuntime, vmRuns)
 		s.compiled = map[string]*moejs.Script{}
+		s.resting = map[string]time.Time{}
 	})
 
 	return s.err
@@ -134,7 +141,15 @@ func (s *siteSSR) setup(bundle []byte) error {
 func (s *siteSSR) invalidate() {
 	s.mu.Lock()
 	s.gen++
+	clear(s.resting)
 	s.mu.Unlock()
+}
+
+func (s *siteSSR) isResting(entry string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return time.Now().Before(s.resting[entry])
 }
 
 func (s *siteSSR) take() (*ssrRuntime, error) {
@@ -161,7 +176,7 @@ func (s *siteSSR) take() (*ssrRuntime, error) {
 
 // fresh is a new runtime with the server bundle loaded.
 func (s *siteSSR) fresh() (*ssrRuntime, error) {
-	rt := moejs.NewRuntime(moejs.Options{MutableIntrinsics: true})
+	rt := moejs.NewRuntime(moejs.Options{MutableIntrinsics: true, MemoryLimit: renderLimit.memory})
 	for _, sc := range []*moejs.Script{s.polyfill, s.bundle} {
 		if _, err := rt.RunScript(sc); err != nil {
 			return nil, fmt.Errorf("running the server bundle: %w", err)
@@ -171,7 +186,13 @@ func (s *siteSSR) fresh() (*ssrRuntime, error) {
 	return &ssrRuntime{rt: rt, loaded: map[string]bool{}}, nil
 }
 
+// put keeps r for the next render, unless what the files keep between renders
+// (a list a module only adds to) has reached the memory limit.
 func (s *siteSSR) put(r *ssrRuntime) {
+	r.rt.ReleaseCallData()
+	if r.rt.RebaseAllocation(nil) != nil {
+		return
+	}
 	select {
 	case s.pool <- r:
 	default:
@@ -195,41 +216,54 @@ func (c *CMS) renderSSR(ctx context.Context, page []byte) (*ssrPage, error) {
 	if err := s.setup(c.cfg.SiteCode.SSR); err != nil {
 		return nil, err
 	}
+	entry := ""
+	if m := siteEntryPattern.FindSubmatch(page); m != nil {
+		entry = string(m[1])
+	}
+	if s.isResting(entry) {
+		return nil, errPageRests
+	}
 	r, err := s.take()
 	if err != nil {
 		return nil, err
 	}
-	for _, src := range siteSrcPattern.FindAllString(string(page), -1) {
-		if r.loaded[src] {
-			continue
+	var out *ssrPage
+	err = runVM(ctx, r.rt, renderLimit, func() error {
+		// It may have hit the limit while this render waited for a slot.
+		if s.isResting(entry) {
+			return errPageRests
 		}
-		script, err := c.ssrScript(ctx, src)
-		if err != nil {
-			return nil, err
+		for _, src := range siteSrcPattern.FindAllString(string(page), -1) {
+			if r.loaded[src] {
+				continue
+			}
+			script, err := c.ssrScript(ctx, src)
+			if err != nil {
+				return err
+			}
+			if script == nil {
+				continue
+			}
+			if _, err := r.rt.RunScript(script); err != nil {
+				return fmt.Errorf("site files %s: %w", src, err)
+			}
+			r.loaded[src] = true
 		}
-		if script == nil {
-			continue
-		}
-		if _, err := r.rt.RunScript(script); err != nil {
-			err = fmt.Errorf("site files %s: %w", src, err)
+		out, err = r.render(s, page)
 
-			return nil, err
-		}
-		r.loaded[src] = true
-	}
-	stop := time.AfterFunc(ssrTimeout, func() { r.rt.Interrupt(errors.New("the render took too long")) })
-	out, err := r.render(s, page)
-	if !stop.Stop() || err != nil {
-		// An interrupted or failed runtime may hold half a render.
-		if err == nil {
-			err = errors.New("the render took too long")
+		return err
+	})
+	if err != nil {
+		if entry != "" && errors.Is(err, errVMLimit) {
+			s.mu.Lock()
+			s.resting[entry] = time.Now().Add(vmRest)
+			s.mu.Unlock()
 		}
 
 		return nil, err
 	}
 	s.put(r)
 	if out.Error != "" {
-
 		return nil, errors.New(out.Error)
 	}
 	for _, line := range out.Logs {
@@ -306,7 +340,9 @@ func (c *CMS) SSRHandler() http.Handler {
 		}
 		out, err := c.renderSSR(r.Context(), page)
 		if err != nil {
-			report(r.Context(), err, "server-rendering a page")
+			if !errors.Is(err, errPageRests) {
+				report(r.Context(), err, "server-rendering a page")
+			}
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 
 			return
@@ -350,7 +386,7 @@ var siteDataScript = sync.OnceValues(func() (*moejs.Script, error) { return moej
 
 // runData runs the module's data export with in (props and locale, JSON)
 // in a fresh moejs runtime, compiled once per build: its answer as JSON.
-func (b *siteBuild) runData(in string) (string, error) {
+func (b *siteBuild) runData(ctx context.Context, in string) (string, error) {
 	b.dataOnce.Do(func() { b.dataScript, b.dataErr = moejs.CompileScript(moduleSrc(b.hash)+".server.js", b.server) })
 	if b.dataErr != nil {
 		return "", b.dataErr
@@ -359,24 +395,24 @@ func (b *siteBuild) runData(in string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	rt := moejs.NewRuntime(moejs.Options{MemoryLimit: int64(siteVMLimits.memory)})
-	stop := time.AfterFunc(siteVMLimits.time, func() { rt.Interrupt(fmt.Errorf("took more than %s", siteVMLimits.time)) })
-	defer stop.Stop()
-	if err := rt.SetGlobal("__in", in); err != nil {
-		return "", err
-	}
-	if _, err := rt.RunScript(b.dataScript); err != nil {
-		return "", err
-	}
-	v, err := rt.RunScript(call)
-	if err != nil {
-		return "", err
-	}
-	out, err := rt.ToGo(v)
-	if err != nil {
-		return "", err
-	}
-	s, _ := out.(string)
+	rt := moejs.NewRuntime(moejs.Options{MemoryLimit: dataLimit.memory})
+	var answer string
+	err = runVM(ctx, rt, dataLimit, func() error {
+		if err := rt.SetGlobal("__in", in); err != nil {
+			return err
+		}
+		if _, err := rt.RunScript(b.dataScript); err != nil {
+			return err
+		}
+		v, err := rt.RunScript(call)
+		if err != nil {
+			return err
+		}
+		out, err := rt.ToGo(v)
+		answer, _ = out.(string)
 
-	return s, nil
+		return err
+	})
+
+	return answer, err
 }

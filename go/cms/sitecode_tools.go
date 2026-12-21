@@ -369,7 +369,7 @@ func (a *apiCall) siteRender(r *siteRenderer, v *siteView, page *PageRow, locale
 		return "", nil, err
 	}
 
-	return r.render(code)
+	return r.render(rc, code)
 }
 
 // siteTextOf is the page's text with the files of v.

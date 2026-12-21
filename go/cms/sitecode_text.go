@@ -165,7 +165,7 @@ func (c *CMS) siteText(rc *ResolveContext, page *PageRow, body string, draft *si
 	}
 	var out *siteText
 	if renderer != nil {
-		out, err = renderer.text(code)
+		out, err = renderer.text(rc, code)
 	} else {
 		if err := c.modules.ssr.setup(c.cfg.SiteCode.SSR); err != nil {
 			return nil, err
@@ -174,7 +174,7 @@ func (c *CMS) siteText(rc *ResolveContext, page *PageRow, body string, draft *si
 		if takeErr != nil {
 			return nil, takeErr
 		}
-		if out, err = (&siteRenderer{c: c, r: r}).text(code); err == nil {
+		if out, err = (&siteRenderer{c: c, r: r}).text(rc, code); err == nil {
 			c.modules.ssr.put(r)
 		}
 	}
@@ -193,8 +193,8 @@ func (c *CMS) siteText(rc *ResolveContext, page *PageRow, body string, draft *si
 }
 
 // text renders siteCode's answer for a reader of markdown.
-func (s *siteRenderer) text(code map[string]any) (*siteText, error) {
-	raw, _, err := s.run(code, "__tbtopText")
+func (s *siteRenderer) text(ctx context.Context, code map[string]any) (*siteText, error) {
+	raw, _, err := s.run(ctx, code, "__tbtopText")
 	if err != nil {
 		return nil, err
 	}
@@ -353,9 +353,6 @@ func (a *apiCall) storeSiteTexts(paths map[string]bool) error {
 			text, err := a.siteTextOf(renderer, v, &pages[i], locale)
 			if err != nil || text == nil {
 				report(a, err, "reading the text of a page written as code", "cms.page.id", pages[i].ID)
-				if renderer, err = a.c.newSiteRenderer(); err != nil {
-					return err
-				}
 
 				continue
 			}

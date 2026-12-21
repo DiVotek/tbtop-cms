@@ -1047,6 +1047,10 @@ lazy part is missing from the first render of every runtime, without an error.
 - **Trust.** Whoever holds a write token of the API, or the admin's Design
   ability, writes code that runs in this process and in visitors' browsers.
   Give it to people you would give the repository.
+  The limits are against mistakes: a render has 2 s and 64 MB, a `data()` 2 s
+  and 32 MB, and at most four run at once. A save past them is refused; a
+  published page past them renders in the browser, for the next 30 s without a
+  try on the server.
 - **A save** (`cms_write_files`) takes several files or none: it compiles them,
   refuses new type errors and renders the pages they change. Drafts show under
   a signed preview link; `cms_publish_files` makes a release,

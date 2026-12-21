@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/MoeForge/moejs"
 
@@ -140,9 +139,3 @@ func hostPlugin(env siteEnv, server bool) api.Plugin {
 		})
 	}}
 }
-
-// siteVMLimits bound one run of a file's data().
-var siteVMLimits = struct {
-	memory int
-	time   time.Duration
-}{memory: 32 << 20, time: 2 * time.Second}

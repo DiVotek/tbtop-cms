@@ -1,12 +1,11 @@
 package cms
 
 import (
+	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/DiVotek/tbtop-cms/go/cms/uisdk"
 	"github.com/MoeForge/moejs"
@@ -184,7 +183,7 @@ func (rc *ResolveContext) siteData(path string, b *siteBuild, record map[string]
 	if err != nil {
 		return nil, err
 	}
-	raw, err := b.runData(string(in))
+	raw, err := b.runData(rc, string(in))
 	if err != nil {
 		return nil, siteErrors{fmt.Sprintf("%s: data: %v", path, err)}
 	}
@@ -235,7 +234,8 @@ func digitsID(s string) (int64, bool) {
 }
 
 // siteRenderer renders drafts in a runtime of its own, so a draft never
-// stays in one the site renders with.
+// stays in one the site renders with. A failed run leaves r nil and the next
+// one starts a new runtime.
 type siteRenderer struct {
 	c *CMS
 	r *ssrRuntime
@@ -248,23 +248,35 @@ func (c *CMS) newSiteRenderer() (*siteRenderer, error) {
 	if err := c.modules.ssr.setup(c.cfg.SiteCode.SSR); err != nil {
 		return nil, err
 	}
-	r, err := c.modules.ssr.fresh()
-	if err != nil {
-		return nil, err
-	}
 
-	return &siteRenderer{c: c, r: r}, nil
+	return &siteRenderer{c: c}, nil
 }
 
 // render is the HTML of sitePageCode's answer, with what React logged.
-func (s *siteRenderer) render(code map[string]any) (string, []string, error) {
-	return s.run(code, "__renderSite")
+func (s *siteRenderer) render(ctx context.Context, code map[string]any) (string, []string, error) {
+	return s.run(ctx, code, "__renderSite")
 }
 
 // run calls the engine's global fn with the page's module and props.
-func (s *siteRenderer) run(code map[string]any, fn string) (string, []string, error) {
-	stop := time.AfterFunc(ssrTimeout, func() { s.r.rt.Interrupt(errors.New("the render took too long")) })
-	defer stop.Stop()
+func (s *siteRenderer) run(ctx context.Context, code map[string]any, fn string) (html string, logs []string, err error) {
+	if s.r == nil {
+		if s.r, err = s.c.modules.ssr.fresh(); err != nil {
+			return "", nil, err
+		}
+	}
+	err = runVM(ctx, s.r.rt, renderLimit, func() error {
+		html, logs, err = s.call(code, fn)
+
+		return err
+	})
+	if err != nil {
+		s.r = nil
+	}
+
+	return html, logs, err
+}
+
+func (s *siteRenderer) call(code map[string]any, fn string) (string, []string, error) {
 	libs, _ := code["libs"].([]any)
 	for _, m := range slices.Concat(libs, code["modules"].([]any)) {
 		src := m.(string)

@@ -43,7 +43,7 @@ func addSiteFinding(list []siteFinding, message, page string) []siteFinding {
 	return append(list, siteFinding{message: message, pages: []string{page}})
 }
 
-// siteStuckRenders stops the check: each such page waits out ssrTimeout.
+// siteStuckRenders stops the check: each such page waits out renderLimit.time.
 const siteStuckRenders = 5
 
 // checkPublishedSite compiles, type-checks and renders what the newest
@@ -121,16 +121,12 @@ func (c *CMS) renderPublished(ctx context.Context, v *siteView, report *siteRepo
 			if !slices.Contains(report.fileErrors, err.Error()) {
 				report.renderErrors = addSiteFinding(report.renderErrors, err.Error(), at)
 			}
-			if now(ctx).Sub(started) >= ssrTimeout {
+			if now(ctx).Sub(started) >= renderLimit.time {
 				if stuck++; stuck == siteStuckRenders {
 					report.renderErrors = append(report.renderErrors, siteFinding{message: "stopped: too many pages take too long; the rest are not rendered"})
 
 					return nil
 				}
-			}
-			// The failed render may have left the runtime interrupted.
-			if renderer, err = c.newSiteRenderer(); err != nil {
-				return err
 			}
 		}
 		if isDrawn {
