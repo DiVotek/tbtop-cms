@@ -383,6 +383,9 @@ func (a *apiCall) create() (apiAnswer, error) {
 		}
 	}
 	w := newPageWrite(&PageRow{Type: typ, Subtype: optionalString(sub), ParentID: parentID, Status: "draft", IsIndexable: true})
+	if a.scheduleIn(w.page, w, &errs); !errs.empty() {
+		return apiInvalid(&errs), nil
+	}
 	if len(seo) > 0 {
 		w.seo, w.touched["seo"] = seo, true
 	}
@@ -502,6 +505,7 @@ func (a *apiCall) update() (apiAnswer, error) {
 	if err := a.pageValuesIn(fields, &errs); err != nil {
 		return apiAnswer{}, err
 	}
+	a.scheduleIn(p, w, &errs)
 	if !errs.empty() {
 		return apiInvalid(&errs), nil
 	}
@@ -705,7 +709,9 @@ type pageWrite struct {
 	fields                            map[string]any
 	image                             *string
 	externalID                        *string
-	touched                           map[string]bool
+	// schedule is published_at and unpublish_at as sent (nil clears one).
+	schedule db.Values
+	touched  map[string]bool
 	// content is a new page's blocks; nil starts it empty.
 	content []any
 }
@@ -830,16 +836,58 @@ func (w *pageWrite) values() db.Values {
 	if w.touched["external_id"] {
 		out["external_id"] = w.externalID
 	}
+	for k, v := range w.schedule {
+		out[k] = v
+	}
 
 	return out
 }
 
+// scheduleIn reads published_at and unpublish_at from the input into w: a
+// date or date-time, null to clear. As in the editor, the unpublish time must
+// come after the publish time the page ends up with.
+func (a *apiCall) scheduleIn(p *PageRow, w *pageWrite, errs *apiErrors) {
+	published, unpublish := p.PublishedAt, p.UnpublishAt
+	read := func(key string, at **time.Time) {
+		v, ok := a.input[key]
+		if !ok {
+			return
+		}
+		if w.schedule == nil {
+			w.schedule = db.Values{}
+		}
+		if isNullish(v) {
+			*at, w.schedule[key] = nil, nil
+
+			return
+		}
+		text, _ := v.(string)
+		parsed, ok := parseAPIDate(text, true)
+		if !ok {
+			errs.add(key, msgNotDate(key))
+
+			return
+		}
+		*at, w.schedule[key] = &parsed, parsed
+	}
+	read("published_at", &published)
+	read("unpublish_at", &unpublish)
+	if w.schedule != nil && published != nil && unpublish != nil && !unpublish.After(*published) {
+		errs.add("unpublish_at", "Unpublish date must be after the publish date.")
+	}
+}
+
 func (s store) insertPage(ctx context.Context, w *pageWrite, userID string) (int64, error) {
+	// After its siblings, as the editor's create and a duplicate place it.
+	sort, err := s.nextSortOrder(ctx, w.page.ParentID)
+	if err != nil {
+		return 0, err
+	}
 	at := now(ctx)
 	values := w.values()
 	base := db.Values{
 		"type": w.page.Type, "subtype": w.page.Subtype, "parent_id": w.page.ParentID, "status": w.page.Status, "is_indexable": w.page.IsIndexable,
-		"is_system": false, "sort_order": 0, "lock_version": 0, "content": "[]",
+		"is_system": false, "sort_order": sort, "lock_version": 0, "content": "[]",
 		"created_by": userKeyValue(userID), "updated_by": userKeyValue(userID), "created_at": at, "updated_at": at,
 	}
 	if w.content != nil {

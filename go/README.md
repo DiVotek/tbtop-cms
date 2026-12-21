@@ -1034,7 +1034,9 @@ heading, `updated_since`; create takes any registered `type` where the tree
 allows it), `GET/PATCH/DELETE pages/{id}` (PATCH also takes `subtype`,
 `parent_id` and `is_indexable`: a move is checked as the editor checks it, re-paths
 the page and its subtree, and the leaf rule turns a page moved under a category
-into an article), `POST pages/{id}/publish`,
+into an article; create and PATCH take `published_at` and `unpublish_at`, a
+date or date-time or null to clear, the unpublish time after the publish time
+as in the editor; a new page goes after its siblings), `POST pages/{id}/publish`,
 `POST pages/{id}/unpublish`, `POST media` (a file imported from a public URL
 into the admin's media library, `admin.Panel.ImportMedia`),
 `GET types/{type}/fields` (a pages field is kind `ref`: page ids or

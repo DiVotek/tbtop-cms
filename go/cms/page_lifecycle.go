@@ -58,13 +58,6 @@ func (c *CMS) createPage(ctx context.Context, t translate, in newPage, userID st
 	if err := c.recordRevision(ctx, id, "create", userID); err != nil {
 		return 0, "", err
 	}
-	sort, err := c.store.nextSortOrder(ctx, in.ParentID)
-	if err != nil {
-		return 0, "", err
-	}
-	if _, err := c.store.updatePageRow(ctx, id, db.Values{"sort_order": sort}); err != nil {
-		return 0, "", err
-	}
 	page, err := c.store.page(ctx, id)
 	if err != nil || page == nil {
 		return id, "", err
