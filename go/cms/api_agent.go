@@ -64,7 +64,7 @@ func (a *apiCall) describe() (apiAnswer, error) {
 	}
 
 	return apiJSON(200, Obj(
-		"site", Obj("name", settings["site.name"], "url", a.c.absolute("/")),
+		"site", Obj("name", nullable(siteNameIn(settings, Locales{Locale: a.locales.def, Fallback: a.locales.def})), "url", a.c.absolute("/")),
 		"locales", Obj("default", a.locales.def, "active", orEmpty(a.locales.active), "writable", orEmpty(a.locales.writable)),
 		"page_fields", briefFields(commonAPIFields(a.translate()), ""),
 		"page_types", types,

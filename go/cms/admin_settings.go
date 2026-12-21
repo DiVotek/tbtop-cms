@@ -204,7 +204,7 @@ func (c *CMS) siteSettingsSpec(s *admin.S, ctx *admin.Ctx) settingsSpec {
 	}}
 
 	return settingsSpec{key: "site", label: tr(ctx, "settings.site.title"), formName: "siteSettings", form: form, body: s.Stack(
-		s.Text("site_name").Label(tr(ctx, "settings.site.fields.site_name")).Required().Rules("max:255"),
+		s.Text("site_name").Label(tr(ctx, "settings.site.fields.site_name")).Translatable().Required().Rules("max:255"),
 		s.Media("site_logo").Label(tr(ctx, "settings.site.fields.logo")).Accept("image/*"),
 		s.Media("site_favicon").Label(tr(ctx, "settings.site.fields.favicon")).Accept("image/*"),
 	)}

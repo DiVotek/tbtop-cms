@@ -85,9 +85,13 @@ func (i siteIdentity) schemaType() string {
 	return businessSubtypes[0]
 }
 
-// name is seo.identity.name, else site.name.
+// name is seo.identity.name, else site.name, each in the rendered locale,
+// else the default one.
 func (i siteIdentity) name() string {
-	return orString(asString(i.settings["seo.identity.name"]), asString(i.settings["site.name"]))
+	locales := i.rc.Locales
+
+	return orString(strings.TrimSpace(localizedWithFallback(i.settings["seo.identity.name"], locales.Locale, locales.Fallback)),
+		siteNameIn(i.settings, locales))
 }
 
 // logo is seo.identity.logo, else the site logo, absolute.

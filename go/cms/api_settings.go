@@ -125,7 +125,7 @@ func (a *apiCall) saveSettings() (apiAnswer, error) {
 	if !fitsArrayOf(errs, "values", sent, fs.keys()) {
 		return apiInvalid(errs), nil
 	}
-	values, err := a.formValues(fs, sent.(map[string]any), "values", errs)
+	values, err := a.formValues(fs, a.defaultLocaleStrings(fs, sent.(map[string]any)), "values", errs)
 	if err != nil || !errs.empty() {
 		return apiInvalid(errs), err
 	}
@@ -137,6 +137,23 @@ func (a *apiCall) saveSettings() (apiAnswer, error) {
 	}
 
 	return a.settingsAnswer(spec, fs, false)
+}
+
+// defaultLocaleStrings: a string sent for a translatable setting is the
+// default locale's, as a string stored before the field turned translatable
+// (site_name) reads, so a seeder that writes one keeps working.
+func (a *apiCall) defaultLocaleStrings(fs apiTypeFields, sent map[string]any) map[string]any {
+	out := make(map[string]any, len(sent))
+	for key, v := range sent {
+		if f, ok := fs.get(key); ok && f.translatable {
+			if s, isString := v.(string); isString {
+				v = map[string]any{a.locales.def: s}
+			}
+		}
+		out[key] = v
+	}
+
+	return out
 }
 
 // checkSettings runs the page's rules over the saved record with values

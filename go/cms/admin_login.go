@@ -68,7 +68,7 @@ func (c *CMS) loginView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	// widen with a long validation message.
 	card := s.Section(s.Stack(
 		s.Stack(
-			heading(s, orString(strings.TrimSpace(asString(settings["site.name"])), productBrand)),
+			heading(s, orString(c.defaultSiteName(ctx, settings), productBrand)),
 			muted(s, t("login.subtitle")),
 		).Class("text-center gap-1"),
 		form,

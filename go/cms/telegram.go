@@ -293,7 +293,7 @@ func (c *CMS) linkTelegram(ctx context.Context, chat, token string, settings map
 	if p, err := c.store.adminProfile(ctx, userID); err == nil && p != nil {
 		locale = c.adminLocale(p.Locale)
 	}
-	site := strings.TrimSpace(asString(settings["site.name"]))
+	site := c.defaultSiteName(ctx, settings)
 	if site == "" {
 		site = c.baseURL()
 	}

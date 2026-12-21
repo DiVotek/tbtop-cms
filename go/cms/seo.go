@@ -1,11 +1,14 @@
 package cms
 
 import (
+	"context"
 	"log/slog"
 	"net/url"
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // seoInput is what the seo prop reads besides the page.
@@ -39,7 +42,7 @@ func (c *CMS) resolveSeo(rc *ResolveContext, page *PageRow, in seoInput) (map[st
 		return nil, err
 	}
 	locales := rc.Locales
-	siteName := asString(settings["site.name"])
+	siteName := siteNameIn(settings, locales)
 
 	alternates := c.alternates(rc, page, in.languages)
 	canonical, xDefault := canonicalOf(c, page, alternates, locales)
@@ -54,7 +57,7 @@ func (c *CMS) resolveSeo(rc *ResolveContext, page *PageRow, in seoInput) (map[st
 	if n := len(in.trail); n >= 2 {
 		parent = asString(asMap(in.trail[n-2])["label"])
 	}
-	templates := seoTemplates{settings: settings, locale: locales.Locale}
+	templates := seoTemplates{settings: settings, locale: locales.Locale, fallback: locales.Fallback}
 
 	identity := newSiteIdentity(c, rc, settings)
 	image, hasImage := c.ogImage(rc, page, settings, ogText{title: ogTitle, description: ogDescription, url: canonical}, in.fields)
@@ -395,11 +398,70 @@ func (c *CMS) pageSeoDescription(rc *ResolveContext, page *PageRow) string {
 	return text
 }
 
+// withTitleSuffix is base and the site suffix: none when base already holds
+// the suffix's text (its separators trimmed) as a whole word, in any case;
+// that text alone for an empty base.
+func withTitleSuffix(base, suffix string) string {
+	brand := strings.TrimFunc(suffix, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	switch {
+	case brand == "":
+		return base
+	case base == "":
+		return brand
+	case containsWord(base, brand):
+		return base
+	}
+
+	return base + " " + suffix
+}
+
+// containsWord: text holds word, in any case, with no letter or digit right
+// before or after it.
+func containsWord(text, word string) bool {
+	text, word = strings.ToLower(text), strings.ToLower(word)
+	wordRune := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+	for from := 0; from <= len(text)-len(word); {
+		i := strings.Index(text[from:], word)
+		if i < 0 {
+			return false
+		}
+		start, end := from+i, from+i+len(word)
+		before, _ := utf8.DecodeLastRuneInString(text[:start])
+		after, _ := utf8.DecodeRuneInString(text[end:])
+		if (start == 0 || !wordRune(before)) && (end == len(text) || !wordRune(after)) {
+			return true
+		}
+		_, size := utf8.DecodeRuneInString(text[start:])
+		from = start + size
+	}
+
+	return false
+}
+
+// siteNameIn is site.name in the locale, else in the default one; a stored
+// string is every locale's.
+func siteNameIn(settings map[string]any, locales Locales) string {
+	return strings.TrimSpace(localizedWithFallback(settings["site.name"], locales.Locale, locales.Fallback))
+}
+
+// defaultSiteName is site.name in the site's default locale, for what is
+// written outside a site page: the panel, Telegram, the API.
+func (c *CMS) defaultSiteName(ctx context.Context, settings map[string]any) string {
+	def, err := c.DefaultLocale(ctx)
+	if err != nil {
+		report(ctx, err, "reading the default locale")
+	}
+
+	return siteNameIn(settings, Locales{Locale: def, Fallback: def})
+}
+
 // seoTemplates render <title> and the description: per-type templates or the
 // site suffix.
 type seoTemplates struct {
 	settings map[string]any
 	locale   string
+	// fallback is the default locale, for site.name and seo.title_suffix.
+	fallback string
 }
 
 func (t seoTemplates) get(key string) string { return localized(t.settings[key], t.locale) }
@@ -407,15 +469,7 @@ func (t seoTemplates) get(key string) string { return localized(t.settings[key],
 func (t seoTemplates) title(page *PageRow, base, parent string) string {
 	template := t.template(page, "title", "seo.title_template")
 	if template == "" {
-		suffix := asString(t.settings["seo.title_suffix"])
-		switch {
-		case suffix == "":
-			return base
-		case base == "":
-			return suffix
-		}
-
-		return base + " " + suffix
+		return withTitleSuffix(base, localizedWithFallback(t.settings["seo.title_suffix"], t.locale, t.fallback))
 	}
 
 	return t.render(template, "{title}", base, parent)
@@ -450,7 +504,7 @@ func (t seoTemplates) render(template, variable, value, parent string) string {
 	separator := orString(t.get("seo.title_separator"), "—")
 	rendered := strings.NewReplacer(
 		variable, value,
-		"{site_name}", asString(t.settings["site.name"]),
+		"{site_name}", siteNameIn(t.settings, Locales{Locale: t.locale, Fallback: t.fallback}),
 		"{sep}", separator,
 		"{parent}", parent,
 		"{date}", "",

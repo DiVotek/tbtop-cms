@@ -502,6 +502,10 @@ func (c *CMS) shared(rc *ResolveContext, languages []LanguageRow, formPage *Page
 	if err != nil {
 		return nil, err
 	}
+	// site.name is a string in the page's locale, translated or not.
+	if _, ok := settings["site.name"]; ok {
+		settings["site.name"] = nullable(siteNameIn(settings, rc.Locales))
+	}
 	for _, key := range mediaSettings {
 		if v, ok := settings[key]; ok {
 			if url, ok := rc.MediaURL(v); ok {

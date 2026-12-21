@@ -265,7 +265,7 @@ func (c *CMS) fallbackProps(rc *ResolveContext) (map[string]any, error) {
 		"seo": map[string]any{
 			"title": heading, "description": "", "canonical": nil,
 			"ogImage": nil, "ogImageAlt": nil, "ogImageType": nil, "ogImageWidth": nil, "ogImageHeight": nil,
-			"ogTitle": "", "ogDescription": "", "noindex": true, "siteName": asString(settings["site.name"]),
+			"ogTitle": "", "ogDescription": "", "noindex": true, "siteName": siteNameIn(settings, rc.Locales),
 			"ogType": "website", "ogUrl": nil, "ogLocale": nil, "ogLocaleAlternates": []any{},
 			"articlePublishedTime": nil, "articleModifiedTime": nil, "articleAuthor": nil,
 			"twitterCard": card, "alternates": []any{}, "xDefault": nil, "ownTitle": "", "ownDescription": "",

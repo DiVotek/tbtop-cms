@@ -247,6 +247,20 @@ keeps them, a JS-rendering crawler does not. One difference from PHP:
 `og:locale:alternate` names the first other language only (the head keeps
 one tag per meta name).
 
+**Title and site name.** Without a title template the `<title>` is the page's
+title and `seo.title_suffix` (`"- Acme"`), unless the title already names the
+suffix's text (`Acme`, separators trimmed) as a whole word, in any case; an
+empty title gives that text alone. A template (`seo.title_template`,
+`{site_name}`) renders as written. `site.name`, `seo.identity.name` and
+`seo.title_suffix` are a string or a map by locale (`{"uk": "Акме", "en":
+"Acme"}`), read in the page's locale, else the default one: in
+`og:site_name`, the JSON-LD, `{site_name}`, the OG image, llms.txt and
+`rc.Identity()`. `cms.settings['site.name']` is always the page locale's
+string. The panel, Telegram and the API's describe read the default locale's.
+A string sent for a translatable setting (`"site_name": "Acme"` through
+`site.SaveSettings` or the API) is the default locale's. `og:title` carries no
+suffix: a host that wants one adds it with `head.Merge`.
+
 **IndexNow.** Settings → SEO → Indexing → "Notify search engines of changes"
 (off by default) sends the URLs of a changed public page to IndexNow, which
 passes them to Bing, Yandex and the other engines that take part (Google does

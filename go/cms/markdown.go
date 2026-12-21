@@ -423,7 +423,7 @@ func (c *CMS) aboutMarkdown(mc *MarkdownContext, settings map[string]any) string
 	if len(parts) == 0 {
 		return ""
 	}
-	label := lang.With(mc.Locale(), "llms.markdown.about", "site", c.siteName(settings))
+	label := lang.With(mc.Locale(), "llms.markdown.about", "site", c.siteName(settings, mc.Locales))
 
 	return mc.Heading(label, 2) + "\n\n" + strings.Join(parts, "\n\n")
 }
@@ -433,9 +433,9 @@ func llmsIntro(settings map[string]any, locales Locales) string {
 	return localizedWithFallback(settings["seo.llms_txt.intro"], locales.Locale, locales.Fallback)
 }
 
-// siteName is site.name as inline markdown, else the site's host.
-func (c *CMS) siteName(settings map[string]any) string {
-	if name := mdtext.Inline(asString(settings["site.name"])); name != "" {
+// siteName is site.name in the locale as inline markdown, else the site's host.
+func (c *CMS) siteName(settings map[string]any, locales Locales) string {
+	if name := mdtext.Inline(siteNameIn(settings, locales)); name != "" {
 		return name
 	}
 	if u, err := url.Parse(c.baseURL()); err == nil {

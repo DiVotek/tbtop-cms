@@ -1,8 +1,6 @@
 package cms
 
 import (
-	"strings"
-
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/db"
 )
@@ -57,7 +55,7 @@ func (c *CMS) inboxAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
 func (c *CMS) viewSiteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
 	label := tr(ctx, "chrome.view_site.label")
 	if settings, err := c.store.settingsMap(ctx); err == nil {
-		if name := strings.TrimSpace(asString(settings["site.name"])); name != "" {
+		if name := c.defaultSiteName(ctx, settings); name != "" {
 			label = name
 		}
 	}

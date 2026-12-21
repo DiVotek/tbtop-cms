@@ -237,7 +237,7 @@ func (c *CMS) ogPageOf(rc *ResolveContext, page *PageRow, settings map[string]an
 	data := OGData{
 		Title: og.title, Description: og.description, Locale: rc.Locales.Locale, Type: page.Type,
 		URL: og.url, Published: page.PublishedAt, Fields: fields,
-		Site: OGSite{Name: asString(settings["site.name"]), Color: ogColorOf(settings)},
+		Site: OGSite{Name: siteNameIn(settings, rc.Locales), Color: ogColorOf(settings)},
 	}
 	if u, err := url.Parse(og.url); err == nil {
 		data.Host = u.Hostname()

@@ -10,7 +10,8 @@ type Identity struct {
 	Kind string `json:"kind"`
 	// SchemaType is the schema.org type (Organization, Restaurant…); "" for none.
 	SchemaType string `json:"schemaType"`
-	// Name is seo.identity.name, else site.name.
+	// Name is seo.identity.name, else site.name, in the rendered locale, else
+	// the default one.
 	Name string `json:"name"`
 	// LegalName is set for an organisation only.
 	LegalName string `json:"legalName,omitempty"`

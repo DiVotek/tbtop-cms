@@ -382,7 +382,7 @@ func (c *CMS) llmsTxt(ctx context.Context, locales Locales, languages []Language
 		return localizedWithFallback(settings[key], locales.Locale, locales.Fallback)
 	}
 	rc := c.newResolveContext(ctx, locales, at)
-	blocks := []string{"# " + c.siteName(settings)}
+	blocks := []string{"# " + c.siteName(settings, locales)}
 	if summary := mdtext.Inline(orString(localizedSetting("seo.llms_txt.summary"), localizedSetting("seo.default_description"))); summary != "" {
 		blocks = append(blocks, "> "+summary)
 	}

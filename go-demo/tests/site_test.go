@@ -119,3 +119,47 @@ func TestRobotsTxtIsClosedOutsideProduction(t *testing.T) {
 		t.Errorf("robots.txt under APP_ENV=testing = %q", body)
 	}
 }
+
+// The title suffix stays off a title that already names the brand, and
+// site.name, given per locale, reaches og:site_name, the JSON-LD and the
+// shared settings in the page's locale, else the default one's.
+func TestTheTitleSuffixAndTheSiteNameFollowTheBrandAndTheLocale(t *testing.T) {
+	client := blogClient(t)
+	setSetting(t, client, "seo.title_suffix", `"- Acme"`)
+	setSetting(t, client, "seo.identity.type", `"organization"`)
+	setSetting(t, client, "site.name", `{"en":"Acme","uk":"Акме"}`)
+	for _, c := range []struct{ title, want string }{
+		{"", "Acme"},
+		{"Our first post", "Our first post - Acme"},
+		{"Tax lawyers ACME in Kyiv", "Tax lawyers ACME in Kyiv"},
+		{"Acmeology for beginners", "Acmeology for beginners - Acme"},
+	} {
+		if _, err := db.Table("tbtop_pages").WhereEq("id", 11).Update(client.Context(), db.Values{
+			"name": `{"en":"` + c.title + `","uk":"Перший допис"}`, "seo": `{}`,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		staleContent(t, client)
+		if got := inertiaProps(t, client, "/blog/first-post")["seo"].(map[string]any)["title"]; got != c.want {
+			t.Errorf("title of %q = %q, want %q", c.title, got, c.want)
+		}
+	}
+
+	names := func(uri string) (siteName, website, identity, shared any) {
+		props := inertiaProps(t, client, uri)
+		nodes := jsonLdOf(t, client, uri)
+		cms := props["cms"].(map[string]any)["settings"].(map[string]any)
+
+		return props["seo"].(map[string]any)["siteName"], nodes[0]["name"], nodes[len(nodes)-1]["name"], cms["site.name"]
+	}
+	for uri, want := range map[string]string{"/blog/first-post": "Acme", "/uk/bloh/pershyy-dopys": "Акме"} {
+		if a, b, c, d := names(uri); a != want || b != want || c != want || d != want {
+			t.Errorf("%s: og:site_name %v, WebSite %v, identity %v, cms.settings %v; want %s", uri, a, b, c, d, want)
+		}
+	}
+	setSetting(t, client, "site.name", `{"en":"Acme"}`)
+	staleContent(t, client)
+	if a, b, c, d := names("/uk/bloh/pershyy-dopys"); a != "Acme" || b != "Acme" || c != "Acme" || d != "Acme" {
+		t.Errorf("uk without a translation: %v, %v, %v, %v; want the default locale's Acme", a, b, c, d)
+	}
+}

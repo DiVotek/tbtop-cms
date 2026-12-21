@@ -79,7 +79,7 @@ func (c *CMS) telegramTest(actx *admin.ActionCtx) (admin.Outcome, error) {
 	if !link.linked() || token == "" {
 		return admin.NewEffects().Notify(tr(actx.Ctx, "profile.telegram.not_configured"), "error"), nil
 	}
-	site := strings.TrimSpace(asString(settings["site.name"]))
+	site := c.defaultSiteName(actx, settings)
 	if site == "" {
 		site = c.baseURL()
 	}

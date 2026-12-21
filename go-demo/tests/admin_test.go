@@ -219,9 +219,10 @@ func TestALayoutSavesItsFieldsAndItsAreas(t *testing.T) {
 
 func TestSettingsPagesWriteTheirKeys(t *testing.T) {
 	client, panel := landingAdmin(t)
-	panel.Page("cms/site-settings").AssertFieldValue("site_name", "Acme").Form("siteSettings").
-		Fill(admintest.Bag{"site_name": "Acme Inc"}).Submit().AssertNotified("Settings saved.")
-	if v := column(t, client, "tbtop_settings", "value", "key", "site.name"); v != "Acme Inc" {
+	// A name stored as a string shows as the default locale's.
+	panel.Page("cms/site-settings").AssertFieldValue("site_name", map[string]any{"en": "Acme", "uk": nil}).Form("siteSettings").
+		Fill(admintest.Bag{"site_name": map[string]any{"en": "Acme Inc", "uk": "Акме"}}).Submit().AssertNotified("Settings saved.")
+	if v, _ := column(t, client, "tbtop_settings", "value", "key", "site.name").(map[string]any); v["en"] != "Acme Inc" || v["uk"] != "Акме" {
 		t.Errorf("site.name = %v", v)
 	}
 
