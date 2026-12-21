@@ -214,11 +214,30 @@ func (a *apiCall) checkBlocks(p *PageRow) []checkIssue {
 			}
 		}
 	}
-	if active == 0 && noText(p.Translations("body")[a.locales.def]) {
+	if active == 0 && noText(p.Translations("body")[a.locales.def]) && !a.hasSiteCode(p) {
 		out = append(out, checkIssue{"warning", "blocks", "The page has no active block and no body: it shows only its heading."})
 	}
 
 	return out
+}
+
+// hasSiteCode reports whether a site file draws p, a draft too: its own, or
+// the template of its type.
+func (a *apiCall) hasSiteCode(p *PageRow) bool {
+	if !a.c.cfg.SiteCode.Enabled {
+		return false
+	}
+	rows, published, err := a.siteTree(a)
+	if err != nil {
+		return false
+	}
+	for _, files := range []map[string]string{draftSources(rows), published} {
+		if _, ok := newSiteView(files).pageFiles(p, a.locales.def); ok {
+			return true
+		}
+	}
+
+	return false
 }
 
 // requiredLocales are the locales a required field must hold a value in:
