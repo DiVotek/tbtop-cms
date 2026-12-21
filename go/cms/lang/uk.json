@@ -1453,6 +1453,7 @@
             "add_block": "Додати блок",
             "block_added": "Блок додано.",
             "block_removed": "Блок видалено.",
+            "block_moved": "Блок переміщено",
             "detach_this_block": "Від’єднати цей блок?",
             "detached_this_copy_is_edited": "Від’єднано: тепер ця копія редагується тут.",
             "drafts": "Чернетки",

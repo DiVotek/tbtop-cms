@@ -1453,6 +1453,7 @@
             "add_block": "Add block",
             "block_added": "Block added.",
             "block_removed": "Block removed.",
+            "block_moved": "Block moved",
             "detach_this_block": "Detach this block?",
             "detached_this_copy_is_edited": "Detached: this copy is edited here now.",
             "drafts": "Drafts",
