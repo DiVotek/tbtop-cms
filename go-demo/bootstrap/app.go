@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"os"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"github.com/DiVotek/tbtop/packages/go/admin/mcp"
@@ -35,6 +36,14 @@ func CMS() *cms.CMS { return cms.New(Config()) }
 func Config() cms.Config {
 	return cms.Config{
 		API: cms.APIConfig{Enabled: true},
+		SiteCode: cms.SiteCodeConfig{
+			Enabled:    true,
+			SSR:        ssrBundle,
+			TypeScript: os.Getenv("CMS_TSC"),
+			Data:       host.SiteData(),
+			Actions:    host.SiteActions(),
+			Modules:    []cms.SiteModule{{Name: "@site/ui", Types: host.UITypes}},
+		},
 		Blocks: []cms.Block{
 			blocks.Hero{},
 			blocks.ContactForm{},
