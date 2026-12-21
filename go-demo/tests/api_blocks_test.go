@@ -96,6 +96,24 @@ func TestResendingTheSameBlocksLeavesThePageAsItWas(t *testing.T) {
 	}
 }
 
+// A translated text is the only thing that changes in a held block: it is
+// stored all the same.
+func TestATranslationAloneIsStoredInAHeldBlock(t *testing.T) {
+	client := blogClient(t)
+	as := client.WithToken(goldenToken)
+	page := status(t, as.GetJSON(api+"/pages/1"), 200)
+	list := page["blocks"].([]any)
+	for i, raw := range list {
+		if block := raw.(map[string]any); block["id"] == "01JGOLDEN00000000000HERO02" {
+			list[i] = map[string]any{"id": block["id"], "data": map[string]any{"title": map[string]any{"en": "Fresh start"}}}
+		}
+	}
+	status(t, as.PutJSON(api+"/pages/1/blocks", map[string]any{"blocks": list}), 200)
+	if body := client.Get("/").AssertOK().Body; !strings.Contains(body, "Fresh start") {
+		t.Errorf("the home page does not show the new title")
+	}
+}
+
 // A wrong list is a 422 naming the item, and nothing is written.
 func TestAWrongBlockListIs422(t *testing.T) {
 	client := blogClient(t)

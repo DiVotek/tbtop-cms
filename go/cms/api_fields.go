@@ -265,10 +265,9 @@ func (fs apiTypeFields) overlay(stored, input map[string]any) map[string]any {
 		}
 		value := input[key]
 		if locales, isMap := value.(map[string]any); f.translatable && isMap {
-			merged := asMap(stored[key])
-			if merged == nil {
-				merged = map[string]any{}
-			}
+			// A copy: the page memoizes its stored values, and a save that
+			// changed them in place would look like no change at all.
+			merged := cloneMap(asMap(stored[key]))
 			for locale, v := range locales {
 				merged[locale] = toStorage(f, v)
 			}
