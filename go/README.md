@@ -1028,12 +1028,15 @@ layout, so a site moves over page by page.
 cms.Config{SiteCode: cms.SiteCodeConfig{
 	Enabled:    true,
 	SSR:        ssrBundle,             // the host's server bundle, one script
-	TypeScript: os.Getenv("CMS_TSC"), // TypeScript 7's lib/tsc; "" checks no types
+	TypeScript: tsc,                   // absolute path of TypeScript 7's lib/tsc; "" checks no types
 	Data:       host.SiteData(),       // import { latestPosts } from "@site/data"
 	Actions:    host.SiteActions(),    // import { subscribe } from "@site/actions"
 	Modules:    []cms.SiteModule{{Name: "@site/ui", Types: host.UITypes}},
 }}
 ```
+
+The options are built before the framework reads `.env`: take a path kept there
+from `config.ReadEnv(config.Root())`, as `os.Getenv` sees only the shell's.
 
 The developer writes the data functions (`cms.SiteData`), the actions
 (`cms.SiteAction`) and the modules of the bundle; the agent writes the rest.

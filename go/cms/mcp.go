@@ -31,6 +31,13 @@ const mcpInstructions = "This is a website's CMS. Start with cms_describe: page 
 	"A write answers with id, status, lock_version, url and block ids; add return: \"page\" for the whole page. " +
 	"A media value takes an id or {url, alt}."
 
+// siteFilesInstructions go first with Config.SiteCode: the rest speaks of
+// blocks, which an agent would otherwise add to a page made of code.
+const siteFilesInstructions = "How this site looks (its pages, header, footer, components, styles) is TSX files, " +
+	"not blocks: cms_list_files, cms_read_files, cms_write_files (drafts, with preview links), cms_publish_files, " +
+	"cms_rollback_files. Their rules are in cms_describe under site_files. Blocks and layouts serve only a page " +
+	"without code. A page's address, status and SEO are its row: cms_update_page. "
+
 // MCP is the panel's MCP config for the site owner's agent: base with the
 // token sign-in, the read-only rule and the cms tools added. user loads the
 // host user a token names (the value Panel.User gives); base carries the
@@ -56,6 +63,9 @@ func (c *CMS) MCP(user func(ctx context.Context, id string) any, base mcp.Config
 	cfg.NoPanelTools = cfg.NoPanelTools || !c.cfg.API.PanelTools
 	if cfg.Instructions == "" && cfg.NoPanelTools {
 		cfg.Instructions = mcpInstructions
+		if c.cfg.SiteCode.Enabled {
+			cfg.Instructions = siteFilesInstructions + mcpInstructions
+		}
 	}
 	cfg.Tools = c.mcpTools()
 	if c.cfg.API.CodeMode {
