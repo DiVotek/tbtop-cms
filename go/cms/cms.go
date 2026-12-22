@@ -607,6 +607,9 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 	}
 	if c.cfg.API.Enabled {
 		app.Bare(func(route *routing.Router, _ *config.Config) { c.apiRoutes(route) })
+		if err := c.opsAPI().Register(app); err != nil {
+			return err
+		}
 	}
 	// Telegram posts the bot's updates with no session or CSRF token.
 	app.Bare(func(route *routing.Router, _ *config.Config) {

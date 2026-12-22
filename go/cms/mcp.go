@@ -46,12 +46,11 @@ var cmsNamespaces = []mcp.Namespace{
 
 // MCP is the panel's MCP config for the site owner's agent: base with the
 // cms's authentication, read-only check, its operations and the host's
-// (Config.API.Ops), and the run tool's limits. It serves the operations as
-// the host's HTTP API too (mcp.Config.Routes): a second MCP server of the
-// host, a public one, leaves Routes off.
+// (Config.API.Ops), and the run tool's limits. The same operations are the
+// cms's HTTP API (POST /api/cms/pages/get), which the cms mounts itself with
+// Config.API.Enabled; base.Ops are this MCP server's alone.
 func (c *CMS) MCP(user func(ctx context.Context, id string) any, base mcp.Config) mcp.Config {
 	cfg := base
-	cfg.Routes = true
 	cfg.Authenticate = func(r *web.Request) any {
 		token, err := c.lookupToken(r.Context(), r.BearerToken(), true)
 		if err != nil || token == nil {
@@ -70,10 +69,7 @@ func (c *CMS) MCP(user func(ctx context.Context, id string) any, base mcp.Config
 		cfg.Instructions = mcpInstructions
 	}
 	cfg.Ops = func(o *mcp.Ops) {
-		c.mcpOps(o)
-		for _, declare := range c.cfg.API.Ops {
-			declare(o)
-		}
+		c.apiOps(o)
 		if base.Ops != nil {
 			base.Ops(o)
 		}
@@ -83,6 +79,32 @@ func (c *CMS) MCP(user func(ctx context.Context, id string) any, base mcp.Config
 	}
 
 	return cfg
+}
+
+// apiOps are the cms's operations and the ones packages and the host add
+// (Config.API.Ops).
+func (c *CMS) apiOps(o *mcp.Ops) {
+	c.mcpOps(o)
+	for _, declare := range c.cfg.API.Ops {
+		declare(o)
+	}
+}
+
+// opsAPI is the HTTP API of apiOps, signed in by the cms's API tokens: a
+// --read token reads only.
+func (c *CMS) opsAPI() *mcp.API {
+	return mcp.NewAPI(mcp.APIConfig{
+		Authenticate: func(r *web.Request) any {
+			token, err := c.lookupToken(r.Context(), r.BearerToken(), true)
+			if err != nil || token == nil {
+				return nil
+			}
+
+			return token
+		},
+		ReadOnly: func(_ *web.Request, token any) bool { return !token.(*apiToken).access.writes() },
+		Ops:      c.apiOps,
+	})
 }
 
 // mcpTool is one cms operation: its path in the registry and how its

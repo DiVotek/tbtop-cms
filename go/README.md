@@ -1167,15 +1167,19 @@ collections (`cms.entries.*`), layouts (`cms.layouts.*`), shared blocks
 `describe("cms")` the namespaces, `describe("cms.pages")` their operations
 with argument types; a wrong name throws with the nearest ones. Each
 operation also answers at `POST /api/{path with slashes}` with the same token
-(`POST /api/cms/pages/get`, body `{"id": 11}`): `site.MCP` turns on
-`mcp.Config.Routes`, the host's one HTTP API of operations. Another MCP
-server of the host (a public one, with fewer operations) leaves `Routes`
-off, so it serves MCP only.
+(`POST /api/cms/pages/get`, body `{"id": 11}`): with `Config.API.Enabled`
+the cms mounts that API itself (`mcp.NewAPI` with the cms's tokens), apart
+from the MCP server, so a host with a second MCP server (another panel, a
+public one with fewer operations) gives it its own `mcp.NewAPI` only if it
+wants one, under its own `Prefix`.
 
-The host adds its own operations in the `mcp.Config` it passes, grouped as
-routes are; a package (a shop) adds its own through `Config.API.Ops`. Types
-of the arguments and the answer come from the function, a middleware wraps
-each call (in a script and on the route alike):
+Operations in `Config.API.Ops` (a package's, such as a shop's, or the
+host's) are in both the API and `site.MCP`'s server; the ones in the
+`mcp.Config` the host passes to `site.MCP` are that MCP server's alone, and
+see the user its `WithUser` sets (an API call is signed in by the token, with
+no user in the context). Operations are grouped as routes are; types of the
+arguments and the answer come from the function, a middleware wraps each
+call (in a script and on the route alike):
 
 ```go
 mcp.New(panel, site.MCP(models.UserByID, mcp.Config{
