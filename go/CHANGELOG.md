@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.4.0 — 2026-12-22
+
+### Features
+
+- **go:** The title suffix skips a title that names the brand, site.name per locale
+- **go:** API page writes take published_at and unpublish_at, and an API page goes after its siblings
+- **go:** Cms:audit:prune keeps a year of the audit log, daily on the scheduler
+- **go:** Site health and cms:doctor check the backups
+- **go:** Typecheck fails when the cms prop drops a key @tbtop/cms-client reads
+- **go:** The pages list orders siblings as the site does, by sort order
+- **go:** A block moves up or down in the page and layout editors
+- **go:** GET media and cms_list_media read the media library
+- **go:** The entries API pages like the pages API and filters by status and updated_since
+
+### Fixes
+
+- **go:** API and host writes check translations in the site's default language
+- **go:** API and MCP rich text opens in the admin editor
+- **go:** SEO settings save with a blank sitemap size or 404 retention
+- **go:** One Telegram message for a chat both linked and listed
+- **go:** Settings forms show chats saved as a string and unset SEO switches
+- **go:** Site health counts admins' own mail and Telegram as recipients
+- **go:** A translation alone, changed in a held block, is stored
+- **go:** Run cms_run on moejs, whose heap limit holds
+
 ## v0.3.0 — 2026-12-18
 
 ### Features
