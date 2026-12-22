@@ -103,6 +103,7 @@ type checkFound struct {
 type pageMarkdown struct {
 	ID       int64  `json:"id"`
 	Locale   string `json:"locale"`
+	Status   string `json:"status" desc:"draft or published."`
 	Markdown string `json:"markdown"`
 }
 

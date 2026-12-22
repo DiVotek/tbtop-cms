@@ -668,7 +668,7 @@ func TestTheCmsAnswersHaveTheKeysDescribeTypes(t *testing.T) {
 		if isErr {
 			t.Fatalf("%s: %v", c.path, got)
 		}
-		text := describeText(t, client, bearer, c.path[:strings.LastIndex(c.path, ".")])
+		text := describeText(t, client, bearer, c.path)
 		for _, key := range answerKeys(got["result"]) {
 			if !strings.Contains(text, "\n  "+key+":") && !strings.Contains(text, "\n  "+key+"?:") {
 				t.Errorf("%s answers %s, which its describe types leave out", c.path, key)

@@ -76,12 +76,15 @@ func TestCodeModeBuildsPagesInOneCall(t *testing.T) {
 func TestDescribeWalksTheCMS(t *testing.T) {
 	client := codeClient(t)
 	bearer := issue(t, client, "agent@example.test", "")
-	got, _ := mcpCall(t, client, bearer, "run", map[string]any{"code": `return [describe(), describe("cms"), describe("cms.pages")]`})
+	got, _ := mcpCall(t, client, bearer, "run", map[string]any{"code": `return [describe(), describe("cms"), describe("cms.pages.setBlocks"), describe("cms.pages")]`})
 	levels := got["result"].([]any)
 	if !strings.Contains(levels[0].(string), `describe("cms")`) || !strings.Contains(levels[1].(string), `describe("cms.pages"): Pages`) {
 		t.Errorf("levels = %v", levels[:2])
 	}
 	if pages := levels[2].(string); !strings.Contains(pages, "function setBlocks(args: {") || !strings.Contains(pages, "lock_version?: number;") {
+		t.Errorf("cms.pages.setBlocks = %s", truncate(pages))
+	}
+	if pages := levels[3].(string); !strings.Contains(pages, "function setBlocks(") || !strings.Contains(pages, "function list(") {
 		t.Errorf("cms.pages = %s", truncate(pages))
 	}
 }
