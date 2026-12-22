@@ -122,8 +122,12 @@ func (c *CMS) mcpOps(o *mcp.Ops) {
 		if len(required) > 0 {
 			schema["required"] = required
 		}
-		o.Add(mcp.Op{
-			Path: t.path, Description: t.description, Input: schema, Writes: t.writes,
+		add := o.AddRead
+		if t.writes {
+			add = o.AddWrite
+		}
+		add(mcp.Op{
+			Path: t.path, Description: t.description, Input: schema,
 			Call: func(r *web.Request, args map[string]any) (any, error) { return c.runTool(r, t, args) },
 		})
 	}
