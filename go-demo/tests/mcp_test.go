@@ -6,7 +6,9 @@ import (
 	"testing"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
+	"github.com/DiVotek/tbtop/packages/go/admin/mcp"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/web"
 
 	"demo/bootstrap"
 
@@ -545,5 +547,30 @@ func TestAnAgentWritesTheIdentity(t *testing.T) {
 	reader := issue(t, client, "reader@example.test", "--read")
 	if got, isErr := toolCall(t, client, reader, "cms.settings.get", map[string]any{"group": "identity"}); isErr || !strings.Contains(asJSON(got["values"]), "Divotek LLC") {
 		t.Errorf("reader get = %v", got)
+	}
+}
+
+// A package's operations (Config.API.Ops) answer only a token whose user
+// still has cms access, over HTTP and in a script, as the cms's own do.
+func TestAPackagesOperationsRefuseAUserWithoutCMSAccess(t *testing.T) {
+	client := newClientOn(t, "storage/testing.sqlite", func(cfg *cms.Config) {
+		cfg.API.Ops = append(cfg.API.Ops, func(o *mcp.Ops) {
+			o.Prefix("shop").Read("ping", "Answer pong.", func(*web.Request, struct{}) (string, error) { return "pong", nil })
+		})
+	})
+	issue(t, client, "owner@example.com", "") // the first admin is the owner, who cannot be revoked
+	bearer := issue(t, client, "editor@example.com", "")
+	client.WithToken(bearer).PostJSON("/api/shop/ping", map[string]any{}).AssertOK()
+	if got, isErr := toolCall(t, client, bearer, "shop.ping", nil); isErr || got["value"] != "pong" {
+		t.Fatalf("ping = %v", got)
+	}
+
+	client.Command("cms:admin:revoke editor@example.com").AssertSuccessful()
+	res := client.WithToken(bearer).PostJSON("/api/shop/ping", map[string]any{})
+	if res.Status != 403 || !strings.Contains(res.Body, "no access to the CMS") {
+		t.Errorf("ping over HTTP = %d %s", res.Status, res.Body)
+	}
+	if got, isErr := toolCall(t, client, bearer, "shop.ping", nil); !isErr || !strings.Contains(asJSON(got), "no access to the CMS") {
+		t.Errorf("ping in a script = %v", got)
 	}
 }

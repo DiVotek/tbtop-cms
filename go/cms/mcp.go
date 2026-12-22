@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"slices"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
@@ -85,9 +86,32 @@ func (c *CMS) MCP(user func(ctx context.Context, id string) any, base mcp.Config
 // (Config.API.Ops).
 func (c *CMS) apiOps(o *mcp.Ops) {
 	c.mcpOps(o)
-	for _, declare := range c.cfg.API.Ops {
-		declare(o)
+	o.Middleware(mcp.MiddlewareFunc(c.cmsAccess)).Group(func(o *mcp.Ops) {
+		for _, declare := range c.cfg.API.Ops {
+			declare(o)
+		}
+	})
+}
+
+// cmsAccess refuses a call whose token's user has lost cms access, as the
+// cms's own operations do (apiStart): a token outlives a revoked user.
+func (c *CMS) cmsAccess(call *mcp.Call, next mcp.Next) (any, error) {
+	token, err := c.lookupToken(call.Request.Context(), call.Request.BearerToken(), false)
+	if err != nil {
+		return nil, err
 	}
+	if token == nil {
+		return nil, &admin.HTTPError{Status: http.StatusUnauthorized, Message: "Unauthenticated."}
+	}
+	if ok, err := c.IsAdmin(call.Request.Context(), token.userID); err != nil || !ok {
+		if err != nil {
+			return nil, err
+		}
+
+		return nil, &admin.HTTPError{Status: http.StatusForbidden, Message: "The token's user has no access to the CMS."}
+	}
+
+	return next(call)
 }
 
 // opsAPI is the HTTP API of apiOps, signed in by the cms's API tokens: a
