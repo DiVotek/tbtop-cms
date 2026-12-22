@@ -2,6 +2,7 @@ package cms
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
@@ -45,6 +46,9 @@ func (a *apiCall) describe() (apiAnswer, error) {
 		}
 		types = append(types, item)
 	}
+	if refused := a.unknownKinds(); refused != nil {
+		return *refused, nil
+	}
 	blockList := a.blockBriefs(s)
 	specs, err := a.c.settingsSpecs(s, s.Ctx())
 	if err != nil {
@@ -75,20 +79,7 @@ func (a *apiCall) describe() (apiAnswer, error) {
 		"settings", groups,
 		"collections", collections,
 		"access", string(a.token.access),
-		"notes", []any{
-			"Fields read `key (label): kind, flags`. A page has page_fields plus its type's fields (under fields.*).",
-			"Blocks list kind and label; describe with blocks: [\"hero\"] (or \"all\") adds their fields.",
-			"A page's blocks are written whole with PUT pages/{id}/blocks; read the page first and send its ETag as If-Match.",
-			"A media value takes an id or {url, alt}: the file is imported into the library.",
-			"Settings groups: read one with GET settings/{key} (cms.settings.get), change only the keys sent with PATCH settings/{key} (cms.settings.set). The identity group is who runs the site (type, legal name, address, opening hours) behind its JSON-LD.",
-			"Redirects: GET redirects (cms.redirects.list), POST redirects (cms.redirects.save), DELETE redirects/{id} (cms.redirects.delete, only one this token made).",
-			"Collections (phones, emails, social links, the site's lists): GET collections/{key}/entries (cms.entries.list); POST, PATCH or DELETE an entry (cms.entries.save, cms.entries.delete).",
-			"Layouts: GET layouts/{key} (cms.layouts.get); own values with PATCH layouts/{key}, an area's blocks with PUT layouts/{key}/areas/{area}. Shared blocks: GET/POST shared-blocks, PATCH/DELETE shared-blocks/{id}.",
-			"A draft goes to the trash with DELETE pages/{id} (cms.pages.trash) and comes back with POST pages/{id}/restore.",
-			"A page publishes one of its type's schema_types in its JSON-LD (the first unless it picked another). Pick one and fill the type's fields with \"schema\": {\"type\", \"fields\"} on a page write; the page answer shows them.",
-			"Form submissions (visitors' personal data): GET forms/{form}/submissions (cms.submissions.list), DELETE submissions/{id} (cms.submissions.delete), only with a token issued with --submissions.",
-			"A category's page answer has starter_blocks: by child type, the blocks ({id, kind}, empty) a new child page starts with; they are set in the admin. Fill them, or swap one for a shared block with {\"shared\": id}, through cms.pages.setBlocks.",
-		},
+		"notes", a.describeNotes(),
 	)), nil
 }
 
@@ -312,14 +303,16 @@ func containsLocale(languages []LanguageRow, locale string) bool {
 	return false
 }
 
-// blockBriefs are the block kinds, with their fields for the kinds the call
-// asks for (blocks: a list, a comma list or "all").
-func (a *apiCall) blockBriefs(s *admin.S) []any {
+// askedKinds are the block kinds describe's blocks names (a list, a comma
+// list or "all").
+func (a *apiCall) askedKinds() map[string]bool {
 	asked := map[string]bool{}
 	switch v := a.input["blocks"].(type) {
 	case string:
 		for _, k := range strings.Split(v, ",") {
-			asked[strings.TrimSpace(k)] = true
+			if k = strings.TrimSpace(k); k != "" {
+				asked[k] = true
+			}
 		}
 	case []any:
 		for _, k := range v {
@@ -328,6 +321,34 @@ func (a *apiCall) blockBriefs(s *admin.S) []any {
 			}
 		}
 	}
+
+	return asked
+}
+
+// unknownKinds refuses a describe whose blocks names a kind the site lacks
+// ("hero" for Hero), naming the kinds it has: left out, the kind would come
+// back without its fields and nothing would say why.
+func (a *apiCall) unknownKinds() *apiAnswer {
+	var unknown []string
+	for kind := range a.askedKinds() {
+		if _, ok := a.c.blocks[kind]; !ok && kind != "all" {
+			unknown = append(unknown, kind)
+		}
+	}
+	if len(unknown) == 0 {
+		return nil
+	}
+	slices.Sort(unknown)
+	var errs apiErrors
+	errs.add("blocks", fmt.Sprintf("No block kind %s; the kinds are (case matters): %s.", strings.Join(unknown, ", "), strings.Join(a.c.blockOrder, ", ")))
+
+	return ptr(apiInvalid(&errs))
+}
+
+// blockBriefs are the block kinds, with their fields for the kinds the call
+// asks for (blocks: a list, a comma list or "all").
+func (a *apiCall) blockBriefs(s *admin.S) []any {
+	asked := a.askedKinds()
 	out := []any{}
 	for _, kind := range a.c.blockOrder {
 		entry := a.c.blocks[kind]
@@ -362,4 +383,39 @@ func (a *apiCall) schemaBriefs(s *admin.S) []any {
 	}
 
 	return out
+}
+
+// describeNotes are describe's hints: in the operations' terms for an
+// operation call (cms.pages.setBlocks), in the routes' for the REST API.
+func (a *apiCall) describeNotes() []any {
+	common := []any{
+		"Fields read `key (label): kind, flags`. A page has page_fields plus its type's fields (under fields.*).",
+		"A media value takes an id or {url, alt}: the file is imported into the library.",
+		"A page publishes one of its type's schema_types in its JSON-LD (the first unless it picked another). Pick one and fill the type's fields with \"schema\": {\"type\", \"fields\"} on a page write; the page answer shows them.",
+	}
+	if a.params != nil {
+		return append(common,
+			"Blocks list kind and label; cms.site.describe({blocks: [\"Hero\"]}) (a kind exactly as listed, or \"all\") adds their fields.",
+			"A page's blocks are written whole with cms.pages.setBlocks: read the page with cms.pages.get, change its blocks and send them back with its lock_version. A repeater's rows are written whole too: send every row with every locale.",
+			"Settings: cms.settings.list, then cms.settings.get({key}) and cms.settings.set({key, values}) (only the keys sent change). The identity group is who runs the site (type, legal name, address, opening hours) behind its JSON-LD.",
+			"Collections (phones, emails, social links, the site's lists): cms.entries.list({collection}), cms.entries.save({collection, id?, data}), cms.entries.delete({collection, id}).",
+			"Layouts: cms.layouts.get({key}), own values with cms.layouts.update({key, values}), an area's blocks with cms.layouts.setBlocks({key, area, blocks}). Shared blocks: cms.sharedBlocks.list, get, save and delete.",
+			"Redirects: cms.redirects.list, cms.redirects.save, cms.redirects.delete (only one this token made). A draft goes to the trash with cms.pages.trash and comes back with cms.pages.restore.",
+			"Form submissions (visitors' personal data): cms.submissions.list({form}) and cms.submissions.delete({id}), only with a token issued with --submissions.",
+			"A category's page answer has starter_blocks: by child type, the blocks ({id, kind}, empty) a new child page starts with; they are set in the admin. Fill them, or swap one for a shared block with {\"shared\": id}, through cms.pages.setBlocks.",
+			"Lists take where, sort, fields, limit and offset and answer {items, more}: describe(\"cms.pages\") names the fields each list filters on.",
+		)
+	}
+
+	return append(common,
+		"Blocks list kind and label; describe with blocks: [\"Hero\"] (a kind exactly as listed, or \"all\") adds their fields.",
+		"A page's blocks are written whole with PUT pages/{id}/blocks; read the page first and send its ETag as If-Match. A repeater's rows are written whole too: send every row with every locale.",
+		"Settings groups: read one with GET settings/{key}, change only the keys sent with PATCH settings/{key}. The identity group is who runs the site (type, legal name, address, opening hours) behind its JSON-LD.",
+		"Redirects: GET redirects, POST redirects, DELETE redirects/{id} (only one this token made).",
+		"Collections (phones, emails, social links, the site's lists): GET collections/{key}/entries; POST, PATCH or DELETE an entry.",
+		"Layouts: GET layouts/{key}; own values with PATCH layouts/{key}, an area's blocks with PUT layouts/{key}/areas/{area}. Shared blocks: GET/POST shared-blocks, PATCH/DELETE shared-blocks/{id}.",
+		"A draft goes to the trash with DELETE pages/{id} and comes back with POST pages/{id}/restore.",
+		"Form submissions (visitors' personal data): GET forms/{form}/submissions, DELETE submissions/{id}, only with a token issued with --submissions.",
+		"A category's page answer has starter_blocks: by child type, the blocks ({id, kind}, empty) a new child page starts with; they are set in the admin. Fill them, or swap one for a shared block with {\"shared\": id}, through PUT pages/{id}/blocks.",
+	)
 }

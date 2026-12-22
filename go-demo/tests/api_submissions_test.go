@@ -43,7 +43,7 @@ func TestSubmissionsNeedATokenWithTheSubmissionsAbility(t *testing.T) {
 	status(t, reader.DeleteJSON(api+"/submissions/1", nil), 403)
 
 	bearer := issue(t, client, "owner@example.test", "--submissions")
-	if got, isErr := toolCall(t, client, bearer, "cms.submissions.list", map[string]any{"form": "ContactForm"}); isErr || len(got["data"].([]any)) != 1 {
+	if got, isErr := toolCall(t, client, bearer, "cms.submissions.list", map[string]any{"form": "ContactForm"}); isErr || len(got["items"].([]any)) != 1 {
 		t.Errorf("cms.submissions.list = %v", got)
 	}
 	if got, isErr := toolCall(t, client, bearer, "cms.submissions.delete", map[string]any{"id": 1}); isErr {

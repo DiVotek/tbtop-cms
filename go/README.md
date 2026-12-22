@@ -1159,13 +1159,32 @@ return cms.pages.check({ id: page.id });
 The operations: `cms.site.describe` (what the site is made of), pages
 (`cms.pages.list`, `get`, `check`, `markdown`, `create`, `update`,
 `setBlocks`, `publish`, `unpublish`, `trash`, `restore`), settings groups
-(`cms.settings.get`, `set`: site, seo, identity, notifications, the host's),
-collections (`cms.entries.*`), layouts (`cms.layouts.*`), shared blocks
-(`cms.sharedBlocks.*`), redirects (`cms.redirects.*`), media
+(`cms.settings.list`, `get`, `set`: site, seo, identity, notifications, the
+host's), collections (`cms.entries.*`), layouts (`cms.layouts.*`), shared
+blocks (`cms.sharedBlocks.*`), redirects (`cms.redirects.*`), media
 (`cms.media.list`, `import`) and form submissions (`cms.submissions.*`).
 `describe(path)` in the script prints one level as TypeScript:
 `describe("cms")` the namespaces, `describe("cms.pages")` their operations
-with argument types; a wrong name throws with the nearest ones. Each
+with argument and answer types; a wrong name throws with the nearest ones.
+An argument naming a row is `id`, one naming what the site declares is `key`
+(`cms.settings.get({key: "seo"})`, `cms.layouts.get({key: "shell"})`). The
+lists take the registry's `where`, `sort`, `fields`, `limit` and `offset`
+and answer `{items, more}`; `cms.pages.list` gives each page as
+`cms.pages.get` does, blocks included, so pick keys with `fields`:
+
+```js
+cms.pages.list({ where: { field: "blocks", op: "contains", value: "faq" }, fields: ["id", "translations.en.name", "blocks.kind"] });
+```
+
+A block list is written whole, and so is a repeater's list of rows (a FAQ's
+questions): to change one value, change it in the page the script read and
+send the blocks back, which keeps the other rows and locales:
+
+```js
+const p = cms.pages.get({ id: 11 });
+p.blocks[0].data.items[2].answer.uk = "…";
+cms.pages.setBlocks({ id: p.id, lock_version: p.lock_version, blocks: p.blocks });
+``` Each
 operation also answers at `POST /api/{path with slashes}` with the same token
 (`POST /api/cms/pages/get`, body `{"id": 11}`): with `Config.API.Enabled`
 the cms mounts that API itself (`mcp.NewAPI` with the cms's tokens), apart

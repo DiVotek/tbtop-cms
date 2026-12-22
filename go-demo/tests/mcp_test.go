@@ -147,6 +147,16 @@ func TestAnAgentBuildsAPageOverMCP(t *testing.T) {
 		t.Fatalf("set blocks: %v", set)
 	}
 
+	found, _ := toolCall(t, client, bearer, "cms.pages.list", map[string]any{
+		"where": map[string]any{"field": "blocks", "op": "contains", "value": "Hello from the agent"}, "fields": []any{"id", "blocks.kind"}})
+	if asJSON(found) != `{"items":[{"blocks":[{"kind":"Hero"}],"id":`+asJSON(id)+`}],"more":false}` {
+		t.Errorf("pages with the block's text = %s", asJSON(found))
+	}
+	if wrong, isErr := toolCall(t, client, bearer, "cms.site.describe", map[string]any{"blocks": []any{"hero"}}); !isErr || !strings.Contains(asJSON(wrong), "No block kind hero") ||
+		!strings.Contains(asJSON(wrong), "Hero") {
+		t.Errorf("a kind in the wrong case = %v", wrong)
+	}
+
 	check, _ := toolCall(t, client, bearer, "cms.pages.check", map[string]any{"id": id})
 	if check["ok"] != false || !strings.Contains(asJSON(check["issues"]), "translations.uk.name") {
 		t.Errorf("check = %v", check)
@@ -289,7 +299,7 @@ func TestAWriteAnswersCompactly(t *testing.T) {
 func TestAnAgentChangesSettings(t *testing.T) {
 	client := blogClient(t)
 	bearer := issue(t, client, "agent@example.test", "")
-	groups, _ := toolCall(t, client, bearer, "cms.settings.get", map[string]any{})
+	groups, _ := toolCall(t, client, bearer, "cms.settings.list", map[string]any{})
 	if described, _ := toolCall(t, client, bearer, "cms.site.describe", map[string]any{}); !strings.Contains(asJSON(described["settings"]), `"shop"`) {
 		t.Errorf("describe settings = %v", described["settings"])
 	}
@@ -298,22 +308,22 @@ func TestAnAgentChangesSettings(t *testing.T) {
 			t.Errorf("groups lack %s: %s", key, asJSON(groups))
 		}
 	}
-	shop, _ := toolCall(t, client, bearer, "cms.settings.get", map[string]any{"group": "shop"})
+	shop, _ := toolCall(t, client, bearer, "cms.settings.get", map[string]any{"key": "shop"})
 	if fields := asJSON(shop["fields"]); !strings.Contains(fields, "api_key (Payment API key): secret") || !strings.Contains(fields, `"currency: text, required"`) {
 		t.Errorf("shop fields = %s", fields)
 	}
 	if values := asJSON(shop["values"]); !strings.Contains(values, `"currency":"EUR"`) || !strings.Contains(values, `"api_key":false`) {
 		t.Errorf("shop values = %s", values)
 	}
-	bad, isErr := toolCall(t, client, bearer, "cms.settings.set", map[string]any{"group": "shop", "values": map[string]any{"nope": 1}})
+	bad, isErr := toolCall(t, client, bearer, "cms.settings.set", map[string]any{"key": "shop", "values": map[string]any{"nope": 1}})
 	if !isErr || !strings.Contains(asJSON(bad), "values has no key [nope]") {
 		t.Errorf("unknown key = %v", bad)
 	}
-	bad, isErr = toolCall(t, client, bearer, "cms.settings.set", map[string]any{"group": "shop", "values": map[string]any{"currency": ""}})
+	bad, isErr = toolCall(t, client, bearer, "cms.settings.set", map[string]any{"key": "shop", "values": map[string]any{"currency": ""}})
 	if !isErr || !strings.Contains(asJSON(bad), "values.currency") {
 		t.Errorf("empty required = %v", bad)
 	}
-	set, isErr := toolCall(t, client, bearer, "cms.settings.set", map[string]any{"group": "shop", "values": map[string]any{
+	set, isErr := toolCall(t, client, bearer, "cms.settings.set", map[string]any{"key": "shop", "values": map[string]any{
 		"currency": "USD", "api_key": "k-secret", "banner": map[string]any{"en": "Sale"},
 	}})
 	if values := asJSON(set["values"]); isErr || !strings.Contains(values, `"currency":"USD"`) || !strings.Contains(values, `"api_key":true`) ||
@@ -321,12 +331,12 @@ func TestAnAgentChangesSettings(t *testing.T) {
 		t.Errorf("set = %s", asJSON(set))
 	}
 	// A write leaves the keys it does not name: the secret stays set.
-	set, _ = toolCall(t, client, bearer, "cms.settings.set", map[string]any{"group": "site", "values": map[string]any{"site_name": "Agent's site"}})
+	set, _ = toolCall(t, client, bearer, "cms.settings.set", map[string]any{"key": "site", "values": map[string]any{"site_name": "Agent's site"}})
 	if !strings.Contains(asJSON(set), "Agent's site") {
 		t.Errorf("site = %s", asJSON(set))
 	}
 	// A number may be blank: the site then uses its default.
-	set, isErr = toolCall(t, client, bearer, "cms.settings.set", map[string]any{"group": "seo", "values": map[string]any{
+	set, isErr = toolCall(t, client, bearer, "cms.settings.set", map[string]any{"key": "seo", "values": map[string]any{
 		"seo_default_description":      map[string]any{"en": "What we do"},
 		"seo_sitemap_per_chunk":        nil,
 		"seo_not_found_retention_days": nil,
@@ -372,29 +382,29 @@ func TestAnAgentKeepsCollections(t *testing.T) {
 		t.Fatalf("create = %v", made)
 	}
 	id := made["id"]
-	changed, isErr := toolCall(t, client, bearer, "cms.entries.save", map[string]any{"collection": "socials", "entry": id, "lock_version": 0,
+	changed, isErr := toolCall(t, client, bearer, "cms.entries.save", map[string]any{"collection": "socials", "id": id, "lock_version": 0,
 		"data": map[string]any{"label": "Tg"}, "status": "draft"})
 	if isErr || changed["status"] != "draft" {
 		t.Fatalf("update = %v", changed)
 	}
-	if stale, isErr := toolCall(t, client, bearer, "cms.entries.save", map[string]any{"collection": "socials", "entry": id, "lock_version": 0,
+	if stale, isErr := toolCall(t, client, bearer, "cms.entries.save", map[string]any{"collection": "socials", "id": id, "lock_version": 0,
 		"data": map[string]any{"label": "X"}}); !isErr || !strings.Contains(asJSON(stale), "lock_version is now 1") {
 		t.Errorf("stale = %v", stale)
 	}
 	list, _ := toolCall(t, client, bearer, "cms.entries.list", map[string]any{"collection": "socials"})
-	if got := asJSON(list["data"]); !strings.Contains(got, `"label":"Tg"`) || !strings.Contains(got, `"href":"https://t.me/acme"`) || !strings.Contains(got, `"draft"`) {
-		t.Errorf("list = %s", got)
+	if got := asJSON(list["items"]); !strings.Contains(got, `"label":"Tg"`) || !strings.Contains(got, `"href":"https://t.me/acme"`) || !strings.Contains(got, `"draft"`) ||
+		!strings.Contains(got, `"updated_at":"`) || list["more"] != false {
+		t.Errorf("list = %s", asJSON(list))
 	}
-	if meta := asJSON(list["meta"]); !strings.Contains(meta, `"total":1`) || !strings.Contains(asJSON(list["data"]), `"updated_at":"`) {
-		t.Errorf("meta = %s, data = %s", meta, asJSON(list["data"]))
+	published, _ := toolCall(t, client, bearer, "cms.entries.list", map[string]any{"collection": "socials", "where": map[string]any{"field": "status", "op": "eq", "value": "published"}})
+	if asJSON(published["items"]) != "[]" {
+		t.Errorf("status=published = %s", asJSON(published))
 	}
-	if published, _ := toolCall(t, client, bearer, "cms.entries.list", map[string]any{"collection": "socials", "status": "published"}); asJSON(published["data"]) != "[]" {
-		t.Errorf("status=published = %s", asJSON(published["data"]))
+	later, _ := toolCall(t, client, bearer, "cms.entries.list", map[string]any{"collection": "socials", "where": map[string]any{"field": "updated_at", "op": "gte", "value": "2999-01-01"}})
+	if asJSON(later["items"]) != "[]" {
+		t.Errorf("updated_at >= 2999 = %s", asJSON(later))
 	}
-	if later, _ := toolCall(t, client, bearer, "cms.entries.list", map[string]any{"collection": "socials", "updated_since": "2999-01-01"}); asJSON(later["data"]) != "[]" {
-		t.Errorf("updated_since = %s", asJSON(later["data"]))
-	}
-	if gone, isErr := toolCall(t, client, bearer, "cms.entries.delete", map[string]any{"collection": "socials", "entry": id}); isErr {
+	if gone, isErr := toolCall(t, client, bearer, "cms.entries.delete", map[string]any{"collection": "socials", "id": id}); isErr {
 		t.Fatalf("delete = %v", gone)
 	}
 	client.WithToken(bearer).GetJSON(cms.APIPrefix+"/collections/socials/entries").AssertOK().AssertJSONPath("data", []any{})
@@ -409,11 +419,11 @@ func TestAnAgentEditsLayoutsAndSharedBlocks(t *testing.T) {
 	if got := asJSON(described["layouts"]); !strings.Contains(got, `"key":"promo"`) || !strings.Contains(got, `"areas":["banner"]`) || !strings.Contains(got, "copyright") {
 		t.Errorf("describe layouts = %s", got)
 	}
-	if got, isErr := toolCall(t, client, bearer, "cms.layouts.update", map[string]any{"layout": "shell", "values": map[string]any{"copyrite": "x"}}); !isErr ||
+	if got, isErr := toolCall(t, client, bearer, "cms.layouts.update", map[string]any{"key": "shell", "values": map[string]any{"copyrite": "x"}}); !isErr ||
 		!strings.Contains(asJSON(got), "values has no key [copyrite]") {
 		t.Errorf("unknown layout key = %v", got)
 	}
-	shell, isErr := toolCall(t, client, bearer, "cms.layouts.update", map[string]any{"layout": "shell", "values": map[string]any{
+	shell, isErr := toolCall(t, client, bearer, "cms.layouts.update", map[string]any{"key": "shell", "values": map[string]any{
 		"copyright": map[string]any{"en": "© Acme"},
 	}})
 	if isErr || !strings.Contains(asJSON(shell["values"]), "© Acme") {
@@ -428,7 +438,7 @@ func TestAnAgentEditsLayoutsAndSharedBlocks(t *testing.T) {
 	if got, isErr := toolCall(t, client, bearer, "cms.sharedBlocks.save", map[string]any{"kind": "Hero", "name": "No title"}); !isErr || !strings.Contains(asJSON(got), "data.title") {
 		t.Errorf("shared without its required title = %v", got)
 	}
-	area, isErr := toolCall(t, client, bearer, "cms.layouts.setBlocks", map[string]any{"layout": "promo", "area": "banner", "blocks": []any{
+	area, isErr := toolCall(t, client, bearer, "cms.layouts.setBlocks", map[string]any{"key": "promo", "area": "banner", "blocks": []any{
 		map[string]any{"shared": shared["id"]},
 	}})
 	if isErr || !strings.Contains(asJSON(area), `"shared":`) {
@@ -450,7 +460,7 @@ func TestAnAgentEditsLayoutsAndSharedBlocks(t *testing.T) {
 		t.Errorf("a missing shared block = %v", got)
 	}
 	toolCall(t, client, bearer, "cms.pages.setBlocks", map[string]any{"id": 11, "blocks": []any{}})
-	if got, isErr := toolCall(t, client, bearer, "cms.layouts.setBlocks", map[string]any{"layout": "promo", "area": "footer", "blocks": []any{}}); !isErr || !strings.Contains(asJSON(got), "it has: banner") {
+	if got, isErr := toolCall(t, client, bearer, "cms.layouts.setBlocks", map[string]any{"key": "promo", "area": "footer", "blocks": []any{}}); !isErr || !strings.Contains(asJSON(got), "it has: banner") {
 		t.Errorf("unknown area = %v", got)
 	}
 	changed, isErr := toolCall(t, client, bearer, "cms.sharedBlocks.save", map[string]any{"id": shared["id"], "lock_version": 0,
@@ -465,7 +475,7 @@ func TestAnAgentEditsLayoutsAndSharedBlocks(t *testing.T) {
 	if got, isErr := toolCall(t, client, bearer, "cms.sharedBlocks.delete", map[string]any{"id": shared["id"]}); !isErr || !strings.Contains(asJSON(got), "placed in 1") {
 		t.Errorf("delete placed = %v", got)
 	}
-	toolCall(t, client, bearer, "cms.layouts.setBlocks", map[string]any{"layout": "promo", "area": "banner", "blocks": []any{}})
+	toolCall(t, client, bearer, "cms.layouts.setBlocks", map[string]any{"key": "promo", "area": "banner", "blocks": []any{}})
 	if got, isErr := toolCall(t, client, bearer, "cms.sharedBlocks.delete", map[string]any{"id": shared["id"]}); isErr {
 		t.Errorf("delete = %v", got)
 	}
@@ -488,20 +498,20 @@ func TestAnAgentMovesRedirects(t *testing.T) {
 	if !isErr || !strings.Contains(asJSON(loop), "from_path") {
 		t.Errorf("a duplicate from_path: %v", loop)
 	}
-	changed, isErr := toolCall(t, client, bearer, "cms.redirects.save", map[string]any{"redirect": made["id"], "from_path": "/services",
+	changed, isErr := toolCall(t, client, bearer, "cms.redirects.save", map[string]any{"id": made["id"], "from_path": "/services",
 		"to_path": "/blog/first-post", "locale": "en", "status_code": 302})
 	if isErr || changed["from_path"] != "services" || changed["status_code"] != float64(302) || changed["id"] != made["id"] {
 		t.Errorf("change = %v", changed)
 	}
-	list, _ := toolCall(t, client, bearer, "cms.redirects.list", map[string]any{"locale": "en"})
-	if got := asJSON(list["data"]); !strings.Contains(got, `"from_path":"services"`) || strings.Contains(got, "how-we-work") {
+	list, _ := toolCall(t, client, bearer, "cms.redirects.list", map[string]any{"where": map[string]any{"field": "locale", "op": "eq", "value": "en"}})
+	if got := asJSON(list["items"]); !strings.Contains(got, `"from_path":"services"`) || strings.Contains(got, "how-we-work") {
 		t.Errorf("list = %s", got)
 	}
-	theirs, isErr := toolCall(t, client, bearer, "cms.redirects.save", map[string]any{"redirect": 1, "from_path": "/x", "to_path": "/blog/first-post", "locale": "en"})
+	theirs, isErr := toolCall(t, client, bearer, "cms.redirects.save", map[string]any{"id": 1, "from_path": "/x", "to_path": "/blog/first-post", "locale": "en"})
 	if !isErr || !strings.Contains(asJSON(theirs), "cannot be changed through this token") {
 		t.Errorf("an admin's redirect: %v", theirs)
 	}
-	if _, isErr := toolCall(t, client, bearer, "cms.redirects.delete", map[string]any{"redirect": made["id"]}); isErr {
+	if _, isErr := toolCall(t, client, bearer, "cms.redirects.delete", map[string]any{"id": made["id"]}); isErr {
 		t.Error("delete refused")
 	}
 	reader := issue(t, client, "reader@example.test", "--read")
@@ -519,14 +529,14 @@ func TestAnAgentWritesTheIdentity(t *testing.T) {
 	if described, _ := toolCall(t, client, bearer, "cms.site.describe", map[string]any{}); !strings.Contains(asJSON(described["settings"]), `"identity"`) {
 		t.Errorf("describe settings = %v", described["settings"])
 	}
-	bad, isErr := toolCall(t, client, bearer, "cms.settings.set", map[string]any{"group": "identity", "values": map[string]any{
+	bad, isErr := toolCall(t, client, bearer, "cms.settings.set", map[string]any{"key": "identity", "values": map[string]any{
 		"identity_type": "local_business", "identity_opening_hours": []any{map[string]any{"days": []any{"Monday"}, "opens": "9am"}},
 	}})
 	if errs := asJSON(bad); !isErr || !strings.Contains(errs, "identity_street") || !strings.Contains(errs, "identity_opening_hours.0.opens") ||
 		!strings.Contains(errs, "identity_opening_hours.0.closes") {
 		t.Errorf("a local business without an address, bad hours: %s", errs)
 	}
-	set, isErr := toolCall(t, client, bearer, "cms.settings.set", map[string]any{"group": "identity", "values": map[string]any{
+	set, isErr := toolCall(t, client, bearer, "cms.settings.set", map[string]any{"key": "identity", "values": map[string]any{
 		"identity_type": "local_business", "identity_subtype": "ProfessionalService", "identity_legal_name": "Divotek LLC",
 		"identity_street": map[string]any{"en": "1 Main St", "uk": "вул. Головна, 1"}, "identity_locality": map[string]any{"en": "Kyiv"},
 		"identity_country": "UA", "identity_latitude": 50.45, "identity_longitude": 30.52,
@@ -545,7 +555,7 @@ func TestAnAgentWritesTheIdentity(t *testing.T) {
 		}
 	}
 	reader := issue(t, client, "reader@example.test", "--read")
-	if got, isErr := toolCall(t, client, reader, "cms.settings.get", map[string]any{"group": "identity"}); isErr || !strings.Contains(asJSON(got["values"]), "Divotek LLC") {
+	if got, isErr := toolCall(t, client, reader, "cms.settings.get", map[string]any{"key": "identity"}); isErr || !strings.Contains(asJSON(got["values"]), "Divotek LLC") {
 		t.Errorf("reader get = %v", got)
 	}
 }
@@ -573,4 +583,121 @@ func TestAPackagesOperationsRefuseAUserWithoutCMSAccess(t *testing.T) {
 	if got, isErr := toolCall(t, client, bearer, "shop.ping", nil); !isErr || !strings.Contains(asJSON(got), "no access to the CMS") {
 		t.Errorf("ping in a script = %v", got)
 	}
+}
+
+// A repeater's rows are written whole: an agent changes one FAQ question by
+// changing it in the page it read and sending the blocks back, which keeps
+// the other locales; rows sent with one locale are all the block keeps.
+func TestAnAgentChangesOneRepeaterRowOfAReadPage(t *testing.T) {
+	client := blogClient(t)
+	bearer := issue(t, client, "agent@example.test", "")
+	page, _ := toolCall(t, client, bearer, "cms.pages.create", map[string]any{"parent_id": 10, "translations": map[string]any{"en": map[string]any{"name": "FAQ"}}})
+	row := func(n string) map[string]any {
+		return map[string]any{"question": map[string]any{"en": "Q" + n, "uk": "П" + n}, "answer": map[string]any{"en": "A" + n, "uk": "В" + n}}
+	}
+	toolCall(t, client, bearer, "cms.pages.setBlocks", map[string]any{"id": page["id"], "blocks": []any{
+		map[string]any{"kind": "faq", "data": map[string]any{"items": []any{row("1"), row("2")}}},
+	}})
+	got, isErr := mcpCall(t, client, bearer, "run", map[string]any{"code": `
+		const p = cms.pages.get({id: ` + asJSON(page["id"]) + `});
+		p.blocks[0].data.items[1].answer.uk = "Нова відповідь";
+		cms.pages.setBlocks({id: p.id, lock_version: p.lock_version, blocks: p.blocks});
+		return cms.pages.get({id: p.id}).blocks[0].data.items;`})
+	if want := `[{"answer":{"en":"A1","uk":"В1"},"question":{"en":"Q1","uk":"П1"}},{"answer":{"en":"A2","uk":"Нова відповідь"},"question":{"en":"Q2","uk":"П2"}}]`; isErr || asJSON(got["result"]) != want {
+		t.Errorf("rows after a read-change-write = %v", asJSON(got))
+	}
+	read, _ := toolCall(t, client, bearer, "cms.pages.get", map[string]any{"id": page["id"]})
+	block := read["blocks"].([]any)[0].(map[string]any)
+	toolCall(t, client, bearer, "cms.pages.setBlocks", map[string]any{"id": page["id"], "blocks": []any{
+		map[string]any{"id": block["id"], "data": map[string]any{"items": []any{map[string]any{"question": map[string]any{"uk": "Нове"}}}}},
+	}})
+	if read, _ = toolCall(t, client, bearer, "cms.pages.get", map[string]any{"id": page["id"]}); asJSON(read["blocks"].([]any)[0].(map[string]any)["data"]) != `{"items":[{"question":{"uk":"Нове"}}]}` {
+		t.Errorf("rows sent with one locale = %s", asJSON(read["blocks"]))
+	}
+	if text := describeText(t, client, bearer, "cms.pages"); !strings.Contains(text, "a repeater's rows are replaced whole") {
+		t.Errorf("describe does not say a repeater is written whole:\n%s", text)
+	}
+}
+
+// describeText is describe(path) as bearer's script reads it.
+func describeText(t testing.TB, client *laraveltest.Client, bearer, path string) string {
+	t.Helper()
+	got, isErr := mcpCall(t, client, bearer, "run", map[string]any{"code": "return describe(" + asJSON(path) + ")"})
+	if isErr {
+		t.Fatalf("describe(%s): %v", path, got)
+	}
+
+	return got["result"].(string)
+}
+
+// Each answer a script reads next has the keys its describe types say: a
+// key the type leaves out would be one the agent cannot know of.
+func TestTheCmsAnswersHaveTheKeysDescribeTypes(t *testing.T) {
+	client := blogClient(t)
+	bearer := issue(t, client, "agent@example.test", "--submissions")
+	shared, _ := toolCall(t, client, bearer, "cms.sharedBlocks.save", map[string]any{"kind": "Hero", "name": "S", "data": map[string]any{"title": map[string]any{"en": "x"}}})
+	entry, _ := toolCall(t, client, bearer, "cms.entries.save", map[string]any{"collection": "socials", "data": map[string]any{"name": "Telegram", "label": "TG", "href": "https://t.me/a"}})
+	calls := []struct {
+		path string
+		args map[string]any
+	}{
+		{"cms.pages.get", map[string]any{"id": 1}},
+		{"cms.pages.get", map[string]any{"id": 10}},
+		{"cms.pages.list", map[string]any{"limit": 1}},
+		{"cms.pages.check", map[string]any{"id": 11}},
+		{"cms.pages.markdown", map[string]any{"id": 11}},
+		{"cms.pages.update", map[string]any{"id": 11, "is_indexable": true}},
+		{"cms.settings.list", nil},
+		{"cms.settings.get", map[string]any{"key": "site"}},
+		{"cms.entries.list", map[string]any{"collection": "socials"}},
+		{"cms.entries.save", map[string]any{"collection": "socials", "id": entry["id"], "data": map[string]any{"label": "Tg"}}},
+		{"cms.layouts.get", map[string]any{"key": "promo"}},
+		{"cms.layouts.setBlocks", map[string]any{"key": "promo", "area": "banner", "blocks": []any{}}},
+		{"cms.sharedBlocks.list", nil},
+		{"cms.sharedBlocks.get", map[string]any{"id": shared["id"]}},
+		{"cms.media.list", nil},
+		{"cms.redirects.list", nil},
+		{"cms.submissions.list", map[string]any{"form": "ContactForm"}},
+	}
+	for _, c := range calls {
+		code := "return " + c.path + "(" + asJSON(c.args) + ")"
+		if c.args == nil {
+			code = "return " + c.path + "()"
+		}
+		got, isErr := mcpCall(t, client, bearer, "run", map[string]any{"code": code})
+		if isErr {
+			t.Fatalf("%s: %v", c.path, got)
+		}
+		text := describeText(t, client, bearer, c.path[:strings.LastIndex(c.path, ".")])
+		for _, key := range answerKeys(got["result"]) {
+			if !strings.Contains(text, "\n  "+key+":") && !strings.Contains(text, "\n  "+key+"?:") {
+				t.Errorf("%s answers %s, which its describe types leave out", c.path, key)
+			}
+		}
+	}
+}
+
+// answerKeys are the keys of an answer, of its list's items and of the
+// objects of those that hold objects (a page's blocks), one level down.
+func answerKeys(v any) []string {
+	var keys []string
+	var walk func(v any, depth int)
+	walk = func(v any, depth int) {
+		switch v := v.(type) {
+		case []any:
+			for _, item := range v {
+				walk(item, depth)
+			}
+		case map[string]any:
+			for key, inner := range v {
+				keys = append(keys, key)
+				if depth < 2 && (key == "items" || key == "blocks" || key == "issues") {
+					walk(inner, depth+1)
+				}
+			}
+		}
+	}
+	walk(v, 0)
+
+	return keys
 }

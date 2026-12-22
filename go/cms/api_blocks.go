@@ -385,8 +385,10 @@ func (a *apiCall) blockList(content []any, list []any, errs *apiErrors) ([]map[s
 
 			continue
 		}
+		// registered is a key the answer gives (a kind the site lacks):
+		// a block read and sent back as it is passes.
 		for _, k := range sortedKeys(item) {
-			if !slices.Contains([]string{"id", "kind", "active", "data", "shared"}, k) {
+			if !slices.Contains([]string{"id", "kind", "active", "data", "shared", "registered"}, k) {
 				errs.add(key+"."+k, "The API does not accept "+key+"."+k+".")
 			}
 		}
