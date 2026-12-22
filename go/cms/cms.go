@@ -12,6 +12,7 @@ import (
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
+	"github.com/DiVotek/tbtop/packages/go/admin/mcp"
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/middleware"
@@ -215,11 +216,15 @@ type APIConfig struct {
 	// authenticate. The cms's default bell store writes it as
 	// notifications.notifiable_type too.
 	TokenableType string
-	// CodeMode adds cms_run to the MCP server: the agent's JavaScript runs
-	// in a sandbox with the cms tools as functions. Experimental.
-	CodeMode bool
-	// CodeTimeout bounds one cms_run (20 s when zero).
+	// CodeTimeout bounds one script of the MCP run tool (20 s when zero).
 	CodeTimeout time.Duration
+	// Ops are the host's own operations (or a package's, such as a shop's)
+	// beside the cms's: functions at their path in the MCP run tool, levels
+	// of its describe(path) and POST /api/{path} routes, behind the cms's
+	// token auth (see the admin's mcp.Op). A path under "cms" is the cms's.
+	Ops []mcp.Op
+	// Namespaces describe the levels above Ops for describe.
+	Namespaces []mcp.Namespace
 	// PanelTools also serves the admin's generic MCP tools (search, query,
 	// execute: every admin page's forms) beside the cms tools. Off by
 	// default: the cms tools cover pages, settings and collections in the

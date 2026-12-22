@@ -3,8 +3,7 @@ module github.com/DiVotek/tbtop-cms/go
 go 1.27.1
 
 require (
-	github.com/DiVotek/tbtop/packages/go v0.9.3
-	github.com/fastschema/qjs v0.0.6
+	github.com/DiVotek/tbtop/packages/go v0.9.4-0.20261222121917-43cb2efa9e50
 	github.com/google/uuid v1.6.0
 	github.com/spatie/db-dumper-go v0.1.1
 	github.com/spatie/laravel-backup-go v0.1.2
@@ -19,6 +18,8 @@ require (
 
 require (
 	github.com/HugoSmits86/nativewebp v1.3.0 // indirect
+	github.com/MoeForge/moego v0.1.0-alpha.3 // indirect
+	github.com/MoeForge/moejs v0.1.1 // indirect
 	github.com/aymerick/douceur v0.2.0 // indirect
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect

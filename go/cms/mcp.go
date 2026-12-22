@@ -13,31 +13,39 @@ import (
 
 /* The site owner's own agent (Claude Desktop and the like) over MCP. The
 agent signs in with a cms API token (cms:api-token) and acts as its user. It
-gets the cms's tools, which run the API's own handlers: a whole page with its
-blocks in one call, describe, check and markdown, settings and collections.
-The panel's generic tools (search, query, execute) are left out unless
-Config.API.PanelTools. A --read token sees only the tools that read. */
+gets one tool, run: a script that calls the cms's operations by path
+(cms.pages.get({id: 11})), which run the API's own handlers, and reads their
+types with describe(path). The same operations answer at POST
+/api/cms/pages/get and so on. The panel's generic tools (search, query,
+execute) are left out unless Config.API.PanelTools. A --read token sees only
+the operations that read. */
 
-// mcpInstructions tell the agent how the cms tools fit together.
-const mcpInstructions = "This is a website's CMS. Start with cms_describe: page types and their fields, " +
-	"block kinds, locales, layouts, settings groups and collections. Settings (site, seo, identity: who runs the site, " +
-	"its address and opening hours, ...): cms_get_settings, cms_set_settings. " +
-	"Collections: cms_list_entries, cms_save_entry, cms_delete_entry. " +
-	"Layouts (header, footer): cms_get_layout, cms_update_layout, cms_set_layout_blocks. " +
-	"Shared blocks: cms_get_shared_blocks, cms_save_shared_block, cms_delete_shared_block. " +
-	"Redirects: cms_list_redirects, cms_save_redirect, cms_delete_redirect. Media: cms_list_media, cms_import_media. Pages: cms_list_pages, cms_get_page, " +
-	"cms_create_page, cms_update_page, cms_set_blocks (the whole block list), cms_publish_page. " +
+const mcpInstructions = "This is a website's CMS. Use the run tool: a script calls the operations by path, " +
+	"such as cms.pages.list() or cms.pages.update({id, lock_version, translations}). " +
+	"Start with cms.site.describe(): page types and their fields, block kinds, locales, layouts, settings groups and collections; " +
+	"describe(\"cms\") lists the namespaces (pages, settings, entries, layouts, sharedBlocks, redirects, media, submissions) " +
+	"and describe(\"cms.pages\") their operations with argument types. " +
 	"Pass the lock_version you read to every write. Translatable values are objects by locale. " +
 	"A write answers with id, status, lock_version, url and block ids; add return: \"page\" for the whole page. " +
 	"A media value takes an id or {url, alt}."
 
+// cmsNamespaces describe the cms's levels of the registry.
+var cmsNamespaces = []mcp.Namespace{
+	{Path: "cms", Description: "The website: its pages, settings, collections, layouts, shared blocks, redirects, media and form submissions. Start with cms.site.describe()."},
+	{Path: "cms.site", Description: "What the site is made of: locales, page types, block kinds, layouts, settings groups, collections."},
+	{Path: "cms.pages", Description: "Pages: their texts by locale, fields, blocks, publishing and the trash."},
+	{Path: "cms.submissions", Description: "What visitors sent through the site's forms."},
+	{Path: "cms.settings", Description: "Settings groups: site name and logo, SEO, identity, notifications, the site's own."},
+	{Path: "cms.entries", Description: "Entries of the site's collections (phones, emails, social links, the site's own lists)."},
+	{Path: "cms.layouts", Description: "Layouts (the shell: header and footer around every page) and their areas' blocks."},
+	{Path: "cms.sharedBlocks", Description: "Shared blocks: one block placed on many pages and layouts."},
+	{Path: "cms.media", Description: "The media library."},
+	{Path: "cms.redirects", Description: "Redirects from old paths to the site's pages."},
+}
+
 // MCP is the panel's MCP config for the site owner's agent: base with the
-// token sign-in, the read-only rule and the cms tools added. user loads the
-// host user a token names (the value Panel.User gives); base carries the
-// rest (WithUser, FetchRemote, AllowedOrigins, more Tools). Serve it beside
-// the panel:
-//
-//	mcp.New(panel, site.MCP(models.UserByID, mcp.Config{WithUser: withUser}))
+// cms's authentication, read-only check, its operations and the host's
+// (Config.API.Ops), and the run tool's limits.
 func (c *CMS) MCP(user func(ctx context.Context, id string) any, base mcp.Config) mcp.Config {
 	cfg := base
 	cfg.Authenticate = func(r *web.Request) any {
@@ -57,18 +65,19 @@ func (c *CMS) MCP(user func(ctx context.Context, id string) any, base mcp.Config
 	if cfg.Instructions == "" && cfg.NoPanelTools {
 		cfg.Instructions = mcpInstructions
 	}
-	cfg.Tools = c.mcpTools()
-	if c.cfg.API.CodeMode {
-		cfg.Tools = append(cfg.Tools, c.codeTool())
+	cfg.Ops = append(append(c.mcpOps(), c.cfg.API.Ops...), base.Ops...)
+	cfg.Namespaces = append(append(append([]mcp.Namespace(nil), cmsNamespaces...), c.cfg.API.Namespaces...), base.Namespaces...)
+	if cfg.Codemode == nil {
+		cfg.Codemode = &mcp.Codemode{Timeout: c.cfg.API.CodeTimeout}
 	}
-	cfg.Tools = append(cfg.Tools, base.Tools...)
 
 	return cfg
 }
 
-// mcpTool is a cms tool: a pages API handler run with the tool's arguments.
+// mcpTool is one cms operation: its path in the registry and how its
+// arguments reach the API handler.
 type mcpTool struct {
-	name, description string
+	path, description string
 	writes            bool
 	// page: the tool names a page by "id"; versioned: it takes "lock_version".
 	page, versioned bool
@@ -79,8 +88,8 @@ type mcpTool struct {
 	run        func(*apiCall) (apiAnswer, error)
 }
 
-func (c *CMS) mcpTools() []mcp.Tool {
-	var out []mcp.Tool
+func (c *CMS) mcpOps() []mcp.Op {
+	var out []mcp.Op
 	for _, t := range cmsTools() {
 		properties := map[string]any{}
 		required := append([]string(nil), t.required...)
@@ -103,8 +112,8 @@ func (c *CMS) mcpTools() []mcp.Tool {
 		if len(required) > 0 {
 			schema["required"] = required
 		}
-		out = append(out, mcp.Tool{
-			Name: t.name, Description: t.description, InputSchema: schema, ReadOnly: !t.writes,
+		out = append(out, mcp.Op{
+			Path: t.path, Description: t.description, Input: schema, Writes: t.writes,
 			Call: func(r *web.Request, args map[string]any) (any, error) { return c.runTool(r, t, args) },
 		})
 	}
@@ -240,11 +249,11 @@ func toolObj(description string) map[string]any {
 
 var toolPageBody = map[string]any{
 	"translations": toolObj(`By locale: {"en": {"name", "heading", "summary", "body" (HTML: p, br, h2-h4, ul, ol, li, strong, em, s, u, code, pre (a code block), a, blockquote; a picture is <img data-media-id="12" alt="...">, the id from the media library), "slug", "seo": {"title", "description", ...}}}.`),
-	"fields":       toolObj("The page type's own fields, as cms_describe lists them under fields.*."),
+	"fields":       toolObj("The page type's own fields, as cms.site.describe lists them under fields.*."),
 	"image":        map[string]any{"description": "A media id, or {url, alt} to import the file."},
 	"og_image":     map[string]any{"description": "A media id, or {url, alt} to import the file."},
 	"external_id":  toolStr("Your own id for the page (e.g. from the system you import from): a create with an id a page holds returns that page."),
-	"schema":       toolObj(`The page's JSON-LD type and its facts: {"type": one of the page type's schema_types from cms_describe, "fields": that type's fields}.`),
+	"schema":       toolObj(`The page's JSON-LD type and its facts: {"type": one of the page type's schema_types from cms.site.describe, "fields": that type's fields}.`),
 }
 
 func withBody(extra map[string]any) map[string]any {
@@ -261,131 +270,131 @@ func withBody(extra map[string]any) map[string]any {
 
 func cmsTools() []mcpTool {
 	return []mcpTool{
-		{name: "cms_describe", run: (*apiCall).describe,
+		{path: "cms.site.describe", run: (*apiCall).describe,
 			description: "Start here. What the site is made of: locales, page fields, page types and subtypes (their fields, which children they take), block kinds, page counts. Pass blocks to get the fields of those block kinds.",
 			properties: map[string]any{"blocks": map[string]any{"type": "array", "items": map[string]any{"type": "string"},
 				"description": `Block kinds whose fields to include, or ["all"].`}}},
-		{name: "cms_list_pages", run: (*apiCall).index,
+		{path: "cms.pages.list", run: (*apiCall).index,
 			description: "List pages, 50 a page, in tree order. Filters: parent_id, type, status (draft|published), q (name or heading), updated_since (date), external_id.",
 			properties: map[string]any{
 				"parent_id": toolInt(""), "type": toolStr("A page type key."), "status": toolStr("draft or published."),
 				"q": toolStr("Text in the name or heading."), "updated_since": toolStr("A date or date-time."), "external_id": toolStr("Your own id."),
 				"page": toolInt(""), "per_page": toolInt(""),
 			}},
-		{name: "cms_get_page", page: true, run: (*apiCall).show,
+		{path: "cms.pages.get", page: true, run: (*apiCall).show,
 			description: "One page: its texts by locale, fields, blocks (in order, with data), URLs, preview_url for a draft and lock_version."},
-		{name: "cms_check_page", page: true, run: (*apiCall).checkPage,
+		{path: "cms.pages.check", page: true, run: (*apiCall).checkPage,
 			description: "What is wrong with a page: missing names, addresses or SEO texts in the shown locales, blocks without required values or of a kind the site lacks. Run it after a change and before publishing."},
-		{name: "cms_page_markdown", page: true, run: (*apiCall).pageMarkdown,
+		{path: "cms.pages.markdown", page: true, run: (*apiCall).pageMarkdown,
 			description: "The page as markdown, the way an agent or a search engine reads it, a draft too. Read it back after a change.",
 			properties:  map[string]any{"locale": toolStr("A site locale; default the default one.")}},
-		{name: "cms_create_page", writes: true, run: (*apiCall).create,
-			description: "Create a draft page of a type (default article) under parent_id where the tree allows it. Then set its blocks with cms_set_blocks and publish with cms_publish_page.",
+		{path: "cms.pages.create", writes: true, run: (*apiCall).create,
+			description: "Create a draft page of a type (default article) under parent_id where the tree allows it. Then set its blocks with cms.pages.setBlocks and publish with cms.pages.publish.",
 			properties: withBody(map[string]any{
-				"type":         toolStr("A page type key from cms_describe, or a subtype's key (then the page is its base type with that subtype)."),
-				"subtype":      toolStr("A subtype of type from cms_describe; its fields go under fields beside the type's."),
+				"type":         toolStr("A page type key from cms.site.describe, or a subtype's key (then the page is its base type with that subtype)."),
+				"subtype":      toolStr("A subtype of type from cms.site.describe; its fields go under fields beside the type's."),
 				"parent_id":    toolInt(""),
 				"published_at": map[string]any{"type": []string{"string", "null"}, "description": "When the page goes live once published (a date or date-time); a later one schedules it."},
 				"unpublish_at": map[string]any{"type": []string{"string", "null"}, "description": "When the page comes off the site (a date or date-time, after published_at)."},
 			}), required: []string{"translations"}},
-		{name: "cms_update_page", writes: true, page: true, versioned: true, run: (*apiCall).update,
+		{path: "cms.pages.update", writes: true, page: true, versioned: true, run: (*apiCall).update,
 			description: "Change a page's texts, fields, images, external_id, subtype, parent, indexing or its publish and unpublish times: only the keys sent are written. On a published page the change goes live. A new parent_id moves the page and its subtree (their URLs follow), where the tree allows it.",
 			properties: withBody(map[string]any{
-				"subtype":      map[string]any{"type": []string{"string", "null"}, "description": "A subtype of the page's type from cms_describe; null for none."},
+				"subtype":      map[string]any{"type": []string{"string", "null"}, "description": "A subtype of the page's type from cms.site.describe; null for none."},
 				"parent_id":    map[string]any{"type": []string{"integer", "null"}, "description": "The new parent page; null for the top level."},
 				"is_indexable": map[string]any{"type": "boolean", "description": "false keeps the page out of search engines (noindex) and the sitemap."},
 				"published_at": map[string]any{"type": []string{"string", "null"}, "description": "When the page goes live (a date or date-time); a later one on a published page schedules it again."},
 				"unpublish_at": map[string]any{"type": []string{"string", "null"}, "description": "When the page comes off the site (a date or date-time, after published_at); null for never."},
 			})},
-		{name: "cms_trash_page", writes: true, page: true, versioned: true, run: (*apiCall).destroy,
-			description: "Move a draft page to the trash (unpublish a published one first). It keeps its slugs and comes back with cms_restore_page. Not for system pages or pages with children."},
-		{name: "cms_restore_page", writes: true, page: true, run: (*apiCall).restore,
+		{path: "cms.pages.trash", writes: true, page: true, versioned: true, run: (*apiCall).destroy,
+			description: "Move a draft page to the trash (unpublish a published one first). It keeps its slugs and comes back with cms.pages.restore. Not for system pages or pages with children."},
+		{path: "cms.pages.restore", writes: true, page: true, run: (*apiCall).restore,
 			description: "Bring a page back from the trash, as a draft, under its parent (refused while the parent is in the trash)."},
-		{name: "cms_set_blocks", writes: true, page: true, versioned: true, run: (*apiCall).putBlocks,
-			description: `Replace a page's whole block list, in order. Keep a block by its id (data is laid over its values), add one with {kind, data}, leave one out to remove it. {"shared": id} places a shared block (its kind comes from the shared block). Block kinds and fields: cms_describe.`,
+		{path: "cms.pages.setBlocks", writes: true, page: true, versioned: true, run: (*apiCall).putBlocks,
+			description: `Replace a page's whole block list, in order. Keep a block by its id (data is laid over its values), add one with {kind, data}, leave one out to remove it. {"shared": id} places a shared block (its kind comes from the shared block). Block kinds and fields: cms.site.describe.`,
 			properties: map[string]any{"blocks": map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{
 				"id": toolStr("A block the page holds."), "kind": toolStr("A block kind, for a new block."),
 				"active": map[string]any{"type": "boolean"}, "data": toolObj("Field values; translatable ones by locale."),
-				"shared": toolInt("A shared block from cms_get_shared_blocks; a new item needs no kind with it."),
+				"shared": toolInt("A shared block from cms.sharedBlocks.get; a new item needs no kind with it."),
 			}}}}, required: []string{"blocks"}},
-		{name: "cms_publish_page", writes: true, page: true, versioned: true, run: (*apiCall).publish,
+		{path: "cms.pages.publish", writes: true, page: true, versioned: true, run: (*apiCall).publish,
 			description: "Publish a draft now, or at published_at. Refused while a shown locale has no name.",
 			properties:  map[string]any{"published_at": toolStr("A date or date-time; default now.")}},
-		{name: "cms_unpublish_page", writes: true, page: true, versioned: true, run: (*apiCall).unpublish,
+		{path: "cms.pages.unpublish", writes: true, page: true, versioned: true, run: (*apiCall).unpublish,
 			description: "Take a published page back to draft."},
-		{name: "cms_list_submissions", run: (*apiCall).submissions, args: []string{"form"},
+		{path: "cms.submissions.list", run: (*apiCall).submissions, args: []string{"form"},
 			description: "A form's submissions (what visitors sent through it), newest first, 50 a page. Personal data: only a token issued with --submissions reads them.",
 			properties: map[string]any{
-				"form":        toolStr("The form block's kind, as cms_describe lists it under blocks."),
+				"form":        toolStr("The form block's kind, as cms.site.describe lists it under blocks."),
 				"lead_status": map[string]any{"type": "string", "enum": []string{"new", "read", "processed", "discarded"}},
 				"page":        toolInt(""), "per_page": toolInt(""),
 			}, required: []string{"form"}},
-		{name: "cms_delete_submission", writes: true, run: (*apiCall).deleteSubmission, args: []string{"id"},
+		{path: "cms.submissions.delete", writes: true, run: (*apiCall).deleteSubmission, args: []string{"id"},
 			description: "Delete one form submission for good (the audit log keeps that it was deleted). Only a token issued with --submissions.",
-			properties:  map[string]any{"id": toolInt("The submission id from cms_list_submissions.")},
+			properties:  map[string]any{"id": toolInt("The submission id from cms.submissions.list.")},
 			required:    []string{"id"}},
-		{name: "cms_get_settings", run: (*apiCall).settingsGroupOrList, args: []string{"group"},
+		{path: "cms.settings.get", run: (*apiCall).settingsGroupOrList, args: []string{"group"},
 			description: "Site settings (site name and logo, SEO, notifications, the site's own groups). Without group: the groups. With group: its fields and current values; a secret shows only whether it is set.",
 			properties:  map[string]any{"group": toolStr("A group key from the list.")}},
-		{name: "cms_set_settings", writes: true, run: (*apiCall).saveSettings, args: []string{"group"},
+		{path: "cms.settings.set", writes: true, run: (*apiCall).saveSettings, args: []string{"group"},
 			description: "Change settings of one group: only the keys sent change, checked by the settings page's own rules. A media value takes an id or {url, alt}; null or \"\" clears a secret.",
-			properties: map[string]any{"group": toolStr("A group key from cms_get_settings."),
-				"values": toolObj("Field values by key, as cms_get_settings lists them; translatable ones by locale.")},
+			properties: map[string]any{"group": toolStr("A group key from cms.settings.get."),
+				"values": toolObj("Field values by key, as cms.settings.get lists them; translatable ones by locale.")},
 			required: []string{"group", "values"}},
-		{name: "cms_list_entries", run: (*apiCall).entries, args: []string{"collection"},
-			description: "The entries of a collection (phones, emails, social links, the site's own lists; cms_describe lists them), drafts too, in the site's order, with their fields, 50 a page.",
+		{path: "cms.entries.list", run: (*apiCall).entries, args: []string{"collection"},
+			description: "The entries of a collection (phones, emails, social links, the site's own lists; cms.site.describe lists them), drafts too, in the site's order, with their fields, 50 a page.",
 			properties: map[string]any{
-				"collection": toolStr("A collection key from cms_describe."), "status": toolStr("published or draft."),
+				"collection": toolStr("A collection key from cms.site.describe."), "status": toolStr("published or draft."),
 				"updated_since": toolStr("A date or date-time: only the entries changed since."), "page": toolInt(""), "per_page": toolInt(""),
 			}, required: []string{"collection"}},
-		{name: "cms_save_entry", writes: true, versioned: true, run: (*apiCall).saveEntry, args: []string{"collection", "entry"},
+		{path: "cms.entries.save", writes: true, versioned: true, run: (*apiCall).saveEntry, args: []string{"collection", "entry"},
 			description: "Create an entry (no entry) or change one (entry = its id; only the fields sent change). status: published (default for a new one) or draft. Checked by the entry form's own rules.",
 			properties: map[string]any{"collection": toolStr("A collection key."), "entry": toolInt("The entry's id; leave out to create."),
 				"data": toolObj("Field values by key; translatable ones by locale."), "status": toolStr("published or draft.")},
 			required: []string{"collection"}},
-		{name: "cms_delete_entry", writes: true, run: (*apiCall).deleteEntry, args: []string{"collection", "entry"},
+		{path: "cms.entries.delete", writes: true, run: (*apiCall).deleteEntry, args: []string{"collection", "entry"},
 			description: "Delete an entry for good; pages and blocks that picked it stop showing it.",
 			properties:  map[string]any{"collection": toolStr("A collection key."), "entry": toolInt("")},
 			required:    []string{"collection", "entry"}},
-		{name: "cms_get_layout", run: (*apiCall).layout, args: []string{"layout"},
-			description: "A layout (shell: header and footer around every page; others cms_describe lists): its own values and each area's blocks, with ids.",
-			properties:  map[string]any{"layout": toolStr("A layout key from cms_describe.")}, required: []string{"layout"}},
-		{name: "cms_update_layout", writes: true, run: (*apiCall).updateLayout, args: []string{"layout"},
+		{path: "cms.layouts.get", run: (*apiCall).layout, args: []string{"layout"},
+			description: "A layout (shell: header and footer around every page; others cms.site.describe lists): its own values and each area's blocks, with ids.",
+			properties:  map[string]any{"layout": toolStr("A layout key from cms.site.describe.")}, required: []string{"layout"}},
+		{path: "cms.layouts.update", writes: true, run: (*apiCall).updateLayout, args: []string{"layout"},
 			description: "Change a layout's own values (not its areas): only the keys sent change.",
 			properties:  map[string]any{"layout": toolStr("A layout key."), "values": toolObj("Field values by key; translatable ones by locale.")},
 			required:    []string{"layout", "values"}},
-		{name: "cms_set_layout_blocks", writes: true, run: (*apiCall).putLayoutBlocks, args: []string{"layout", "area"},
-			description: "Replace the whole block list of a layout area, as cms_set_blocks does for a page: keep a block by id, add {kind, data}, place {\"shared\": id}.",
-			properties: map[string]any{"layout": toolStr("A layout key."), "area": toolStr("An area from cms_describe."),
+		{path: "cms.layouts.setBlocks", writes: true, run: (*apiCall).putLayoutBlocks, args: []string{"layout", "area"},
+			description: "Replace the whole block list of a layout area, as cms.pages.setBlocks does for a page: keep a block by id, add {kind, data}, place {\"shared\": id}.",
+			properties: map[string]any{"layout": toolStr("A layout key."), "area": toolStr("An area from cms.site.describe."),
 				"blocks": map[string]any{"type": "array", "items": map[string]any{"type": "object"}}},
 			required: []string{"layout", "area", "blocks"}},
-		{name: "cms_get_shared_blocks", run: (*apiCall).sharedOrList, args: []string{"id"},
+		{path: "cms.sharedBlocks.get", run: (*apiCall).sharedOrList, args: []string{"id"},
 			description: "Shared blocks (one block placed on many pages and layouts). Without id: all, with kind, name and how many places use each. With id: one with its data.",
 			properties:  map[string]any{"id": toolInt("")}},
-		{name: "cms_save_shared_block", writes: true, versioned: true, run: (*apiCall).saveShared, args: []string{"id"},
+		{path: "cms.sharedBlocks.save", writes: true, versioned: true, run: (*apiCall).saveShared, args: []string{"id"},
 			description: "Create a shared block (no id: kind, name, data) or change one (id: name and data, only the fields sent); every place that uses it shows the change. Place it with {\"shared\": id} in a block list.",
 			properties: map[string]any{"id": toolInt("Leave out to create."),
 				"kind": toolStr("A block kind, to create."), "name": toolStr("Its name in the admin."),
 				"data": toolObj("Field values of the kind; translatable ones by locale.")}},
-		{name: "cms_delete_shared_block", writes: true, run: (*apiCall).deleteShared, args: []string{"id"},
+		{path: "cms.sharedBlocks.delete", writes: true, run: (*apiCall).deleteShared, args: []string{"id"},
 			description: "Delete a shared block that no page or layout places.",
 			properties:  map[string]any{"id": toolInt("")}, required: []string{"id"}},
-		{name: "cms_list_media", run: (*apiCall).mediaIndex,
+		{path: "cms.media.list", run: (*apiCall).mediaIndex,
 			description: "The media library, the last added first, 50 a page: id, name, url, alt, mime, width, height. Find a file already uploaded here and pass its id as a media value instead of importing it again.",
 			properties:  map[string]any{"q": toolStr("Part of the name or alt text, any case."), "page": toolInt(""), "per_page": toolInt("")}},
-		{name: "cms_list_redirects", run: (*apiCall).redirects,
+		{path: "cms.redirects.list", run: (*apiCall).redirects,
 			description: "The site's redirects, the last made first, 50 a page: from_path, to_path, status_code, locale, is_own (made by this token: only those can be changed or deleted here).",
 			properties:  map[string]any{"locale": toolStr("A site locale."), "page": toolInt(""), "per_page": toolInt("")}},
-		{name: "cms_save_redirect", writes: true, run: (*apiCall).saveRedirect, args: []string{"redirect"},
+		{path: "cms.redirects.save", writes: true, run: (*apiCall).saveRedirect, args: []string{"redirect"},
 			description: "Create a redirect from an old path to a published page of this site in that locale (no redirect), or change one this token made (redirect = its id). Checked as the admin checks one: the old path is free and no page's path, no loop through other redirects.",
 			properties: map[string]any{"redirect": toolInt("Its id; leave out to create."),
 				"from_path": toolStr("The old path, e.g. /how-we-work."), "to_path": toolStr("The path of a published page, e.g. /about."),
 				"locale": toolStr("The site locale both paths are in."), "status_code": map[string]any{"type": "integer", "enum": []int{301, 302}, "description": "301 (default) or 302."}},
 			required: []string{"from_path", "to_path", "locale"}},
-		{name: "cms_delete_redirect", writes: true, run: (*apiCall).deleteRedirect, args: []string{"redirect"},
+		{path: "cms.redirects.delete", writes: true, run: (*apiCall).deleteRedirect, args: []string{"redirect"},
 			description: "Delete a redirect this token made.",
 			properties:  map[string]any{"redirect": toolInt("")}, required: []string{"redirect"}},
-		{name: "cms_import_media", writes: true, run: (*apiCall).importMedia,
+		{path: "cms.media.import", writes: true, run: (*apiCall).importMedia,
 			description: "Import a public file into the media library; returns its id and URL. A media value in a page or block also takes {url, alt} directly.",
 			properties:  map[string]any{"url": toolStr("A public http(s) URL."), "alt": toolStr("Alt text."), "name": toolStr("A name in the library.")},
 			required:    []string{"url"}},

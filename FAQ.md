@@ -69,7 +69,7 @@ The cms's: `Config.Messages` by language and dotted key (keys in `go/cms/lang/en
 
 ### How do I keep old URLs working after a migration?
 
-Redirects: the admin's Redirects page, `POST redirects` in the API, or the MCP tool `cms_save_redirect`.
+Redirects: the admin's Redirects page, `POST redirects` in the API, or `cms.redirects.save` in the MCP run tool.
 
 ### How do I react when a page is published or a form submitted?
 

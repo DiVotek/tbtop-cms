@@ -1042,7 +1042,7 @@ into an article; create and PATCH take `published_at` and `unpublish_at`, a
 date or date-time or null to clear, the unpublish time after the publish time
 as in the editor; a new page goes after its siblings), `POST pages/{id}/publish`,
 `POST pages/{id}/unpublish`, `GET media` (the library, the last added first,
-`q` on the name or alt text, `page`, `per_page`; MCP `cms_list_media`) and
+`q` on the name or alt text, `page`, `per_page`; MCP `cms.media.list`) and
 `GET media/{id}`, `POST media` (a file imported from a public URL
 into the admin's media library, `admin.Panel.ImportMedia`),
 `GET types/{type}/fields` (a pages field is kind `ref`: page ids or
@@ -1062,8 +1062,8 @@ one that only reads (every non-GET route answers 403). Form submissions (visitor
 personal data) need a token issued with `--submissions` (`cms.TokenSubmissions`;
 no token has it otherwise, Sanctum's `*` included): `GET forms/{form}/submissions`
 (the form block's kind; `lead_status`, `page`, `per_page`), and with a write
-token `DELETE submissions/{id}`; MCP `cms_list_submissions`,
-`cms_delete_submission`. Its writes go to the
+token `DELETE submissions/{id}`; MCP `cms.submissions.list`,
+`cms.submissions.delete`. Its writes go to the
 audit log as the user, with `via: "api"` in the entry's properties.
 
 A page answer's `schema` is the JSON-LD type it publishes (`type`) and, for a
@@ -1146,18 +1146,36 @@ if err == nil {
 
 `site.MCP(userByID, mcp.Config{...})` is the panel's MCP config (tbtop
 `admin/mcp`) for the site owner's own agent, such as Claude Desktop. The agent
-signs in with a cms API token and acts as its user. It gets the cms task
-tools, which run the handlers above: pages (`cms_describe`, `cms_list_pages`,
-`cms_get_page`, `cms_check_page`, `cms_page_markdown`, `cms_create_page`,
-`cms_update_page`, `cms_set_blocks`, `cms_publish_page`, `cms_unpublish_page`,
-`cms_trash_page`, `cms_restore_page`), settings groups (`cms_get_settings`,
-`cms_set_settings`: site, seo, identity, notifications, the host's),
-collections, layouts, shared blocks, redirects (`cms_list_redirects`,
-`cms_save_redirect`, `cms_delete_redirect`) and `cms_import_media`. The
-panel's generic tools (`search`, `query`, `execute`) only with
-`Config.API.PanelTools`.
-A write tool takes `lock_version` as the HTTP API takes If-Match. A `--read`
-token sees only the tools that read. Audit entries carry `via: "mcp"`.
+signs in with a cms API token and acts as its user. It gets one tool, `run`:
+a JavaScript body that calls the cms's operations by path and runs the
+handlers above, many calls in one round trip:
+
+```js
+const page = cms.pages.create({ parent_id: 10, translations: { en: { name: "Spring" } } });
+cms.pages.setBlocks({ id: page.id, lock_version: page.lock_version, blocks: [{ kind: "Hero", data: { title: { en: "Spring" } } }] });
+return cms.pages.check({ id: page.id });
+```
+
+The operations: `cms.site.describe` (what the site is made of), pages
+(`cms.pages.list`, `get`, `check`, `markdown`, `create`, `update`,
+`setBlocks`, `publish`, `unpublish`, `trash`, `restore`), settings groups
+(`cms.settings.get`, `set`: site, seo, identity, notifications, the host's),
+collections (`cms.entries.*`), layouts (`cms.layouts.*`), shared blocks
+(`cms.sharedBlocks.*`), redirects (`cms.redirects.*`), media
+(`cms.media.list`, `import`) and form submissions (`cms.submissions.*`).
+`describe(path)` in the script prints one level as TypeScript:
+`describe("cms")` the namespaces, `describe("cms.pages")` their operations
+with argument types; a wrong name throws with the nearest ones. Each
+operation also answers at `POST /api/{path with slashes}` with the same token
+(`POST /api/cms/pages/get`, body `{"id": 11}`).
+
+`Config.API.Ops` adds the host's own operations (`mcp.NewOp`, typed input
+and answer) beside the cms's, and `Config.API.Namespaces` their levels; a
+blog's series could be `blog.series.publish`. The panel's generic tools
+(`search`, `query`, `execute`) only with `Config.API.PanelTools`. A write
+takes `lock_version` as the HTTP API takes If-Match. A `--read` token sees and
+calls only the operations that read. Audit entries carry `via: "mcp"`.
+`Config.API.CodeTimeout` bounds one script (20 s).
 
 ```go
 mcp.New(panel, site.MCP(models.UserByID, mcp.Config{

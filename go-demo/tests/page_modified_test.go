@@ -43,8 +43,8 @@ func TestEveryEditMovesThePagesModifiedDate(t *testing.T) {
 	assertModified(t, client, "api", client.Now())
 
 	client.Travel(time.Hour)
-	if _, isErr := toolCall(t, client, bearer, "cms_update_page", map[string]any{"id": 11, "translations": map[string]any{"en": map[string]any{"heading": "Over MCP"}}}); isErr {
-		t.Fatal("cms_update_page refused")
+	if _, isErr := toolCall(t, client, bearer, "cms.pages.update", map[string]any{"id": 11, "translations": map[string]any{"en": map[string]any{"heading": "Over MCP"}}}); isErr {
+		t.Fatal("cms.pages.update refused")
 	}
 	assertModified(t, client, "mcp", client.Now())
 }
@@ -96,23 +96,23 @@ func TestASaveWithoutChangesKeepsThePagesModifiedDate(t *testing.T) {
 func TestASharedBlockEditMovesThePagesItIsOn(t *testing.T) {
 	client := blogClient(t)
 	bearer := issue(t, client, "agent@example.test", "")
-	shared, _ := toolCall(t, client, bearer, "cms_save_shared_block", map[string]any{"kind": "Hero", "name": "Sale banner",
+	shared, _ := toolCall(t, client, bearer, "cms.sharedBlocks.save", map[string]any{"kind": "Hero", "name": "Sale banner",
 		"data": map[string]any{"title": map[string]any{"en": "Sale"}}})
-	if _, isErr := toolCall(t, client, bearer, "cms_set_blocks", map[string]any{"id": 11, "blocks": []any{map[string]any{"shared": shared["id"]}}}); isErr {
+	if _, isErr := toolCall(t, client, bearer, "cms.pages.setBlocks", map[string]any{"id": 11, "blocks": []any{map[string]any{"shared": shared["id"]}}}); isErr {
 		t.Fatal("placing the shared block refused")
 	}
 	placed := client.Now()
 	other := column(t, client, "tbtop_pages", "updated_at", "id", 1)
 
 	client.Travel(time.Hour)
-	if _, isErr := toolCall(t, client, bearer, "cms_save_shared_block", map[string]any{"id": shared["id"], "lock_version": 0, "name": "Renamed",
+	if _, isErr := toolCall(t, client, bearer, "cms.sharedBlocks.save", map[string]any{"id": shared["id"], "lock_version": 0, "name": "Renamed",
 		"data": map[string]any{"title": map[string]any{"en": "Sale"}}}); isErr {
 		t.Fatal("renaming the shared block refused")
 	}
 	assertModified(t, client, "a new name only", placed)
 
 	client.Travel(time.Hour)
-	if _, isErr := toolCall(t, client, bearer, "cms_save_shared_block", map[string]any{"id": shared["id"], "lock_version": 1,
+	if _, isErr := toolCall(t, client, bearer, "cms.sharedBlocks.save", map[string]any{"id": shared["id"], "lock_version": 1,
 		"data": map[string]any{"title": map[string]any{"en": "Big sale"}}}); isErr {
 		t.Fatal("updating the shared block refused")
 	}

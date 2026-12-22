@@ -15,9 +15,9 @@ import (
 
 const mcpPath = "/api/admin/mcp"
 
-// toolCall runs one MCP tool as bearer: its decoded result text and whether
+// mcpCall runs one MCP tool as bearer: its decoded result text and whether
 // the tool answered an error.
-func toolCall(t testing.TB, client *laraveltest.Client, bearer, name string, args map[string]any) (map[string]any, bool) {
+func mcpCall(t testing.TB, client *laraveltest.Client, bearer, name string, args map[string]any) (map[string]any, bool) {
 	t.Helper()
 	res := client.WithToken(bearer).PostJSON(mcpPath, map[string]any{
 		"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": name, "arguments": args},
@@ -41,6 +41,52 @@ func toolCall(t testing.TB, client *laraveltest.Client, bearer, name string, arg
 	}
 
 	return out, rpc.Result.IsError
+}
+
+// toolCall runs one cms operation (cms.pages.get) as bearer, the way an
+// agent's run script calls it: its answer, or its refusal and true.
+func toolCall(t testing.TB, client *laraveltest.Client, bearer, path string, args map[string]any) (map[string]any, bool) {
+	t.Helper()
+	if args == nil {
+		args = map[string]any{}
+	}
+	got, isErr := mcpCall(t, client, bearer, "run", map[string]any{"code": "const args = " + asJSON(args) + ";\n" +
+		"try { return { ok: " + path + "(args) }; } catch (e) { let m = e.message; try { m = JSON.parse(m); } catch {} return { err: m }; }"})
+	if isErr {
+		t.Fatalf("%s: run failed: %v", path, got)
+	}
+	result, _ := got["result"].(map[string]any)
+	if refusal, refused := result["err"]; refused {
+		if m, ok := refusal.(map[string]any); ok {
+			return m, true
+		}
+
+		return map[string]any{"message": refusal}, true
+	}
+	if m, ok := result["ok"].(map[string]any); ok {
+		return m, false
+	}
+
+	return map[string]any{"value": result["ok"]}, false
+}
+
+// opNames is the operations under cms that bearer's describe lists.
+func opNames(t testing.TB, client *laraveltest.Client, bearer string) string {
+	t.Helper()
+	got, isErr := mcpCall(t, client, bearer, "run", map[string]any{"code": `
+		const out = [];
+		const walk = (path) => {
+			const text = describe(path);
+			for (const m of text.matchAll(/^\/\/ describe\("([^"]+)"\)/gm)) walk(m[1]);
+			for (const m of text.matchAll(/function (\w+)\(/g)) out.push(path + "." + m[1]);
+		};
+		walk("cms");
+		return out.join(",");`})
+	if isErr {
+		t.Fatalf("describe: %v", got)
+	}
+
+	return got["result"].(string)
 }
 
 func toolNames(t testing.TB, client *laraveltest.Client, bearer string) string {
@@ -69,50 +115,50 @@ func TestAnAgentBuildsAPageOverMCP(t *testing.T) {
 	client.PostJSON(mcpPath, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"}).AssertUnauthorized()
 	bearer := issue(t, client, "agent@example.test", "")
 
-	if names := toolNames(t, client, bearer); !strings.HasPrefix(names, "cms_describe,") || strings.Contains(names, "search") || !strings.Contains(names, "cms_set_blocks") {
+	if names := opNames(t, client, bearer); !strings.Contains(names, "cms.site.describe") || toolNames(t, client, bearer) != "run" || !strings.Contains(names, "cms.pages.setBlocks") {
 		t.Errorf("tools = %s", names)
 	}
-	site, _ := toolCall(t, client, bearer, "cms_describe", nil)
+	site, _ := toolCall(t, client, bearer, "cms.site.describe", nil)
 	if !strings.Contains(asJSON(site["page_types"]), `"key":"article"`) || !strings.Contains(asJSON(site["blocks"]), `"kind":"Hero"`) {
 		t.Errorf("describe = %v", truncate(asJSON(site)))
 	}
 
-	page, isErr := toolCall(t, client, bearer, "cms_create_page", map[string]any{
+	page, isErr := toolCall(t, client, bearer, "cms.pages.create", map[string]any{
 		"parent_id": 10, "translations": map[string]any{"en": map[string]any{"name": "Agent post"}},
 	})
 	if isErr {
 		t.Fatalf("create: %v", page)
 	}
 	id := page["id"]
-	bad, isErr := toolCall(t, client, bearer, "cms_set_blocks", map[string]any{"id": id, "blocks": []any{map[string]any{"kind": "Hero"}}})
+	bad, isErr := toolCall(t, client, bearer, "cms.pages.setBlocks", map[string]any{"id": id, "blocks": []any{map[string]any{"kind": "Hero"}}})
 	if !isErr || !strings.Contains(asJSON(bad), "blocks.0.data.title") {
 		t.Errorf("a Hero without title: %v", bad)
 	}
-	stale, isErr := toolCall(t, client, bearer, "cms_set_blocks", map[string]any{"id": id, "lock_version": 99, "blocks": []any{}})
+	stale, isErr := toolCall(t, client, bearer, "cms.pages.setBlocks", map[string]any{"id": id, "lock_version": 99, "blocks": []any{}})
 	if !isErr || !strings.Contains(asJSON(stale), "lock_version is now") {
 		t.Errorf("a stale write: %v", stale)
 	}
-	set, isErr := toolCall(t, client, bearer, "cms_set_blocks", map[string]any{"id": id, "lock_version": page["lock_version"], "blocks": []any{
+	set, isErr := toolCall(t, client, bearer, "cms.pages.setBlocks", map[string]any{"id": id, "lock_version": page["lock_version"], "blocks": []any{
 		map[string]any{"kind": "Hero", "data": map[string]any{"title": map[string]any{"en": "Hello from the agent"}}},
 	}})
 	if isErr || len(set["blocks"].([]any)) != 1 {
 		t.Fatalf("set blocks: %v", set)
 	}
 
-	check, _ := toolCall(t, client, bearer, "cms_check_page", map[string]any{"id": id})
+	check, _ := toolCall(t, client, bearer, "cms.pages.check", map[string]any{"id": id})
 	if check["ok"] != false || !strings.Contains(asJSON(check["issues"]), "translations.uk.name") {
 		t.Errorf("check = %v", check)
 	}
-	md, _ := toolCall(t, client, bearer, "cms_page_markdown", map[string]any{"id": id})
+	md, _ := toolCall(t, client, bearer, "cms.pages.markdown", map[string]any{"id": id})
 	if !strings.Contains(md["markdown"].(string), "Hello from the agent") {
 		t.Errorf("markdown = %v", md["markdown"])
 	}
-	refused, isErr := toolCall(t, client, bearer, "cms_publish_page", map[string]any{"id": id})
+	refused, isErr := toolCall(t, client, bearer, "cms.pages.publish", map[string]any{"id": id})
 	if !isErr || !strings.Contains(asJSON(refused), "translations.uk.name") {
 		t.Errorf("publish without a uk name: %v", refused)
 	}
-	toolCall(t, client, bearer, "cms_update_page", map[string]any{"id": id, "translations": map[string]any{"uk": map[string]any{"name": "Допис агента"}}})
-	published, isErr := toolCall(t, client, bearer, "cms_publish_page", map[string]any{"id": id})
+	toolCall(t, client, bearer, "cms.pages.update", map[string]any{"id": id, "translations": map[string]any{"uk": map[string]any{"name": "Допис агента"}}})
+	published, isErr := toolCall(t, client, bearer, "cms.pages.publish", map[string]any{"id": id})
 	if isErr || published["status"] != "published" {
 		t.Errorf("publish = %v", published)
 	}
@@ -127,15 +173,19 @@ func TestAReadTokenOnMCPOnlyReads(t *testing.T) {
 	client := blogClient(t)
 	bearer := issue(t, client, "reader@example.test", "--read")
 
-	names := toolNames(t, client, bearer)
-	if strings.Contains(names, "execute") || strings.Contains(names, "cms_create_page") || !strings.Contains(names, "cms_get_page") {
-		t.Errorf("tools = %s", names)
+	names := opNames(t, client, bearer)
+	if strings.Contains(names, "cms.pages.create") || !strings.Contains(names, "cms.pages.get") {
+		t.Errorf("operations = %s", names)
 	}
-	got, isErr := toolCall(t, client, bearer, "cms_unpublish_page", map[string]any{"id": 11})
-	if !isErr || !strings.Contains(asJSON(got), "may only read") {
+	got, isErr := toolCall(t, client, bearer, "cms.pages.unpublish", map[string]any{"id": 11})
+	if !isErr || !strings.Contains(asJSON(got), "not in the registry") {
 		t.Errorf("unpublish = %v", got)
 	}
-	page, isErr := toolCall(t, client, bearer, "cms_get_page", map[string]any{"id": 11})
+	res := client.WithToken(bearer).PostJSON("/api/cms/pages/unpublish", map[string]any{"id": 11})
+	if res.Status != 403 || !strings.Contains(res.Body, "may only read") {
+		t.Errorf("unpublish over HTTP = %d %s", res.Status, res.Body)
+	}
+	page, isErr := toolCall(t, client, bearer, "cms.pages.get", map[string]any{"id": 11})
 	if isErr || page["status"] != "published" {
 		t.Errorf("get = %v", page)
 	}
@@ -151,7 +201,7 @@ func TestDescribeLabelsPageFieldsInThePanelLocale(t *testing.T) {
 	)
 	seedScenario(t, client, "blog")
 	bearer := issue(t, client, "agent@example.test", "")
-	site, _ := toolCall(t, client, bearer, "cms_describe", nil)
+	site, _ := toolCall(t, client, bearer, "cms.site.describe", nil)
 	text := asJSON(site["page_fields"])
 	if !strings.Contains(text, `"name (Назва): text, required, translatable"`) || !strings.Contains(text, `body (Контент): richtext`) {
 		t.Errorf("page fields are not in Ukrainian: %s", truncate(text))
@@ -168,7 +218,7 @@ func TestPanelToolsAreOptIn(t *testing.T) {
 	)
 	seedScenario(t, client, "blog")
 	bearer := issue(t, client, "agent@example.test", "")
-	if names := toolNames(t, client, bearer); !strings.HasPrefix(names, "search,query,execute,cms_describe") {
+	if names := toolNames(t, client, bearer); names != "search,query,execute,run" {
 		t.Errorf("tools = %s", names)
 	}
 }
@@ -178,32 +228,32 @@ func TestPanelToolsAreOptIn(t *testing.T) {
 func TestAnAgentTrashesAndRestoresAPage(t *testing.T) {
 	client := blogClient(t)
 	bearer := issue(t, client, "agent@example.test", "")
-	page, _ := toolCall(t, client, bearer, "cms_create_page", map[string]any{
+	page, _ := toolCall(t, client, bearer, "cms.pages.create", map[string]any{
 		"parent_id": 10, "translations": map[string]any{"en": map[string]any{"name": "Scratch"}, "uk": map[string]any{"name": "Чернетка"}},
 	})
 	id := page["id"]
-	if got, isErr := toolCall(t, client, bearer, "cms_trash_page", map[string]any{"id": id}); isErr {
+	if got, isErr := toolCall(t, client, bearer, "cms.pages.trash", map[string]any{"id": id}); isErr {
 		t.Fatalf("trash = %v", got)
 	}
-	if got, isErr := toolCall(t, client, bearer, "cms_get_page", map[string]any{"id": id}); !isErr {
+	if got, isErr := toolCall(t, client, bearer, "cms.pages.get", map[string]any{"id": id}); !isErr {
 		t.Errorf("a trashed page still reads: %v", got)
 	}
-	back, isErr := toolCall(t, client, bearer, "cms_restore_page", map[string]any{"id": id})
+	back, isErr := toolCall(t, client, bearer, "cms.pages.restore", map[string]any{"id": id})
 	if isErr || back["status"] != "draft" {
 		t.Errorf("restore = %v", back)
 	}
-	if got, isErr := toolCall(t, client, bearer, "cms_restore_page", map[string]any{"id": id}); !isErr || !strings.Contains(asJSON(got), "not in the trash") && !strings.Contains(asJSON(got), "No page") {
+	if got, isErr := toolCall(t, client, bearer, "cms.pages.restore", map[string]any{"id": id}); !isErr || !strings.Contains(asJSON(got), "not in the trash") && !strings.Contains(asJSON(got), "No page") {
 		t.Errorf("restoring a live page = %v", got)
 	}
-	if got, isErr := toolCall(t, client, bearer, "cms_publish_page", map[string]any{"id": id}); isErr {
+	if got, isErr := toolCall(t, client, bearer, "cms.pages.publish", map[string]any{"id": id}); isErr {
 		t.Fatalf("publish = %v", got)
 	}
-	if got, isErr := toolCall(t, client, bearer, "cms_trash_page", map[string]any{"id": id}); !isErr || !strings.Contains(asJSON(got), "Unpublish") {
+	if got, isErr := toolCall(t, client, bearer, "cms.pages.trash", map[string]any{"id": id}); !isErr || !strings.Contains(asJSON(got), "Unpublish") {
 		t.Errorf("trashing a published page = %v", got)
 	}
 	reader := issue(t, client, "reader@example.test", "--read")
-	if names := toolNames(t, client, reader); strings.Contains(names, "cms_trash_page") {
-		t.Errorf("a reader sees cms_trash_page")
+	if names := opNames(t, client, reader); strings.Contains(names, "cms.pages.trash") {
+		t.Errorf("a reader sees cms.pages.trash")
 	}
 }
 
@@ -211,19 +261,19 @@ func TestAnAgentTrashesAndRestoresAPage(t *testing.T) {
 func TestAWriteAnswersCompactly(t *testing.T) {
 	client := blogClient(t)
 	bearer := issue(t, client, "agent@example.test", "")
-	page, _ := toolCall(t, client, bearer, "cms_create_page", map[string]any{
+	page, _ := toolCall(t, client, bearer, "cms.pages.create", map[string]any{
 		"parent_id": 10, "translations": map[string]any{"en": map[string]any{"name": "Short"}},
 	})
 	if _, whole := page["translations"]; whole || page["lock_version"] == nil || page["id"] == nil {
 		t.Errorf("create answered %v", page)
 	}
-	set, _ := toolCall(t, client, bearer, "cms_set_blocks", map[string]any{"id": page["id"], "blocks": []any{
+	set, _ := toolCall(t, client, bearer, "cms.pages.setBlocks", map[string]any{"id": page["id"], "blocks": []any{
 		map[string]any{"kind": "Hero", "data": map[string]any{"title": map[string]any{"en": "Hi"}}},
 	}})
 	if blocks := asJSON(set["blocks"]); !strings.Contains(blocks, `"kind":"Hero"`) || strings.Contains(blocks, "data") || len(asJSON(set)) > 600 {
 		t.Errorf("set_blocks answered %s", asJSON(set))
 	}
-	full, _ := toolCall(t, client, bearer, "cms_update_page", map[string]any{"id": page["id"], "return": "page",
+	full, _ := toolCall(t, client, bearer, "cms.pages.update", map[string]any{"id": page["id"], "return": "page",
 		"translations": map[string]any{"en": map[string]any{"summary": "S"}}})
 	if _, whole := full["translations"]; !whole {
 		t.Errorf(`return "page" answered %v`, full)
@@ -236,8 +286,8 @@ func TestAWriteAnswersCompactly(t *testing.T) {
 func TestAnAgentChangesSettings(t *testing.T) {
 	client := blogClient(t)
 	bearer := issue(t, client, "agent@example.test", "")
-	groups, _ := toolCall(t, client, bearer, "cms_get_settings", map[string]any{})
-	if described, _ := toolCall(t, client, bearer, "cms_describe", map[string]any{}); !strings.Contains(asJSON(described["settings"]), `"shop"`) {
+	groups, _ := toolCall(t, client, bearer, "cms.settings.get", map[string]any{})
+	if described, _ := toolCall(t, client, bearer, "cms.site.describe", map[string]any{}); !strings.Contains(asJSON(described["settings"]), `"shop"`) {
 		t.Errorf("describe settings = %v", described["settings"])
 	}
 	for _, key := range []string{`"site"`, `"seo"`, `"notifications"`, `"shop"`} {
@@ -245,22 +295,22 @@ func TestAnAgentChangesSettings(t *testing.T) {
 			t.Errorf("groups lack %s: %s", key, asJSON(groups))
 		}
 	}
-	shop, _ := toolCall(t, client, bearer, "cms_get_settings", map[string]any{"group": "shop"})
+	shop, _ := toolCall(t, client, bearer, "cms.settings.get", map[string]any{"group": "shop"})
 	if fields := asJSON(shop["fields"]); !strings.Contains(fields, "api_key (Payment API key): secret") || !strings.Contains(fields, `"currency: text, required"`) {
 		t.Errorf("shop fields = %s", fields)
 	}
 	if values := asJSON(shop["values"]); !strings.Contains(values, `"currency":"EUR"`) || !strings.Contains(values, `"api_key":false`) {
 		t.Errorf("shop values = %s", values)
 	}
-	bad, isErr := toolCall(t, client, bearer, "cms_set_settings", map[string]any{"group": "shop", "values": map[string]any{"nope": 1}})
+	bad, isErr := toolCall(t, client, bearer, "cms.settings.set", map[string]any{"group": "shop", "values": map[string]any{"nope": 1}})
 	if !isErr || !strings.Contains(asJSON(bad), "values has no key [nope]") {
 		t.Errorf("unknown key = %v", bad)
 	}
-	bad, isErr = toolCall(t, client, bearer, "cms_set_settings", map[string]any{"group": "shop", "values": map[string]any{"currency": ""}})
+	bad, isErr = toolCall(t, client, bearer, "cms.settings.set", map[string]any{"group": "shop", "values": map[string]any{"currency": ""}})
 	if !isErr || !strings.Contains(asJSON(bad), "values.currency") {
 		t.Errorf("empty required = %v", bad)
 	}
-	set, isErr := toolCall(t, client, bearer, "cms_set_settings", map[string]any{"group": "shop", "values": map[string]any{
+	set, isErr := toolCall(t, client, bearer, "cms.settings.set", map[string]any{"group": "shop", "values": map[string]any{
 		"currency": "USD", "api_key": "k-secret", "banner": map[string]any{"en": "Sale"},
 	}})
 	if values := asJSON(set["values"]); isErr || !strings.Contains(values, `"currency":"USD"`) || !strings.Contains(values, `"api_key":true`) ||
@@ -268,12 +318,12 @@ func TestAnAgentChangesSettings(t *testing.T) {
 		t.Errorf("set = %s", asJSON(set))
 	}
 	// A write leaves the keys it does not name: the secret stays set.
-	set, _ = toolCall(t, client, bearer, "cms_set_settings", map[string]any{"group": "site", "values": map[string]any{"site_name": "Agent's site"}})
+	set, _ = toolCall(t, client, bearer, "cms.settings.set", map[string]any{"group": "site", "values": map[string]any{"site_name": "Agent's site"}})
 	if !strings.Contains(asJSON(set), "Agent's site") {
 		t.Errorf("site = %s", asJSON(set))
 	}
 	// A number may be blank: the site then uses its default.
-	set, isErr = toolCall(t, client, bearer, "cms_set_settings", map[string]any{"group": "seo", "values": map[string]any{
+	set, isErr = toolCall(t, client, bearer, "cms.settings.set", map[string]any{"group": "seo", "values": map[string]any{
 		"seo_default_description":      map[string]any{"en": "What we do"},
 		"seo_sitemap_per_chunk":        nil,
 		"seo_not_found_retention_days": nil,
@@ -287,7 +337,7 @@ func TestAnAgentChangesSettings(t *testing.T) {
 	}
 	client.WithToken(bearer).GetJSON(cms.APIPrefix + "/settings/nope").AssertStatus(404)
 	reader := issue(t, client, "reader@example.test", "--read")
-	if names := toolNames(t, client, reader); strings.Contains(names, "cms_set_settings") || !strings.Contains(names, "cms_get_settings") {
+	if names := opNames(t, client, reader); strings.Contains(names, "cms.settings.set") || !strings.Contains(names, "cms.settings.get") {
 		t.Errorf("reader tools = %s", names)
 	}
 }
@@ -297,51 +347,51 @@ func TestAnAgentChangesSettings(t *testing.T) {
 func TestAnAgentKeepsCollections(t *testing.T) {
 	client := blogClient(t)
 	bearer := issue(t, client, "agent@example.test", "")
-	described, _ := toolCall(t, client, bearer, "cms_describe", map[string]any{})
+	described, _ := toolCall(t, client, bearer, "cms.site.describe", map[string]any{})
 	if got := asJSON(described["collections"]); !strings.Contains(got, `"emails"`) || !strings.Contains(got, "address: text, required") || strings.Contains(got, "status") {
 		t.Errorf("describe collections = %s", got)
 	}
-	bad, isErr := toolCall(t, client, bearer, "cms_save_entry", map[string]any{"collection": "emails", "data": map[string]any{"address": "not-an-email"}})
+	bad, isErr := toolCall(t, client, bearer, "cms.entries.save", map[string]any{"collection": "emails", "data": map[string]any{"address": "not-an-email"}})
 	if !isErr || !strings.Contains(asJSON(bad), "data.address") {
 		t.Errorf("bad email = %v", bad)
 	}
-	bad, isErr = toolCall(t, client, bearer, "cms_save_entry", map[string]any{"collection": "emails", "data": map[string]any{"mail": "a@b.c"}})
+	bad, isErr = toolCall(t, client, bearer, "cms.entries.save", map[string]any{"collection": "emails", "data": map[string]any{"mail": "a@b.c"}})
 	if !isErr || !strings.Contains(asJSON(bad), "data has no key [mail]; it takes: address") {
 		t.Errorf("unknown key = %v", bad)
 	}
-	if bad, isErr = toolCall(t, client, bearer, "cms_list_entries", map[string]any{"collection": "faxes"}); !isErr || !strings.Contains(asJSON(bad), "emails") {
+	if bad, isErr = toolCall(t, client, bearer, "cms.entries.list", map[string]any{"collection": "faxes"}); !isErr || !strings.Contains(asJSON(bad), "emails") {
 		t.Errorf("unknown collection = %v", bad)
 	}
-	made, isErr := toolCall(t, client, bearer, "cms_save_entry", map[string]any{"collection": "socials", "data": map[string]any{
+	made, isErr := toolCall(t, client, bearer, "cms.entries.save", map[string]any{"collection": "socials", "data": map[string]any{
 		"name": "Telegram", "label": "TG", "href": "https://t.me/acme",
 	}})
 	if isErr || made["status"] != "published" || made["lock_version"] != float64(0) {
 		t.Fatalf("create = %v", made)
 	}
 	id := made["id"]
-	changed, isErr := toolCall(t, client, bearer, "cms_save_entry", map[string]any{"collection": "socials", "entry": id, "lock_version": 0,
+	changed, isErr := toolCall(t, client, bearer, "cms.entries.save", map[string]any{"collection": "socials", "entry": id, "lock_version": 0,
 		"data": map[string]any{"label": "Tg"}, "status": "draft"})
 	if isErr || changed["status"] != "draft" {
 		t.Fatalf("update = %v", changed)
 	}
-	if stale, isErr := toolCall(t, client, bearer, "cms_save_entry", map[string]any{"collection": "socials", "entry": id, "lock_version": 0,
+	if stale, isErr := toolCall(t, client, bearer, "cms.entries.save", map[string]any{"collection": "socials", "entry": id, "lock_version": 0,
 		"data": map[string]any{"label": "X"}}); !isErr || !strings.Contains(asJSON(stale), "lock_version is now 1") {
 		t.Errorf("stale = %v", stale)
 	}
-	list, _ := toolCall(t, client, bearer, "cms_list_entries", map[string]any{"collection": "socials"})
+	list, _ := toolCall(t, client, bearer, "cms.entries.list", map[string]any{"collection": "socials"})
 	if got := asJSON(list["data"]); !strings.Contains(got, `"label":"Tg"`) || !strings.Contains(got, `"href":"https://t.me/acme"`) || !strings.Contains(got, `"draft"`) {
 		t.Errorf("list = %s", got)
 	}
 	if meta := asJSON(list["meta"]); !strings.Contains(meta, `"total":1`) || !strings.Contains(asJSON(list["data"]), `"updated_at":"`) {
 		t.Errorf("meta = %s, data = %s", meta, asJSON(list["data"]))
 	}
-	if published, _ := toolCall(t, client, bearer, "cms_list_entries", map[string]any{"collection": "socials", "status": "published"}); asJSON(published["data"]) != "[]" {
+	if published, _ := toolCall(t, client, bearer, "cms.entries.list", map[string]any{"collection": "socials", "status": "published"}); asJSON(published["data"]) != "[]" {
 		t.Errorf("status=published = %s", asJSON(published["data"]))
 	}
-	if later, _ := toolCall(t, client, bearer, "cms_list_entries", map[string]any{"collection": "socials", "updated_since": "2999-01-01"}); asJSON(later["data"]) != "[]" {
+	if later, _ := toolCall(t, client, bearer, "cms.entries.list", map[string]any{"collection": "socials", "updated_since": "2999-01-01"}); asJSON(later["data"]) != "[]" {
 		t.Errorf("updated_since = %s", asJSON(later["data"]))
 	}
-	if gone, isErr := toolCall(t, client, bearer, "cms_delete_entry", map[string]any{"collection": "socials", "entry": id}); isErr {
+	if gone, isErr := toolCall(t, client, bearer, "cms.entries.delete", map[string]any{"collection": "socials", "entry": id}); isErr {
 		t.Fatalf("delete = %v", gone)
 	}
 	client.WithToken(bearer).GetJSON(cms.APIPrefix+"/collections/socials/entries").AssertOK().AssertJSONPath("data", []any{})
@@ -352,68 +402,68 @@ func TestAnAgentKeepsCollections(t *testing.T) {
 func TestAnAgentEditsLayoutsAndSharedBlocks(t *testing.T) {
 	client := blogClient(t)
 	bearer := issue(t, client, "agent@example.test", "")
-	described, _ := toolCall(t, client, bearer, "cms_describe", map[string]any{})
+	described, _ := toolCall(t, client, bearer, "cms.site.describe", map[string]any{})
 	if got := asJSON(described["layouts"]); !strings.Contains(got, `"key":"promo"`) || !strings.Contains(got, `"areas":["banner"]`) || !strings.Contains(got, "copyright") {
 		t.Errorf("describe layouts = %s", got)
 	}
-	if got, isErr := toolCall(t, client, bearer, "cms_update_layout", map[string]any{"layout": "shell", "values": map[string]any{"copyrite": "x"}}); !isErr ||
+	if got, isErr := toolCall(t, client, bearer, "cms.layouts.update", map[string]any{"layout": "shell", "values": map[string]any{"copyrite": "x"}}); !isErr ||
 		!strings.Contains(asJSON(got), "values has no key [copyrite]") {
 		t.Errorf("unknown layout key = %v", got)
 	}
-	shell, isErr := toolCall(t, client, bearer, "cms_update_layout", map[string]any{"layout": "shell", "values": map[string]any{
+	shell, isErr := toolCall(t, client, bearer, "cms.layouts.update", map[string]any{"layout": "shell", "values": map[string]any{
 		"copyright": map[string]any{"en": "© Acme"},
 	}})
 	if isErr || !strings.Contains(asJSON(shell["values"]), "© Acme") {
 		t.Fatalf("update shell = %v", shell)
 	}
 	// null in an optional translatable field is no value, as in a page block.
-	shared, isErr := toolCall(t, client, bearer, "cms_save_shared_block", map[string]any{"kind": "Hero", "name": "Sale banner",
+	shared, isErr := toolCall(t, client, bearer, "cms.sharedBlocks.save", map[string]any{"kind": "Hero", "name": "Sale banner",
 		"data": map[string]any{"title": map[string]any{"en": "Sale"}, "subtitle": nil, "ctaLabel": map[string]any{"en": nil}}})
 	if isErr || shared["id"] == nil {
 		t.Fatalf("create shared = %v", shared)
 	}
-	if got, isErr := toolCall(t, client, bearer, "cms_save_shared_block", map[string]any{"kind": "Hero", "name": "No title"}); !isErr || !strings.Contains(asJSON(got), "data.title") {
+	if got, isErr := toolCall(t, client, bearer, "cms.sharedBlocks.save", map[string]any{"kind": "Hero", "name": "No title"}); !isErr || !strings.Contains(asJSON(got), "data.title") {
 		t.Errorf("shared without its required title = %v", got)
 	}
-	area, isErr := toolCall(t, client, bearer, "cms_set_layout_blocks", map[string]any{"layout": "promo", "area": "banner", "blocks": []any{
+	area, isErr := toolCall(t, client, bearer, "cms.layouts.setBlocks", map[string]any{"layout": "promo", "area": "banner", "blocks": []any{
 		map[string]any{"shared": shared["id"]},
 	}})
 	if isErr || !strings.Contains(asJSON(area), `"shared":`) {
 		t.Fatalf("set area = %v", area)
 	}
-	page, _ := toolCall(t, client, bearer, "cms_get_page", map[string]any{"id": 11})
-	placed, isErr := toolCall(t, client, bearer, "cms_set_blocks", map[string]any{"id": 11, "lock_version": page["lock_version"], "blocks": []any{
+	page, _ := toolCall(t, client, bearer, "cms.pages.get", map[string]any{"id": 11})
+	placed, isErr := toolCall(t, client, bearer, "cms.pages.setBlocks", map[string]any{"id": 11, "lock_version": page["lock_version"], "blocks": []any{
 		map[string]any{"shared": shared["id"]},
 	}})
 	if isErr {
 		t.Fatalf("place a shared block on a page without its kind = %v", placed)
 	}
-	if page, _ = toolCall(t, client, bearer, "cms_get_page", map[string]any{"id": 11}); !strings.Contains(asJSON(page["blocks"]), `"kind":"Hero"`) ||
+	if page, _ = toolCall(t, client, bearer, "cms.pages.get", map[string]any{"id": 11}); !strings.Contains(asJSON(page["blocks"]), `"kind":"Hero"`) ||
 		!strings.Contains(asJSON(page["blocks"]), `"shared":`) {
 		t.Errorf("page blocks = %s", asJSON(page["blocks"]))
 	}
-	if got, isErr := toolCall(t, client, bearer, "cms_set_blocks", map[string]any{"id": 11, "blocks": []any{map[string]any{"shared": 999}}}); !isErr ||
+	if got, isErr := toolCall(t, client, bearer, "cms.pages.setBlocks", map[string]any{"id": 11, "blocks": []any{map[string]any{"shared": 999}}}); !isErr ||
 		!strings.Contains(asJSON(got), "blocks.0.kind") {
 		t.Errorf("a missing shared block = %v", got)
 	}
-	toolCall(t, client, bearer, "cms_set_blocks", map[string]any{"id": 11, "blocks": []any{}})
-	if got, isErr := toolCall(t, client, bearer, "cms_set_layout_blocks", map[string]any{"layout": "promo", "area": "footer", "blocks": []any{}}); !isErr || !strings.Contains(asJSON(got), "it has: banner") {
+	toolCall(t, client, bearer, "cms.pages.setBlocks", map[string]any{"id": 11, "blocks": []any{}})
+	if got, isErr := toolCall(t, client, bearer, "cms.layouts.setBlocks", map[string]any{"layout": "promo", "area": "footer", "blocks": []any{}}); !isErr || !strings.Contains(asJSON(got), "it has: banner") {
 		t.Errorf("unknown area = %v", got)
 	}
-	changed, isErr := toolCall(t, client, bearer, "cms_save_shared_block", map[string]any{"id": shared["id"], "lock_version": 0,
+	changed, isErr := toolCall(t, client, bearer, "cms.sharedBlocks.save", map[string]any{"id": shared["id"], "lock_version": 0,
 		"data": map[string]any{"title": map[string]any{"en": "Big sale"}}})
 	if isErr || changed["lock_version"] != float64(1) {
 		t.Fatalf("update shared = %v", changed)
 	}
-	one, _ := toolCall(t, client, bearer, "cms_get_shared_blocks", map[string]any{"id": shared["id"]})
+	one, _ := toolCall(t, client, bearer, "cms.sharedBlocks.get", map[string]any{"id": shared["id"]})
 	if one["uses"] != float64(1) || !strings.Contains(asJSON(one["data"]), "Big sale") || one["name"] != "Sale banner" {
 		t.Errorf("shared = %v", one)
 	}
-	if got, isErr := toolCall(t, client, bearer, "cms_delete_shared_block", map[string]any{"id": shared["id"]}); !isErr || !strings.Contains(asJSON(got), "placed in 1") {
+	if got, isErr := toolCall(t, client, bearer, "cms.sharedBlocks.delete", map[string]any{"id": shared["id"]}); !isErr || !strings.Contains(asJSON(got), "placed in 1") {
 		t.Errorf("delete placed = %v", got)
 	}
-	toolCall(t, client, bearer, "cms_set_layout_blocks", map[string]any{"layout": "promo", "area": "banner", "blocks": []any{}})
-	if got, isErr := toolCall(t, client, bearer, "cms_delete_shared_block", map[string]any{"id": shared["id"]}); isErr {
+	toolCall(t, client, bearer, "cms.layouts.setBlocks", map[string]any{"layout": "promo", "area": "banner", "blocks": []any{}})
+	if got, isErr := toolCall(t, client, bearer, "cms.sharedBlocks.delete", map[string]any{"id": shared["id"]}); isErr {
 		t.Errorf("delete = %v", got)
 	}
 	promo := client.WithToken(bearer).GetJSON(cms.APIPrefix + "/layouts/promo").AssertOK().Body
@@ -427,32 +477,32 @@ func TestAnAgentEditsLayoutsAndSharedBlocks(t *testing.T) {
 func TestAnAgentMovesRedirects(t *testing.T) {
 	client := blogClient(t)
 	bearer := issue(t, client, "agent@example.test", "")
-	made, isErr := toolCall(t, client, bearer, "cms_save_redirect", map[string]any{"from_path": "/how-we-work", "to_path": "/blog/first-post", "locale": "en"})
+	made, isErr := toolCall(t, client, bearer, "cms.redirects.save", map[string]any{"from_path": "/how-we-work", "to_path": "/blog/first-post", "locale": "en"})
 	if isErr || made["status_code"] != float64(301) || made["is_own"] != true {
 		t.Fatalf("save = %v", made)
 	}
-	loop, isErr := toolCall(t, client, bearer, "cms_save_redirect", map[string]any{"from_path": "/how-we-work", "to_path": "/blog/first-post", "locale": "en"})
+	loop, isErr := toolCall(t, client, bearer, "cms.redirects.save", map[string]any{"from_path": "/how-we-work", "to_path": "/blog/first-post", "locale": "en"})
 	if !isErr || !strings.Contains(asJSON(loop), "from_path") {
 		t.Errorf("a duplicate from_path: %v", loop)
 	}
-	changed, isErr := toolCall(t, client, bearer, "cms_save_redirect", map[string]any{"redirect": made["id"], "from_path": "/services",
+	changed, isErr := toolCall(t, client, bearer, "cms.redirects.save", map[string]any{"redirect": made["id"], "from_path": "/services",
 		"to_path": "/blog/first-post", "locale": "en", "status_code": 302})
 	if isErr || changed["from_path"] != "services" || changed["status_code"] != float64(302) || changed["id"] != made["id"] {
 		t.Errorf("change = %v", changed)
 	}
-	list, _ := toolCall(t, client, bearer, "cms_list_redirects", map[string]any{"locale": "en"})
+	list, _ := toolCall(t, client, bearer, "cms.redirects.list", map[string]any{"locale": "en"})
 	if got := asJSON(list["data"]); !strings.Contains(got, `"from_path":"services"`) || strings.Contains(got, "how-we-work") {
 		t.Errorf("list = %s", got)
 	}
-	theirs, isErr := toolCall(t, client, bearer, "cms_save_redirect", map[string]any{"redirect": 1, "from_path": "/x", "to_path": "/blog/first-post", "locale": "en"})
+	theirs, isErr := toolCall(t, client, bearer, "cms.redirects.save", map[string]any{"redirect": 1, "from_path": "/x", "to_path": "/blog/first-post", "locale": "en"})
 	if !isErr || !strings.Contains(asJSON(theirs), "cannot be changed through this token") {
 		t.Errorf("an admin's redirect: %v", theirs)
 	}
-	if _, isErr := toolCall(t, client, bearer, "cms_delete_redirect", map[string]any{"redirect": made["id"]}); isErr {
+	if _, isErr := toolCall(t, client, bearer, "cms.redirects.delete", map[string]any{"redirect": made["id"]}); isErr {
 		t.Error("delete refused")
 	}
 	reader := issue(t, client, "reader@example.test", "--read")
-	if names := toolNames(t, client, reader); !strings.Contains(names, "cms_list_redirects") || strings.Contains(names, "cms_save_redirect") || strings.Contains(names, "cms_delete_redirect") {
+	if names := opNames(t, client, reader); !strings.Contains(names, "cms.redirects.list") || strings.Contains(names, "cms.redirects.save") || strings.Contains(names, "cms.redirects.delete") {
 		t.Errorf("reader tools = %s", names)
 	}
 }
@@ -463,17 +513,17 @@ func TestAnAgentMovesRedirects(t *testing.T) {
 func TestAnAgentWritesTheIdentity(t *testing.T) {
 	client := blogClient(t)
 	bearer := issue(t, client, "agent@example.test", "")
-	if described, _ := toolCall(t, client, bearer, "cms_describe", map[string]any{}); !strings.Contains(asJSON(described["settings"]), `"identity"`) {
+	if described, _ := toolCall(t, client, bearer, "cms.site.describe", map[string]any{}); !strings.Contains(asJSON(described["settings"]), `"identity"`) {
 		t.Errorf("describe settings = %v", described["settings"])
 	}
-	bad, isErr := toolCall(t, client, bearer, "cms_set_settings", map[string]any{"group": "identity", "values": map[string]any{
+	bad, isErr := toolCall(t, client, bearer, "cms.settings.set", map[string]any{"group": "identity", "values": map[string]any{
 		"identity_type": "local_business", "identity_opening_hours": []any{map[string]any{"days": []any{"Monday"}, "opens": "9am"}},
 	}})
 	if errs := asJSON(bad); !isErr || !strings.Contains(errs, "identity_street") || !strings.Contains(errs, "identity_opening_hours.0.opens") ||
 		!strings.Contains(errs, "identity_opening_hours.0.closes") {
 		t.Errorf("a local business without an address, bad hours: %s", errs)
 	}
-	set, isErr := toolCall(t, client, bearer, "cms_set_settings", map[string]any{"group": "identity", "values": map[string]any{
+	set, isErr := toolCall(t, client, bearer, "cms.settings.set", map[string]any{"group": "identity", "values": map[string]any{
 		"identity_type": "local_business", "identity_subtype": "ProfessionalService", "identity_legal_name": "Divotek LLC",
 		"identity_street": map[string]any{"en": "1 Main St", "uk": "вул. Головна, 1"}, "identity_locality": map[string]any{"en": "Kyiv"},
 		"identity_country": "UA", "identity_latitude": 50.45, "identity_longitude": 30.52,
@@ -492,7 +542,7 @@ func TestAnAgentWritesTheIdentity(t *testing.T) {
 		}
 	}
 	reader := issue(t, client, "reader@example.test", "--read")
-	if got, isErr := toolCall(t, client, reader, "cms_get_settings", map[string]any{"group": "identity"}); isErr || !strings.Contains(asJSON(got["values"]), "Divotek LLC") {
+	if got, isErr := toolCall(t, client, reader, "cms.settings.get", map[string]any{"group": "identity"}); isErr || !strings.Contains(asJSON(got["values"]), "Divotek LLC") {
 		t.Errorf("reader get = %v", got)
 	}
 }

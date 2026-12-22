@@ -63,7 +63,7 @@ func TestASystemPageCarriesItsSubtype(t *testing.T) {
 	}
 	id := column(t, client, "tbtop_pages", "id", "system_key", "home")
 	bearer := issue(t, client, "agent@example.test", "")
-	if got, isErr := toolCall(t, client, bearer, "cms_update_page", map[string]any{"id": id, "fields": map[string]any{"badge": "New"}}); isErr {
+	if got, isErr := toolCall(t, client, bearer, "cms.pages.update", map[string]any{"id": id, "fields": map[string]any{"badge": "New"}}); isErr {
 		t.Fatalf("badge refused: %v", got)
 	}
 	if f := column(t, client, "tbtop_pages", "fields", "system_key", "home").(map[string]any); f["badge"] != "New" {
