@@ -3,7 +3,7 @@ module github.com/DiVotek/tbtop-cms/go
 go 1.27.1
 
 require (
-	github.com/DiVotek/tbtop/packages/go v0.9.4-0.20261222134948-3c190df9650f
+	github.com/DiVotek/tbtop/packages/go v0.9.4-0.20261222135519-bda5ff9f7953
 	github.com/google/uuid v1.6.0
 	github.com/spatie/db-dumper-go v0.1.1
 	github.com/spatie/laravel-backup-go v0.1.2
