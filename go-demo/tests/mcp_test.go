@@ -168,7 +168,8 @@ func TestAnAgentBuildsAPageOverMCP(t *testing.T) {
 	}
 }
 
-// A --read token sees only the tools that read, and a write is refused.
+// A --read token sees only the operations that read; a write is not there
+// for it, in a script or over HTTP.
 func TestAReadTokenOnMCPOnlyReads(t *testing.T) {
 	client := blogClient(t)
 	bearer := issue(t, client, "reader@example.test", "--read")
@@ -182,7 +183,7 @@ func TestAReadTokenOnMCPOnlyReads(t *testing.T) {
 		t.Errorf("unpublish = %v", got)
 	}
 	res := client.WithToken(bearer).PostJSON("/api/cms/pages/unpublish", map[string]any{"id": 11})
-	if res.Status != 403 || !strings.Contains(res.Body, "may only read") {
+	if res.Status != 404 { // a reader does not learn a write is there
 		t.Errorf("unpublish over HTTP = %d %s", res.Status, res.Body)
 	}
 	page, isErr := toolCall(t, client, bearer, "cms.pages.get", map[string]any{"id": 11})
