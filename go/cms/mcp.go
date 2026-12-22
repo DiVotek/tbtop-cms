@@ -25,6 +25,7 @@ const mcpInstructions = "This is a website's CMS. Use the run tool: a script cal
 	"Start with cms.site.describe(): page types and their fields, block kinds, locales, layouts, settings groups and collections; " +
 	"describe(\"cms\") lists the namespaces (pages, settings, entries, layouts, sharedBlocks, redirects, media, submissions) " +
 	"and describe(\"cms.pages\") their operations with argument types. " +
+	"describe() lists every namespace, the cms's and those the site adds; read a namespace's describe before using it. " +
 	"Pass the lock_version you read to every write. Translatable values are objects by locale. " +
 	"A write answers with id, status, lock_version, url and block ids; add return: \"page\" for the whole page. " +
 	"A media value takes an id or {url, alt}."
