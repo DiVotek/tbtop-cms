@@ -148,8 +148,8 @@ func TestAnAgentBuildsAPageOverMCP(t *testing.T) {
 	}
 
 	found, _ := toolCall(t, client, bearer, "cms.pages.list", map[string]any{
-		"where": map[string]any{"field": "blocks", "op": "contains", "value": "Hello from the agent"}, "fields": []any{"id", "blocks.kind"}})
-	if asJSON(found) != `{"items":[{"blocks":[{"kind":"Hero"}],"id":`+asJSON(id)+`}],"more":false}` {
+		"where": map[string]any{"field": "blocks", "op": "contains", "value": "Hello from the agent"}, "fields": []any{"id", "blocks", "seo_missing"}})
+	if asJSON(found) != `{"items":[{"blocks":["Hero"],"id":`+asJSON(id)+`,"seo_missing":["en.title","en.description","uk.title","uk.description"]}],"more":false}` {
 		t.Errorf("pages with the block's text = %s", asJSON(found))
 	}
 	if wrong, isErr := toolCall(t, client, bearer, "cms.site.describe", map[string]any{"blocks": []any{"hero"}}); !isErr || !strings.Contains(asJSON(wrong), "No block kind hero") ||

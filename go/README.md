@@ -1169,11 +1169,13 @@ with argument and answer types; a wrong name throws with the nearest ones.
 An argument naming a row is `id`, one naming what the site declares is `key`
 (`cms.settings.get({key: "seo"})`, `cms.layouts.get({key: "shell"})`). The
 lists take the registry's `where`, `sort`, `fields`, `limit` and `offset`
-and answer `{items, more}`; `cms.pages.list` gives each page as
-`cms.pages.get` does, blocks included, so pick keys with `fields`:
+and answer `{items, more}`. `cms.pages.list` gives each page in brief (names,
+URLs, block kinds, the SEO texts it lacks); `cms.pages.get` reads one whole,
+in the same script:
 
 ```js
-cms.pages.list({ where: { field: "blocks", op: "contains", value: "faq" }, fields: ["id", "translations.en.name", "blocks.kind"] });
+const faqs = cms.pages.list({ where: { field: "blocks", op: "contains", value: "faq" } }).items;
+return faqs.filter(p => p.seo_missing.length).map(p => cms.pages.get({ id: p.id }));
 ```
 
 A block list is written whole, and so is a repeater's list of rows (a FAQ's

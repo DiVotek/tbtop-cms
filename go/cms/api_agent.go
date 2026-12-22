@@ -122,7 +122,7 @@ func (a *apiCall) checkPage() (apiAnswer, error) {
 	add := func(level, field, format string, args ...any) {
 		issues = append(issues, checkIssue{level, field, fmt.Sprintf(format, args...)})
 	}
-	names, seo := p.Translations("name"), p.Seo()
+	names := p.Translations("name")
 	for _, locale := range a.locales.active {
 		if noText(names[locale]) {
 			add("error", "translations."+locale+".name", `No name in "%s", which the site shows.`, locale)
@@ -130,11 +130,12 @@ func (a *apiCall) checkPage() (apiAnswer, error) {
 		if !p.IsSystem && !hasSlug(slugs, locale) {
 			add("error", "translations."+locale+".slug", `No address in "%s": the page is not reachable there.`, locale)
 		}
-		if noText(asMap(seo["title"])[locale]) {
-			add("warning", "translations."+locale+".seo.title", `No SEO title in "%s": the name is used.`, locale)
-		}
-		if noText(asMap(seo["description"])[locale]) {
-			add("warning", "translations."+locale+".seo.description", `No SEO description in "%s".`, locale)
+	}
+	for _, gap := range seoGaps(p, a.locales.active) {
+		if gap.key == "title" {
+			add("warning", "translations."+gap.locale+".seo.title", `No SEO title in "%s": the name is used.`, gap.locale)
+		} else {
+			add("warning", "translations."+gap.locale+".seo.description", `No SEO description in "%s".`, gap.locale)
 		}
 	}
 	issues = append(issues, a.checkBlocks(p)...)
@@ -418,4 +419,23 @@ func (a *apiCall) describeNotes() []any {
 		"Form submissions (visitors' personal data): GET forms/{form}/submissions, DELETE submissions/{id}, only with a token issued with --submissions.",
 		"A category's page answer has starter_blocks: by child type, the blocks ({id, kind}, empty) a new child page starts with; they are set in the admin. Fill them, or swap one for a shared block with {\"shared\": id}, through PUT pages/{id}/blocks.",
 	)
+}
+
+// seoGap is an SEO text a page lacks in a locale the site shows.
+type seoGap struct{ locale, key string }
+
+// seoGaps are the SEO title and description p lacks in locales, the
+// warnings cms.pages.check gives and the seo_missing of a page brief.
+func seoGaps(p *PageRow, locales []string) []seoGap {
+	seo := p.Seo()
+	var out []seoGap
+	for _, locale := range locales {
+		for _, key := range []string{"title", "description"} {
+			if noText(asMap(seo[key])[locale]) {
+				out = append(out, seoGap{locale, key})
+			}
+		}
+	}
+
+	return out
 }

@@ -32,6 +32,23 @@ type pageView struct {
 	Starters     map[string][]blockRef `json:"starter_blocks,omitempty" desc:"A category's: by child type, the blocks a new child page starts with."`
 }
 
+// pageBrief is a page as cms.pages.list gives it: enough to pick the pages
+// to read whole with cms.pages.get.
+type pageBrief struct {
+	ID           int64              `json:"id"`
+	ParentID     *int64             `json:"parent_id"`
+	Type         string             `json:"type"`
+	Subtype      *string            `json:"subtype"`
+	Status       string             `json:"status" desc:"draft or published."`
+	DisplayState string             `json:"display_state" desc:"draft, scheduled, published or expired now."`
+	Name         map[string]*string `json:"name" desc:"By locale."`
+	URL          map[string]*string `json:"url" desc:"By locale; null where the page has no address."`
+	UpdatedAt    *string            `json:"updated_at"`
+	LockVersion  int64              `json:"lock_version"`
+	Blocks       []string           `json:"blocks" desc:"Its block kinds, in order."`
+	SEOMissing   []string           `json:"seo_missing" desc:"SEO texts it lacks in the locales the site shows: \"uk.title\", \"en.description\"."`
+}
+
 // pageTexts are a page's texts in one locale.
 type pageTexts struct {
 	Name    *string        `json:"name"`

@@ -14,8 +14,9 @@ import (
 /* The cms's list operations take the registry's list arguments (where, sort,
 fields, limit, offset) and answer {items, more}, as every list in the
 registry does: cms.pages.list({where: {field: "type", op: "eq", value:
-"article"}, fields: ["id", "translations.en.name", "blocks.kind"]}). Their
-items are the answers of the matching get, typed for describe. */
+"article"}, fields: ["id", "name.en", "blocks"]}). A page list is in brief
+(cms.pages.get reads one whole); the other lists' items are their records.
+Every item is typed for describe. */
 
 var pageListFields = mcp.Fields{
 	{Name: "id", Type: "number", Column: tablePages + ".id"},
@@ -93,8 +94,8 @@ type plainList struct {
 }
 
 func (c *CMS) listOps(o *mcp.Ops) {
-	o.Read("cms.pages.list", "Pages out of the trash, drafts too, in tree order unless sorted: each as cms.pages.get gives it, blocks included; pick keys with fields.",
-		func(r *web.Request, in pagesList) (mcp.Page[pageView], error) { return c.listPages(r, in.List) }).WithFields(pageListFields)
+	o.Read("cms.pages.list", "Pages out of the trash, drafts too, in tree order unless sorted, in brief: names, block kinds and missing SEO texts. Read a page whole with cms.pages.get, in the same script: list.items.map(p => cms.pages.get({id: p.id})).",
+		func(r *web.Request, in pagesList) (mcp.Page[pageBrief], error) { return c.listPages(r, in.List) }).WithFields(pageListFields)
 	o.Read("cms.entries.list", "The entries of a collection (phones, emails, social links, the site's own lists), drafts too, in the site's order unless sorted.",
 		func(r *web.Request, in entriesList) (mcp.Page[entryView], error) { return c.listEntries(r, in) }).WithFields(entryListFields)
 	o.Read("cms.media.list", "The media library, the last added first unless sorted. Find a file already uploaded and pass its id as a media value instead of importing it again.",
@@ -130,21 +131,21 @@ func (c *CMS) opCall(r *web.Request, writes bool, input map[string]any) (*apiCal
 	return call, nil
 }
 
-func (c *CMS) listPages(r *web.Request, list mcp.List) (mcp.Page[pageView], error) {
+func (c *CMS) listPages(r *web.Request, list mcp.List) (mcp.Page[pageBrief], error) {
 	a, err := c.opCall(r, false, nil)
 	if err != nil {
-		return mcp.Page[pageView]{}, err
+		return mcp.Page[pageBrief]{}, err
 	}
 	q := db.Table(tablePages).Select(tablePages + ".*").WhereNull(tablePages + ".deleted_at")
 	if len(list.Sort) == 0 {
 		q = q.OrderBy(tablePages + ".sort_order")
 	}
 	if q, err = pageListFields.Apply(q, list, tablePages+".id"); err != nil {
-		return mcp.Page[pageView]{}, err
+		return mcp.Page[pageBrief]{}, err
 	}
 	rows, err := q.Get[PageRow](a)
 	if err != nil {
-		return mcp.Page[pageView]{}, err
+		return mcp.Page[pageBrief]{}, err
 	}
 	ids := make([]int64, len(rows))
 	for i := range rows {
@@ -152,30 +153,52 @@ func (c *CMS) listPages(r *web.Request, list mcp.List) (mcp.Page[pageView], erro
 	}
 	slugs, err := c.store.slugs(a, ids)
 	if err != nil {
-		return mcp.Page[pageView]{}, err
+		return mcp.Page[pageBrief]{}, err
 	}
-	fields := map[string]apiTypeFields{}
-	items := make([]pageView, len(rows))
+	items := make([]pageBrief, len(rows))
 	for i := range rows {
-		p := &rows[i]
-		shape := p.Type + "/" + p.subtype()
-		if _, ok := fields[shape]; !ok {
-			fields[shape] = c.apiFieldsFor(a.s(), p.Type, p.subtype())
-		}
-		row, err := c.apiPage(a, p, slugs, fields[shape], a.locales, now(a))
-		if err != nil {
-			return mcp.Page[pageView]{}, err
-		}
-		row.Set("blocks", a.blocksJSON(p.Content()))
-		if p.Type == categoryType {
-			row.Set("starter_blocks", starterJSON(p))
-		}
-		if err := asView(row, &items[i]); err != nil {
-			return mcp.Page[pageView]{}, err
+		if items[i], err = a.pageBrief(&rows[i], slugs); err != nil {
+			return mcp.Page[pageBrief]{}, err
 		}
 	}
 
 	return mcp.PageOf(items, list), nil
+}
+
+// pageBrief is p in brief, its URLs as the page answer gives them.
+func (a *apiCall) pageBrief(p *PageRow, slugs []SlugRow) (pageBrief, error) {
+	full, err := a.c.apiPage(a, p, slugs, nil, a.locales, now(a))
+	if err != nil {
+		return pageBrief{}, err
+	}
+	var view struct {
+		URL map[string]*string `json:"url"`
+	}
+	if err := asLooseView(full, &view); err != nil {
+		return pageBrief{}, err
+	}
+	brief := pageBrief{ID: p.ID, ParentID: p.ParentID, Type: p.Type, Subtype: p.Subtype, Status: p.Status,
+		DisplayState: displayState(p, now(a)), Name: map[string]*string{}, URL: view.URL, LockVersion: p.LockVersion,
+		Blocks: []string{}, SEOMissing: []string{}}
+	if at, ok := isoTime(p.UpdatedAt).(string); ok {
+		brief.UpdatedAt = &at
+	}
+	names := p.Translations("name")
+	for _, locale := range a.locales.writable {
+		if text, ok := names[locale].(string); ok && text != "" {
+			brief.Name[locale] = &text
+		} else {
+			brief.Name[locale] = nil
+		}
+	}
+	for _, row := range blockRows(p.Content()) {
+		brief.Blocks = append(brief.Blocks, rowKind(row))
+	}
+	for _, gap := range seoGaps(p, a.locales.active) {
+		brief.SEOMissing = append(brief.SEOMissing, gap.locale+"."+gap.key)
+	}
+
+	return brief, nil
 }
 
 func (c *CMS) listEntries(r *web.Request, in entriesList) (mcp.Page[entryView], error) {
@@ -268,6 +291,16 @@ func listed[R, V any](a *apiCall, q *db.Query, fields mcp.Fields, list mcp.List,
 	}
 
 	return mcp.PageOf(items, list), nil
+}
+
+// asLooseView reads the keys of an answer view names, the others left out.
+func asLooseView(answer *Object, view any) error {
+	raw, err := marshal(answer)
+	if err != nil {
+		return err
+	}
+
+	return json.Unmarshal(raw, view)
 }
 
 // asView reads an answer into its typed view. A key the view lacks is an
