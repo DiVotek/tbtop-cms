@@ -12,12 +12,12 @@ import (
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"github.com/DiVotek/tbtop/packages/go/admin/mcp"
-	"github.com/fastschema/qjs"
+	"github.com/MoeForge/moejs"
 	"go.laravel.com/web"
 )
 
 /* Code mode (opt-in, Config.API.CodeMode): the cms_run MCP tool runs a
-JavaScript snippet in QuickJS compiled to WebAssembly (wazero, no cgo), with
+JavaScript snippet in moejs (a JavaScript engine in pure Go), with
 the cms tools as plain synchronous functions on a `cms` object. An agent that
 builds ten pages writes one loop instead of thirty tool calls, and only what
 the script returns goes back into its context. Each call is a fresh VM with a
@@ -90,35 +90,26 @@ func (c *CMS) runCode(r *web.Request, args map[string]any) (any, error) {
 	for _, t := range cmsTools() {
 		tools[jsName(t.name)] = t
 	}
-	// qjs's MaxExecutionTime does not stop a loop; a closed context does.
-	// qjs keeps the first runtime's wazero config for the whole process, so
-	// every runtime here is made with CloseOnContextDone.
 	limit := c.codeTimeout()
 	deadline, cancel := context.WithTimeout(r.Context(), limit)
 	defer cancel()
-	rt, err := qjs.New(qjs.Option{MemoryLimit: codeLimits.memory, Context: deadline, CloseOnContextDone: true})
-	if err != nil {
-		return nil, err
-	}
-	defer func() {
-		// A closed module panics out of the call; Close may too.
-		defer func() { _ = recover() }()
-		rt.Close()
-	}()
-	ctx := rt.Context()
+	// The runtime caps its own heap: a script past it is interrupted and
+	// cannot catch that.
+	vm := moejs.NewRuntime(moejs.Options{MemoryLimit: int64(codeLimits.memory)})
+	stop := context.AfterFunc(deadline, func() { vm.Interrupt(context.Cause(deadline)) })
+	defer stop()
 	var logs []string
 	logBytes, calls := 0, 0
-	ctx.SetFunc("__call", func(this *qjs.This) (*qjs.Value, error) {
-		in := this.Args()
-		name, raw := in[0].String(), in[1].String()
-		reply := func(v any) (*qjs.Value, error) {
-			out, err := json.Marshal(v)
-			if err != nil {
-				return nil, err
-			}
-
-			return this.Context().NewString(string(out)), nil
+	reply := func(v any) (moejs.Value, error) {
+		out, err := json.Marshal(v)
+		if err != nil {
+			return moejs.Undefined(), err
 		}
+
+		return moejs.String(string(out)), nil
+	}
+	call := func(_ *moejs.Realm, _ moejs.Value, in []moejs.Value) (moejs.Value, error) {
+		name, raw := moejs.Arg(in, 0).String(), moejs.Arg(in, 1).String()
 		t, ok := tools[name]
 		if calls++; calls > codeLimits.calls {
 			return reply(map[string]any{"error": fmt.Sprintf("More than %d cms calls in one run.", codeLimits.calls)})
@@ -136,31 +127,39 @@ func (c *CMS) runCode(r *web.Request, args map[string]any) (any, error) {
 		}
 
 		return reply(map[string]any{"value": value})
-	})
-	ctx.SetFunc("__log", func(this *qjs.This) (*qjs.Value, error) {
-		line := this.Args()[0].String()
+	}
+	log := func(_ *moejs.Realm, _ moejs.Value, in []moejs.Value) (moejs.Value, error) {
+		line := moejs.Arg(in, 0).String()
 		if logBytes += len(line); logBytes > codeLimits.logs {
 			if logBytes-len(line) <= codeLimits.logs {
 				logs = append(logs, fmt.Sprintf("[logs cut at %d bytes]", codeLimits.logs))
 			}
 
-			return this.Context().NewUndefined(), nil
+			return moejs.Undefined(), nil
 		}
 		logs = append(logs, line)
 
-		return this.Context().NewUndefined(), nil
-	})
+		return moejs.Undefined(), nil
+	}
+	if err := vm.SetGlobal("__call", moejs.NativeFunc(call)); err != nil {
+		return nil, err
+	}
+	if err := vm.SetGlobal("__log", moejs.NativeFunc(log)); err != nil {
+		return nil, err
+	}
 	started := time.Now()
-	result, err := evalCode(ctx, codePrelude(tools)+"JSON.stringify((() => {\n"+code+"\n})() ?? null)")
-	if deadline.Err() != nil {
+	out, err := evalCode(vm, codePrelude(tools)+"JSON.stringify((() => {\n"+code+"\n})() ?? null)")
+	switch {
+	case deadline.Err() != nil:
 		err = fmt.Errorf("the run took more than %s and was stopped", limit)
+	case errors.Is(err, moejs.ErrMemoryLimit):
+		err = fmt.Errorf("the run used more than %d MiB and was stopped", codeLimits.memory>>20)
 	}
 	if err != nil {
 		return nil, codeError(err, logs, calls)
 	}
-	defer result.Free()
 	var value any
-	if out := result.String(); len(out) > codeLimits.result {
+	if len(out) > codeLimits.result {
 		value = map[string]any{"truncated": true, "bytes": len(out), "head": out[:codeLimits.result]}
 	} else if err := json.Unmarshal([]byte(out), &value); err != nil {
 		value = out
@@ -178,16 +177,23 @@ func codeError(err error, logs []string, calls int) error {
 	return toolMessage(fmt.Sprintf("%s\nlogs: %s\ncalls made before it: %d", err, raw, calls))
 }
 
-// evalCode evaluates src; a module closed by the deadline panics, which is
-// an error here.
-func evalCode(ctx *qjs.Context, src string) (result *qjs.Value, err error) {
-	defer func() {
-		if p := recover(); p != nil {
-			result, err = nil, fmt.Errorf("the run was stopped: %v", p)
-		}
-	}()
+// evalCode runs src and returns the string it ends with; a panic in a cms
+// tool is raised again here, as it would be from a direct call.
+func evalCode(vm *moejs.Runtime, src string) (string, error) {
+	script, err := moejs.CompileScript("run.js", src)
+	if err != nil {
+		return "", err
+	}
+	result, err := vm.RunScript(script)
+	var internal *moejs.InternalError
+	if errors.As(err, &internal) {
+		panic(internal.Value)
+	}
+	if err != nil {
+		return "", err
+	}
 
-	return ctx.Eval("run.js", qjs.Code(src))
+	return result.String(), nil
 }
 
 // codeFailure is a tool error as the script sees it.
