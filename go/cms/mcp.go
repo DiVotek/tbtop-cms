@@ -65,8 +65,15 @@ func (c *CMS) MCP(user func(ctx context.Context, id string) any, base mcp.Config
 	if cfg.Instructions == "" && cfg.NoPanelTools {
 		cfg.Instructions = mcpInstructions
 	}
-	cfg.Ops = append(append(c.mcpOps(), c.cfg.API.Ops...), base.Ops...)
-	cfg.Namespaces = append(append(append([]mcp.Namespace(nil), cmsNamespaces...), c.cfg.API.Namespaces...), base.Namespaces...)
+	cfg.Ops = func(o *mcp.Ops) {
+		c.mcpOps(o)
+		for _, declare := range c.cfg.API.Ops {
+			declare(o)
+		}
+		if base.Ops != nil {
+			base.Ops(o)
+		}
+	}
 	if cfg.Codemode == nil {
 		cfg.Codemode = &mcp.Codemode{Timeout: c.cfg.API.CodeTimeout}
 	}
@@ -88,8 +95,10 @@ type mcpTool struct {
 	run        func(*apiCall) (apiAnswer, error)
 }
 
-func (c *CMS) mcpOps() []mcp.Op {
-	var out []mcp.Op
+func (c *CMS) mcpOps(o *mcp.Ops) {
+	for _, ns := range cmsNamespaces {
+		o.Prefix(ns.Path).Describe(ns.Description)
+	}
 	for _, t := range cmsTools() {
 		properties := map[string]any{}
 		required := append([]string(nil), t.required...)
@@ -112,13 +121,11 @@ func (c *CMS) mcpOps() []mcp.Op {
 		if len(required) > 0 {
 			schema["required"] = required
 		}
-		out = append(out, mcp.Op{
+		o.Add(mcp.Op{
 			Path: t.path, Description: t.description, Input: schema, Writes: t.writes,
 			Call: func(r *web.Request, args map[string]any) (any, error) { return c.runTool(r, t, args) },
 		})
 	}
-
-	return out
 }
 
 // runTool opens an API call of the request's token and runs t on args.

@@ -1169,9 +1169,26 @@ with argument types; a wrong name throws with the nearest ones. Each
 operation also answers at `POST /api/{path with slashes}` with the same token
 (`POST /api/cms/pages/get`, body `{"id": 11}`).
 
-`Config.API.Ops` adds the host's own operations (`mcp.NewOp`, typed input
-and answer) beside the cms's, and `Config.API.Namespaces` their levels; a
-blog's series could be `blog.series.publish`. The panel's generic tools
+The host adds its own operations in the `mcp.Config` it passes, grouped as
+routes are; a package (a shop) adds its own through `Config.API.Ops`. Types
+of the arguments and the answer come from the function, a middleware wraps
+each call (in a script and on the route alike):
+
+```go
+mcp.New(panel, site.MCP(models.UserByID, mcp.Config{
+	WithUser: func(ctx context.Context, u any) context.Context { return auth.WithUser(ctx, u.(*models.User)) },
+	Ops: func(o *mcp.Ops) {
+		o.Prefix("blog").Describe("The blog's series.").Middleware(auditLog).Group(func(o *mcp.Ops) {
+			o.Prefix("series").Group(func(o *mcp.Ops) {
+				o.Read("list", "List series.", listSeries)
+				o.Write("publish", "Publish a series' articles in order.", publishSeries)
+			})
+		})
+	},
+}))
+```
+
+The panel's generic tools
 (`search`, `query`, `execute`) only with `Config.API.PanelTools`. A write
 takes `lock_version` as the HTTP API takes If-Match. A `--read` token sees and
 calls only the operations that read. Audit entries carry `via: "mcp"`.

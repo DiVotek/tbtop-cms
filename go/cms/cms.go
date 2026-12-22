@@ -218,13 +218,12 @@ type APIConfig struct {
 	TokenableType string
 	// CodeTimeout bounds one script of the MCP run tool (20 s when zero).
 	CodeTimeout time.Duration
-	// Ops are the host's own operations (or a package's, such as a shop's)
-	// beside the cms's: functions at their path in the MCP run tool, levels
-	// of its describe(path) and POST /api/{path} routes, behind the cms's
-	// token auth (see the admin's mcp.Op). A path under "cms" is the cms's.
-	Ops []mcp.Op
-	// Namespaces describe the levels above Ops for describe.
-	Namespaces []mcp.Namespace
+	// Ops declare a package's operations (a shop's) beside the cms's, as
+	// the admin's mcp.Ops does: functions at their path in the MCP run
+	// tool, levels of its describe(path) and POST /api/{path} routes,
+	// behind the cms's token auth. A path under "cms" is the cms's. The
+	// host's own go in the mcp.Config it passes to MCP.
+	Ops []func(o *mcp.Ops)
 	// PanelTools also serves the admin's generic MCP tools (search, query,
 	// execute: every admin page's forms) beside the cms tools. Off by
 	// default: the cms tools cover pages, settings and collections in the
