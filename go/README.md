@@ -1167,7 +1167,10 @@ collections (`cms.entries.*`), layouts (`cms.layouts.*`), shared blocks
 `describe("cms")` the namespaces, `describe("cms.pages")` their operations
 with argument types; a wrong name throws with the nearest ones. Each
 operation also answers at `POST /api/{path with slashes}` with the same token
-(`POST /api/cms/pages/get`, body `{"id": 11}`).
+(`POST /api/cms/pages/get`, body `{"id": 11}`): `site.MCP` turns on
+`mcp.Config.Routes`, the host's one HTTP API of operations. Another MCP
+server of the host (a public one, with fewer operations) leaves `Routes`
+off, so it serves MCP only.
 
 The host adds its own operations in the `mcp.Config` it passes, grouped as
 routes are; a package (a shop) adds its own through `Config.API.Ops`. Types

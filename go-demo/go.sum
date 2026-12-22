@@ -1,7 +1,7 @@
 filippo.io/edwards25519 v1.2.0 h1:crnVqOiS4jqYleHd9vaKZ+HKtHfllngJIiOpNpoJsjo=
 filippo.io/edwards25519 v1.2.0/go.mod h1:xzAOLCNug/yB62zG1bQ8uziwrIqIuxhctzJT18Q77mc=
-github.com/DiVotek/tbtop/packages/go v0.9.4-0.20261222133554-5ddf0595f8d3 h1:7Y/6vxq89dvFIVsfTXb1vPOnIGb/hTIGwnc8xxMcsIQ=
-github.com/DiVotek/tbtop/packages/go v0.9.4-0.20261222133554-5ddf0595f8d3/go.mod h1:WIDLGCdZnU+wHhR1tn75f+mVq1rrZmimy5vyhGSjf5g=
+github.com/DiVotek/tbtop/packages/go v0.9.4-0.20261222134254-4c1c9831f978 h1:7SfzL1mK9TgvdRQAJmDKEyIG+rl7vbmEa0mXzU/lrGs=
+github.com/DiVotek/tbtop/packages/go v0.9.4-0.20261222134254-4c1c9831f978/go.mod h1:WIDLGCdZnU+wHhR1tn75f+mVq1rrZmimy5vyhGSjf5g=
 github.com/HugoSmits86/nativewebp v1.3.0 h1:n1egtEzSV4KwFtealr7dzdYq1wI/uj/bOQ/QcTcIyVE=
 github.com/HugoSmits86/nativewebp v1.3.0/go.mod h1:YNQuWenlVmSUUASVNhTDwf4d7FwYQGbGhklC8p72Vr8=
 github.com/MoeForge/moego v0.1.0-alpha.3 h1:sn8Kg4qY/gqGXU4CCJWfgzouaim6alkvXcob0uFDohg=

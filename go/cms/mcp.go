@@ -46,9 +46,12 @@ var cmsNamespaces = []mcp.Namespace{
 
 // MCP is the panel's MCP config for the site owner's agent: base with the
 // cms's authentication, read-only check, its operations and the host's
-// (Config.API.Ops), and the run tool's limits.
+// (Config.API.Ops), and the run tool's limits. It serves the operations as
+// the host's HTTP API too (mcp.Config.Routes): a second MCP server of the
+// host, a public one, leaves Routes off.
 func (c *CMS) MCP(user func(ctx context.Context, id string) any, base mcp.Config) mcp.Config {
 	cfg := base
+	cfg.Routes = true
 	cfg.Authenticate = func(r *web.Request) any {
 		token, err := c.lookupToken(r.Context(), r.BearerToken(), true)
 		if err != nil || token == nil {
