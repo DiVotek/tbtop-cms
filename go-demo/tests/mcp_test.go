@@ -156,6 +156,10 @@ func TestAnAgentBuildsAPageOverMCP(t *testing.T) {
 		!strings.Contains(asJSON(wrong), "Hero") {
 		t.Errorf("a kind in the wrong case = %v", wrong)
 	}
+	if hero, _ := toolCall(t, client, bearer, "cms.site.describe", map[string]any{"blocks": []any{"Hero"}}); len(hero["blocks"].([]any)) != 1 ||
+		!strings.Contains(asJSON(hero["blocks"]), `"fields"`) {
+		t.Errorf("describe of the Hero kind lists %s", asJSON(hero["blocks"]))
+	}
 
 	check, _ := toolCall(t, client, bearer, "cms.pages.check", map[string]any{"id": id})
 	if check["ok"] != false || !strings.Contains(asJSON(check["issues"]), "translations.uk.name") {
@@ -507,6 +511,11 @@ func TestAnAgentMovesRedirects(t *testing.T) {
 	if got := asJSON(list["items"]); !strings.Contains(got, `"from_path":"services"`) || strings.Contains(got, "how-we-work") {
 		t.Errorf("list = %s", got)
 	}
+	draft, _ := toolCall(t, client, bearer, "cms.pages.create", map[string]any{"parent_id": 10, "translations": map[string]any{"en": map[string]any{"name": "Soon", "slug": "soon"}}})
+	if early, isErr := toolCall(t, client, bearer, "cms.redirects.save", map[string]any{"from_path": "/old-soon", "to_path": "/blog/soon", "locale": "en"}); !isErr ||
+		!strings.Contains(asJSON(early), "Publish page "+asJSON(draft["id"])+" first") {
+		t.Errorf("a redirect to a draft: %v", early)
+	}
 	theirs, isErr := toolCall(t, client, bearer, "cms.redirects.save", map[string]any{"id": 1, "from_path": "/x", "to_path": "/blog/first-post", "locale": "en"})
 	if !isErr || !strings.Contains(asJSON(theirs), "cannot be changed through this token") {
 		t.Errorf("an admin's redirect: %v", theirs)
@@ -591,19 +600,39 @@ func TestAPackagesOperationsRefuseAUserWithoutCMSAccess(t *testing.T) {
 func TestAnAgentChangesOneRepeaterRowOfAReadPage(t *testing.T) {
 	client := blogClient(t)
 	bearer := issue(t, client, "agent@example.test", "")
-	page, _ := toolCall(t, client, bearer, "cms.pages.create", map[string]any{"parent_id": 10, "translations": map[string]any{"en": map[string]any{"name": "FAQ"}}})
 	row := func(n string) map[string]any {
 		return map[string]any{"question": map[string]any{"en": "Q" + n, "uk": "П" + n}, "answer": map[string]any{"en": "A" + n, "uk": "В" + n}}
 	}
-	toolCall(t, client, bearer, "cms.pages.setBlocks", map[string]any{"id": page["id"], "blocks": []any{
-		map[string]any{"kind": "faq", "data": map[string]any{"items": []any{row("1"), row("2")}}},
-	}})
+	page, _ := toolCall(t, client, bearer, "cms.pages.create", map[string]any{"parent_id": 10, "translations": map[string]any{"en": map[string]any{"name": "FAQ"}},
+		"blocks": []any{
+			map[string]any{"kind": "faq", "data": map[string]any{"items": []any{row("1"), row("2")}}},
+			map[string]any{"kind": "Hero", "data": map[string]any{"title": map[string]any{"en": "Hello", "uk": "Привіт"}}},
+		}})
+	if asJSON(page["blocks"]) == "[]" || len(page["blocks"].([]any)) != 2 {
+		t.Fatalf("created with blocks = %v", page)
+	}
+	hero := page["blocks"].([]any)[1].(map[string]any)["id"]
+	edited, isErr := toolCall(t, client, bearer, "cms.pages.updateBlock", map[string]any{"id": page["id"], "block": hero, "lock_version": page["lock_version"],
+		"data": map[string]any{"title": map[string]any{"uk": "Вітаємо"}}})
+	if isErr || asJSON(edited["changes"]) != `[{"now":"Вітаємо","path":"data.title.uk","was":"Привіт"}]` || len(edited["blocks"].([]any)) != 2 {
+		t.Errorf("one block's title in uk = %v", asJSON(edited))
+	}
+	if again, _ := toolCall(t, client, bearer, "cms.pages.updateBlock", map[string]any{"id": page["id"], "block": hero, "data": map[string]any{"title": map[string]any{"uk": "Вітаємо"}}}); asJSON(again["changes"]) != "[]" {
+		t.Errorf("the same value again = %v", asJSON(again))
+	}
+	if none, isErr := toolCall(t, client, bearer, "cms.pages.updateBlock", map[string]any{"id": page["id"], "block": "nope", "data": map[string]any{}}); !isErr || !strings.Contains(asJSON(none), "no block nope") {
+		t.Errorf("a block the page lacks = %v", none)
+	}
+	if read, _ := toolCall(t, client, bearer, "cms.pages.get", map[string]any{"id": page["id"]}); !strings.Contains(asJSON(read["blocks"]), `"title":{"en":"Hello","uk":"Вітаємо"}`) {
+		t.Errorf("blocks after one block's change = %s", asJSON(read["blocks"]))
+	}
 	got, isErr := mcpCall(t, client, bearer, "run", map[string]any{"code": `
 		const p = cms.pages.get({id: ` + asJSON(page["id"]) + `});
-		p.blocks[0].data.items[1].answer.uk = "Нова відповідь";
-		cms.pages.setBlocks({id: p.id, lock_version: p.lock_version, blocks: p.blocks});
-		return cms.pages.get({id: p.id}).blocks[0].data.items;`})
-	if want := `[{"answer":{"en":"A1","uk":"В1"},"question":{"en":"Q1","uk":"П1"}},{"answer":{"en":"A2","uk":"Нова відповідь"},"question":{"en":"Q2","uk":"П2"}}]`; isErr || asJSON(got["result"]) != want {
+		const items = p.blocks[0].data.items;
+		items[1].answer.uk = "Нова відповідь";
+		const w = cms.pages.updateBlock({id: p.id, block: p.blocks[0].id, lock_version: p.lock_version, data: {items}});
+		return [w.changes, cms.pages.get({id: p.id}).blocks[0].data.items];`})
+	if want := `[[{"now":"Нова відповідь","path":"data.items.1.answer.uk","was":"В2"}],[{"answer":{"en":"A1","uk":"В1"},"question":{"en":"Q1","uk":"П1"}},{"answer":{"en":"A2","uk":"Нова відповідь"},"question":{"en":"Q2","uk":"П2"}}]]`; isErr || asJSON(got["result"]) != want {
 		t.Errorf("rows after a read-change-write = %v", asJSON(got))
 	}
 	read, _ := toolCall(t, client, bearer, "cms.pages.get", map[string]any{"id": page["id"]})
@@ -614,7 +643,7 @@ func TestAnAgentChangesOneRepeaterRowOfAReadPage(t *testing.T) {
 	if read, _ = toolCall(t, client, bearer, "cms.pages.get", map[string]any{"id": page["id"]}); asJSON(read["blocks"].([]any)[0].(map[string]any)["data"]) != `{"items":[{"question":{"uk":"Нове"}}]}` {
 		t.Errorf("rows sent with one locale = %s", asJSON(read["blocks"]))
 	}
-	if text := describeText(t, client, bearer, "cms.pages"); !strings.Contains(text, "a repeater's rows are replaced whole") {
+	if text := describeText(t, client, bearer, "cms.pages.setBlocks"); !strings.Contains(text, "a repeater's rows are replaced whole") {
 		t.Errorf("describe does not say a repeater is written whole:\n%s", text)
 	}
 }

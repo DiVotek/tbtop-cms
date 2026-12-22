@@ -42,7 +42,7 @@ var commonFields = []commonField{
 const requiredText = "name"
 
 var (
-	createKeys = []string{"type", "subtype", "parent_id", "external_id", "translations", "image", "og_image", "fields", "schema", "published_at", "unpublish_at"}
+	createKeys = []string{"type", "subtype", "parent_id", "external_id", "translations", "image", "og_image", "fields", "schema", "published_at", "unpublish_at", "blocks"}
 	updateKeys = []string{"external_id", "translations", "image", "og_image", "fields", "subtype", "parent_id", "is_indexable", "schema", "published_at", "unpublish_at"}
 )
 

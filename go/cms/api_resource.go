@@ -2,6 +2,7 @@ package cms
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,6 +15,18 @@ import (
 type apiLocales struct {
 	def              string
 	writable, active []string
+}
+
+// keyed reports a non-empty map keyed by site locales only: a translatable
+// value.
+func (l apiLocales) keyed(m map[string]any) bool {
+	for k := range m {
+		if k != l.def && !slices.Contains(l.writable, k) && !slices.Contains(l.active, k) {
+			return false
+		}
+	}
+
+	return len(m) > 0
 }
 
 func newAPILocales(languages []LanguageRow) apiLocales {

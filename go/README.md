@@ -1078,16 +1078,21 @@ admin), and carries `lock_version`, the ETag
 `{"blocks": [...]}` replaces the list: an item with the id of a block the page
 holds keeps it and lays `data` over its values, an item with only `kind` adds
 one (active unless `"active": false`); a required field needs a value while
-the block is active. `GET blocks` describes every kind and its fields. A write
+the block is active. `PATCH pages/{id}/blocks/{block}` with `{data, active}`
+changes one block (a translatable value locale by locale, the others stay)
+and adds `changes` to the answer: each value it moved, `{path, was, now}`.
+`POST pages` takes `blocks` as PUT does, in place of the type's starter
+blocks. `GET blocks` describes every kind and its fields. A write
 sent with `If-Match` is refused with 412 when the page moved on since (PATCH,
-PUT blocks, publish, unpublish, DELETE). `POST pages` with an `external_id`
+PUT blocks, PATCH a block, publish, unpublish, DELETE). `POST pages` with an `external_id`
 that a page holds answers 200 with that page instead of making another one,
 and `GET pages?external_id=` finds it. Any media value (`image`, `og_image`, a
 media field of the type or a block) also takes `{"url", "alt", "name"}`: the
 file is imported into the library first, as `POST media` does.
 
 For an agent working on the site alone: `GET describe` (locales, page types
-with their fields and allowed children, block kinds, page counts in one call),
+with their fields and allowed children, block kinds, page counts in one call;
+`?blocks=Hero,faq` lists only those kinds, with their fields),
 `GET pages/{id}/check` (missing names, addresses or SEO texts in a shown
 locale, blocks without required values or of a kind the site lacks; `ok` is
 false on any error) and `GET pages/{id}/markdown?locale=` (the page as its
@@ -1151,21 +1156,24 @@ a JavaScript body that calls the cms's operations by path and runs the
 handlers above, many calls in one round trip:
 
 ```js
-const page = cms.pages.create({ parent_id: 10, translations: { en: { name: "Spring" } } });
-cms.pages.setBlocks({ id: page.id, lock_version: page.lock_version, blocks: [{ kind: "Hero", data: { title: { en: "Spring" } } }] });
+const page = cms.pages.create({ parent_id: 10, translations: { en: { name: "Spring" } },
+  blocks: [{ kind: "Hero", data: { title: { en: "Spring" } } }] });
 return cms.pages.check({ id: page.id });
 ```
 
 The operations: `cms.site.describe` (what the site is made of), pages
 (`cms.pages.list`, `get`, `check`, `markdown`, `create`, `update`,
-`setBlocks`, `publish`, `unpublish`, `trash`, `restore`), settings groups
+`setBlocks`, `updateBlock`, `publish`, `unpublish`, `trash`, `restore`), settings groups
 (`cms.settings.list`, `get`, `set`: site, seo, identity, notifications, the
 host's), collections (`cms.entries.*`), layouts (`cms.layouts.*`), shared
 blocks (`cms.sharedBlocks.*`), redirects (`cms.redirects.*`), media
 (`cms.media.list`, `import`) and form submissions (`cms.submissions.*`).
 `describe(path)` in the script prints one level as TypeScript:
-`describe("cms")` the namespaces, `describe("cms.pages")` their operations
-with argument and answer types; a wrong name throws with the nearest ones.
+`describe("cms")` the namespaces, `describe("cms.pages")` a line per
+operation, `describe(["cms.pages.get", "cms.pages.updateBlock"])` those
+operations with their argument and answer types; a wrong name throws with
+the nearest ones. `cms.site.describe({blocks: ["Hero"]})` lists only the
+block kinds asked for, with their fields.
 An argument naming a row is `id`, one naming what the site declares is `key`
 (`cms.settings.get({key: "seo"})`, `cms.layouts.get({key: "shell"})`). The
 lists take the registry's `where`, `sort`, `fields`, `limit` and `offset`
@@ -1178,16 +1186,25 @@ const faqs = cms.pages.list({ where: { field: "blocks", op: "contains", value: "
 return faqs.filter(p => p.seo_missing.length).map(p => cms.pages.get({ id: p.id }));
 ```
 
-A block list is written whole, and so is a repeater's list of rows (a FAQ's
-questions): to change one value, change it in the page the script read and
-send the blocks back, which keeps the other rows and locales:
+`cms.pages.setBlocks` writes the whole block list. `cms.pages.updateBlock`
+changes one block: its data is laid over the block's values, a translatable
+one locale by locale, and the answer's `changes` lists each value it moved
+(`{path: "data.title.uk", was, now}`). A repeater's list of rows (a FAQ's
+questions) is written whole: change the row in the rows the script read and
+send them all, which keeps the other rows and locales:
 
 ```js
 const p = cms.pages.get({ id: 11 });
-p.blocks[0].data.items[2].answer.uk = "…";
-cms.pages.setBlocks({ id: p.id, lock_version: p.lock_version, blocks: p.blocks });
-``` Each
-operation also answers at `POST /api/{path with slashes}` with the same token
+const items = p.blocks[0].data.items;
+items[2].answer.uk = "…";
+return cms.pages.updateBlock({ id: p.id, block: p.blocks[0].id, lock_version: p.lock_version, data: { items } }).changes;
+```
+
+A redirect leads to a published page: a migration publishes its pages
+first, then saves their redirects (one to a draft is refused with the page's
+id).
+
+Each operation also answers at `POST /api/{path with slashes}` with the same token
 (`POST /api/cms/pages/get`, body `{"id": 11}`): with `Config.API.Enabled`
 the cms mounts that API itself (`mcp.NewAPI` with the cms's tokens), apart
 from the MCP server, so a host with a second MCP server (another panel, a

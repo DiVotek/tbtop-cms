@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/db"
@@ -283,26 +284,37 @@ func sameBlocks(a, b []any) bool {
 func (a *apiCall) blocksInput(held []any) ([]any, *apiAnswer, error) {
 	var errs apiErrors
 	unknownKeys(a.input, []string{"blocks"}, &errs)
-	list, isList := a.input["blocks"].([]any)
+	content, err := a.blocksFrom(held, a.input, &errs)
+	if err != nil || !errs.empty() {
+		return nil, ptr(apiInvalid(&errs)), err
+	}
+
+	return content, nil, nil
+}
+
+// blocksFrom is input's blocks list checked against the list held now: the
+// new list to store, its errors in errs.
+func (a *apiCall) blocksFrom(held []any, input map[string]any, errs *apiErrors) ([]any, error) {
+	list, isList := input["blocks"].([]any)
 	// An empty list is a list: it removes every block.
-	if v, present := a.input["blocks"]; !present || v == nil {
+	if v, present := input["blocks"]; !present || v == nil {
 		errs.add("blocks", msgRequired("blocks"))
 	} else if !isList {
 		errs.add("blocks", msgNotArray("blocks"))
 	}
-	rows, items, err := a.blockList(held, list, &errs)
+	rows, items, err := a.blockList(held, list, errs)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if errs.empty() {
 		for _, item := range items {
-			if err := a.importURLs(item.fields, item.values, dataKey(item.key), &errs); err != nil {
-				return nil, nil, err
+			if err := a.importURLs(item.fields, item.values, dataKey(item.key), errs); err != nil {
+				return nil, err
 			}
 		}
 	}
 	if !errs.empty() {
-		return nil, ptr(apiInvalid(&errs)), nil
+		return nil, nil
 	}
 	for _, item := range items {
 		item.row["data"] = item.fields.overlay(item.stored, item.values)
@@ -312,7 +324,137 @@ func (a *apiCall) blocksInput(held []any) ([]any, *apiAnswer, error) {
 		content[i] = row
 	}
 
-	return content, nil, nil
+	return content, nil
+}
+
+// patchBlock is PATCH /pages/{id}/blocks/{block}: one block's data laid
+// over its values, field by field (a repeater's rows are replaced whole),
+// and its active; the page's other blocks stay. The answer adds changes,
+// the values the write moved.
+func (a *apiCall) patchBlock() (apiAnswer, error) {
+	p, refused, err := a.find()
+	if refused != nil || err != nil {
+		return deref(refused), err
+	}
+	refusal, expected := a.guard(p)
+	if refusal != nil {
+		return *refusal, nil
+	}
+	id := a.param("block")
+	var errs apiErrors
+	unknownKeys(a.input, []string{"data", "active"}, &errs)
+	list := []any{}
+	var before map[string]any
+	for _, row := range blockRows(p.Content()) {
+		item := map[string]any{"id": rowID(row)}
+		if rowID(row) == id {
+			before = cloneMap(row)
+			if v, ok := a.input["active"]; ok {
+				item["active"] = v
+			}
+			if v, ok := a.input["data"]; ok {
+				item["data"] = a.byLocaleOver(asMap(row["data"]), v)
+			}
+		}
+		list = append(list, item)
+	}
+	if before == nil {
+		return apiMessage(404, "The page has no block "+id+": its blocks and their ids are in the page."), nil
+	}
+	content, err := a.blocksFrom(p.Content(), map[string]any{"blocks": list}, &errs)
+	if err != nil || !errs.empty() {
+		return apiInvalid(&errs), err
+	}
+	var after map[string]any
+	for _, row := range blockRows(content) {
+		if rowID(row) == id {
+			after = row
+		}
+	}
+	answer := apiAnswer{}
+	if sameBlocks(content, p.Content()) {
+		answer, err = a.pageAnswer(200, p)
+	} else {
+		answer, err = a.writePage(p, db.Values{"content": jsonColumn(content)}, expected, nil)
+	}
+	if page, ok := answer.body.(*Object); ok && err == nil && answer.status < 400 {
+		page.Set("changes", blockChanges(before, after))
+	}
+
+	return answer, err
+}
+
+// byLocaleOver is sent with each translatable value laid over the one held,
+// locale by locale: {title: {uk: "…"}} keeps title's en. Anything else
+// (a repeater's rows among it) is sent as it is.
+func (a *apiCall) byLocaleOver(held map[string]any, sent any) any {
+	data, ok := sent.(map[string]any)
+	if !ok {
+		return sent
+	}
+	out := cloneMap(data)
+	for k, v := range data {
+		was, now := asMap(held[k]), asMap(v)
+		if was == nil || now == nil || !a.locales.keyed(was) || !a.locales.keyed(now) {
+			continue
+		}
+		merged := cloneMap(was)
+		for locale, text := range now {
+			merged[locale] = text
+		}
+		out[k] = merged
+	}
+
+	return out
+}
+
+// blockChanges are the values a block write moved, a line each: its path in
+// the block (data.items.2.answer.uk, active), was and now, texts clipped.
+func blockChanges(before, after map[string]any) []any {
+	was, now := map[string]any{}, map[string]any{}
+	flatten("data", before["data"], was)
+	flatten("data", after["data"], now)
+	was["active"], now["active"] = before["active"], after["active"]
+	keys := map[string]bool{}
+	for k := range was {
+		keys[k] = true
+	}
+	for k := range now {
+		keys[k] = true
+	}
+	out := []any{}
+	for _, k := range sortedKeys(keys) {
+		if jsonColumn(was[k]) != jsonColumn(now[k]) {
+			out = append(out, Obj("path", k, "was", clipped(was[k]), "now", clipped(now[k])))
+		}
+	}
+
+	return out
+}
+
+// flatten puts v's leaves into out by their dotted path under prefix.
+func flatten(prefix string, v any, out map[string]any) {
+	switch t := v.(type) {
+	case map[string]any:
+		for k, item := range t {
+			flatten(prefix+"."+k, item, out)
+		}
+	case []any:
+		for i, item := range t {
+			flatten(fmt.Sprintf("%s.%d", prefix, i), item, out)
+		}
+	default:
+		out[prefix] = v
+	}
+}
+
+// clipped is a value as a change shows it: a long text cut to 80 runes.
+func clipped(v any) any {
+	if text, ok := v.(string); ok && utf8.RuneCountInString(text) > 80 {
+		return string([]rune(text)[:80]) + "…"
+	}
+
+	return v
 }
 
 // dataKey is where an item's data errors go: blocks.0.data, or data for a

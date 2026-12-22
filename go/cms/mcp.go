@@ -245,7 +245,7 @@ func compactPage(page *Object) *Object {
 		return page
 	}
 	out := &Object{}
-	for _, key := range []string{"id", "type", "subtype", "title", "status", "display_state", "lock_version", "url", "preview_url"} {
+	for _, key := range []string{"id", "type", "subtype", "title", "status", "display_state", "lock_version", "url", "preview_url", "changes"} {
 		if v, ok := page.Get(key); ok {
 			out.Set(key, v)
 		}

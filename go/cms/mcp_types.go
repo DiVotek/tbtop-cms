@@ -86,6 +86,14 @@ type pageWritten struct {
 	URL          map[string]*string `json:"url"`
 	PreviewURL   map[string]*string `json:"preview_url"`
 	Blocks       []blockRef         `json:"blocks"`
+	Changes      []blockMoved       `json:"changes,omitempty" desc:"cms.pages.updateBlock: the values it moved."`
+}
+
+// blockMoved is one value a block write moved.
+type blockMoved struct {
+	Path string `json:"path" desc:"In the block: data.title.uk, data.items.2.answer.en, active."`
+	Was  any    `json:"was" desc:"A long text cut to 80 characters."`
+	Now  any    `json:"now"`
 }
 
 type pageCheck struct {

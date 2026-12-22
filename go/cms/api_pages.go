@@ -373,6 +373,13 @@ func (a *apiCall) create() (apiAnswer, error) {
 	if err := a.pageValuesIn(fields, &errs); err != nil {
 		return apiAnswer{}, err
 	}
+	var blocks []any
+	if _, sent := a.input["blocks"]; sent && errs.empty() {
+		var err error
+		if blocks, err = a.blocksFrom(nil, a.input, &errs); err != nil {
+			return apiAnswer{}, err
+		}
+	}
 	if !errs.empty() {
 		return apiInvalid(&errs), nil
 	}
@@ -395,6 +402,9 @@ func (a *apiCall) create() (apiAnswer, error) {
 	}
 	if len(w.content) == 0 {
 		w.content = a.c.templateContent(w.page)
+	}
+	if blocks != nil {
+		w.content = blocks // the blocks sent replace the starter's
 	}
 	id, err := a.c.store.insertPage(a, w, a.token.userID)
 	if err == nil {

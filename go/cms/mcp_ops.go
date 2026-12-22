@@ -20,9 +20,9 @@ func cmsTools() []mcpTool {
 
 	return []mcpTool{
 		{path: "cms.site.describe", run: (*apiCall).describe,
-			description: "Start here. What the site is made of: locales, page fields, page types and subtypes (their fields, which children they take), block kinds, layouts, settings groups, collections, page counts. Pass blocks to get the fields of those block kinds.",
+			description: "Start here. What the site is made of: locales, page fields, page types and subtypes (their fields, which children they take), block kinds, layouts, settings groups, collections, page counts. Pass blocks to get only those block kinds, with their fields.",
 			properties: map[string]any{"blocks": map[string]any{"type": "array", "items": map[string]any{"type": "string"},
-				"description": `Block kinds whose fields to include, exactly as blocks lists them ("Hero"), or ["all"].`}}},
+				"description": `Block kinds to list with their fields, exactly as blocks lists them ("Hero"), or ["all"] for every kind.`}}},
 		{path: "cms.pages.get", page: true, run: (*apiCall).show, returns: returns[pageView],
 			description: "One page: its texts by locale, fields, blocks (in order, with data), URLs, preview_url for a draft and lock_version."},
 		{path: "cms.pages.check", page: true, run: (*apiCall).checkPage, returns: returns[pageCheck],
@@ -31,8 +31,9 @@ func cmsTools() []mcpTool {
 			description: "The page as markdown, the way an agent or a search engine reads it, a draft too. Read it back after a change.",
 			properties:  map[string]any{"locale": toolStr("A site locale; default the default one.")}},
 		{path: "cms.pages.create", writes: true, whole: true, run: (*apiCall).create, returns: returns[pageWritten],
-			description: "Create a draft page of a type (default article) under parent_id where the tree allows it. Then set its blocks with cms.pages.setBlocks and publish with cms.pages.publish.",
+			description: "Create a draft page of a type (default article) under parent_id where the tree allows it, with its blocks if you send them (they replace the type's starter blocks). Publish it with cms.pages.publish.",
 			properties: withBody(map[string]any{
+				"blocks":       map[string]any{"type": "array", "items": setBlocks["items"], "description": "The page's blocks, in order: {kind, data} or {\"shared\": id}, as cms.pages.setBlocks takes them."},
 				"type":         toolStr("A page type key from cms.site.describe, or a subtype's key (then the page is its base type with that subtype)."),
 				"subtype":      toolStr("A subtype of type from cms.site.describe; its fields go under fields beside the type's."),
 				"parent_id":    toolInt(""),
@@ -54,8 +55,14 @@ func cmsTools() []mcpTool {
 			description: "Bring a page back from the trash, as a draft, under its parent (refused while the parent is in the trash)."},
 		{path: "cms.pages.setBlocks", writes: true, page: true, versioned: true, run: (*apiCall).putBlocks, returns: returns[pageWritten],
 			description: "Replace a page's whole block list, in order: keep a block by its id (data is laid over its values field by field; a repeater's rows are replaced whole), add one with {kind, data}, leave one out to remove it, place a shared block with {\"shared\": id}. " +
-				"To change one value, change it in the page you read and send its blocks back: const p = cms.pages.get({id}); p.blocks[0].data.items[2].answer.uk = \"…\"; cms.pages.setBlocks({id, lock_version: p.lock_version, blocks: p.blocks}). Block kinds and fields: cms.site.describe.",
+				"To change one block, cms.pages.updateBlock. Block kinds and fields: cms.site.describe.",
 			properties: map[string]any{"blocks": setBlocks}, required: []string{"blocks"}},
+		{path: "cms.pages.updateBlock", writes: true, page: true, versioned: true, run: (*apiCall).patchBlock, params: map[string]string{"block": "block"}, returns: returns[pageWritten],
+			description: "Change one block of a page: data is laid over its values field by field (a translatable field by locale: {title: {uk: \"…\"}} keeps en), the other blocks stay. A repeater's value is its whole list of rows: to change one row, change it in the rows you read and send them all. " +
+				"The answer's changes lists each value it moved (path, was, now).",
+			properties: map[string]any{"block": toolStr("The block's id, from cms.pages.get or a write's blocks."),
+				"data": toolObj("Field values to change; translatable ones by locale."), "active": map[string]any{"type": "boolean", "description": "false hides the block."}},
+			required: []string{"block"}},
 		{path: "cms.pages.publish", writes: true, page: true, versioned: true, run: (*apiCall).publish, returns: returns[pageWritten],
 			description: "Publish a draft now, or at published_at. Refused while a shown locale has no name.",
 			properties:  map[string]any{"published_at": toolStr("A date or date-time; default now.")}},
@@ -109,7 +116,7 @@ func cmsTools() []mcpTool {
 			description: "Delete a shared block that no page or layout places.",
 			properties:  map[string]any{"id": toolInt("")}, required: []string{"id"}},
 		{path: "cms.redirects.save", writes: true, run: (*apiCall).saveRedirect, params: map[string]string{"id": "redirect"}, returns: returns[redirectView],
-			description: "Create a redirect from an old path to a published page of this site in that locale (no id), or change one this token made. Checked as the admin checks one: the old path is free and no page's path, no loop through other redirects.",
+			description: "Create a redirect from an old path to a published page of this site in that locale (no id), or change one this token made. A page still a draft refuses it: publish the page first, then save its redirects. Checked as the admin checks one: the old path is free and no page's path, no loop through other redirects.",
 			properties: map[string]any{"id": toolInt("Its id; leave out to create."),
 				"from_path": toolStr("The old path, e.g. /how-we-work."), "to_path": toolStr("The path of a published page, e.g. /about."),
 				"locale": toolStr("The site locale both paths are in."), "status_code": map[string]any{"type": "integer", "enum": []int{301, 302}, "description": "301 (default) or 302."}},

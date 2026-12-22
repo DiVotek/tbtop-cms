@@ -353,6 +353,9 @@ func (a *apiCall) blockBriefs(s *admin.S) []any {
 	out := []any{}
 	for _, kind := range a.c.blockOrder {
 		entry := a.c.blocks[kind]
+		if len(asked) > 0 && !asked["all"] && !asked[entry.kind] {
+			continue // asked for some kinds: only those
+		}
 		item := Obj("kind", entry.kind, "label", s.Ctx().Text(entry.label()))
 		if d, ok := entry.block.(Described); ok {
 			item.Set("description", s.Ctx().Text(d.Description()))

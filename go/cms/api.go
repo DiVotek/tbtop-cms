@@ -23,7 +23,7 @@ reaches everything that admin sees.
 	| POST pages, PATCH pages/{id}, DELETE pages/{id}          | write  |
 	| POST pages/{id}/publish, pages/{id}/unpublish            | write  |
 	| POST pages/{id}/restore (out of the trash)               | write  |
-	| PUT pages/{id}/blocks                                    | write  |
+	| PUT pages/{id}/blocks, PATCH pages/{id}/blocks/{block}   | write  |
 	| POST media, not-found/{id}/ignore|unignore               | write  |
 	| POST redirects, PATCH|DELETE redirects/{id} (its own)    | write  |
 	| PATCH settings/{group} ({values}: only the keys sent)    | write  |
@@ -89,6 +89,7 @@ func (c *CMS) apiRoutes(route *routing.Router) {
 		route.Post("/pages/{page}/restore", c.apiHandler((*apiCall).restore)).Name("tbtop-cms.api.pages.restore")
 		route.Post("/pages/{page}/publish", c.apiHandler((*apiCall).publish)).Name("tbtop-cms.api.pages.publish")
 		route.Put("/pages/{page}/blocks", c.apiHandler((*apiCall).putBlocks)).Name("tbtop-cms.api.pages.blocks")
+		route.Patch("/pages/{page}/blocks/{block}", c.apiHandler((*apiCall).patchBlock)).Name("tbtop-cms.api.pages.block")
 		route.Post("/pages/{page}/unpublish", c.apiHandler((*apiCall).unpublish)).Name("tbtop-cms.api.pages.unpublish")
 		route.Get("/media", c.apiHandler((*apiCall).mediaIndex)).Name("tbtop-cms.api.media.index")
 		route.Get("/media/{media}", c.apiHandler((*apiCall).mediaShow)).Name("tbtop-cms.api.media.show")
