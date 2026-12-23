@@ -6,7 +6,7 @@ toolchain go1.27.4
 
 require (
 	github.com/DiVotek/tbtop-cms/go v0.0.0
-	github.com/DiVotek/tbtop/packages/go v0.9.4-0.20261223081844-758239b9bace
+	github.com/DiVotek/tbtop/packages/go v0.9.4-0.20261223094634-70220132561b
 	github.com/spatie/laravel-backup-go v0.1.5
 	go.laravel.com v0.5.0
 )
