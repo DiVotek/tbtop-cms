@@ -29,6 +29,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/DiVotek/tbtop/packages/go/admin"
 	fwlang "go.laravel.com/lang"
 )
 
@@ -37,6 +38,11 @@ const Fallback = "en"
 
 // Prefix starts every cms key in an application's translation files.
 const Prefix = "tbtop-cms::"
+
+// AdminPrefix starts a key of the admin's own catalog
+// ("tbtop-admin::action.save"): the cms shows the admin's words for the
+// actions and states every page shares instead of keeping its own.
+const AdminPrefix = "tbtop-admin::"
 
 //go:embed *.json
 var files embed.FS
@@ -182,6 +188,15 @@ func Has(ctx context.Context, locale, key string) bool {
 }
 
 func lookup(ctx context.Context, locale, key string) (string, bool) {
+	if rest, ok := strings.CutPrefix(key, AdminPrefix); ok {
+		if s, ok := Translated(ctx, locale, key); ok {
+			return s, true
+		}
+		// no application: the admin's embedded catalog
+		s := (&admin.Ctx{Locale: locale}).Trans(rest)
+
+		return s, s != rest
+	}
 	if _, known := bundled(Fallback, key); !known {
 		return "", false
 	}
@@ -195,7 +210,8 @@ func lookup(ctx context.Context, locale, key string) (string, bool) {
 	return bundled(Fallback, key)
 }
 
-// T is the string for key in locale ("common.save"); the key itself
+// T is the string for key in locale ("pages.actions.publish", or the
+// admin's "tbtop-admin::action.save"); the key itself
 // when no locale has it.
 func T(ctx context.Context, locale, key string) string {
 	if s, ok := lookup(ctx, locale, key); ok {

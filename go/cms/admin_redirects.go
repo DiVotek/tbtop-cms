@@ -138,7 +138,7 @@ func (c *CMS) saveRedirectForm(ctx *admin.ActionCtx, id int64, done string) (adm
 }
 
 func (c *CMS) redirectCreateAction(s *admin.S, ctx *admin.Ctx, locales []admin.Choice) *admin.ActionBuilder {
-	create := s.Action("redirectCreateSave").Label(tr(ctx, "common.create")).Color(admin.ColorPrimary).
+	create := s.Action("redirectCreateSave").Label(tr(ctx, "tbtop-admin::action.create")).Color(admin.ColorPrimary).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			return c.saveRedirectForm(actx, 0, "redirects.actions.created")
 		}, admin.NeedForm)
@@ -155,7 +155,7 @@ func clickedID(ctx *admin.ActionCtx) (int64, bool) {
 
 // redirectEditAction opens on a row click; no button of its own.
 func (c *CMS) redirectEditAction(s *admin.S, ctx *admin.Ctx, locales []admin.Choice) *admin.ActionBuilder {
-	save := s.Action("redirectEditSave").Label(tr(ctx, "common.save")).Color(admin.ColorPrimary).
+	save := s.Action("redirectEditSave").Label(tr(ctx, "tbtop-admin::action.save")).Color(admin.ColorPrimary).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			id, ok := clickedID(actx)
 			if !ok {
@@ -166,7 +166,7 @@ func (c *CMS) redirectEditAction(s *admin.S, ctx *admin.Ctx, locales []admin.Cho
 		}, admin.NeedRow, admin.NeedForm)
 	body := s.Form("redirectEdit", redirectFields(s, ctx, locales), ModalFooter(s, ctx, "redirectEditCancel", save))
 
-	return s.Action("redirectEdit").Label(tr(ctx, "common.edit")).
+	return s.Action("redirectEdit").Label(tr(ctx, "tbtop-admin::action.edit")).
 		Modal(tr(ctx, "redirects.actions.edit_title"), body).
 		Query(func(actx *admin.ActionCtx) (map[string]any, error) {
 			id, _ := clickedID(actx)
@@ -191,7 +191,7 @@ func (c *CMS) redirectEditAction(s *admin.S, ctx *admin.Ctx, locales []admin.Cho
 }
 
 func (c *CMS) redirectDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
-	return RowDelete(s, ctx, "redirectDelete", tr(ctx, "common.delete"), tr(ctx, "redirects.actions.delete_title"), tr(ctx, "redirects.actions.delete_confirm"),
+	return RowDelete(s, ctx, "redirectDelete", tr(ctx, "tbtop-admin::action.delete"), tr(ctx, "redirects.actions.delete_title"), tr(ctx, "redirects.actions.delete_confirm"),
 		func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			id, ok := clickedID(actx)
 			if !ok {

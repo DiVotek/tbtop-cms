@@ -655,6 +655,11 @@ en's:
 }
 ```
 
+The actions and states every admin page shows (Save, Delete, Cancel,
+Restore, Delete permanently, Saved, All) are the admin's own words: the cms
+shows `tbtop-admin::action.save` and the like, so a host words them once,
+under `tbtop-admin::`, for the admin and the cms alike.
+
 The keys are the ones in `cms/lang/en.json`, dotted. laravel-go does not know
 them, so a typo is only the cms's own text on the site: catch it in a test
 with `cmslang.Check(lang.Files)` (`cmslang` is

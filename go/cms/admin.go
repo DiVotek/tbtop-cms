@@ -168,9 +168,9 @@ func ui(ctx *admin.Ctx) string { return ctx.Locale }
 // tr is the cms UI string key in the panel's locale.
 // inSection is section's key ("users" and "actions.invite" is
 // "users.actions.invite"), or key itself when it is one of the strings every
-// page shares ("common.save").
+// page shares ("tbtop-admin::entity.update.success", "tbtop-admin::action.save").
 func inSection(section, key string) string {
-	if strings.HasPrefix(key, "common.") {
+	if strings.HasPrefix(key, "common.") || strings.HasPrefix(key, lang.AdminPrefix) {
 		return key
 	}
 

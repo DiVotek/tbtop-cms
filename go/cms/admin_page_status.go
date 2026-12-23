@@ -162,7 +162,7 @@ func (c *CMS) revisionRow(s *admin.S, ctx *admin.PageCtx, page *PageRow, r Revis
 		end = s.DisplayValue(current).Badge(admin.Badges{current: {Color: admin.ColorSuccess}})
 	} else {
 		id := r.ID
-		end = s.Action(fmt.Sprintf("pageRevisionRestore_%d", id)).Label(tr(ctx.Ctx, "common.restore")).
+		end = s.Action(fmt.Sprintf("pageRevisionRestore_%d", id)).Label(tr(ctx.Ctx, "tbtop-admin::action.restore")).
 			Confirm(tr(ctx.Ctx, "pages.revisions.restore_title"), tr(ctx.Ctx, "pages.revisions.restore_confirm")).
 			Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 				found, err := c.restoreRevision(actx, page.ID, id, auth.ID(actx))

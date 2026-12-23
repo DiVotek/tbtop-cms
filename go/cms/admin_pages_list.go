@@ -492,7 +492,7 @@ func optionalID(v any) *int64 {
 }
 
 func (c *CMS) pageCreateAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
-	create := s.Action("pageCreateSave").Label(tr(ctx, "common.create")).Color(admin.ColorPrimary).
+	create := s.Action("pageCreateSave").Label(tr(ctx, "tbtop-admin::action.create")).Color(admin.ColorPrimary).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			t := func(key string, pairs ...string) string { return tr(actx.Ctx, key, pairs...) }
 			typ, parent, sub, why, err := c.createPlace(actx, t, actx.Form)
@@ -553,7 +553,7 @@ func (c *CMS) pageDuplicateAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuild
 }
 
 func (c *CMS) pageRestoreAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
-	return RowButton(s.Action("pageRestore"), "rotate-ccw", tr(ctx, "common.restore")).
+	return RowButton(s.Action("pageRestore"), "rotate-ccw", tr(ctx, "tbtop-admin::action.restore")).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			page, err := c.clickedTrashedPage(actx)
 			if err != nil || page == nil {
@@ -573,7 +573,7 @@ func (c *CMS) pageRestoreAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder
 }
 
 func (c *CMS) pageForceDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
-	return RowDelete(s, ctx, "pageForceDelete", tr(ctx, "common.force_delete"), tr(ctx, "common.force_delete_title"), tr(ctx, "common.cannot_undo"),
+	return RowDelete(s, ctx, "pageForceDelete", tr(ctx, "tbtop-admin::action.force_delete"), tr(ctx, "tbtop-admin::force_delete.confirm.title"), tr(ctx, "tbtop-admin::force_delete.confirm.body"),
 		func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			page, err := c.clickedTrashedPage(actx)
 			if err != nil || page == nil {
