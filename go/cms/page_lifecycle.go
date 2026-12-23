@@ -101,7 +101,7 @@ func (c *CMS) duplicatePage(ctx context.Context, t translate, id int64, userID s
 	names := src.Translations("name")
 	for locale, v := range names {
 		if s, _ := v.(string); s != "" {
-			names[locale] = s + " " + lang.T(locale, "pages.duplicate.name_suffix")
+			names[locale] = s + " " + lang.T(ctx, locale, "pages.duplicate.name_suffix")
 		}
 	}
 	sort, err := c.store.nextSortOrder(ctx, src.ParentID)

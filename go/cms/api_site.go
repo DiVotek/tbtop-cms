@@ -322,7 +322,7 @@ func (a *apiCall) writeRedirect(id int64) (apiAnswer, error) {
 	created := id == 0
 	id, err := a.c.SaveRedirect(a, RedirectInput{Locale: locale, From: from, To: to, Status: status}, id)
 	if re, ok := errors.AsType[*RedirectError](err); ok {
-		errs.add(apiRedirectField(re.Field), re.Message("en"))
+		errs.add(apiRedirectField(re.Field), re.Message(a, "en"))
 
 		return apiInvalid(&errs), nil
 	}

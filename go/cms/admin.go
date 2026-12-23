@@ -155,29 +155,29 @@ func (c *CMS) addNavGroups(p *admin.Panel) {
 // navLabel is the label in the panel's locale when the cms has it, else fallback.
 func navLabel(fallback, key string) func(*admin.Ctx) string {
 	return func(ctx *admin.Ctx) string {
-		if locale := lang.Bundled(ctx.Locale); lang.Has(locale, key) {
-			return lang.T(locale, key)
+		if lang.Has(ctx, ctx.Locale, key) {
+			return lang.T(ctx, ctx.Locale, key)
 		}
 
 		return fallback
 	}
 }
 
-// ui is the panel's locale as a bundled one.
-func ui(ctx *admin.Ctx) string { return lang.Bundled(ctx.Locale) }
+// ui is the panel's locale.
+func ui(ctx *admin.Ctx) string { return ctx.Locale }
 
 // tr is the cms UI string key in the panel's locale.
 func tr(ctx *admin.Ctx, key string, pairs ...string) string {
 	if len(pairs) > 0 {
-		return lang.With(ui(ctx), key, pairs...)
+		return lang.With(ctx, ui(ctx), key, pairs...)
 	}
 
-	return lang.T(ui(ctx), key)
+	return lang.T(ctx, ui(ctx), key)
 }
 
 // choice is a pluralized UI string with :count filled.
 func choice(ctx *admin.Ctx, key string, count int) string {
-	return lang.Choice(ui(ctx), key, int64(count), "count", strconv.Itoa(count))
+	return lang.Choice(ctx, ui(ctx), key, int64(count), "count", strconv.Itoa(count))
 }
 
 // trFn is a page title or nav label in the panel's locale.

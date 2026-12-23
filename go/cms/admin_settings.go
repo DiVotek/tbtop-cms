@@ -432,13 +432,13 @@ func (c *CMS) notificationSettingsSpec(s *admin.S, ctx *admin.Ctx) settingsSpec 
 				typeOptions = append(typeOptions, o)
 			}
 		}
-		typeFields = append(typeFields, s.CheckboxList(field).Label(t.Label(ui(ctx))).Options(typeOptions...))
+		typeFields = append(typeFields, s.CheckboxList(field).Label(t.Label(ctx, ui(ctx))).Options(typeOptions...))
 	}
 	typeFields = append([]admin.Node{s.DisplayText(tr(ctx, "settings.notifications.channels_helper"))}, typeFields...)
 	types := s.Section(typeFields...).Title(tr(ctx, "settings.notifications.fields.channels")).Variant("card")
 	var staffTypes []admin.Choice
 	for _, key := range c.staffTypeKeys() {
-		staffTypes = append(staffTypes, admin.Opt(key, c.notificationTypes[key].Label(ui(ctx))))
+		staffTypes = append(staffTypes, admin.Opt(key, c.notificationTypes[key].Label(ctx, ui(ctx))))
 	}
 	mail := s.Section(
 		s.Repeater("mail_recipients").Label(tr(ctx, "settings.notifications.extra.label")).

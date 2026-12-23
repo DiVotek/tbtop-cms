@@ -124,7 +124,7 @@ func (c *CMS) saveRedirectForm(ctx *admin.ActionCtx, id int64, done string) (adm
 	_, err := c.SaveRedirect(ctx, redirectInput(ctx.Form), id)
 	var invalid *RedirectError
 	if errors.As(err, &invalid) {
-		return admin.NewEffects().HaltModal(invalid.Message(ctx.Locale)), nil
+		return admin.NewEffects().HaltModal(invalid.Message(ctx, ctx.Locale)), nil
 	}
 	// A redirect deleted meanwhile is not "saved".
 	if errors.Is(err, ErrNotFound) {

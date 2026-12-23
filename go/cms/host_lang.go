@@ -9,9 +9,9 @@ import (
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
 )
 
-/* The host's own strings (Config.Lang). laravel-go has no translator, so a
-host keeps its texts in Go maps, one per language, and writes keys where a
-text goes: a block's Label(), a field's Label(...), a page type's Category().
+/* The host's own strings (Config.Lang). A host keeps the texts the cms
+shows for it in Go maps, one per language, and writes keys where a text
+goes: a block's Label(), a field's Label(...), a page type's Category().
 A text that equals a key is shown translated as the admin page is
 serialized (admin.Panel.Strings), in the request's language, else the
 panel's default one; any other text is shown as written. On the site rc.T
@@ -37,7 +37,7 @@ func checkLang(langs map[string]Lang) error {
 	}
 	var errs []error
 	for _, key := range slices.Sorted(maps.Keys(all)) {
-		if lang.Has(lang.Fallback, key) {
+		if lang.Has(nil, lang.Fallback, key) {
 			errs = append(errs, fmt.Errorf("Lang key %q is a tbtop-cms string: give it a name of your own, or change its text in Messages", key))
 
 			continue

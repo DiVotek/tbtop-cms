@@ -234,7 +234,9 @@ type BackupFailedType struct{}
 func (BackupFailedType) Key() string { return BackupFailed }
 
 // Label implements [NotificationType].
-func (BackupFailedType) Label(locale string) string { return lang.T(locale, "backup.port.label") }
+func (BackupFailedType) Label(ctx context.Context, locale string) string {
+	return lang.T(ctx, locale, "backup.port.label")
+}
 
 // DefaultChannels implements [DefaultChannels].
 func (BackupFailedType) DefaultChannels() []string { return []string{"mail", "bell"} }
@@ -254,7 +256,7 @@ type BackupFailedNotification struct {
 
 // Messages are a plain mail and the short form, in to's locale.
 func (n BackupFailedNotification) Messages(ctx context.Context, to Recipient) (notification.Messages, error) {
-	title := lang.T(to.Locale, backupTitles[n.Event])
+	title := lang.T(ctx, to.Locale, backupTitles[n.Event])
 	lines := []string{n.Backup}
 	if n.Disk != "" {
 		lines[0] += " · " + n.Disk
@@ -314,7 +316,7 @@ func deliverBackupNotice(ctx context.Context, notice backup.Notice) error {
 func (c *CMS) checkBackups(ctx context.Context, locale string) (HealthResult, error) {
 	const id = "backups"
 	if c.cfg.Backup == nil {
-		return result(locale, id, HealthOK, "off", ""), nil
+		return result(ctx, locale, id, HealthOK, "off", ""), nil
 	}
 	statuses, err := backup.From(ctx).Statuses(ctx, "")
 	if err != nil {
@@ -332,12 +334,12 @@ func (c *CMS) checkBackups(ctx context.Context, locale string) (HealthResult, er
 	}
 	for _, s := range statuses {
 		if len(s.Failures) > 0 && (!s.Reachable || len(s.Backups) > 0 || !newest.IsZero()) {
-			return result(locale, id, HealthError, "failing", "hints.failing", "disk", s.Disk, "error", s.Failures[0].Message), nil
+			return result(ctx, locale, id, HealthError, "failing", "hints.failing", "disk", s.Disk, "error", s.Failures[0].Message), nil
 		}
 	}
 	if newest.IsZero() {
-		return result(locale, id, HealthWarning, "none", "hints.none"), nil
+		return result(ctx, locale, id, HealthWarning, "none", "hints.none"), nil
 	}
 
-	return result(locale, id, HealthOK, "ok", "", "at", newest.UTC().Format("2006-01-02 15:04 UTC")), nil
+	return result(ctx, locale, id, HealthOK, "ok", "", "at", newest.UTC().Format("2006-01-02 15:04 UTC")), nil
 }

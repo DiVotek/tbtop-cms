@@ -38,7 +38,7 @@ func SignIn(r *web.Request, email, password string, remember bool) error {
 	key := "login|" + strings.ToLower(email) + "|" + r.IP()
 	if _, err := rate.Check(r, key, signInTries); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return tooMany.On("email", lang.T(locale, "login.errors.throttle"))
+			return tooMany.On("email", lang.T(r, locale, "login.errors.throttle"))
 		}
 
 		return err
@@ -56,7 +56,7 @@ func SignIn(r *web.Request, email, password string, remember bool) error {
 
 // attemptAdmin signs in a user with cms admin access, nobody else.
 func attemptAdmin(r *web.Request, email, password string, remember bool, locale string) error {
-	refused := &web.InputError{Fields: validation.Errors{{Field: "email", Messages: []string{lang.T(locale, "login.errors.failed")}}}}
+	refused := &web.InputError{Fields: validation.Errors{{Field: "email", Messages: []string{lang.T(r, locale, "login.errors.failed")}}}}
 	if err := auth.Attempt(r, email, password, remember); err != nil {
 		// The framework words it in English only.
 		if _, mismatch := errors.AsType[*web.InputError](err); mismatch {
@@ -104,9 +104,9 @@ func seedLocale(r *web.Request, profile *profileRow) {
 func signInLocale(r *web.Request) string {
 	if r.HasSession() {
 		if locale, ok := r.Session().Get(sessionLocale).(string); ok {
-			return lang.Bundled(locale)
+			return locale
 		}
 	}
 
-	return lang.Bundled(From(r.Context()).defaultUILocale())
+	return From(r.Context()).defaultUILocale()
 }

@@ -51,7 +51,7 @@ type seoAudit struct {
 
 // SeoAudit checks every live page; its strings are in locale (the admin's).
 func (c *CMS) SeoAudit(ctx context.Context, locale string) ([]SeoIssue, int, error) {
-	a, err := c.newSeoAudit(ctx, lang.Bundled(locale))
+	a, err := c.newSeoAudit(ctx, locale)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -100,14 +100,14 @@ func (a *seoAudit) issue(severity, key string, page *PageRow, label, locale, det
 	}
 
 	return SeoIssue{
-		Severity: severity, Key: key, Label: lang.T(a.ui, "seo_report.issues."+key+".label"),
+		Severity: severity, Key: key, Label: lang.T(a.ctx, a.ui, "seo_report.issues."+key+".label"),
 		PageID: page.ID, Page: label, Locale: locale, Detail: detail,
 		sortKey: rank + "-" + label + "-" + key + "-" + locale,
 	}
 }
 
 func (a *seoAudit) detail(key string, pairs ...string) string {
-	return lang.With(a.ui, "seo_report.issues."+key+".detail", pairs...)
+	return lang.With(a.ctx, a.ui, "seo_report.issues."+key+".detail", pairs...)
 }
 
 // text is the page's column in locale, else (fallback) in the default.
@@ -126,7 +126,7 @@ func (a *seoAudit) label(page *PageRow, locale string) string {
 		return s
 	}
 
-	return lang.With(a.ui, "seo_report.untitled_page", "id", fmt.Sprint(page.ID))
+	return lang.With(a.ctx, a.ui, "seo_report.untitled_page", "id", fmt.Sprint(page.ID))
 }
 
 func (a *seoAudit) localesOf(locale string) Locales {

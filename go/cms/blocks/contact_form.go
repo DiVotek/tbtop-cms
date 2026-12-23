@@ -1,6 +1,7 @@
 package blocks
 
 import (
+	"context"
 	"strings"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
@@ -87,32 +88,33 @@ func (ContactForm) Resolve(rc *cms.ResolveContext, in cms.Input) (ContactFormPro
 			return s
 		}
 
-		return lang.T(locale, "forms.contact."+fallback)
+		return lang.T(rc, locale, "forms.contact."+fallback)
 	}
 
 	return ContactFormProps{
 		Heading:        copyOr("heading", "heading"),
 		SubmitLabel:    copyOr("submitLabel", "submit"),
 		SuccessMessage: copyOr("successMessage", "success"),
-		Fields:         FieldLabels(locale),
+		Fields:         FieldLabels(rc, locale),
 	}, nil
 }
 
 // FieldLabels names the built-in fields in the inbox and notifications.
-func (ContactForm) FieldLabels(_ cms.Input, locale string) []cms.FieldLabel {
+func (ContactForm) FieldLabels(ctx context.Context, _ cms.Input, locale string) []cms.FieldLabel {
 	out := make([]cms.FieldLabel, len(contactFields))
-	for i, f := range FieldLabels(locale) {
+	for i, f := range FieldLabels(ctx, locale) {
 		out[i] = cms.FieldLabel{Name: f.Name, Label: f.Label}
 	}
 
 	return out
 }
 
-// FieldLabels are the built-in fields with their labels in locale.
-func FieldLabels(locale string) []ContactField {
+// FieldLabels are the built-in fields with their labels in locale, through
+// ctx's translations.
+func FieldLabels(ctx context.Context, locale string) []ContactField {
 	out := make([]ContactField, len(contactFields))
 	for i, f := range contactFields {
-		f.Label = lang.T(locale, "forms.contact.fields."+f.Name)
+		f.Label = lang.T(ctx, locale, "forms.contact.fields."+f.Name)
 		out[i] = f
 	}
 
@@ -121,7 +123,7 @@ func FieldLabels(locale string) []ContactField {
 
 // Markdown implements [cms.MarkdownBlock].
 func (ContactForm) Markdown(props cms.Props, mc *cms.MarkdownContext) (string, bool) {
-	md := mc.Heading(props.String("heading"), 2) + "\n\n" + mc.Text(lang.T(mc.Locale(), "llms.markdown.form"))
+	md := mc.Heading(props.String("heading"), 2) + "\n\n" + mc.Text(lang.T(mc.Context(), mc.Locale(), "llms.markdown.form"))
 
 	return strings.TrimSpace(md), true
 }

@@ -88,7 +88,7 @@ func (c *CMS) notFoundRedirectAction(s *admin.S, ctx *admin.Ctx, locales []admin
 			_, err := c.SaveRedirect(actx, redirectInput(form), 0)
 			var invalid *RedirectError
 			if errors.As(err, &invalid) {
-				return admin.NewEffects().HaltModal(invalid.Message(actx.Locale)), nil
+				return admin.NewEffects().HaltModal(invalid.Message(actx, actx.Locale)), nil
 			}
 			if err != nil {
 				return nil, err

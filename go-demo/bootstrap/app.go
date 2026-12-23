@@ -106,11 +106,12 @@ func OptionsWith(withCMS func(*cms.Config), withPanel func(*admin.Panel)) larave
 			m.Web.Append(auth.Session[models.User]{})
 			m.Web.Append(inertia.Middleware{Version: func(*web.Request) string { return "" }})
 		},
-		Routes:     laravel.Routes{Web: hostRoutes},
-		Migrations: database.Migrations,
-		Seeders:    database.Seeders,
-		Views:      resources.Views,
-		Drivers:    []db.Driver{sqlite.Driver, mysql.Driver, postgres.Driver},
+		Routes:       laravel.Routes{Web: hostRoutes},
+		Migrations:   database.Migrations,
+		Translations: lang.Files,
+		Seeders:      database.Seeders,
+		Views:        resources.Views,
+		Drivers:      []db.Driver{sqlite.Driver, mysql.Driver, postgres.Driver},
 	}
 }
 

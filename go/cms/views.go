@@ -42,7 +42,7 @@ func packageViews() fs.FS {
 // viewFuncs are the functions the cms adds to every view.
 func (c *CMS) viewFuncs(ctx context.Context) template.FuncMap {
 	return template.FuncMap{
-		"cmsT":      c.viewText,
+		"cmsT":      func(locale, key string, pairs ...string) string { return c.viewText(ctx, locale, key, pairs...) },
 		"cmsBreaks": breaks,
 		// {{cmsAnalytics}} first in the root view's <head>: consent defaults,
 		// then the editor's GA4 and Pixel, or GTM.
@@ -52,9 +52,9 @@ func (c *CMS) viewFuncs(ctx context.Context) template.FuncMap {
 
 // viewText is key in locale: a cms string, else a host one (Config.Lang),
 // else key itself, with :name placeholders filled from pairs.
-func (c *CMS) viewText(locale, key string, pairs ...string) string {
-	if lang.Has(locale, key) {
-		return lang.With(locale, key, pairs...)
+func (c *CMS) viewText(ctx context.Context, locale, key string, pairs ...string) string {
+	if lang.Has(ctx, locale, key) {
+		return lang.With(ctx, locale, key, pairs...)
 	}
 
 	return c.T(locale, key, pairs...)

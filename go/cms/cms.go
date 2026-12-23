@@ -49,15 +49,6 @@ type Config struct {
 	// and rc.T reads them on the site. Every language must have the same
 	// keys. See Lang.
 	Lang map[string]Lang
-	// Messages change the cms's own strings by language and dotted key, as
-	// admin.Panel.Messages do the admin's: a locale the cms does not bundle
-	// adds a language (its missing keys read en), so a Polish site gives
-	//
-	//	Messages: lang.Messages{"pl": {"forms.submit_failed": "Nie udało się wysłać formularza."}}
-	//
-	// A key that is no cms string is a start error. Like Laravel's
-	// Lang::addLines they join the process's strings: a second New adds to them.
-	Messages lang.Messages
 	// SystemPages are the host's system pages (cart, search), after the
 	// built-in home, error_4xx and error_5xx; one with a built-in key
 	// replaces it. See SystemPage.
@@ -367,9 +358,6 @@ func build(cfg Config) (*CMS, error) {
 	if err := checkLang(cfg.Lang); err != nil {
 		return nil, err
 	}
-	if err := lang.Add(cfg.Messages); err != nil {
-		return nil, err
-	}
 	c := &CMS{
 		cfg:             cfg,
 		blocks:          map[string]*blockEntry{},
@@ -583,6 +571,7 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 	app.Services(c)
 	app.Migrations(c.Migrations()...)
 	app.Views(ViewNamespace, packageViews())
+	app.Translations(lang.Files())
 	app.Translations(translationFiles())
 	app.ViewFuncs(c.viewFuncs)
 	app.NotificationChannels(notificationChannels()...)

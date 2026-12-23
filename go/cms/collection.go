@@ -197,7 +197,7 @@ func collectionLabel(ctx *admin.Ctx, col Collection, singular bool) string {
 	if singular {
 		key, fallback = "collections."+col.Key()+".singular", singularLabel(col)
 	}
-	if ctx != nil && isBuiltInCollection(col.Key()) && lang.Has(ui(ctx), key) {
+	if ctx != nil && isBuiltInCollection(col.Key()) && lang.Has(ctx, ui(ctx), key) {
 		return tr(ctx, key)
 	}
 
@@ -546,7 +546,7 @@ func (c *CMS) contactLines(rc *ResolveContext) []string {
 	var lines []string
 	add := func(label, value string) {
 		if value != "" {
-			lines = append(lines, "- "+lang.T(rc.Locales.Locale, "llms.contacts."+label)+": "+mdtext.Inline(value))
+			lines = append(lines, "- "+lang.T(rc, rc.Locales.Locale, "llms.contacts."+label)+": "+mdtext.Inline(value))
 		}
 	}
 	add("phone", strings.Join(contacts.phones, ", "))
@@ -554,7 +554,7 @@ func (c *CMS) contactLines(rc *ResolveContext) []string {
 	address, _ := node.Get("address")
 	add("address", addressLine(address))
 	hours, _ := node.Get("openingHoursSpecification")
-	add("hours", hoursLine(hours, rc.Locales.Locale))
+	add("hours", hoursLine(rc, hours, rc.Locales.Locale))
 	for _, s := range contacts.socials {
 		lines = append(lines, "- "+mdtext.Inline(s.label)+": "+mdtext.URL(mdtext.Absolute(s.href, c.baseURL())))
 	}
@@ -579,7 +579,7 @@ func addressLine(address any) string {
 }
 
 // hoursLine is "Monday, Tuesday 09:00–18:00; Saturday 10:00–14:00".
-func hoursLine(specs any, locale string) string {
+func hoursLine(ctx context.Context, specs any, locale string) string {
 	list, _ := specs.([]any)
 	var rows []string
 	for _, raw := range list {
@@ -591,7 +591,7 @@ func hoursLine(specs any, locale string) string {
 		var days []string
 		for _, d := range asList(dayList) {
 			name := asString(d)
-			days = append(days, lang.T(locale, "settings.seo.days."+strings.ToLower(name[strings.LastIndex(name, "/")+1:])))
+			days = append(days, lang.T(ctx, locale, "settings.seo.days."+strings.ToLower(name[strings.LastIndex(name, "/")+1:])))
 		}
 		opens, _ := spec.Get("opens")
 		closes, _ := spec.Get("closes")

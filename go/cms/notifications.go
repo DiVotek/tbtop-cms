@@ -73,7 +73,8 @@ func (c *CMS) addNotifications(cfg Config) error {
 // [DefaultChannels].
 type NotificationType interface {
 	Key() string
-	Label(locale string) string
+	// Label is the type's name in locale, through ctx's translations.
+	Label(ctx context.Context, locale string) string
 }
 
 // DefaultChannels are a type's channels until the setting says otherwise (bell).
@@ -101,7 +102,7 @@ func (c *CMS) mailsCustomer(typeKey string) bool {
 // (registered with app.NotificationChannels) as Settings → Notifications
 // offers it: its name and the label an admin sees. An empty Label reads
 // notifications.channels.{Key} in the admin's language, as the built-in
-// mail, telegram and bell do (a host adds the string with Config.Messages).
+// mail, telegram and bell do; a host channel gives its Label.
 type NotificationChannel struct {
 	Key, Label string
 }

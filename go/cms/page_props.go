@@ -250,7 +250,7 @@ func (c *CMS) fallbackProps(rc *ResolveContext) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	heading := lang.T(rc.Locales.Locale, "errors.4xx.heading")
+	heading := lang.T(rc, rc.Locales.Locale, "errors.4xx.heading")
 	card := "summary"
 	if asString(settings["seo.twitter_card"]) == "summary_large_image" {
 		card = "summary_large_image"

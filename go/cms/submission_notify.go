@@ -70,8 +70,8 @@ type FormSubmissionType struct{}
 func (FormSubmissionType) Key() string { return FormSubmission }
 
 // Label implements [NotificationType].
-func (FormSubmissionType) Label(locale string) string {
-	return lang.T(locale, "notifications.mail.subject")
+func (FormSubmissionType) Label(ctx context.Context, locale string) string {
+	return lang.T(ctx, locale, "notifications.mail.subject")
 }
 
 // DefaultChannels implements [DefaultChannels].
@@ -95,9 +95,9 @@ func (n FormSubmissionNotification) Messages(ctx context.Context, to Recipient) 
 	views := ViewNamespace + "::notifications.form-submission."
 
 	return Messages(n.Channels,
-		mail.Message{Subject: lang.T(to.Locale, "notifications.mail.subject"), View: views + "mail", Data: p},
+		mail.Message{Subject: lang.T(ctx, to.Locale, "notifications.mail.subject"), View: views + "mail", Data: p},
 		Short{
-			Title: lang.T(to.Locale, "notifications.bell.title"), View: views + "short", Data: p,
+			Title: lang.T(ctx, to.Locale, "notifications.bell.title"), View: views + "short", Data: p,
 			Action: &NotificationAction{Label: p.ActionLabel, URL: p.ActionURL},
 		}), nil
 }
@@ -447,7 +447,7 @@ func (c *CMS) notifySubmission(ctx context.Context, id int64) ([]string, error) 
 func (c *CMS) submissionPayload(ctx context.Context, row *SubmissionRow, locale string) (FormSubmissionPayload, error) {
 	pageName := ""
 	if row.PageID != nil {
-		pageName = lang.With(locale, "form-submissions.values.page_number", "id", strconv.FormatInt(*row.PageID, 10))
+		pageName = lang.With(ctx, locale, "form-submissions.values.page_number", "id", strconv.FormatInt(*row.PageID, 10))
 		page, err := c.store.page(ctx, *row.PageID)
 		if err != nil {
 			return FormSubmissionPayload{}, err
@@ -465,16 +465,16 @@ func (c *CMS) submissionPayload(ctx context.Context, row *SubmissionRow, locale 
 		LeadIdentity: LeadLabel(payload), LeadName: LeadName(payload), LeadContact: LeadContact(payload),
 		SubmissionID: row.ID, PageName: pageName, Locale: row.Locale, ReaderLocale: locale,
 		ActionURL:   c.AdminURL("/cms/submissions/" + strconv.FormatInt(row.ID, 10)),
-		ActionLabel: lang.T(locale, "notifications.bell.view"),
+		ActionLabel: lang.T(ctx, locale, "notifications.bell.view"),
 	}
 	if row.PageID != nil {
 		p.PageID = *row.PageID
 	}
 	if p.LeadIdentity == "" {
-		p.LeadIdentity = lang.T(locale, "form-submissions.values.lead_unknown")
+		p.LeadIdentity = lang.T(ctx, locale, "form-submissions.values.lead_unknown")
 	}
 	if row.CreatedAt != nil {
-		p.SubmittedAt = formatPHPDate(row.CreatedAt.In(admin.Timezone(ctx)), lang.T(locale, "form-submissions.date_format"))
+		p.SubmittedAt = formatPHPDate(row.CreatedAt.In(admin.Timezone(ctx)), lang.T(ctx, locale, "form-submissions.date_format"))
 	}
 	for _, key := range payload.Keys() {
 		label := key

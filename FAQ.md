@@ -59,7 +59,7 @@ The block embeds `cms.Accepts[R]`, R a laravel-go request. Submits go to `POST /
 
 ### How do I change the cms's own strings or add the host's?
 
-The cms's: `Config.Messages` by language and dotted key (keys in `go/cms/lang/en.json`). The host's own dictionaries: `Config.Lang`, as `go-demo/lang/lang.go` does.
+The cms's: in the host's `lang/{locale}.json`, each key under `cms::` (`"cms::forms.submit_failed": "…"`, keys in `go/cms/lang/en.json`); `cmslang.Check(lang.Files)` in a test catches a typo. The host's own dictionaries: `Config.Lang`, as `go-demo/lang/lang.go` does.
 
 ## Content from code and agents
 
