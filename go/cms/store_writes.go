@@ -145,34 +145,41 @@ func (s store) insertSharedBlock(ctx context.Context, name, kind string, data ma
 // updateSharedBlock saves name and data over the row at lockVersion; false
 // when someone else saved it in between.
 //
-// New data is a change to every page the block is placed on: their
-// updated_at (sitemap lastmod, dateModified) moves with it.
+// New data is a change to every page the block is placed on, in the locales
+// it reads differently in: their sitemap lastmod and dateModified move with it.
 func (s store) updateSharedBlock(ctx context.Context, id, lockVersion int64, name string, data map[string]any) (bool, error) {
-	changed, dataChanged := false, false
+	changed := false
+	var was any
 	encoded := jsonColumn(orEmptyMap(data))
 	err := audited(ctx, auditSharedBlock, id, "", nil, func() error {
 		var err error
 		changed, err = updateRow(ctx, id, db.Values{
 			"name": name, "data": encoded, "lock_version": lockVersion + 1, "updated_at": now(ctx),
 		}, func(b *SharedBlockRow) bool {
-			dataChanged = jsonColumn(orEmptyMap(asMap(decodeJSON(b.RawData)))) != encoded
+			was = orEmptyMap(asMap(decodeJSON(b.RawData)))
 
 			return b.LockVersion == lockVersion
 		})
-		if err != nil || !changed || !dataChanged {
+		if err != nil || !changed || jsonColumn(was) == encoded {
+			return err
+		}
+		languages, err := liveLanguages(ctx)
+		if err != nil {
 			return err
 		}
 
-		return s.touchPagesPlacing(ctx, id)
+		return s.touchPagesPlacing(ctx, id, changedValueLocales(was, decodeJSON(&encoded), languages), languages)
 	})
 
 	return changed, s.bumped(ctx, err)
 }
 
-// touchPagesPlacing moves updated_at of each page shared block id is placed
-// on, through the model, so the page's listeners (IndexNow) hear it; its
-// lock_version stays, so an editor open on it keeps saving.
-func (s store) touchPagesPlacing(ctx context.Context, id int64) error {
+// touchPagesPlacing moves the date of each page shared block id is placed on,
+// for locales; none is a change no reader sees.
+func (s store) touchPagesPlacing(ctx context.Context, id int64, locales []string, languages []LanguageRow) error {
+	if len(locales) == 0 {
+		return nil
+	}
 	placements, err := s.sharedPlacements(ctx)
 	if err != nil {
 		return err
@@ -182,7 +189,7 @@ func (s store) touchPagesPlacing(ctx context.Context, id int64) error {
 		if p.Shared != id || p.PageID == 0 {
 			continue
 		}
-		if _, err := s.updatePageRow(ctx, p.PageID, db.Values{"updated_at": at}); err != nil {
+		if err := s.touchPage(ctx, p.PageID, locales, languages, at); err != nil {
 			return err
 		}
 	}
