@@ -25,7 +25,7 @@ laravel-go does:
 	staff, err := site.StaffRecipients(ctx)
 	err = site.Notify(ctx, "shop.order_placed", OrderPlaced{Order: p, Channels: channels}, staff...)
 
-	func (n OrderPlaced) Messages(to cms.Recipient) (notification.Messages, error) {
+	func (n OrderPlaced) Messages(ctx context.Context, to cms.Recipient) (notification.Messages, error) {
 		return cms.Messages(n.Channels,
 			mail.Message{Subject: …, View: "shop::notifications.order.mail", Data: n.Order},
 			cms.Short{Title: …, View: "shop::notifications.order.short", Data: n.Order}), nil

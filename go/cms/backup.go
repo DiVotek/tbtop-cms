@@ -253,7 +253,7 @@ type BackupFailedNotification struct {
 }
 
 // Messages are a plain mail and the short form, in to's locale.
-func (n BackupFailedNotification) Messages(to Recipient) (notification.Messages, error) {
+func (n BackupFailedNotification) Messages(ctx context.Context, to Recipient) (notification.Messages, error) {
 	title := lang.T(to.Locale, backupTitles[n.Event])
 	lines := []string{n.Backup}
 	if n.Disk != "" {

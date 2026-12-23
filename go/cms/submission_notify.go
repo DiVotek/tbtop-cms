@@ -87,7 +87,7 @@ type FormSubmissionNotification struct {
 
 // Messages are the mail and the short form, from the form-submission views,
 // in to's locale.
-func (n FormSubmissionNotification) Messages(to Recipient) (notification.Messages, error) {
+func (n FormSubmissionNotification) Messages(ctx context.Context, to Recipient) (notification.Messages, error) {
 	p, ok := n.Payloads[to.Locale]
 	if !ok {
 		return notification.Messages{}, nil

@@ -542,7 +542,7 @@ Notifications offers its channels, and its own laravel-go channels in
 `Config.Channels` (`{Key, Label}`, registered with `app.NotificationChannels`):
 
 ```go
-func (n OrderShipped) Messages(to cms.Recipient) (notification.Messages, error) {
+func (n OrderShipped) Messages(ctx context.Context, to cms.Recipient) (notification.Messages, error) {
 	return cms.Messages(n.Channels,
 		mail.Message{Subject: "Order shipped", View: "shop::notifications.shipped.mail", Data: n.Order},
 		cms.Short{Title: "Order shipped", View: "shop::notifications.shipped.short", Data: n.Order}), nil
@@ -581,7 +581,7 @@ the inbox's retry included:
 ```go
 cms.Config{Notifications: cms.Notifications{
 	FormSubmission: func(n cms.FormSubmissionNotification) notification.Notification[cms.Recipient] {
-		return LeadArrived{n} // its own Messages(to cms.Recipient); an empty Messages skips a recipient
+		return LeadArrived{n} // its own Messages(ctx context.Context, to cms.Recipient); an empty Messages skips a recipient
 	},
 }}
 ```
