@@ -61,7 +61,6 @@ func (c *CMS) ExtendPanel(p *admin.Panel) error {
 	}
 	p.User = namedUser(p.User)
 	c.uiLocales, c.uiLocale = p.Locales, p.Locale
-	p.Strings = c.panelStrings(p.Strings)
 	p.Pages = append(p.Pages,
 		c.dashboardPage(), c.profilePage(),
 		c.section(c.pagesIndexPage(), AbilityPages), c.section(c.pageEditPage(), AbilityPages),

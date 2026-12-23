@@ -1,4 +1,14 @@
 {
     "cms::forms.submit_failed": "Не вийшло надіслати заявку, спробуйте ще раз.",
-    "phone": "телефон"
+    "phone": "телефон",
+    "FAQ": "Питання та відповіді",
+    "A list of questions and answers; publishes a FAQPage schema.org node.": "Список питань і відповідей; публікує вузол schema.org FAQPage.",
+    "Heading": "Заголовок",
+    "Questions": "Питання",
+    "Question": "Питання",
+    "Answer": "Відповідь",
+    "Landing": "Лендінг",
+    "Shop": "Магазин",
+    "Currency": "Валюта",
+    "Help": "Довідка"
 }

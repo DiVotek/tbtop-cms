@@ -77,7 +77,7 @@ const stockBlocks = "github.com/DiVotek/tbtop-cms/go/cms/blocks"
 
 // stockText is a stock block's label or description (field) in the
 // admin's locale from the cms's own strings; any other block's text goes
-// through the host dictionary as written.
+// through the application's lang files.
 func (e *blockEntry) stockText(ctx *admin.Ctx, field, text string) string {
 	if t := reflect.TypeOf(e.block); t != nil && t.PkgPath() == stockBlocks {
 		if key := "blocks_showcase.stock." + str.Snake(e.kind) + "." + field; lang.Has(ctx, ui(ctx), key) {
