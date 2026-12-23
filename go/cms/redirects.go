@@ -23,11 +23,13 @@ type RedirectError struct {
 }
 
 // Error implements error.
-func (e *RedirectError) Error() string { return lang.T(lang.Fallback, "redirects.validation."+e.Key) }
+func (e *RedirectError) Error() string {
+	return lang.T(nil, lang.Fallback, "redirects.validation."+e.Key)
+}
 
-// Message is the reason in locale.
-func (e *RedirectError) Message(locale string) string {
-	return lang.T(lang.Bundled(locale), "redirects.validation."+e.Key)
+// Message is the reason in locale, through ctx's translations.
+func (e *RedirectError) Message(ctx context.Context, locale string) string {
+	return lang.T(ctx, locale, "redirects.validation."+e.Key)
 }
 
 func invalidRedirect(field, key string) error {

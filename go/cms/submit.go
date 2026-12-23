@@ -10,6 +10,7 @@ import (
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/db"
+	fwlang "go.laravel.com/lang"
 	"go.laravel.com/queue"
 	"go.laravel.com/web"
 
@@ -33,6 +34,8 @@ func (c *CMS) Submit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	// The visitor reads the validation errors in the page's language.
+	r = r.WithContext(fwlang.WithLocale(r, locales.Locale))
 	pageID, _ := strconv.ParseInt(r.PathValue("page"), 10, 64)
 	page, err := c.store.page(r, pageID)
 	if err != nil {
@@ -82,7 +85,7 @@ func (c *CMS) settle(r *web.Request, sc *SubmitContext, taken error) *web.Respon
 		}
 		report(r, failed.err, "handling a form submission", "cms.page.id", sc.Page.ID, "cms.block.id", sc.blockID)
 
-		return c.back(r).WithError("form", lang.T(sc.Locale, "forms.submit_failed"))
+		return c.back(r).WithError("form", lang.T(r, sc.Locale, "forms.submit_failed"))
 	}
 	if failed != nil {
 		report(r, failed.err, "handling a saved form submission", "cms.page.id", sc.Page.ID, "cms.block.id", sc.blockID, "cms.submission", sc.savedID)
@@ -248,5 +251,5 @@ func (c *CMS) SubmissionLabels(ctx context.Context, row *SubmissionRow, locale s
 		return nil, nil
 	}
 
-	return labeler.FieldLabels(found.data, locale), nil
+	return labeler.FieldLabels(ctx, found.data, locale), nil
 }

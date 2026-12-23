@@ -63,6 +63,14 @@ func TestCodeModeBuildsPagesInOneCall(t *testing.T) {
 	if !isErr || !strings.Contains(asJSON(loop), "out of time") {
 		t.Errorf("an endless loop = %v", loop)
 	}
+	// The heap is capped per run: a script that keeps allocating stops at the
+	// limit, even inside a try, instead of growing the process.
+	hog, isErr := mcpCall(t, client, bearer, "run", map[string]any{"code": `
+		const a = []; try { for (let i = 0; ; i++) a.push({ i, s: "v" + i }); } catch (e) { return "caught"; }
+	`})
+	if !isErr || !strings.Contains(asJSON(hog), "64 MiB") {
+		t.Errorf("a memory hog = %v", hog)
+	}
 	reader := issue(t, client, "reader@example.test", "--read")
 	if names := opNames(t, client, reader); strings.Contains(names, "cms.pages.create") {
 		t.Errorf("a read token sees a write: %s", names)

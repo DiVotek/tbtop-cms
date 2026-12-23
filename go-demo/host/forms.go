@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"errors"
 	"strconv"
 
@@ -80,7 +81,7 @@ func (Survey) Form(s *admin.S) []admin.Node {
 }
 
 // FieldLabels are the questions, keyed q1, q2…
-func (Survey) FieldLabels(in cms.Input, _ string) []cms.FieldLabel {
+func (Survey) FieldLabels(_ context.Context, in cms.Input, _ string) []cms.FieldLabel {
 	var out []cms.FieldLabel
 	for i, q := range in.Strings("questions") {
 		out = append(out, cms.FieldLabel{Name: "q" + strconv.Itoa(i+1), Label: q})
@@ -122,6 +123,6 @@ func (ServiceOrder) FormName() string           { return "service-order" }
 
 // FieldLabels name the phone for the inbox; a named form has no editor
 // values, so they do not read in.
-func (ServiceOrder) FieldLabels(_ cms.Input, _ string) []cms.FieldLabel {
+func (ServiceOrder) FieldLabels(_ context.Context, _ cms.Input, _ string) []cms.FieldLabel {
 	return []cms.FieldLabel{{Name: "phone", Label: "Phone number"}}
 }

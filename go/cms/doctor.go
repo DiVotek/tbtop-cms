@@ -58,7 +58,7 @@ func (c *CMS) Health(ctx context.Context, locale string) ([]HealthResult, error)
 		}
 		r.ID = check.id
 		if r.Label == "" {
-			r.Label = lang.T(locale, "health.checks."+check.id+".label")
+			r.Label = lang.T(ctx, locale, "health.checks."+check.id+".label")
 		}
 		out = append(out, r)
 	}
@@ -94,20 +94,20 @@ func checkSessionDriver(ctx context.Context, locale string) (HealthResult, error
 	const id = "session_driver"
 	driver := config.From(ctx).Session.Driver
 	if driver == "cookie" || driver == "memory" {
-		return result(locale, id, HealthWarning, driver, "hints."+driver), nil
+		return result(ctx, locale, id, HealthWarning, driver, "hints."+driver), nil
 	}
 	if driver == "" {
 		driver = "(empty)"
 	}
 
-	return result(locale, id, HealthOK, "ok", "", "driver", driver), nil
+	return result(ctx, locale, id, HealthOK, "ok", "", "driver", driver), nil
 }
 
 // result builds a result from keys under health.checks.{id}.
-func result(locale, id string, status HealthStatus, message, hint string, pairs ...string) HealthResult {
-	r := HealthResult{Status: status, Message: lang.With(locale, "health.checks."+id+"."+message, pairs...)}
+func result(ctx context.Context, locale, id string, status HealthStatus, message, hint string, pairs ...string) HealthResult {
+	r := HealthResult{Status: status, Message: lang.With(ctx, locale, "health.checks."+id+"."+message, pairs...)}
 	if hint != "" {
-		r.Hint = lang.With(locale, "health.checks."+id+"."+hint, pairs...)
+		r.Hint = lang.With(ctx, locale, "health.checks."+id+"."+hint, pairs...)
 	}
 
 	return r
@@ -126,20 +126,20 @@ func (c *CMS) checkOwnerAndLanguage(ctx context.Context, locale string) (HealthR
 	hasDefault := slices.ContainsFunc(languages, func(l LanguageRow) bool { return l.IsDefault && l.IsFrontendActive })
 	switch {
 	case owners == 0 && !hasDefault:
-		return result(locale, id, HealthError, "missing", "hints.both_missing"), nil
+		return result(ctx, locale, id, HealthError, "missing", "hints.both_missing"), nil
 	case owners == 0:
-		return result(locale, id, HealthError, "missing", "hints.owner_missing"), nil
+		return result(ctx, locale, id, HealthError, "missing", "hints.owner_missing"), nil
 	case !hasDefault:
-		return result(locale, id, HealthError, "missing", "hints.language_missing"), nil
+		return result(ctx, locale, id, HealthError, "missing", "hints.language_missing"), nil
 	}
 
-	return result(locale, id, HealthOK, "ok", ""), nil
+	return result(ctx, locale, id, HealthOK, "ok", ""), nil
 }
 
 func (c *CMS) checkSystemPages(ctx context.Context, locale string) (HealthResult, error) {
 	const id = "system_pages"
 	if invalid := c.InvalidSystemPages(); len(invalid) > 0 {
-		return result(locale, id, HealthError, "invalid", "hints.invalid", "pages", strings.Join(invalid, "; ")), nil
+		return result(ctx, locale, id, HealthError, "invalid", "hints.invalid", "pages", strings.Join(invalid, "; ")), nil
 	}
 	var missing []string
 	for _, p := range c.systemPages {
@@ -152,10 +152,10 @@ func (c *CMS) checkSystemPages(ctx context.Context, locale string) (HealthResult
 		}
 	}
 	if len(missing) > 0 {
-		return result(locale, id, HealthError, "missing", "hints.missing", "pages", strings.Join(missing, ", ")), nil
+		return result(ctx, locale, id, HealthError, "missing", "hints.missing", "pages", strings.Join(missing, ", ")), nil
 	}
 
-	return result(locale, id, HealthOK, "ok", ""), nil
+	return result(ctx, locale, id, HealthOK, "ok", ""), nil
 }
 
 // checkBlockRows counts, per page (trashed too: a restore brings the row
@@ -221,10 +221,10 @@ func (c *CMS) checkBlockRows(shared bool) func(ctx context.Context, locale strin
 			}
 		}
 		if len(containers) > 0 {
-			return result(locale, id, HealthWarning, "warning", "hints.warning", "containers", strings.Join(containers, "; ")), nil
+			return result(ctx, locale, id, HealthWarning, "warning", "hints.warning", "containers", strings.Join(containers, "; ")), nil
 		}
 
-		return result(locale, id, HealthOK, "ok", ""), nil
+		return result(ctx, locale, id, HealthOK, "ok", ""), nil
 	}
 }
 
@@ -242,30 +242,30 @@ func (c *CMS) checkPageTypes(ctx context.Context, locale string) (HealthResult, 
 		}
 	}
 	if len(unknown) > 0 {
-		return result(locale, id, HealthWarning, "warning", "hints.warning", "pairs", strings.Join(unknown, ", ")), nil
+		return result(ctx, locale, id, HealthWarning, "warning", "hints.warning", "pairs", strings.Join(unknown, ", ")), nil
 	}
 
-	return result(locale, id, HealthOK, "ok", ""), nil
+	return result(ctx, locale, id, HealthOK, "ok", ""), nil
 }
 
-func (c *CMS) checkPagesAPI(_ context.Context, locale string) (HealthResult, error) {
+func (c *CMS) checkPagesAPI(ctx context.Context, locale string) (HealthResult, error) {
 	if !c.cfg.API.Enabled {
-		return result(locale, "pages_api", HealthOK, "off", ""), nil
+		return result(ctx, locale, "pages_api", HealthOK, "off", ""), nil
 	}
 
-	return result(locale, "pages_api", HealthOK, "ok", ""), nil
+	return result(ctx, locale, "pages_api", HealthOK, "ok", ""), nil
 }
 
 // staticFileCheck reports public/{name} at status: the host's static file
 // server answers it before the cms route does. A static robots.txt is an error
 // (it hides the sitemap and the indexing switch), llms.txt a warning.
 func staticFileCheck(id, name string, status HealthStatus) func(context.Context, string) (HealthResult, error) {
-	return func(_ context.Context, locale string) (HealthResult, error) {
+	return func(ctx context.Context, locale string) (HealthResult, error) {
 		if _, err := os.Stat(filepath.Join("public", name)); err == nil {
-			return result(locale, id, status, "present", "hints.present"), nil
+			return result(ctx, locale, id, status, "present", "hints.present"), nil
 		}
 
-		return result(locale, id, HealthOK, "ok", ""), nil
+		return result(ctx, locale, id, HealthOK, "ok", ""), nil
 	}
 }
 
@@ -277,7 +277,7 @@ func (doctorCommand) Description() string {
 }
 
 func (doctorCommand) Run(ctx context.Context, out *console.Console) error {
-	locale := lang.Bundled("en")
+	locale := lang.Fallback
 	results, err := From(ctx).Health(ctx, locale)
 	if err != nil {
 		return err
@@ -285,13 +285,13 @@ func (doctorCommand) Run(ctx context.Context, out *console.Console) error {
 	counts := map[HealthStatus]int{}
 	for _, r := range results {
 		counts[r.Status]++
-		out.Line("[" + lang.T(locale, "health.console."+string(r.Status)) + "] " + r.Label + ": " + r.Message)
+		out.Line("[" + lang.T(ctx, locale, "health.console."+string(r.Status)) + "] " + r.Label + ": " + r.Message)
 		if r.Hint != "" {
 			out.Line("  " + r.Hint)
 		}
 	}
 	out.NewLine()
-	summary := lang.With(locale, "health.console.summary",
+	summary := lang.With(ctx, locale, "health.console.summary",
 		"ok", fmt.Sprint(counts[HealthOK]), "warnings", fmt.Sprint(counts[HealthWarning]), "errors", fmt.Sprint(counts[HealthError]))
 	if counts[HealthError] > 0 {
 		out.Error(summary)

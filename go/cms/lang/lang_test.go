@@ -1,8 +1,12 @@
 package lang
 
 import (
+	"context"
+	"encoding/json"
+	"io/fs"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 // Pick is trans_choice on another package's line: Laravel's plural rule of
@@ -35,25 +39,39 @@ func TestPickHasThePolishRule(t *testing.T) {
 	}
 }
 
-// A host's Messages add a language the cms does not bundle, its missing
-// keys reading en, and refuse a key that is no cms string.
-func TestAddAddsALanguage(t *testing.T) {
-	if err := Add(Messages{"pl": {"forms.submit_failed": "Nie udało się wysłać formularza.", "forms.typo": "x"}}); err == nil || !strings.Contains(err.Error(), `Messages["pl"]["forms.typo"] is not a tbtop-cms string`) {
-		t.Fatalf("Add took an unknown key: %v", err)
+// Check names every cms:: line of a host's files that is no cms string;
+// other lines are the host's own.
+func TestCheckNamesAnUnknownCmsKey(t *testing.T) {
+	host := fstest.MapFS{
+		"pl.json": {Data: []byte(`{"cms::forms.submit_failed": "Nie udało się.", "cms::forms.typo": "x", "Dashboard": "Pulpit"}`)},
 	}
-	if Bundled("pl") != Fallback {
-		t.Fatal("a refused Add added its language")
+	err := Check(host)
+	if err == nil || !strings.Contains(err.Error(), `pl.json: "cms::forms.typo" is not a string of cms`) || strings.Contains(err.Error(), "submit_failed") {
+		t.Fatalf("Check = %v", err)
 	}
-	if err := Add(Messages{"pl": {"forms.submit_failed": "Nie udało się wysłać formularza."}}); err != nil {
+	if err := Check(fstest.MapFS{"uk.json": {Data: []byte(`{"cms::forms.submit_failed": "x"}`)}}); err != nil {
 		t.Fatal(err)
 	}
-	if got := T(Bundled("pl"), "forms.submit_failed"); got != "Nie udało się wysłać formularza." {
-		t.Errorf("pl = %q", got)
+}
+
+// Files are the bundled strings as flat cms:: lines; without an application
+// a lookup reads them, its missing keys en's.
+func TestFilesAreTheBundledStrings(t *testing.T) {
+	raw, err := fs.ReadFile(Files(), "uk.json")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got := T(Bundled("pl"), "forms.contact.submit"); got != "Send" {
-		t.Errorf("a key pl lacks = %q, want en's", got)
+	var lines map[string]string
+	if err := json.Unmarshal(raw, &lines); err != nil {
+		t.Fatal(err)
 	}
-	if got := T("uk", "forms.submit_failed"); got == "Nie udało się wysłać formularza." {
-		t.Error("pl leaked into uk")
+	if lines["cms::forms.submit_failed"] != T(nil, "uk", "forms.submit_failed") || lines["cms::forms.submit_failed"] == "" {
+		t.Errorf("uk.json forms.submit_failed = %q", lines["cms::forms.submit_failed"])
+	}
+	if got := T(context.Background(), "pl", "forms.contact.submit"); got != "Send" {
+		t.Errorf("pl without an application = %q, want en's", got)
+	}
+	if got := T(nil, "uk", "forms.typo"); got != "forms.typo" {
+		t.Errorf("an unknown key = %q", got)
 	}
 }

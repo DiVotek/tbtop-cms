@@ -1,27 +1,42 @@
 // Package lang holds the cms UI strings, one {locale}.json per language
-// ({file: {key: ...}}), looked up as "file.key.sub".
-// laravel-go has no translator, so this is a small one: [T], [With] and
-// [Choice]. A missing key falls back to en, then to the key itself.
+// ({file: {key: ...}}), looked up as "file.key.sub" in laravel-go's
+// translations (go.laravel.com/lang) under the [Prefix] "cms::". The cms
+// registers its files with app.Translations, so a host words a cms string,
+// or adds a language, in its own lang/{locale}.json:
+//
+//	{"cms::forms.submit_failed": "Nie udało się wysłać formularza."}
+//
+// A lookup reads the host's line in the locale, else the cms's, else
+// APP_FALLBACK_LOCALE's, else en's, else the key itself. [T], [With] and
+// [Choice] take the context whose application holds the translations;
+// one without an application reads only the cms's own files.
 package lang
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"path"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
+	"testing/fstest"
 	"unicode"
 	"unicode/utf8"
+
+	fwlang "go.laravel.com/lang"
 )
 
 // Fallback is the locale every lookup falls back to.
 const Fallback = "en"
+
+// Prefix starts every cms key in an application's translation files.
+const Prefix = "cms::"
 
 //go:embed *.json
 var files embed.FS
@@ -49,96 +64,82 @@ func read(name string) map[string]any {
 	return m
 }
 
-// Messages are a host's strings over the bundled ones, by locale and
-// dotted key: Messages{"pl": {"forms.submit_failed": "Nie udało się wysłać formularza."}}.
-// A locale no file bundles adds a language; its missing keys read en.
-type Messages map[string]map[string]string
+// Files are the cms's strings as laravel-go translation files, one
+// {locale}.json of "cms::file.key" lines each: what the cms registers with
+// app.Translations.
+func Files() fs.FS {
+	return translationFiles()
+}
 
-var (
-	overrides   atomic.Pointer[Messages]
-	overridesMu sync.Mutex
-)
+var translationFiles = sync.OnceValue(func() fs.FS {
+	out := fstest.MapFS{}
+	for locale, catalog := range catalogs() {
+		flat := map[string]string{}
+		flatten(catalog, "", flat)
+		raw, err := json.Marshal(flat)
+		if err != nil {
+			panic("tbtop-cms lang: " + err.Error())
+		}
+		out[locale+".json"] = &fstest.MapFile{Data: raw}
+	}
 
-// Add puts messages over the bundled strings for every later lookup in the
-// process, as Laravel's Lang::addLines does: the cms's Config.Messages. Each
-// call adds to the earlier ones, a key given again takes the later text. It
-// refuses a key that is no bundled string, naming it, and adds none then.
-func Add(messages Messages) error {
-	var errs []string
-	for locale, lines := range messages {
-		for key := range lines {
-			if _, ok := bundled(Fallback, key); !ok {
-				errs = append(errs, fmt.Sprintf("Messages[%q][%q] is not a tbtop-cms string", locale, key))
+	return out
+})
+
+func flatten(node map[string]any, prefix string, out map[string]string) {
+	for key, value := range node {
+		switch v := value.(type) {
+		case string:
+			out[Prefix+prefix+key] = v
+		case map[string]any:
+			flatten(v, prefix+key+".", out)
+		}
+	}
+}
+
+// Check reports every "cms::" line of an application's translation files
+// (lang/*.json, the fs.FS given to laravel.Options.Translations) whose key
+// is no cms string, naming its file: a host's test catches a typo the
+// translations would show as the cms's own text.
+//
+//	func TestTranslations(t *testing.T) {
+//		if err := cmslang.Check(lang.Files); err != nil {
+//			t.Fatal(err)
+//		}
+//	}
+func Check(fsys fs.FS) error {
+	return CheckPrefix(fsys, Prefix, func(key string) bool {
+		_, ok := bundled(Fallback, key)
+
+		return ok
+	})
+}
+
+// CheckPrefix is [Check] for another package's prefix ("ecom::"): known
+// says whether a key, without the prefix, is one of its strings.
+func CheckPrefix(fsys fs.FS, prefix string, known func(key string) bool) error {
+	names, err := fs.Glob(fsys, "*.json")
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, name := range names {
+		raw, err := fs.ReadFile(fsys, name)
+		if err != nil {
+			return err
+		}
+		var lines map[string]any
+		if err := json.Unmarshal(raw, &lines); err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+		for _, key := range slices.Sorted(maps.Keys(lines)) {
+			if rest, ok := strings.CutPrefix(key, prefix); ok && !known(rest) {
+				errs = append(errs, fmt.Errorf("%s: %q is not a string of %s", name, key, strings.TrimSuffix(prefix, "::")))
 			}
 		}
 	}
-	if len(errs) > 0 {
-		slices.Sort(errs)
 
-		return errors.New(strings.Join(errs, "; "))
-	}
-	if len(messages) == 0 {
-		return nil
-	}
-	overridesMu.Lock()
-	defer overridesMu.Unlock()
-	next := Messages{}
-	for locale, lines := range overridden() {
-		next[locale] = maps.Clone(lines)
-	}
-	for locale, lines := range messages {
-		if next[locale] == nil {
-			next[locale] = map[string]string{}
-		}
-		maps.Copy(next[locale], lines)
-	}
-	overrides.Store(&next)
-
-	return nil
-}
-
-func overridden() Messages {
-	if m := overrides.Load(); m != nil {
-		return *m
-	}
-
-	return nil
-}
-
-// Locales are the locales with bundled or host strings, sorted.
-func Locales() []string {
-	var out []string
-	for locale := range catalogs() {
-		out = append(out, locale)
-	}
-	for locale := range overridden() {
-		if !slices.Contains(out, locale) {
-			out = append(out, locale)
-		}
-	}
-	slices.Sort(out)
-
-	return out
-}
-
-// Bundled is locale when it has bundled or host strings, else Fallback.
-func Bundled(locale string) string {
-	if _, ok := catalogs()[locale]; ok {
-		return locale
-	}
-	if _, ok := overridden()[locale]; ok {
-		return locale
-	}
-
-	return Fallback
-}
-
-func lookup(locale, key string) (string, bool) {
-	if s, ok := overridden()[locale][key]; ok {
-		return s, true
-	}
-
-	return bundled(locale, key)
+	return errors.Join(errs...)
 }
 
 func bundled(locale, key string) (string, bool) {
@@ -155,25 +156,49 @@ func bundled(locale, key string) (string, bool) {
 	return s, ok
 }
 
+// Translated is text in locale from the application ctx carries: the host's
+// line, else a package's, else APP_FALLBACK_LOCALE's. ok is false when no
+// file has it, or ctx carries no application.
+func Translated(ctx context.Context, locale, text string) (line string, ok bool) {
+	if ctx == nil {
+		return "", false
+	}
+	defer func() {
+		// lang.Get panics on a context without an application
+		if recover() != nil {
+			line, ok = "", false
+		}
+	}()
+	line = fwlang.Get(fwlang.WithLocale(ctx, locale), text)
+
+	return line, line != text
+}
+
 // Has reports whether locale (or the fallback) has a string for key.
-func Has(locale, key string) bool {
-	_, ok := line(locale, key)
+func Has(ctx context.Context, locale, key string) bool {
+	_, ok := lookup(ctx, locale, key)
 
 	return ok
 }
 
-func line(locale, key string) (string, bool) {
-	if s, ok := lookup(locale, key); ok {
+func lookup(ctx context.Context, locale, key string) (string, bool) {
+	if _, known := bundled(Fallback, key); !known {
+		return "", false
+	}
+	if s, ok := Translated(ctx, locale, Prefix+key); ok {
+		return s, true
+	}
+	if s, ok := bundled(locale, key); ok {
 		return s, true
 	}
 
-	return lookup(Fallback, key)
+	return bundled(Fallback, key)
 }
 
 // T is the string for key in locale ("pages.actions.save"); the key itself
 // when no locale has it.
-func T(locale, key string) string {
-	if s, ok := line(locale, key); ok {
+func T(ctx context.Context, locale, key string) string {
+	if s, ok := lookup(ctx, locale, key); ok {
 		return s
 	}
 
@@ -182,15 +207,15 @@ func T(locale, key string) string {
 
 // With is T with Laravel's :name placeholders filled from pairs
 // (name, value, name, value...): :Name capitalizes, :NAME upper-cases.
-func With(locale, key string, pairs ...string) string {
-	return Fill(T(locale, key), pairs...)
+func With(ctx context.Context, locale, key string, pairs ...string) string {
+	return Fill(T(ctx, locale, key), pairs...)
 }
 
 // Choice is Laravel's trans_choice: the plural form of key for count (forms
 // split by |; the first whose {n} / [a,b] condition matches, else the one the
 // locale's plural rule picks), :count filled in with the other pairs.
-func Choice(locale, key string, count int64, pairs ...string) string {
-	raw, ok := line(locale, key)
+func Choice(ctx context.Context, locale, key string, count int64, pairs ...string) string {
+	raw, ok := lookup(ctx, locale, key)
 	if !ok {
 		return key
 	}

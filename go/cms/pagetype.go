@@ -166,7 +166,7 @@ func ChildrenMarkdown(mc *MarkdownContext) (string, bool) {
 		return "", false
 	}
 
-	return mc.Heading(lang.T(mc.Locale(), "llms.markdown.children"), 2) + "\n\n" + mc.List(items), true
+	return mc.Heading(lang.T(mc.Context(), mc.Locale(), "llms.markdown.children"), 2) + "\n\n" + mc.List(items), true
 }
 
 // ArticleType is a post under a category. Part of [DefaultPageTypes].

@@ -85,6 +85,11 @@ func post(client *laraveltest.Client, block string, form url.Values) *webtest.Re
 	return client.WithoutRedirects().From("http://example.com/blog/first-post").Post("/_cms/forms/en/1/"+block, form)
 }
 
+// postIn is post from page 1 in locale.
+func postIn(client *laraveltest.Client, locale, block string, form url.Values) *webtest.Response {
+	return client.WithoutRedirects().From("http://example.com/"+locale+"/blog/first-post").Post("/_cms/forms/"+locale+"/1/"+block, form)
+}
+
 // A filled honeypot looks like success and keeps nothing.
 func TestAFilledHoneypotIsDroppedQuietly(t *testing.T) {
 	client := formClient(t)
@@ -151,15 +156,22 @@ func TestAFailureBeforeTheSaveShowsAGenericError(t *testing.T) {
 	client := formClient(t)
 	post(client, "cb1", url.Values{"phone": {"999"}}).
 		AssertInvalidMessage("form", "Sorry, we could not process your submission. Please try again.")
+	// The host's lang/uk.json words the cms's string its own way.
+	postIn(client, "uk", "cb1", url.Values{"phone": {"999"}}).
+		AssertInvalidMessage("form", "Не вийшло надіслати заявку, спробуйте ще раз.")
 	if n := submissions(t, client); n != 0 {
 		t.Errorf("%d submissions stored, want none", n)
 	}
 }
 
-// The request's rules, the block's checks and Authorize all answer the visitor.
+// The request's rules, in the page's language, the block's checks and
+// Authorize all answer the visitor.
 func TestTheRequestAndTheBlockCheckASubmission(t *testing.T) {
 	client := formClient(t)
-	post(client, "cb1", url.Values{}).AssertInvalid("phone")
+	post(client, "cb1", url.Values{}).AssertInvalidMessage("phone", "The phone field is required.")
+	// A Ukrainian page answers in Ukrainian: the message from the cms's
+	// laravel-go translations, the field's label from the host's lang/uk.json.
+	postIn(client, "uk", "cb1", url.Values{}).AssertInvalidMessage("phone", "Поле телефон обов'язкове.")
 	post(client, "cb1", url.Values{"phone": {"555"}}).
 		AssertInvalidMessage("phone", "This number cannot ask for a callback.")
 	client.WithHeader("X-Banned", "1").Post("/_cms/forms/en/1/cb1", url.Values{"phone": {"1"}}).AssertForbidden()

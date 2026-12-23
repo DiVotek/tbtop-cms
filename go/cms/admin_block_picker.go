@@ -65,7 +65,7 @@ func (c *CMS) pickerCard(s *admin.S, ctx *admin.Ctx, kind string, action *admin.
 // common category (content, forms, media, shop, ...) in the admin's
 // locale, else the host's text.
 func categoryTitle(ctx *admin.Ctx, category string) string {
-	if key := "blocks_showcase.categories." + category; category != "" && lang.Has(ui(ctx), key) {
+	if key := "blocks_showcase.categories." + category; category != "" && lang.Has(ctx, ui(ctx), key) {
 		return tr(ctx, key)
 	}
 
@@ -80,7 +80,7 @@ const stockBlocks = "github.com/DiVotek/tbtop-cms/go/cms/blocks"
 // through the host dictionary as written.
 func (e *blockEntry) stockText(ctx *admin.Ctx, field, text string) string {
 	if t := reflect.TypeOf(e.block); t != nil && t.PkgPath() == stockBlocks {
-		if key := "blocks_showcase.stock." + str.Snake(e.kind) + "." + field; lang.Has(ui(ctx), key) {
+		if key := "blocks_showcase.stock." + str.Snake(e.kind) + "." + field; lang.Has(ctx, ui(ctx), key) {
 			return tr(ctx, key)
 		}
 	}

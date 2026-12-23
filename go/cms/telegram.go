@@ -263,7 +263,7 @@ func (c *CMS) telegramWebhook(r *web.Request) *web.Response {
 func (c *CMS) linkTelegram(ctx context.Context, chat, token string, settings map[string]any) (string, error) {
 	locale := c.uiDefault()
 	if token == "" {
-		return lang.T(locale, "telegram.bot.start_from_profile"), nil
+		return lang.T(ctx, locale, "telegram.bot.start_from_profile"), nil
 	}
 	userID, err := db.TransactionValue(ctx, func(ctx context.Context) (string, error) {
 		l, err := firstRow[telegramLink](ctx, db.Table(tableTelegramLinks).Select(telegramLinkColumns...).
@@ -288,7 +288,7 @@ func (c *CMS) linkTelegram(ctx context.Context, chat, token string, settings map
 		return "", err
 	}
 	if userID == "" {
-		return lang.T(locale, "telegram.bot.link_expired"), nil
+		return lang.T(ctx, locale, "telegram.bot.link_expired"), nil
 	}
 	if p, err := c.store.adminProfile(ctx, userID); err == nil && p != nil {
 		locale = c.adminLocale(p.Locale)
@@ -298,14 +298,14 @@ func (c *CMS) linkTelegram(ctx context.Context, chat, token string, settings map
 		site = c.baseURL()
 	}
 
-	return lang.With(locale, "telegram.bot.linked", "site", site), nil
+	return lang.With(ctx, locale, "telegram.bot.linked", "site", site), nil
 }
 
 // unlinkTelegramChat forgets chat.
 func (c *CMS) unlinkTelegramChat(ctx context.Context, chat string) (string, error) {
 	_, err := db.Table(tableTelegramLinks).WhereEq("chat_id", chat).Update(ctx, db.Values{"chat_id": nil, "blocked_at": nil, "updated_at": now(ctx)})
 
-	return lang.T(c.uiDefault(), "telegram.bot.unlinked"), err
+	return lang.T(ctx, c.uiDefault(), "telegram.bot.unlinked"), err
 }
 
 // telegramHelp says what the bot does, for a linked chat or a stranger.
@@ -315,10 +315,10 @@ func (c *CMS) telegramHelp(ctx context.Context, chat string) (string, error) {
 		return "", err
 	}
 	if linked {
-		return lang.T(c.uiDefault(), "telegram.bot.help_linked"), nil
+		return lang.T(ctx, c.uiDefault(), "telegram.bot.help_linked"), nil
 	}
 
-	return lang.T(c.uiDefault(), "telegram.bot.start_from_profile"), nil
+	return lang.T(ctx, c.uiDefault(), "telegram.bot.start_from_profile"), nil
 }
 
 // telegramStartToken is userID's link token, a new one when there is none or

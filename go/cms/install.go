@@ -173,7 +173,7 @@ func (c *CMS) createSystemPage(ctx context.Context, p systemPage, locale string,
 	}
 	if p.errorClass != "" {
 		values["error_class"] = p.errorClass
-		values["heading"] = jsonColumn(map[string]any{locale: tr0(locale, "errors."+p.errorClass+".heading")})
+		values["heading"] = jsonColumn(map[string]any{locale: tr0(ctx, locale, "errors."+p.errorClass+".heading")})
 	}
 	content := normalizeTemplate(p.Content, func(int) string { return newBlockID() })
 	if p.Content == nil {
@@ -203,7 +203,7 @@ func (c *CMS) createSystemPage(ctx context.Context, p systemPage, locale string,
 }
 
 // tr0 is a cms string in locale (the bundled one nearest it).
-func tr0(locale, key string) string { return lang.T(lang.Bundled(locale), key) }
+func tr0(ctx context.Context, locale, key string) string { return lang.T(ctx, locale, key) }
 
 // insertLanguage adds l unless its locale exists (a trashed row counts).
 func (s store) insertLanguage(ctx context.Context, l LanguageRow, sort int64) (bool, error) {

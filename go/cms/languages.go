@@ -67,11 +67,11 @@ type LanguageError struct {
 }
 
 // Error implements error.
-func (e *LanguageError) Error() string { return e.Message(lang.Fallback) }
+func (e *LanguageError) Error() string { return e.Message(nil, lang.Fallback) }
 
-// Message is the reason in locale.
-func (e *LanguageError) Message(locale string) string {
-	return lang.With(lang.Bundled(locale), "languages."+e.Key, "locale", e.Locale)
+// Message is the reason in locale, through ctx's translations.
+func (e *LanguageError) Message(ctx context.Context, locale string) string {
+	return lang.With(ctx, locale, "languages."+e.Key, "locale", e.Locale)
 }
 
 func refuseLanguage(key, locale string) error { return &LanguageError{Key: key, Locale: locale} }

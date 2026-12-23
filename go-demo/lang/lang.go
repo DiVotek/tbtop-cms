@@ -3,7 +3,18 @@
 // where its texts go; the admin shows them in the editor's language.
 package lang
 
-import "github.com/DiVotek/tbtop-cms/go/cms"
+import (
+	"embed"
+
+	"github.com/DiVotek/tbtop-cms/go/cms"
+)
+
+// Files are the demo's laravel-go translations (laravel.Options.Translations):
+// its words for a cms string ("cms::forms.submit_failed") and for its form
+// fields' labels in validation errors.
+//
+//go:embed *.json
+var Files embed.FS
 
 const (
 	FaqLabel       = "blocks.faq.label"

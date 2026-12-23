@@ -428,7 +428,7 @@ func (c *CMS) llmsTxt(ctx context.Context, locales Locales, languages []Language
 		if len(chosen) > 0 && !slices.Contains(chosen, key) {
 			continue
 		}
-		title := c.llmsTypeTitle(key, locales.Locale)
+		title := c.llmsTypeTitle(ctx, key, locales.Locale)
 		if key == "article" {
 			articleSections, err := c.articleSections(ctx, listed, title, locales, disc, limit)
 			if err != nil {
@@ -457,16 +457,16 @@ func (c *CMS) llmsTxt(ctx context.Context, locales Locales, languages []Language
 		}
 	}
 	optional := []LlmsLink{{
-		Name:  lang.T(locales.Locale, "llms.optional.sitemap"),
+		Name:  lang.T(ctx, locales.Locale, "llms.optional.sitemap"),
 		URL:   c.absolute("/sitemap.xml"),
-		Notes: lang.T(locales.Locale, "llms.optional.sitemap_notes"),
+		Notes: lang.T(ctx, locales.Locale, "llms.optional.sitemap_notes"),
 	}}
 	for _, l := range languages {
 		if l.IsFrontendActive && l.Locale != locales.Locale {
 			optional = append(optional, LlmsLink{
 				Name:  l.Name,
 				URL:   c.absolute(c.urlPath("llms.txt", l.Locale, locales.Fallback)),
-				Notes: lang.T(locales.Locale, "llms.optional.language_notes"),
+				Notes: lang.T(ctx, locales.Locale, "llms.optional.language_notes"),
 			})
 		}
 	}
@@ -565,9 +565,9 @@ func (c *CMS) llmsLinks(pages []*PageRow, listed llmsListed, locales Locales, di
 }
 
 // llmsTypeTitle is the stock section title, else the type's label.
-func (c *CMS) llmsTypeTitle(key, locale string) string {
-	if lang.Has(locale, "llms.sections."+key) {
-		return lang.T(locale, "llms.sections."+key)
+func (c *CMS) llmsTypeTitle(ctx context.Context, key, locale string) string {
+	if lang.Has(ctx, locale, "llms.sections."+key) {
+		return lang.T(ctx, locale, "llms.sections."+key)
 	}
 	if t, ok := c.pageTypes[key]; ok {
 		return c.hostText(t.label(), locale, c.defaultUILocale())

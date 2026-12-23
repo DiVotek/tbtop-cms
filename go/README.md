@@ -450,7 +450,7 @@ A form block embeds `cms.Accepts[R]`, R being a laravel-go form (json tags,
 (10 a minute) validates the submit into an R and saves it to the inbox
 (Form submissions in the admin), or hands it to the block's
 `Handle(sc *cms.SubmitContext, in cms.Input, r *R) error`; `Check` adds the
-block's own checks, `FieldLabels` names the fields, a request field tagged
+block's own checks, `FieldLabels(ctx, in, locale)` names the fields, a request field tagged
 `inbox:"-"` is checked but not stored (a consent box), and `cms.Payload` is the R
 of a form built at runtime. These methods are checked against R when the cms
 starts: a `Handle` that takes `R` instead of `*R`, or a `Handle` on a block
@@ -537,12 +537,12 @@ the `telegram` and `bell` channels to the mail one. A host's notification is
 a `notification.Notification[cms.Recipient]`; `cms.Messages` builds its mail
 and its short form (a Telegram message and the bell entry) on the channels
 an admin enabled. A host lists the type in `Config.NotificationTypes` (`Key`,
-`Label`, optional `Group` and `DefaultChannels`) so that Settings →
+`Label(ctx, locale)`, optional `Group` and `DefaultChannels`) so that Settings →
 Notifications offers its channels, and its own laravel-go channels in
 `Config.Channels` (`{Key, Label}`, registered with `app.NotificationChannels`):
 
 ```go
-func (n OrderShipped) Messages(to cms.Recipient) (notification.Messages, error) {
+func (n OrderShipped) Messages(ctx context.Context, to cms.Recipient) (notification.Messages, error) {
 	return cms.Messages(n.Channels,
 		mail.Message{Subject: "Order shipped", View: "shop::notifications.shipped.mail", Data: n.Order},
 		cms.Short{Title: "Order shipped", View: "shop::notifications.shipped.short", Data: n.Order}), nil
@@ -581,7 +581,7 @@ the inbox's retry included:
 ```go
 cms.Config{Notifications: cms.Notifications{
 	FormSubmission: func(n cms.FormSubmissionNotification) notification.Notification[cms.Recipient] {
-		return LeadArrived{n} // its own Messages(to cms.Recipient); an empty Messages skips a recipient
+		return LeadArrived{n} // its own Messages(ctx context.Context, to cms.Recipient); an empty Messages skips a recipient
 	},
 }}
 ```
@@ -607,8 +607,9 @@ A host's own notification renders views the same way (`mail.Message.View`,
 `cms.Short.View`), registered with `app.Views("shop", files)`. Subjects stay
 the notification's text.
 
-**Your own strings.** laravel-go has no translator, so a host keeps its texts
-in Go maps, one per language, and writes keys where a text goes. A text that
+**Your own strings.** A host keeps the texts the cms shows (block labels,
+field labels, `rc.T`) in Go maps, one per language, and writes keys where a
+text goes. A text that
 equals a key is shown translated; any other text is shown as written:
 
 ```go
@@ -646,21 +647,41 @@ differ (it names the key and the language), a key is one of the cms's own or a t
 a language added in the admin without a dictionary falls back. Plain
 tbtop/admin gets the same through `admin.Panel.Strings` and `ctx.Text`.
 
-**The cms's own strings in another language.** The cms bundles en and uk.
-`Config.Messages` changes any of its strings by language and dotted key, the
-way `admin.Panel.Messages` does the admin's, and a language it does not
-bundle is added that way, its missing keys reading en:
+**The cms's own strings in another language.** The cms bundles en and uk
+and registers them with laravel-go's translations (`app.Translations`), each
+key under `cms::`. A host changes any of them, or adds a language, in its own
+`lang/{locale}.json` (`laravel.Options.Translations`), next to its other
+lines; a key it leaves out reads the cms's, then `APP_FALLBACK_LOCALE`'s, then
+en's:
 
-```go
-cms.Config{Messages: lang.Messages{ // lang is github.com/DiVotek/tbtop-cms/go/cms/lang
-	"pl": {"forms.submit_failed": "Nie udało się wysłać formularza.", "errors.4xx.heading": "Nie znaleziono strony"},
-}}
+```json
+{
+    "cms::forms.submit_failed": "Nie udało się wysłać formularza.",
+    "cms::errors.4xx.heading": "Nie znaleziono strony"
+}
 ```
 
-The keys are the ones in `cms/lang/en.json`; one that
-is no cms string is a start error. Like Laravel's `Lang::addLines`, they join
-the process's strings. Plural lines (`a|b|c`) pick their form by Laravel's
-rule for the language (Polish, Czech, Lithuanian… included).
+The keys are the ones in `cms/lang/en.json`, dotted. laravel-go does not know
+them, so a typo is only the cms's own text on the site: catch it in a test
+with `cmslang.Check(lang.Files)` (`cmslang` is
+`github.com/DiVotek/tbtop-cms/go/cms/lang`), which names each `cms::` line
+that is no cms string. Plural lines (`a|b|c`) pick their form by Laravel's
+rule for the language (Polish, Czech, Lithuanian… included). Code that reads
+a cms string passes the context (`lang.T(ctx, locale, key)`): a host's
+`NotificationType.Label(ctx, locale)` and `FieldLabels(ctx, in, locale)` get
+it for that.
+
+**Validation errors on the site.** A form submit runs in the page's language
+(`lang.WithLocale` of laravel-go's `go.laravel.com/lang`), so a form's
+`Rules()` answer in it. The cms registers uk translations of laravel-go's own
+messages (validation, pagination, login throttling, password mails) with
+`app.Translations`; a host's `lang/{locale}.json` (`laravel.Options.Translations`)
+wins over them and adds its field labels and `.Message(...)` texts by their
+English text, the way laravel-go's localization guide shows:
+
+```json
+{"phone": "телефон", "The :attribute field is required.": "Вкажіть :attribute."}
+```
 
 Collections are kinds of entries that are not pages (reviews, team members):
 a `cms.Collection` (`Key`, `Label`, `Fields`; optional `SingularLabel`,

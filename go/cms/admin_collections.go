@@ -364,4 +364,4 @@ func (c *CMS) entrySearch(r *web.Request) *web.Response {
 	return web.JSON(map[string]any{"options": options})
 }
 
-func hasUIString(ctx *admin.Ctx, key string) bool { return lang.Has(ui(ctx), key) }
+func hasUIString(ctx *admin.Ctx, key string) bool { return lang.Has(ctx, ui(ctx), key) }

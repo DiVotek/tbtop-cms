@@ -553,7 +553,7 @@ func (c *CMS) shared(rc *ResolveContext, languages []LanguageRow, formPage *Page
 			"systemPages":   systemPages,
 			"debug":         c.debug(),
 			"strings": map[string]any{
-				"previewBanner": lang.T(rc.Locales.Locale, "pages.preview.banner"),
+				"previewBanner": lang.T(rc, rc.Locales.Locale, "pages.preview.banner"),
 			},
 		},
 	}, nil
