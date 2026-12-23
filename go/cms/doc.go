@@ -70,7 +70,7 @@
 // [Secret] reads its encrypted fields. A [Collection] is a kind of entry the
 // editors manage (reviews, team members) that a collection field shows on a
 // page. Content languages live in the languages table; host strings live in
-// Config.Lang.
+// the application's lang/{locale}.json.
 //
 // # Notifications, API and commands
 //

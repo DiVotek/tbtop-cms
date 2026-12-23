@@ -228,7 +228,7 @@ func (c *CMS) layoutDataForm(s *admin.S, ctx *admin.PageCtx, key string, own []a
 	}
 	own = c.renamedForm(own, func(name string) string { return name }, ec)
 	reload := ctx.URL("cms.layouts.edit", key)
-	buttons := EditButtons{Save: tr(ctx.Ctx, "layout.actions.save"), Cancel: ctx.URL("cms.layouts")}
+	buttons := EditButtons{Save: tr(ctx.Ctx, "common.save"), Cancel: ctx.URL("cms.layouts")}
 
 	return EditForm(s, ctx.Ctx, "layoutFields", buttons, own...).Record(record).
 		OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
@@ -294,7 +294,7 @@ func (c *CMS) layoutAreaEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, erro
 	if err != nil {
 		return nil, err
 	}
-	buttons := EditButtons{Save: tr(ctx.Ctx, "layout.actions.save"), Cancel: ctx.URL("cms.layouts.edit", key)}
+	buttons := EditButtons{Save: tr(ctx.Ctx, "common.save"), Cancel: ctx.URL("cms.layouts.edit", key)}
 	if problems := editor.problemsAction(s, ctx.Ctx, "layout"); problems != nil {
 		buttons.Actions = append(buttons.Actions, problems)
 	}

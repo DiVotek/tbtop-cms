@@ -601,32 +601,27 @@ copy reads the view's documented data; give it more through `ViewFuncs`:
 `FormSubmissionPayload` carries `SubmissionID`, `PageID` (0 without a page),
 the lead, the page name, `Fields` (key, label, value), the date and the
 admin link, its text in `ReaderLocale`. Every view also gets
-`{{cmsT .ReaderLocale "key" "name" value…}}`, a cms or `Config.Lang` string
+`{{cmsT .ReaderLocale "key" "name" value…}}`, a cms or host (lang files) string
 in a locale, and `{{cmsBreaks .Value}}`, text with its new lines as `<br />`.
 A host's own notification renders views the same way (`mail.Message.View`,
 `cms.Short.View`), registered with `app.Views("shop", files)`. Subjects stay
 the notification's text.
 
-**Your own strings.** A host keeps the texts the cms shows (block labels,
-field labels, `rc.T`) in Go maps, one per language, and writes keys where a
-text goes. A text that
-equals a key is shown translated; any other text is shown as written:
+**Your own strings.** The texts the cms shows for a host (block labels,
+field labels, `rc.T`) are laravel-go translations: write the English text
+where it goes and word it per language in the application's
+`lang/{locale}.json` (`laravel.Options.Translations`), beside its `cms::`
+lines. A text no file has is shown as written:
 
 ```go
-package lang // the host's
+func (CaseGrid) Label() string { return "Case grid" }
+s.Text("title").Label("Title")             // in Form and Fields
+rc.T("from :sum", "sum", price)            // in Resolve: "від 100"
+site.T(ctx, locale, "New order :number", "number", n) // outside a page (a notification's Messages)
+```
 
-const CaseGridLabel = "blocks.case_grid.label"
-const PriceFrom = "site.price_from"
-
-var UK = cms.Lang{CaseGridLabel: "Сітка кейсів", PriceFrom: "від :sum"}
-var EN = cms.Lang{CaseGridLabel: "Case grid", PriceFrom: "from :sum"}
-
-cms.Config{Lang: map[string]cms.Lang{"uk": lang.UK, "en": lang.EN}}
-
-func (CaseGrid) Label() string { return lang.CaseGridLabel }
-s.Text("title").Label(lang.CaseGridTitle)  // in Form and Fields
-rc.T(lang.PriceFrom, "sum", price)         // in Resolve: "від 100"
-site.T(locale, lang.NewOrder)              // outside a request (a notification's Messages)
+```json
+{"Case grid": "Сітка кейсів", "Title": "Заголовок", "from :sum": "від :sum"}
 ```
 
 The admin translates as it serializes a page, in the editor's language, else
@@ -635,17 +630,16 @@ types, layouts, collections, settings groups and schema types; a field's
 label, helper text and placeholder; section, tab and column titles; the
 labels of options written in code; field names in validation errors; the
 MCP and Pages API descriptions (the API in the panel's `Locale`). Blocks group
-by the `Category()` key, only its title is translated; the common keys
+by the `Category()` text, only its title is translated; the common
 `content`, `forms`, `media`, `shop`, `navigation` and `layout` get the cms's
 own titles, and the stock `Hero` and `ContactForm` their names and lines in
 the editor's language. A page type's own
 `Label()` wins over the cms's names for the stock types. Block props, field
 values and stored strings (page names, options from a query) are never
-translated, even when they equal a key. `rc.T` reads the page's language,
-else the site's default one. The start fails when the dictionaries' keys
-differ (it names the key and the language), a key is one of the cms's own or a text is itself a key;
-a language added in the admin without a dictionary falls back. Plain
-tbtop/admin gets the same through `admin.Panel.Strings` and `ctx.Text`.
+translated, even when they equal a line. `rc.T` reads the page's language;
+one without the line reads `APP_FALLBACK_LOCALE`'s. A key of your own
+(`"blocks.case_grid.label"`) works too, then every language, en included,
+needs its line. Plain tbtop/admin translates the same way (`ctx.Text`).
 
 **The cms's own strings in another language.** The cms bundles en and uk
 and registers them with laravel-go's translations (`app.Translations`), each

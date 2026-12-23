@@ -69,9 +69,9 @@ type FaqItem struct {
 
 func (Faq) Kind() string { return "faq" }
 
-// Its texts are keys of the demo's dictionaries (lang.EN, lang.UK).
+// Its texts are English, worded in uk by lang/uk.json.
 func (Faq) Label() string       { return lang.FaqLabel }
-func (Faq) Category() string    { return lang.CategoryContent }
+func (Faq) Category() string    { return lang.CategoryHelp }
 func (Faq) Description() string { return lang.FaqDescription }
 
 func (Faq) Form(s *admin.S) []admin.Node {

@@ -570,7 +570,7 @@ func (c *CMS) llmsTypeTitle(ctx context.Context, key, locale string) string {
 		return lang.T(ctx, locale, "llms.sections."+key)
 	}
 	if t, ok := c.pageTypes[key]; ok {
-		return c.hostText(t.label(), locale, c.defaultUILocale())
+		return hostLabel(ctx, locale, t.label())
 	}
 
 	return key

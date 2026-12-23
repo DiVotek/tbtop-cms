@@ -52,7 +52,7 @@ func (c *CMS) blockPicker(s *admin.S, ctx *admin.Ctx, add func(kind string) *adm
 
 func (c *CMS) pickerCard(s *admin.S, ctx *admin.Ctx, kind string, action *admin.ActionBuilder) admin.Node {
 	rows := []admin.Node{
-		s.Flex(s.DisplayText(c.kindLabel(ctx, kind)).Variant("subheading"), s.Spacer(), action.Label(tr(ctx, "pages.blocks.add"))).Align("center").Gap(2),
+		s.Flex(s.DisplayText(c.kindLabel(ctx, kind)).Variant("subheading"), s.Spacer(), action.Label(tr(ctx, "common.add"))).Align("center").Gap(2),
 	}
 	if d, ok := c.blocks[kind].block.(Described); ok && d.Description() != "" {
 		rows = append(rows, muted(s, c.blocks[kind].stockText(ctx, "description", d.Description())))
@@ -77,7 +77,7 @@ const stockBlocks = "github.com/DiVotek/tbtop-cms/go/cms/blocks"
 
 // stockText is a stock block's label or description (field) in the
 // admin's locale from the cms's own strings; any other block's text goes
-// through the host dictionary as written.
+// through the application's lang files.
 func (e *blockEntry) stockText(ctx *admin.Ctx, field, text string) string {
 	if t := reflect.TypeOf(e.block); t != nil && t.PkgPath() == stockBlocks {
 		if key := "blocks_showcase.stock." + str.Snake(e.kind) + "." + field; lang.Has(ctx, ui(ctx), key) {

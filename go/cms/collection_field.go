@@ -304,7 +304,7 @@ func (CollectionField) Editor(f admin.Field, ec *EditorContext) admin.Field {
 		"limitLabel":        tr(ec.ui, "collections.field.limit"),
 		"searchPlaceholder": tr(ec.ui, "collections.field.search"),
 		"emptyText":         tr(ec.ui, "collections.field.empty"),
-		"addLabel":          tr(ec.ui, "collections.field.add"),
+		"addLabel":          tr(ec.ui, "common.add"),
 		"removeLabel":       tr(ec.ui, "collections.field.remove"),
 	} {
 		setOption(f, k, v)

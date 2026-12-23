@@ -195,7 +195,7 @@ func lookup(ctx context.Context, locale, key string) (string, bool) {
 	return bundled(Fallback, key)
 }
 
-// T is the string for key in locale ("pages.actions.save"); the key itself
+// T is the string for key in locale ("common.save"); the key itself
 // when no locale has it.
 func T(ctx context.Context, locale, key string) string {
 	if s, ok := lookup(ctx, locale, key); ok {

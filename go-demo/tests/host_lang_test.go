@@ -31,7 +31,7 @@ func TestHostStringsFollowTheAdminLanguage(t *testing.T) {
 
 	panel.Page("profile").Form("preferences").Fill(admintest.Bag{"locale": "uk", "theme": "light"}).Submit().AssertHasNoErrors()
 	body = edit().Response().Body
-	for _, want := range []string{`"Питання та відповіді"`, `"Заголовок"`, `"Відповідь"`, `"Вміст"`, `"Список питань і відповідей; публікує вузол schema.org FAQPage."`} {
+	for _, want := range []string{`"Питання та відповіді"`, `"Заголовок"`, `"Відповідь"`, `"Довідка"`, `"Список питань і відповідей; публікує вузол schema.org FAQPage."`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("uk: the editor lacks %s", want)
 		}

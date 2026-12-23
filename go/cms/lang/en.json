@@ -62,10 +62,7 @@
             "changes": "Changed fields"
         },
         "filters": {
-            "type": "Entity type",
             "subject_id": "Entity ID",
-            "event": "Action",
-            "author": "Author",
             "period": "Period"
         },
         "empty": {
@@ -187,12 +184,7 @@
         "title": "Collections",
         "columns": {
             "title": "Name",
-            "status": "Status",
             "updated_at": "Updated"
-        },
-        "status": {
-            "draft": "Draft",
-            "published": "Published"
         },
         "fields": {
             "status": "Status"
@@ -203,14 +195,9 @@
         },
         "actions": {
             "new": "Add :name",
-            "create": "Create",
             "edit": "Edit",
-            "save": "Save",
-            "saved": "Saved",
-            "delete": "Delete",
             "delete_title": "Delete this entry?",
-            "delete_confirm": "Blocks stop showing it; this cannot be undone.",
-            "deleted": "Deleted"
+            "delete_confirm": "Blocks stop showing it; this cannot be undone."
         },
         "edit_title": ":collection: :name",
         "conflict": "This entry was changed by someone else while you were editing, so your unsaved edits were not applied — the form now shows the latest version.",
@@ -225,7 +212,6 @@
             "limit": "How many",
             "search": "Search…",
             "empty": "Nothing found.",
-            "add": "Add",
             "remove": "Remove"
         },
         "phones": {
@@ -261,17 +247,29 @@
         }
     },
     "common": {
-        "actions": {
-            "cancel": "Cancel"
-        },
         "port": {
             "back": "Back",
             "deleted": "Deleted.",
             "deleted_page": "Deleted page",
             "saved": "Saved.",
-            "actions": "Actions",
-            "save": "Save"
-        }
+            "actions": "Actions"
+        },
+        "deleted": "Deleted",
+        "published": "Published",
+        "draft": "Draft",
+        "create": "Create",
+        "edit": "Edit",
+        "save": "Save",
+        "saved": "Saved",
+        "delete": "Delete",
+        "all": "All",
+        "add": "Add",
+        "cancel": "Cancel",
+        "cannot_undo": "This cannot be undone.",
+        "restore": "Restore",
+        "force_delete": "Delete permanently",
+        "force_delete_title": "Delete permanently?",
+        "open": "Open"
     },
     "dashboard": {
         "title": "Dashboard",
@@ -388,9 +386,6 @@
             "page": "Page",
             "locale": "Locale",
             "submitted": "Submitted"
-        },
-        "tabs": {
-            "all": "All"
         },
         "date_format": "M j, Y H:i",
         "statuses": {
@@ -885,7 +880,6 @@
         "empty": "No blocks yet",
         "actions": {
             "edit": "Edit",
-            "save": "Save",
             "saved": "Layout saved"
         },
         "edit_title": "Edit :slot layout",
@@ -1027,10 +1021,7 @@
             "unignore": "Unignore",
             "ignored": "Marked as ignored",
             "unignored": "Marked as active",
-            "delete": "Delete",
-            "deleted": "Deleted",
             "delete_title": "Delete this row?",
-            "delete_confirm": "This cannot be undone.",
             "bulk_ignore": "Ignore selected",
             "bulk_ignore_done": "Selected rows marked as ignored"
         },
@@ -1064,8 +1055,7 @@
         },
         "bell": {
             "title": "New form submission",
-            "view": "View submission",
-            "open": "Open"
+            "view": "View submission"
         },
         "telegram": {
             "message_title": "New form submission",
@@ -1094,17 +1084,12 @@
         "tab_description": ":tab — categories group content, pages stand alone, articles live under a category.",
         "tabs": {
             "all": "All",
-            "deleted": "Deleted",
             "pages": "Pages",
             "system": "System"
         },
         "tabs_deleted_description": "Pages moved to the trash — restore them or delete permanently.",
         "columns": {
             "title": "Title",
-            "type": "Type",
-            "subtype": "Subtype",
-            "parent": "Parent",
-            "status": "Status",
             "seo": "SEO",
             "updated": "Updated",
             "updated_by": "Updated by",
@@ -1141,7 +1126,6 @@
         },
         "tabs_edit": {
             "general": "General",
-            "seo": "SEO",
             "add_block": "+ Add block"
         },
         "sections": {
@@ -1151,7 +1135,6 @@
             "structure": "Structure",
             "ordering": "Ordering",
             "social": "Social networks",
-            "image": "Image",
             "schema": "Structured data",
             "source": "Source"
         },
@@ -1209,20 +1192,13 @@
             "view_on_site": "View on site",
             "preview_link": "Preview link",
             "preview_link_title": "Draft preview link",
-            "create": "Create",
             "create_title": "New page",
             "created": "Page created",
-            "save": "Save",
             "saved": "Page saved",
-            "delete": "Delete",
             "delete_title": "Delete page?",
             "delete_confirm": "The page will be moved to Deleted, where you can restore it later.",
             "deleted": "Page deleted",
-            "restore": "Restore",
             "restored": "Page restored",
-            "force_delete": "Delete permanently",
-            "force_delete_title": "Delete permanently?",
-            "force_delete_confirm": "This cannot be undone.",
             "force_deleted": "Page deleted permanently",
             "duplicate": "Duplicate"
         },
@@ -1235,11 +1211,9 @@
             "type": "Block type",
             "active": "Active",
             "sort": "Order",
-            "add": "Add",
             "added": "Block added (inactive) and saved. Configure and activate it when ready.",
             "remove": "Remove block",
             "remove_title": "Remove block?",
-            "remove_confirm": "This cannot be undone.",
             "removed": "Block removed"
         },
         "problem_blocks": {
@@ -1302,7 +1276,6 @@
                 "save": "Saved",
                 "restore": "Restored"
             },
-            "restore": "Restore",
             "restore_title": "Restore this revision?",
             "restore_confirm": "Any unsaved changes in this form will be lost. The page will be reverted to this revision's content.",
             "restored": "Page restored to the selected revision"
@@ -1363,7 +1336,6 @@
         },
         "og_preview": {
             "section_title": "Social preview",
-            "empty_title": "No title yet",
             "empty_description": "No description yet.",
             "no_image_hint": "No image resolved — set one here, on the page image, or as the site default."
         },
@@ -1497,8 +1469,6 @@
             "dark": "Dark"
         },
         "actions": {
-            "save": "Save",
-            "saved": "Saved",
             "update_password": "Update password",
             "password_updated": "Password updated."
         },
@@ -1530,7 +1500,6 @@
         "columns": {
             "from": "From",
             "to": "To",
-            "locale": "Locale",
             "status": "Status",
             "auto": "Auto",
             "updated_by": "Updated by"
@@ -1552,14 +1521,10 @@
         },
         "actions": {
             "new": "New",
-            "create": "Create",
             "create_title": "New redirect",
             "created": "Redirect created",
-            "edit": "Edit",
             "edit_title": "Edit redirect",
-            "save": "Save",
             "saved": "Redirect saved",
-            "delete": "Delete",
             "deleted": "Redirect deleted",
             "delete_title": "Delete redirect?",
             "delete_confirm": "This cannot be undone."
@@ -1655,7 +1620,6 @@
     },
     "settings": {
         "common": {
-            "save": "Save",
             "saved": "Saved",
             "secret_set": "A value is saved. Type a new one to replace it, or leave blank to keep it.",
             "secret_clear": "Clear the saved value"
@@ -2002,12 +1966,8 @@
         },
         "actions": {
             "new": "New shared block",
-            "create": "Create",
             "create_title": "New shared block",
-            "edit": "Edit",
-            "save": "Save",
             "saved": "Shared block saved",
-            "delete": "Delete",
             "delete_title": "Delete shared block?",
             "delete_confirm": "The block is placed on no page; this cannot be undone.",
             "delete_in_use": "{1} Still placed in :count place — remove it there first.|[2,*] Still placed in :count places — remove it there first.",
@@ -2062,8 +2022,6 @@
         "title": "Users",
         "subtitle": "Create, edit, and grant or revoke cms access for users.",
         "columns": {
-            "name": "Name",
-            "email": "Email",
             "access": "CMS access"
         },
         "access": {
@@ -2094,9 +2052,7 @@
             "create": "Create user",
             "create_title": "Create user",
             "created": "User created",
-            "edit": "Edit",
             "edit_title": "Edit user",
-            "save": "Save",
             "saved": "User updated"
         },
         "empty": {

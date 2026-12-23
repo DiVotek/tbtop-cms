@@ -61,7 +61,6 @@ func (c *CMS) ExtendPanel(p *admin.Panel) error {
 	}
 	p.User = namedUser(p.User)
 	c.uiLocales, c.uiLocale = p.Locales, p.Locale
-	p.Strings = c.panelStrings(p.Strings)
 	p.Pages = append(p.Pages,
 		c.dashboardPage(), c.profilePage(),
 		c.section(c.pagesIndexPage(), AbilityPages), c.section(c.pageEditPage(), AbilityPages),
@@ -167,6 +166,17 @@ func navLabel(fallback, key string) func(*admin.Ctx) string {
 func ui(ctx *admin.Ctx) string { return ctx.Locale }
 
 // tr is the cms UI string key in the panel's locale.
+// inSection is section's key ("users" and "actions.invite" is
+// "users.actions.invite"), or key itself when it is one of the strings every
+// page shares ("common.save").
+func inSection(section, key string) string {
+	if strings.HasPrefix(key, "common.") {
+		return key
+	}
+
+	return section + "." + key
+}
+
 func tr(ctx *admin.Ctx, key string, pairs ...string) string {
 	if len(pairs) > 0 {
 		return lang.With(ctx, ui(ctx), key, pairs...)

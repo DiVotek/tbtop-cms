@@ -40,7 +40,7 @@ func (f settingsForm) view(s *admin.S, ctx *admin.PageCtx, name string, fields a
 	// strips it before the record reaches the browser.
 	record := f.record(stored)
 	// Cancel opens the page again, as saved.
-	buttons := EditButtons{Save: tr(ctx.Ctx, "settings.common.save"), Cancel: ctx.Request.URL.Path}
+	buttons := EditButtons{Save: tr(ctx.Ctx, "common.save"), Cancel: ctx.Request.URL.Path}
 
 	return EditForm(s, ctx.Ctx, name, buttons, fields).Record(record).
 		OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
