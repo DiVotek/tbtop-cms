@@ -1,10 +1,10 @@
 // Package lang holds the cms UI strings, one {locale}.json per language
 // ({file: {key: ...}}), looked up as "file.key.sub" in laravel-go's
-// translations (go.laravel.com/lang) under the [Prefix] "cms::". The cms
+// translations (go.laravel.com/lang) under the [Prefix] "tbtop-cms::". The cms
 // registers its files with app.Translations, so a host words a cms string,
 // or adds a language, in its own lang/{locale}.json:
 //
-//	{"cms::forms.submit_failed": "Nie udało się wysłać formularza."}
+//	{"tbtop-cms::forms.submit_failed": "Nie udało się wysłać formularza."}
 //
 // A lookup reads the host's line in the locale, else the cms's, else
 // APP_FALLBACK_LOCALE's, else en's, else the key itself. [T], [With] and
@@ -36,7 +36,7 @@ import (
 const Fallback = "en"
 
 // Prefix starts every cms key in an application's translation files.
-const Prefix = "cms::"
+const Prefix = "tbtop-cms::"
 
 //go:embed *.json
 var files embed.FS
@@ -65,7 +65,7 @@ func read(name string) map[string]any {
 }
 
 // Files are the cms's strings as laravel-go translation files, one
-// {locale}.json of "cms::file.key" lines each: what the cms registers with
+// {locale}.json of "tbtop-cms::file.key" lines each: what the cms registers with
 // app.Translations.
 func Files() fs.FS {
 	return translationFiles()
@@ -97,7 +97,7 @@ func flatten(node map[string]any, prefix string, out map[string]string) {
 	}
 }
 
-// Check reports every "cms::" line of an application's translation files
+// Check reports every "tbtop-cms::" line of an application's translation files
 // (lang/*.json, the fs.FS given to laravel.Options.Translations) whose key
 // is no cms string, naming its file: a host's test catches a typo the
 // translations would show as the cms's own text.

@@ -95,7 +95,7 @@ func TestASettingsGroupFollowsTheAdminLanguage(t *testing.T) {
 	}
 }
 
-// The demo's lang files word only strings the cms has: a typo in a cms::
+// The demo's lang files word only strings the cms has: a typo in a tbtop-cms::
 // key fails here, not on the site.
 func TestTheDemoTranslationsNameCmsStrings(t *testing.T) {
 	if err := cmslang.Check(demolang.Files); err != nil {

@@ -1,13 +1,13 @@
 // Package lang is the demo's own strings, written in English where they go
 // (a block's Label, a field's label) and worded per language in
-// lang/{locale}.json, beside its words for cms strings ("cms::…"): the
+// lang/{locale}.json, beside its words for cms strings ("tbtop-cms::…"): the
 // admin shows them in the editor's language, rc.T on the site.
 package lang
 
 import "embed"
 
 // Files are the demo's laravel-go translations (laravel.Options.Translations):
-// its own texts, its words for a cms string ("cms::forms.submit_failed") and
+// its own texts, its words for a cms string ("tbtop-cms::forms.submit_failed") and
 // its form fields' labels in validation errors.
 //
 //go:embed *.json

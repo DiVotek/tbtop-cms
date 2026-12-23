@@ -39,22 +39,22 @@ func TestPickHasThePolishRule(t *testing.T) {
 	}
 }
 
-// Check names every cms:: line of a host's files that is no cms string;
+// Check names every tbtop-cms:: line of a host's files that is no cms string;
 // other lines are the host's own.
 func TestCheckNamesAnUnknownCmsKey(t *testing.T) {
 	host := fstest.MapFS{
-		"pl.json": {Data: []byte(`{"cms::forms.submit_failed": "Nie udało się.", "cms::forms.typo": "x", "Dashboard": "Pulpit"}`)},
+		"pl.json": {Data: []byte(`{"tbtop-cms::forms.submit_failed": "Nie udało się.", "tbtop-cms::forms.typo": "x", "Dashboard": "Pulpit"}`)},
 	}
 	err := Check(host)
-	if err == nil || !strings.Contains(err.Error(), `pl.json: "cms::forms.typo" is not a string of cms`) || strings.Contains(err.Error(), "submit_failed") {
+	if err == nil || !strings.Contains(err.Error(), `pl.json: "tbtop-cms::forms.typo" is not a string of tbtop-cms`) || strings.Contains(err.Error(), "submit_failed") {
 		t.Fatalf("Check = %v", err)
 	}
-	if err := Check(fstest.MapFS{"uk.json": {Data: []byte(`{"cms::forms.submit_failed": "x"}`)}}); err != nil {
+	if err := Check(fstest.MapFS{"uk.json": {Data: []byte(`{"tbtop-cms::forms.submit_failed": "x"}`)}}); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// Files are the bundled strings as flat cms:: lines; without an application
+// Files are the bundled strings as flat tbtop-cms:: lines; without an application
 // a lookup reads them, its missing keys en's.
 func TestFilesAreTheBundledStrings(t *testing.T) {
 	raw, err := fs.ReadFile(Files(), "uk.json")
@@ -65,8 +65,8 @@ func TestFilesAreTheBundledStrings(t *testing.T) {
 	if err := json.Unmarshal(raw, &lines); err != nil {
 		t.Fatal(err)
 	}
-	if lines["cms::forms.submit_failed"] != T(nil, "uk", "forms.submit_failed") || lines["cms::forms.submit_failed"] == "" {
-		t.Errorf("uk.json forms.submit_failed = %q", lines["cms::forms.submit_failed"])
+	if lines["tbtop-cms::forms.submit_failed"] != T(nil, "uk", "forms.submit_failed") || lines["tbtop-cms::forms.submit_failed"] == "" {
+		t.Errorf("uk.json forms.submit_failed = %q", lines["tbtop-cms::forms.submit_failed"])
 	}
 	if got := T(context.Background(), "pl", "forms.contact.submit"); got != "Send" {
 		t.Errorf("pl without an application = %q, want en's", got)

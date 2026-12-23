@@ -610,7 +610,7 @@ the notification's text.
 **Your own strings.** The texts the cms shows for a host (block labels,
 field labels, `rc.T`) are laravel-go translations: write the English text
 where it goes and word it per language in the application's
-`lang/{locale}.json` (`laravel.Options.Translations`), beside its `cms::`
+`lang/{locale}.json` (`laravel.Options.Translations`), beside its `tbtop-cms::`
 lines. A text no file has is shown as written:
 
 ```go
@@ -643,22 +643,22 @@ needs its line. Plain tbtop/admin translates the same way (`ctx.Text`).
 
 **The cms's own strings in another language.** The cms bundles en and uk
 and registers them with laravel-go's translations (`app.Translations`), each
-key under `cms::`. A host changes any of them, or adds a language, in its own
+key under `tbtop-cms::`. A host changes any of them, or adds a language, in its own
 `lang/{locale}.json` (`laravel.Options.Translations`), next to its other
 lines; a key it leaves out reads the cms's, then `APP_FALLBACK_LOCALE`'s, then
 en's:
 
 ```json
 {
-    "cms::forms.submit_failed": "Nie udało się wysłać formularza.",
-    "cms::errors.4xx.heading": "Nie znaleziono strony"
+    "tbtop-cms::forms.submit_failed": "Nie udało się wysłać formularza.",
+    "tbtop-cms::errors.4xx.heading": "Nie znaleziono strony"
 }
 ```
 
 The keys are the ones in `cms/lang/en.json`, dotted. laravel-go does not know
 them, so a typo is only the cms's own text on the site: catch it in a test
 with `cmslang.Check(lang.Files)` (`cmslang` is
-`github.com/DiVotek/tbtop-cms/go/cms/lang`), which names each `cms::` line
+`github.com/DiVotek/tbtop-cms/go/cms/lang`), which names each `tbtop-cms::` line
 that is no cms string. Plural lines (`a|b|c`) pick their form by Laravel's
 rule for the language (Polish, Czech, Lithuanian… included). Code that reads
 a cms string passes the context (`lang.T(ctx, locale, key)`): a host's
