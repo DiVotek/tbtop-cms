@@ -171,7 +171,7 @@ func TestTheRequestAndTheBlockCheckASubmission(t *testing.T) {
 	post(client, "cb1", url.Values{}).AssertInvalidMessage("phone", "The phone field is required.")
 	// A Ukrainian page answers in Ukrainian: the message from the cms's
 	// laravel-go translations, the field's label from the host's lang/uk.json.
-	postIn(client, "uk", "cb1", url.Values{}).AssertInvalidMessage("phone", "Поле телефон обов'язкове.")
+	postIn(client, "uk", "cb1", url.Values{}).AssertInvalidMessage("phone", "Поле телефон обов’язкове.")
 	post(client, "cb1", url.Values{"phone": {"555"}}).
 		AssertInvalidMessage("phone", "This number cannot ask for a callback.")
 	client.WithHeader("X-Banned", "1").Post("/_cms/forms/en/1/cb1", url.Values{"phone": {"1"}}).AssertForbidden()

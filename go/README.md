@@ -667,9 +667,9 @@ it for that.
 
 **Validation errors on the site.** A form submit runs in the page's language
 (`lang.WithLocale` of laravel-go's `go.laravel.com/lang`), so a form's
-`Rules()` answer in it. The cms registers uk translations of laravel-go's own
-messages (validation, pagination, login throttling, password mails) with
-`app.Translations`; a host's `lang/{locale}.json` (`laravel.Options.Translations`)
+`Rules()` answer in it. The admin package registers uk translations of
+laravel-go's own messages (validation, pagination, login throttling,
+password mails) with `app.Translations`; a host's `lang/{locale}.json` (`laravel.Options.Translations`)
 wins over them and adds its field labels and `.Message(...)` texts by their
 English text, the way laravel-go's localization guide shows:
 

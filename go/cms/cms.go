@@ -567,7 +567,6 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 	app.Migrations(c.Migrations()...)
 	app.Views(ViewNamespace, packageViews())
 	app.Translations(lang.Files())
-	app.Translations(translationFiles())
 	app.ViewFuncs(c.viewFuncs)
 	app.NotificationChannels(notificationChannels()...)
 	app.Mailer("smtp", newSMTPTransport(app.Env()))
