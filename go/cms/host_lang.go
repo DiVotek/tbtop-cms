@@ -7,7 +7,7 @@ import (
 )
 
 /* The host's own strings live in the application's lang/{locale}.json
-(laravel.Options.Translations), beside its "cms::…" lines. A block's
+(laravel.Options.Translations), beside its "tbtop-cms::…" lines. A block's
 Label(), a field's Label(...), a page type's Category() or a settings
 group's title is shown through those files in the admin's language: write
 the English text ("Questions") or a key of your own ("blocks.faq.label")
