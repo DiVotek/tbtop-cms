@@ -64,7 +64,7 @@ func (c *CMS) sharedBlocksList(s *admin.S, ctx *admin.PageCtx) (admin.Node, erro
 
 func (c *CMS) sharedCard(s *admin.S, ctx *admin.PageCtx, b SharedBlockRow, uses int) admin.Node {
 	actions := []*admin.ActionBuilder{
-		s.Action(fmt.Sprintf("sharedBlockEdit_%d", b.ID)).Label(tr(ctx.Ctx, "common.edit")).Icon("pencil").
+		s.Action(fmt.Sprintf("sharedBlockEdit_%d", b.ID)).Label(tr(ctx.Ctx, "tbtop-admin::action.edit")).Icon("pencil").
 			URL(ctx.URL("cms.shared-blocks.edit", b.ID)),
 	}
 	if uses == 0 {
@@ -76,7 +76,7 @@ func (c *CMS) sharedCard(s *admin.S, ctx *admin.PageCtx, b SharedBlockRow, uses 
 }
 
 func (c *CMS) createSharedAction(s *admin.S, ctx *admin.PageCtx) *admin.ActionBuilder {
-	create := s.Action("sharedBlockCreateSave").Label(tr(ctx.Ctx, "common.create")).Color(admin.ColorPrimary).
+	create := s.Action("sharedBlockCreateSave").Label(tr(ctx.Ctx, "tbtop-admin::action.create")).Color(admin.ColorPrimary).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			name := strings.TrimSpace(asString(actx.Form["name"]))
 			kind := asString(actx.Form["kind"])
@@ -111,7 +111,7 @@ func (c *CMS) createSharedAction(s *admin.S, ctx *admin.PageCtx) *admin.ActionBu
 func (c *CMS) deleteSharedAction(s *admin.S, ctx *admin.PageCtx, id int64) *admin.ActionBuilder {
 	list := ctx.URL("cms.shared-blocks")
 
-	return s.Action(fmt.Sprintf("sharedBlockDelete_%d", id)).Label(tr(ctx.Ctx, "common.delete")).
+	return s.Action(fmt.Sprintf("sharedBlockDelete_%d", id)).Label(tr(ctx.Ctx, "tbtop-admin::action.delete")).
 		Icon("trash").Color(admin.ColorDanger).
 		Confirm(tr(ctx.Ctx, "shared-blocks.port.delete_this_shared_block"), tr(ctx.Ctx, "shared-blocks.port.it_is_not_placed_anywhere")).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
@@ -166,7 +166,7 @@ func (c *CMS) sharedBlockEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, err
 		return nil, err
 	}
 	reload := ctx.URL("cms.shared-blocks.edit", id)
-	buttons := EditButtons{Save: tr(ctx.Ctx, "common.save"), Cancel: ctx.URL("cms.shared-blocks")}
+	buttons := EditButtons{Save: tr(ctx.Ctx, "tbtop-admin::action.save"), Cancel: ctx.URL("cms.shared-blocks")}
 	form := EditForm(s, ctx.Ctx, "sharedBlockEditor", buttons,
 		s.Number("lock_version").SetMeta("hidden", true),
 		s.Text("name").Label(tr(ctx.Ctx, "shared-blocks.fields.name")).Required().Rules("max:255"),

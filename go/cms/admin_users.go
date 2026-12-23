@@ -309,7 +309,7 @@ func userFields(s *admin.S, ctx *admin.Ctx, create bool) []admin.Node {
 
 func (c *CMS) userEditAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
 	t := func(key string) string { return tr(ctx, inSection("users", key)) }
-	save := s.Action("userEditSave").Label(t("common.save")).Color(admin.ColorPrimary).
+	save := s.Action("userEditSave").Label(t("tbtop-admin::action.save")).Color(admin.ColorPrimary).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			id, err := c.rowUserID(actx)
 			if err != nil {
@@ -326,7 +326,7 @@ func (c *CMS) userEditAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
 		}, admin.NeedRow, admin.NeedForm)
 	body := s.Form("userEdit", append(userFields(s, ctx, false), ModalFooter(s, ctx, "userEditCancel", save))...)
 
-	return s.Action("userEdit").Label(t("common.edit")).Modal(t("actions.edit_title"), body).
+	return s.Action("userEdit").Label(t("tbtop-admin::action.edit")).Modal(t("actions.edit_title"), body).
 		Query(func(actx *admin.ActionCtx) (map[string]any, error) {
 			id, err := c.rowUserID(actx)
 			if err != nil {

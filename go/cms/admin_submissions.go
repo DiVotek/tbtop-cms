@@ -25,7 +25,7 @@ func (c *CMS) submissionsPage() *admin.Page {
 }
 
 func (c *CMS) submissionsView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
-	tabs := []*admin.Tab{admin.NewTab("all").Label(tr(ctx.Ctx, "common.all"))}
+	tabs := []*admin.Tab{admin.NewTab("all").Label(tr(ctx.Ctx, "tbtop-admin::table.tabs.all"))}
 	for _, status := range LeadStatuses {
 		tabs = append(tabs, admin.NewTab(string(status)).Label(leadStatusLabel(ctx.Ctx, status)).Count().
 			Query(func(_ *admin.Ctx, q any) (any, error) { return q.(*db.Query).WhereEq("lead_status", status), nil }))

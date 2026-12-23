@@ -251,24 +251,12 @@
             "back": "Back",
             "deleted": "Deleted.",
             "deleted_page": "Deleted page",
-            "saved": "Saved.",
-            "actions": "Actions"
+            "saved": "Saved."
         },
         "deleted": "Deleted",
         "published": "Published",
         "draft": "Draft",
-        "create": "Create",
-        "edit": "Edit",
-        "save": "Save",
-        "saved": "Saved",
-        "delete": "Delete",
-        "all": "All",
         "add": "Add",
-        "cancel": "Cancel",
-        "cannot_undo": "This cannot be undone.",
-        "restore": "Restore",
-        "force_delete": "Delete permanently",
-        "force_delete_title": "Delete permanently?",
         "open": "Open"
     },
     "dashboard": {

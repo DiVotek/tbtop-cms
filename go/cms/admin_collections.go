@@ -111,7 +111,7 @@ func (c *CMS) reorderEntries(key string) admin.ReorderUsing {
 }
 
 func (c *CMS) deleteEntryAction(s *admin.S, ctx *admin.Ctx, key, table string) *admin.ActionBuilder {
-	return RowDelete(s, ctx, table+"Delete", tr(ctx, "common.delete"),
+	return RowDelete(s, ctx, table+"Delete", tr(ctx, "tbtop-admin::action.delete"),
 		tr(ctx, "collections.actions.delete_title"), tr(ctx, "collections.actions.delete_confirm"),
 		func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			if id, ok := clickedID(actx); ok {
@@ -196,7 +196,7 @@ func entryTitle(col Collection, data map[string]any, locale, fallback string) st
 func (c *CMS) createEntryAction(s *admin.S, ctx *admin.Ctx, col Collection, ec *EditorContext) *admin.ActionBuilder {
 	suffix := "_" + strings.ReplaceAll(col.Key(), "-", "_")
 	title := tr(ctx, "collections.actions.new", "name", collectionLabel(ctx, col, true))
-	create := s.Action("entryCreateSave"+suffix).Label(tr(ctx, "common.create")).Color(admin.ColorPrimary).
+	create := s.Action("entryCreateSave"+suffix).Label(tr(ctx, "tbtop-admin::action.create")).Color(admin.ColorPrimary).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			data := entryData(col, actx.Form, nil)
 			id, err := c.store.insertEntry(actx, col.Key(), entryTitle(col, data, ec.Locale, ec.Locale), entryStatus(actx.Form), data)
@@ -204,7 +204,7 @@ func (c *CMS) createEntryAction(s *admin.S, ctx *admin.Ctx, col Collection, ec *
 				return nil, err
 			}
 
-			return admin.NewEffects().CloseModal().Notify(tr(actx.Ctx, "common.saved")).
+			return admin.NewEffects().CloseModal().Notify(tr(actx.Ctx, "tbtop-admin::entity.update.success")).
 				Redirect(actx.URL("cms.collections.edit", col.Key(), id)), nil
 		}, admin.NeedForm)
 	form := s.Form("entryCreate"+suffix, append(c.entryFields(s, ctx, col, ec), ModalFooter(s, ctx, "entryCreateCancel"+suffix, create))...).
@@ -259,7 +259,7 @@ func (c *CMS) collectionEntryEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node,
 		record[k] = v
 	}
 	reload := ctx.URL("cms.collections.edit", col.Key(), id)
-	buttons := EditButtons{Save: tr(ctx.Ctx, "common.save"), Cancel: collectionListURL(ctx.Ctx, col.Key())}
+	buttons := EditButtons{Save: tr(ctx.Ctx, "tbtop-admin::action.save"), Cancel: collectionListURL(ctx.Ctx, col.Key())}
 	children := []admin.Node{s.Number("lock_version").SetMeta("hidden", true)}
 	children = append(children, c.entryFields(s, ctx.Ctx, col, ec)...)
 	form := EditForm(s, ctx.Ctx, "entryEditor", buttons, children...).Record(record).
@@ -277,7 +277,7 @@ func (c *CMS) collectionEntryEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node,
 				return admin.NewEffects().Notify(tr(actx.Ctx, "collections.conflict"), "error").Redirect(reload), nil
 			}
 
-			return admin.NewEffects().Notify(tr(actx.Ctx, "common.saved")).Redirect(reload), nil
+			return admin.NewEffects().Notify(tr(actx.Ctx, "tbtop-admin::entity.update.success")).Redirect(reload), nil
 		})
 	name := entryTitle(col, stored, ui(ctx.Ctx), ec.Locale)
 	if name == "" {
