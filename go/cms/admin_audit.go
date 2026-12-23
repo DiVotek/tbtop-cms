@@ -79,10 +79,10 @@ func (c *CMS) auditLogView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			admin.Col("changes").Label(tr(ctx.Ctx, "audit.columns.changes")),
 		).
 		Filters(
-			s.Select("subject_type").Label(tr(ctx.Ctx, "audit.filters.type")).Options(c.auditChoices(ctx.Ctx, "types", c.auditTypeKeys())...),
+			s.Select("subject_type").Label(tr(ctx.Ctx, "audit.columns.type")).Options(c.auditChoices(ctx.Ctx, "types", c.auditTypeKeys())...),
 			s.Text("subject_id").Label(tr(ctx.Ctx, "audit.filters.subject_id")),
-			s.Select("event").Label(tr(ctx.Ctx, "audit.filters.event")).Options(c.auditChoices(ctx.Ctx, "events", c.auditEventKeys())...),
-			s.Select("causer_id").Label(tr(ctx.Ctx, "audit.filters.author")).Options(authors...),
+			s.Select("event").Label(tr(ctx.Ctx, "audit.columns.event")).Options(c.auditChoices(ctx.Ctx, "events", c.auditEventKeys())...),
+			s.Select("causer_id").Label(tr(ctx.Ctx, "audit.columns.author")).Options(authors...),
 			s.Daterange("created_at").Label(tr(ctx.Ctx, "audit.filters.period")),
 		).
 		FiltersFormColumns(2).

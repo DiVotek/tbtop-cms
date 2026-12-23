@@ -167,6 +167,17 @@ func navLabel(fallback, key string) func(*admin.Ctx) string {
 func ui(ctx *admin.Ctx) string { return ctx.Locale }
 
 // tr is the cms UI string key in the panel's locale.
+// inSection is section's key ("users" and "actions.invite" is
+// "users.actions.invite"), or key itself when it is one of the strings every
+// page shares ("common.save").
+func inSection(section, key string) string {
+	if strings.HasPrefix(key, "common.") {
+		return key
+	}
+
+	return section + "." + key
+}
+
 func tr(ctx *admin.Ctx, key string, pairs ...string) string {
 	if len(pairs) > 0 {
 		return lang.With(ctx, ui(ctx), key, pairs...)

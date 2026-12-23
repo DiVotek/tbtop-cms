@@ -32,7 +32,7 @@ type EditButtons struct {
 func EditForm(s *admin.S, ctx *admin.Ctx, name string, buttons EditButtons, fields ...admin.Node) *admin.FormBuilder {
 	label := buttons.Save
 	if label == "" {
-		label = tr(ctx, "common.port.save")
+		label = tr(ctx, "common.save")
 	}
 	save := func(name string) *admin.ActionBuilder {
 		return s.Action(name).Label(label).Color(admin.ColorPrimary).Submit()
@@ -54,7 +54,7 @@ func EditForm(s *admin.S, ctx *admin.Ctx, name string, buttons EditButtons, fiel
 		footer = append(footer, buttons.Delete)
 	}
 	footer = append(footer, s.Spacer(),
-		s.Action("cancel").Label(tr(ctx, "common.actions.cancel")).URL(buttons.Cancel),
+		s.Action("cancel").Label(tr(ctx, "common.cancel")).URL(buttons.Cancel),
 		save("save").Keybinding("mod+s"))
 	children := slices.Clone(fields)
 	if !buttons.Short {
@@ -67,7 +67,7 @@ func EditForm(s *admin.S, ctx *admin.Ctx, name string, buttons EditButtons, fiel
 // ModalFooter is a modal form's Cancel (an action named cancel) and submit,
 // on the right.
 func ModalFooter(s *admin.S, ctx *admin.Ctx, cancel string, submit *admin.ActionBuilder) admin.Node {
-	return s.Flex(s.Spacer(), s.CloseButton(cancel, tr(ctx, "common.actions.cancel")), submit).Justify("end").Gap(2)
+	return s.Flex(s.Spacer(), s.CloseButton(cancel, tr(ctx, "common.cancel")), submit).Justify("end").Gap(2)
 }
 
 // RowButton makes action a list row's button: its icon alone, label in the

@@ -136,7 +136,7 @@ func (c *CMS) seoTab(s *admin.S, ctx *admin.Ctx, page *PageRow) (*admin.TabSpec,
 		return nil, err
 	}
 
-	return s.Tab(tr(ctx, "pages.tabs_edit.seo")).Name("seo").Children(
+	return s.Tab(tr(ctx, "pages.columns.seo")).Name("seo").Children(
 		c.serpPreview(s, page, locales, languages),
 		s.Grid(admin.Breakpoints{SM: 1, LG: 3},
 			s.Stack(fields...).ColSpan(admin.Breakpoints{SM: 1, LG: 2}),
@@ -234,7 +234,7 @@ func (c *CMS) ogPreview(s *admin.S, page *PageRow, locales []string, languages [
 			return []admin.Node{admin.NewNode("cms:ogPreview", map[string]any{
 				"byLocale": byLocale, "image": image, "host": host, "siteName": siteName,
 				"defaultLocale":    ctx.DefaultContentLocale,
-				"emptyTitle":       tr(ctx, "pages.og_preview.empty_title"),
+				"emptyTitle":       tr(ctx, "pages.serp_preview.empty_title"),
 				"emptyDescription": tr(ctx, "pages.og_preview.empty_description"),
 				"labels": map[string]any{
 					"sectionTitle": tr(ctx, "pages.og_preview.section_title"),

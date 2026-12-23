@@ -52,7 +52,7 @@ func (c *CMS) blockPicker(s *admin.S, ctx *admin.Ctx, add func(kind string) *adm
 
 func (c *CMS) pickerCard(s *admin.S, ctx *admin.Ctx, kind string, action *admin.ActionBuilder) admin.Node {
 	rows := []admin.Node{
-		s.Flex(s.DisplayText(c.kindLabel(ctx, kind)).Variant("subheading"), s.Spacer(), action.Label(tr(ctx, "pages.blocks.add"))).Align("center").Gap(2),
+		s.Flex(s.DisplayText(c.kindLabel(ctx, kind)).Variant("subheading"), s.Spacer(), action.Label(tr(ctx, "common.add"))).Align("center").Gap(2),
 	}
 	if d, ok := c.blocks[kind].block.(Described); ok && d.Description() != "" {
 		rows = append(rows, muted(s, c.blocks[kind].stockText(ctx, "description", d.Description())))

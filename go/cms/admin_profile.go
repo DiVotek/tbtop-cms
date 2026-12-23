@@ -74,7 +74,7 @@ func (c *CMS) profileView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 		s.Text("display_name").Label(t("profile.fields.display_name")).Rules("nullable|max:255"),
 		// The email is the host's: shown for context, never edited here.
 		s.Text("email").Label(t("profile.fields.email")).SetMeta("disabled", true),
-		save("save_profile", t("profile.actions.save")),
+		save("save_profile", t("common.save")),
 	).Record(map[string]any{"display_name": profile.DisplayName, "email": profile.Email}).
 		OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
 			name, _ := in["display_name"].(string)
@@ -85,7 +85,7 @@ func (c *CMS) profileView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 				return nil, err
 			}
 
-			return admin.NewEffects().Notify(tr(actx.Ctx, "profile.actions.saved")), nil
+			return admin.NewEffects().Notify(tr(actx.Ctx, "common.saved")), nil
 		})
 	tabs := []*admin.TabSpec{s.Tab(t("profile.sections.personal")).Name("personal").Children(personal)}
 
@@ -129,7 +129,7 @@ func (c *CMS) profileView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	preferences := s.Form("preferences",
 		s.Select("locale").Label(t("profile.fields.locale")).Options(localeOptions...).Rules("nullable|in:"+strings.Join(c.uiLocales, ",")),
 		s.Select("theme").Label(t("profile.fields.theme")).Options(themeOptions...).Rules("nullable|in:"+strings.Join(themes, ",")),
-		save("save_preferences", t("profile.actions.save")),
+		save("save_preferences", t("common.save")),
 	).Record(map[string]any{"locale": locale, "theme": requestTheme(ctx)}).
 		OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
 			locale, _ := in["locale"].(string)
@@ -142,7 +142,7 @@ func (c *CMS) profileView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			theme, _ := in["theme"].(string)
 			applyPreferences(actx, locale, theme)
 
-			return admin.NewEffects().Notify(tr(actx.Ctx, "profile.actions.saved")).Redirect(c.cfg.AdminPath + "/profile"), nil
+			return admin.NewEffects().Notify(tr(actx.Ctx, "common.saved")).Redirect(c.cfg.AdminPath + "/profile"), nil
 		})
 	tabs = append(tabs, s.Tab(t("profile.sections.preferences")).Name("preferences").Children(preferences))
 	notifications, err := c.notificationsTab(s, ctx)
