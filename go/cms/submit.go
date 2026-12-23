@@ -10,6 +10,7 @@ import (
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/db"
+	fwlang "go.laravel.com/lang"
 	"go.laravel.com/queue"
 	"go.laravel.com/web"
 
@@ -33,6 +34,8 @@ func (c *CMS) Submit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	// The visitor reads the validation errors in the page's language.
+	r = r.WithContext(fwlang.WithLocale(r, locales.Locale))
 	pageID, _ := strconv.ParseInt(r.PathValue("page"), 10, 64)
 	page, err := c.store.page(r, pageID)
 	if err != nil {

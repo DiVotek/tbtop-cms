@@ -156,10 +156,14 @@ func TestAFailureBeforeTheSaveShowsAGenericError(t *testing.T) {
 	}
 }
 
-// The request's rules, the block's checks and Authorize all answer the visitor.
+// The request's rules, in the page's language, the block's checks and
+// Authorize all answer the visitor.
 func TestTheRequestAndTheBlockCheckASubmission(t *testing.T) {
 	client := formClient(t)
-	post(client, "cb1", url.Values{}).AssertInvalid("phone")
+	post(client, "cb1", url.Values{}).AssertInvalidMessage("phone", "The phone field is required.")
+	// A Ukrainian page answers in Ukrainian, from the cms's laravel-go translations.
+	client.WithoutRedirects().From("http://example.com/uk/blog/first-post").Post("/_cms/forms/uk/1/cb1", url.Values{}).
+		AssertInvalidMessage("phone", "Поле phone обов'язкове.")
 	post(client, "cb1", url.Values{"phone": {"555"}}).
 		AssertInvalidMessage("phone", "This number cannot ask for a callback.")
 	client.WithHeader("X-Banned", "1").Post("/_cms/forms/en/1/cb1", url.Values{"phone": {"1"}}).AssertForbidden()

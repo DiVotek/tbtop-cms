@@ -607,8 +607,9 @@ A host's own notification renders views the same way (`mail.Message.View`,
 `cms.Short.View`), registered with `app.Views("shop", files)`. Subjects stay
 the notification's text.
 
-**Your own strings.** laravel-go has no translator, so a host keeps its texts
-in Go maps, one per language, and writes keys where a text goes. A text that
+**Your own strings.** A host keeps the texts the cms shows (block labels,
+field labels, `rc.T`) in Go maps, one per language, and writes keys where a
+text goes. A text that
 equals a key is shown translated; any other text is shown as written:
 
 ```go
@@ -661,6 +662,18 @@ The keys are the ones in `cms/lang/en.json`; one that
 is no cms string is a start error. Like Laravel's `Lang::addLines`, they join
 the process's strings. Plural lines (`a|b|c`) pick their form by Laravel's
 rule for the language (Polish, Czech, Lithuanian… included).
+
+**Validation errors on the site.** A form submit runs in the page's language
+(`lang.WithLocale` of laravel-go's `go.laravel.com/lang`), so a form's
+`Rules()` answer in it. The cms registers uk translations of laravel-go's own
+messages (validation, pagination, login throttling, password mails) with
+`app.Translations`; a host's `lang/{locale}.json` (`laravel.Options.Translations`)
+wins over them and adds its field labels and `.Message(...)` texts by their
+English text, the way laravel-go's localization guide shows:
+
+```json
+{"phone": "телефон", "The :attribute field is required.": "Вкажіть :attribute."}
+```
 
 Collections are kinds of entries that are not pages (reviews, team members):
 a `cms.Collection` (`Key`, `Label`, `Fields`; optional `SingularLabel`,
