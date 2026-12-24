@@ -109,5 +109,5 @@ the host's upgrade steps in a `BREAKING CHANGE:` footer.
 
 `go/vX.Y.Z` ships the Go module and npm `@tbtop/cms-client` at the same
 version. Run `go/bin/release vX.Y.Z`, `bin/verify`, push, then run the
-Release workflow from `main`: it pushes the tag, starts `cms-client.yml` (npm)
+Release workflow from `main`: it pushes the tag, creates the GitHub Release, starts `cms-client.yml` (npm)
 and asks the Go proxy for the version.
