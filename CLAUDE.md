@@ -59,7 +59,8 @@ Postgres the test user needs `CREATE DATABASE`.
   sentence; longer advice in `notes/{area}.md`), or `TestFeatures` fails. Then
   `cd go && UPDATE_FEATURES=1 go test ./cms -run TestFeatures` writes the
   catalogue in `go/skills/tbtop-cms-go/features`; commit it with the change. A
-  change of behaviour without a new name is not caught: update the `Why` or
+  new exported struct, func type, constant or variable, or a change of
+  behaviour without a new name, is not caught: update the `Why` or
   the note by hand.
 - Strings live in `go/cms/lang/{en,uk}.json`; keep en and uk together.
 - Commit subjects use the `go` scope (`feat(go): …`, `fix(go): …`):

@@ -261,7 +261,8 @@ func returnedText(d *ast.FuncDecl) string {
 }
 
 // adminHandles adds the settings and the admin pages of a cms with the stock
-// page types and everything optional on.
+// page types. No page or setting of the cms's own waits for a Config field;
+// only Analytics.Off takes some away.
 func adminHandles(t *testing.T, out map[string]handle) {
 	t.Helper()
 	c := New(Config{PageTypes: DefaultPageTypes(), SchemaTypes: DefaultSchemaTypes(), Backup: &BackupConfig{}, Webhooks: true})

@@ -9,6 +9,9 @@
 //
 //	UPDATE_FEATURES=1 go test ./cms -run TestFeatures
 //
+// Exported structs, func types, constants and variables are not checked, nor
+// are the methods of types other than CMS.
+//
 // An area is a file here. Longer advice goes in notes/{area}.md, under a "## {feature name}" heading:
 // the catalogue prints it under that feature, and never writes the file.
 package features
