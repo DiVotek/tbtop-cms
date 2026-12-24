@@ -81,7 +81,7 @@ type notFoundHit struct {
 }
 
 func (c *CMS) routes(route *routing.Router) {
-	route.Middleware(middleware.Throttle{Limit: rate.PerMinute(10), Bucket: "tbtop-cms.forms"}).
+	route.Middleware(web.MiddlewareFunc(c.localizeForm), middleware.Throttle{Limit: rate.PerMinute(10), Bucket: "tbtop-cms.forms"}).
 		Post("/_cms/forms/{locale}/{page}/{block}", c.Submit).Name("tbtop-cms.forms.submit").
 		Limits(c.cfg.Forms.Limits)
 	route.Post(c.cfg.AdminPath+"/entry-search", c.entrySearch).Name("tbtop-cms.entry-search")

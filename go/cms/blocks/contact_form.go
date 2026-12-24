@@ -29,9 +29,9 @@ type ContactRequest struct {
 // Rules are the form's validation rules.
 func (f *ContactRequest) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Name, rule.Required, rule.Max(200)),
-		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(200)),
-		rule.Field(&f.Message, rule.Required, rule.Max(5000)),
+		rule.Field(&f.Name, rule.Required, rule.Max(200)).Label(lang.Prefix+"forms.contact.attributes.name"),
+		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(200)).Label(lang.Prefix+"forms.contact.attributes.email"),
+		rule.Field(&f.Message, rule.Required, rule.Max(5000)).Label(lang.Prefix+"forms.contact.attributes.message"),
 	)
 }
 

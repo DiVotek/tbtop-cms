@@ -459,6 +459,11 @@
         "submit_failed": "Sorry, we could not process your submission. Please try again.",
         "contact": {
             "heading": "Contact us",
+            "attributes": {
+                "name": "name",
+                "email": "email",
+                "message": "message"
+            },
             "submit": "Send",
             "success": "Thanks, we will be in touch.",
             "fields": {

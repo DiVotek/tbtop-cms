@@ -172,6 +172,11 @@ func TestTheRequestAndTheBlockCheckASubmission(t *testing.T) {
 	// A Ukrainian page answers in Ukrainian: the message from the cms's
 	// laravel-go translations, the field's label from the host's lang/uk.json.
 	postIn(client, "uk", "cb1", url.Values{}).AssertInvalidMessage("phone", "Поле телефон обов’язкове.")
+	// So does the summary of a JSON answer, and the stock form names its fields.
+	addBlocks(t, client, 1, map[string]any{"id": "cf1", "kind": "ContactForm", "data": map[string]any{}})
+	if got := client.PostJSON("/_cms/forms/uk/1/cf1", map[string]any{}).JSON[map[string]any]()["message"]; got != "Поле ім’я обов’язкове. (і ще 2 помилки)" {
+		t.Errorf("the summary = %v", got)
+	}
 	post(client, "cb1", url.Values{"phone": {"555"}}).
 		AssertInvalidMessage("phone", "This number cannot ask for a callback.")
 	client.WithHeader("X-Banned", "1").Post("/_cms/forms/en/1/cb1", url.Values{"phone": {"1"}}).AssertForbidden()

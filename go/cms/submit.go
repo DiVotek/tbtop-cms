@@ -27,6 +27,17 @@ type located struct {
 	data  Input
 }
 
+// localizeForm runs a submit in the form's language, its refusals included:
+// the error answer is written outside Submit, in the request's own locale.
+func (c *CMS) localizeForm(r *web.Request, next web.Next) *web.Response {
+	locales, err := c.submitLocales(r, r.PathValue("locale"))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return next(r.WithContext(fwlang.WithLocale(r, locales.Locale)))
+}
+
 // Submit answers a visitor's form submit. The cms registers it with a
 // throttle of 10 a minute.
 func (c *CMS) Submit(r *web.Request) *web.Response {
@@ -34,8 +45,6 @@ func (c *CMS) Submit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	// The visitor reads the validation errors in the page's language.
-	r = r.WithContext(fwlang.WithLocale(r, locales.Locale))
 	pageID, _ := strconv.ParseInt(r.PathValue("page"), 10, 64)
 	page, err := c.store.page(r, pageID)
 	if err != nil {
