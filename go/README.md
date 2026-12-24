@@ -895,6 +895,9 @@ archive), the enabled notification channels' settings, APP_URL in production and
 the Shell no longer declares. The site counts every
 404 past the redirects in the 404 log (Content → 404 log), except scanner
 noise (`Config.NotFoundIgnore`) and while `seo.not_found.enabled` is off.
+Redirects and the log keep a path decoded (`старий-плуг`, not `%D1%81…`):
+save redirects through `SaveRedirect`, which takes either spelling, rather than
+inserting encoded paths into the table.
 
 **Backups.** `Config.Backup` registers
 [spatie/laravel-backup-go](https://github.com/spatie/laravel-backup-go)

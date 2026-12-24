@@ -569,7 +569,7 @@ func (c *CMS) indexNowRedirect(ctx context.Context, r *RedirectRow) error {
 	var urls []string
 	for _, l := range languages {
 		if l.IsFrontendActive && (r.Locale == nil || *r.Locale == l.Locale) {
-			urls = append(urls, c.absolute(c.urlPath(normalizePath(r.FromPath), l.Locale, def)))
+			urls = append(urls, asciiURL(c.absolute(c.urlPath(redirectPath(r.FromPath), l.Locale, def))))
 		}
 	}
 

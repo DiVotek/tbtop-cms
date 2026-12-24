@@ -84,7 +84,7 @@ func (c *CMS) SaveRedirect(ctx context.Context, in RedirectInput, id int64) (int
 }
 
 func (c *CMS) checkRedirect(ctx context.Context, in RedirectInput, id int64) (RedirectRow, error) {
-	from := normalizePath(in.From)
+	from := redirectPath(in.From)
 	rawTo := strings.TrimSpace(in.To)
 	if from == "" || rawTo == "" {
 		return RedirectRow{}, invalidRedirect("from_path", "paths_required")
@@ -94,7 +94,7 @@ func (c *CMS) checkRedirect(ctx context.Context, in RedirectInput, id int64) (Re
 	}
 	to := rawTo
 	if !isExternal(rawTo) {
-		to = normalizePath(rawTo)
+		to = redirectPath(rawTo)
 	}
 	if err := c.checkRedirectTarget(to); err != nil {
 		return RedirectRow{}, err
@@ -199,7 +199,7 @@ func (c *CMS) checkAcyclic(ctx context.Context, row RedirectRow, id int64) error
 
 func (c *CMS) checkChain(ctx context.Context, from, to string, locale *string, id int64) error {
 	seen := []string{from}
-	current := normalizePath(to)
+	current := redirectPath(to)
 	for range maxRedirectHops {
 		if slices.Contains(seen, current) {
 			return invalidRedirect("to_path", "loop")
@@ -229,7 +229,7 @@ func (c *CMS) checkChain(ctx context.Context, from, to string, locale *string, i
 			return nil
 		}
 		seen = append(seen, current)
-		current = normalizePath(next.ToPath)
+		current = redirectPath(next.ToPath)
 	}
 
 	return invalidRedirect("to_path", "chain_too_long")

@@ -318,7 +318,7 @@ func (s store) saveSlug(ctx context.Context, row SlugRow) error {
 // recordMove makes the automatic redirects that led to from lead to to, and
 // from itself redirect (301) to to.
 func (store) recordMove(ctx context.Context, locale, from, to string) error {
-	from, to = normalizePath(from), normalizePath(to)
+	from, to = redirectPath(from), redirectPath(to)
 	if from == "" || from == to {
 		return nil
 	}
@@ -379,7 +379,7 @@ func (store) recordMove(ctx context.Context, locale, from, to string) error {
 
 // clearRedirectAt drops the redirects from path in locale: a page lives there now.
 func (store) clearRedirectAt(ctx context.Context, locale, path string) error {
-	_, err := db.Table(tableRedirects).WhereEq("locale", locale).WhereEq("from_path", normalizePath(path)).Delete(ctx)
+	_, err := db.Table(tableRedirects).WhereEq("locale", locale).WhereEq("from_path", redirectPath(path)).Delete(ctx)
 
 	return err
 }

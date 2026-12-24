@@ -214,7 +214,7 @@ func (c *CMS) answer(ctx context.Context, req siteRequest, at time.Time) (*answe
 		if err != nil {
 			return nil, err
 		}
-		a.miss = &notFoundHit{locale: locale, path: path, referer: req.referer, userAgent: req.userAgent}
+		a.miss = &notFoundHit{locale: locale, path: redirectPath(path), referer: req.referer, userAgent: req.userAgent}
 
 		return a, nil
 	}
