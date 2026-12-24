@@ -180,4 +180,18 @@ func TestAnEditMovesOnlyTheLanguageAndTheListItChanges(t *testing.T) {
 	status(t, client.WithToken(bearer).PostJSON(api+"/pages/13/publish", map[string]any{}), 200)
 	want[list], want[listUk] = client.Now(), client.Now()
 	assertLastmods(t, client, "a child published", want)
+
+	client.Travel(time.Hour)
+	set, _ := toolCall(t, client, bearer, "cms.pages.setBlocks", map[string]any{"id": 11, "blocks": []any{
+		map[string]any{"kind": "Hero", "data": map[string]any{"title": map[string]any{"en": "Hello", "uk": "Привіт"}}}}})
+	want[post], want[postUk] = client.Now(), client.Now()
+	assertLastmods(t, client, "a block in both languages over MCP", want)
+
+	client.Travel(time.Hour)
+	if _, isErr := toolCall(t, client, bearer, "cms.pages.updateBlock", map[string]any{"id": 11, "block": set["blocks"].([]any)[0].(map[string]any)["id"],
+		"data": map[string]any{"title": map[string]any{"uk": "Вітаємо"}}}); isErr {
+		t.Fatal("cms.pages.updateBlock refused")
+	}
+	want[postUk] = client.Now()
+	assertLastmods(t, client, "one block's uk title over MCP", want)
 }
