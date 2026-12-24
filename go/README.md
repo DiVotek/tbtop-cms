@@ -1112,6 +1112,12 @@ lazy part is missing from the first render of every runtime, without an error.
   `cms.files.publish` makes a release of the drafts it is given, so two people
   can work at once, and `cms.files.rollback` brings a release back. The admin has the same under Content →
   Site code.
+- **Visits.** `Link` from `@tbtop/site` is Inertia's: the next page comes
+  without a reload, and `layout/Shell.tsx` is its own module in
+  `withCmsLayouts`' persistent layout, so it stays mounted (a host page
+  without `withCmsLayouts` draws it around the page and loses that). The
+  last page stays on screen until the next one's module has loaded. The
+  site's stylesheet and module preloads go into the server-rendered head.
 - **Text.** `/path.md` is the page's HTML without the Shell, as markdown. A
   component file may `export const markdown = (props) => …` (text, JSX, or
   `false` to leave it out) and `export const schema = (props) => …`, schema.org

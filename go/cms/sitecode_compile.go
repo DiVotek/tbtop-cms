@@ -32,6 +32,12 @@ const ctx = () => globalThis.__tbtopSite?.ctx ?? {};
 export const t = (texts) => texts[ctx().locale] ?? texts[ctx().fallback] ?? Object.values(texts)[0] ?? "";
 export const link = (id) => ctx().links?.[id] ?? "#";
 export const media = (id) => ctx().media?.[id] ?? "";
+// An Inertia visit where the host bundle has one (the browser, its server
+// render), a plain anchor in a check render.
+export const Link = (props) => {
+  const site = globalThis.__tbtopSite;
+  return site.react.createElement(site.Link ?? "a", props);
+};
 `
 
 // siteBuild is one compiled source.

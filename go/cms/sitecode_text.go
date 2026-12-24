@@ -142,7 +142,7 @@ func (c *CMS) siteText(rc *ResolveContext, page *PageRow, body string, draft *si
 		return nil, nil
 	}
 	files.shell = ""
-	code, err := c.siteCode(rc, page, body, v, files)
+	code, err := c.siteCode(rc, page, body, v, files, false)
 	if err != nil {
 		return nil, err
 	}

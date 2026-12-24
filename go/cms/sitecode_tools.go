@@ -26,6 +26,7 @@ const siteFilesGuide = `The site's front is TSX files in the cms; you edit them 
 Each file default-exports a React component. Besides site files it may import react, @tbtop/site, @site/data, @site/actions and the host's modules (d.ts under modules).
 - Server data: export const data = ({ locale, record }) => ({ posts: latestPosts({ limit: 3 }) }) in a page, a template or the Shell; Go runs the functions before the render and the component gets the object as props. Only those three have data: pass it on to components as props. data sees no answers, and no other site file.
 - From @tbtop/site: t({ uk: "…", en: "…" }) picks the language, link(17) is a page's URL, media(42) a file's. Ids must be literals. Call them inside a component, never at the top level of a file.
+- Links between the site's pages are <Link href={link(17)}> from @tbtop/site, not <a>: the next page loads without a reload and layout/Shell.tsx stays mounted (an open menu, a player keep their state; close a menu on navigation yourself). Use <a> for other sites, files, tel: and mailto:.
 - Interactive parts (dialog, select, menu, tabs, accordion, tooltip, date picker) come from @ui-sdk/react: import { Dialog, DialogTrigger, DialogContent } from "@ui-sdk/react/dialog". It has no styles: wrap it in a ui/*.tsx file with the site's classes and use that. A DialogContent has no place of its own: "fixed inset-0 m-auto h-fit w-full max-w-md" centers it. Read cms.files.uiDocs first; do not write focus or keyboard handling by hand.
 - Type a component's props: function Button({ children, variant = "primary" }: { children: ReactNode; variant?: "primary" | "ghost" }). A save refuses new type errors: a misspelled or missing prop, a wrong value, wherever the component is used. cms.files.read with types: true shows the props of the components you name; import type { SiteRecord } from "@tbtop/site" is a template's record.
 - The page's text for agents (its .md) is made from its HTML without the Shell. A component file may say it better, from the same props: export const markdown = ({ items }: Props) => items.map((i) => "### " + i.q + "\n\n" + i.a).join("\n\n"), JSX instead of a string, or export const markdown = false to leave the component out. Write it only where the HTML is not enough (tabs, charts, a calculator) or is of no use to a reader (decoration, sharing, related links).
@@ -425,7 +426,7 @@ func (a *apiCall) siteRender(r *siteRenderer, v *siteView, page *PageRow, locale
 	if err != nil || rc == nil {
 		return "", nil, err
 	}
-	code, err := a.c.sitePageCode(rc, page, pageBody(rc, page))
+	code, err := a.c.sitePageCode(rc, page, pageBody(rc, page), false)
 	if err != nil || code == nil || r == nil {
 		return "", nil, err
 	}

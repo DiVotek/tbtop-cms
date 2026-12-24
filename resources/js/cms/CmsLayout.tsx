@@ -5,6 +5,7 @@ import { type CatalogLike, hasElements } from "./blockErrors";
 import { catalog } from "./catalog";
 import { CmsRenderer } from "./CmsRenderer";
 import { registry } from "./registry";
+import { SiteCode, type SiteCodeProps } from "./SiteCode";
 
 /** `cms.shell` and `page.layout`: a Layout's resolve() output, its blocks fields as render specs. */
 export interface LayoutProp<D = Record<string, unknown>> {
@@ -38,6 +39,9 @@ export interface LayoutPageProps {
     code?: unknown;
     [key: string]: unknown;
 }
+
+/** True inside withCmsLayouts' frame, which draws the site files' Shell: CmsPageContent draws it only outside one. */
+export const SiteShellFramed = createContext(false);
 
 /** The catalog and registry withCmsLayouts was given, else the package's own. */
 export function useCmsRender(): { catalog: CatalogLike; registry: Registry } {
@@ -86,7 +90,19 @@ function CmsLayoutFrame({ layouts, children }: { layouts: CmsLayouts; children: 
 
     const inner = Layout && layout ? <Layout data={layout.data}>{children}</Layout> : children;
 
-    const framed = Shell && cms?.shell ? <Shell data={cms.shell.data}>{inner}</Shell> : <>{inner}</>;
+    // The site files' Shell is its own module, here in the persistent layout, so a visit keeps it mounted.
+    const siteShell = (code as { shell?: SiteCodeProps } | undefined)?.shell;
+    const framed = siteShell ? (
+        <SiteCode props={siteShell}>{inner}</SiteCode>
+    ) : Shell && cms?.shell ? (
+        <Shell data={cms.shell.data}>{inner}</Shell>
+    ) : (
+        <>{inner}</>
+    );
 
-    return <RenderContext.Provider value={{ catalog: layouts.catalog ?? catalog, registry: layouts.registry ?? registry }}>{framed}</RenderContext.Provider>;
+    return (
+        <SiteShellFramed.Provider value={true}>
+            <RenderContext.Provider value={{ catalog: layouts.catalog ?? catalog, registry: layouts.registry ?? registry }}>{framed}</RenderContext.Provider>
+        </SiteShellFramed.Provider>
+    );
 }

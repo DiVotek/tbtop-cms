@@ -1,10 +1,10 @@
 import { Link, usePage } from "@inertiajs/react";
 import { JSONUIProvider } from "@json-render/react";
-import type { CSSProperties } from "react";
+import { type CSSProperties, useContext } from "react";
 import { hasElements, type RenderSpec } from "./blockErrors";
 import { CmsHead, type Seo } from "./CmsHead";
 import { SiteCode, type SiteCodeProps } from "./SiteCode";
-import { type LayoutComponent, useCmsRender, withCmsLayouts } from "./CmsLayout";
+import { type LayoutComponent, SiteShellFramed, useCmsRender, withCmsLayouts } from "./CmsLayout";
 import { CmsRenderer } from "./CmsRenderer";
 
 export interface CmsPageProps {
@@ -44,10 +44,12 @@ function hasBlocks(spec: unknown): boolean {
 export function CmsPageContent() {
     const { page, render, seo, isPreview, path, cms, code } = usePage<CmsPageProps>().props;
     const { catalog, registry } = useCmsRender();
+    const isFramed = useContext(SiteShellFramed);
     // A 404/500 with no error page in the database comes with no blocks, only a heading (FallbackProps);
     // an error page (no path of its own) whose editor added no blocks shows its heading the same way.
     const isErrorPage = page?.id === null || (path === null && !hasBlocks(render));
-    const fallbackHeading = isErrorPage ? page?.heading : null;
+    // A page drawn from site files shows its heading itself, if it wants one.
+    const fallbackHeading = isErrorPage && !code ? page?.heading : null;
 
     return (
         <>
@@ -55,7 +57,13 @@ export function CmsPageContent() {
             {isPreview ? <div style={bannerStyle}>{cms?.strings?.previewBanner ?? "Draft preview — this page is not published."}</div> : null}
             {fallbackHeading ? <h1>{fallbackHeading}</h1> : null}
             {code ? (
-                <SiteCode props={code} />
+                code.shell && !isFramed ? (
+                    <SiteCode props={code.shell}>
+                        <SiteCode props={code} />
+                    </SiteCode>
+                ) : (
+                    <SiteCode props={code} />
+                )
             ) : (
                 <JSONUIProvider registry={registry}>
                     <CmsRenderer spec={render} catalog={catalog} registry={registry} showErrors={isPreview === true || cms?.debug === true} />

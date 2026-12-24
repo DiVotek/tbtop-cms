@@ -65,8 +65,19 @@ func (f pageFiles) list() []string {
 // entry is the module that nests the page's files in each other and sets
 // what t, link and media of @tbtop/site read.
 func (f pageFiles) entry() (path, source string) {
+	return f.nest("p.children")
+}
+
+// shellEntry is the module of the Shell alone, around the children the
+// client passes it: the Shell stays mounted across visits while only the
+// page entry changes.
+func (f pageFiles) shellEntry() (path, source string) {
+	return pageFiles{shell: f.shell}.nest("p.children")
+}
+
+func (f pageFiles) nest(children string) (path, source string) {
 	var imports strings.Builder
-	body := "p.children"
+	body := children
 	wrap := func(name, file, extra string) {
 		if file == "" {
 			return
@@ -82,9 +93,11 @@ func (f pageFiles) entry() (path, source string) {
 		imports.String() + "export default function Entry(p) { globalThis.__tbtopSite.ctx = p.ctx; return " + body + "; }"
 }
 
-// sitePage is the page rendered from files: the client's SiteCode
-// props; nil for a page without code.
-func (c *CMS) sitePageCode(rc *ResolveContext, page *PageRow, body string) (map[string]any, error) {
+// sitePageCode is the page rendered from files: the client's SiteCode
+// props; nil for a page without code. split gives the Shell its own module
+// under "shell", as a visitor's page has it; the save's check renders the
+// two nested in one.
+func (c *CMS) sitePageCode(rc *ResolveContext, page *PageRow, body string, split bool) (map[string]any, error) {
 	v, err := rc.siteView()
 	if err != nil || v == nil {
 		return nil, err
@@ -94,14 +107,25 @@ func (c *CMS) sitePageCode(rc *ResolveContext, page *PageRow, body string) (map[
 		return nil, nil
 	}
 
-	return c.siteCode(rc, page, body, v, files)
+	return c.siteCode(rc, page, body, v, files, split)
 }
 
-func (c *CMS) siteCode(rc *ResolveContext, page *PageRow, body string, v *siteView, files pageFiles) (map[string]any, error) {
-	path, source := files.entry()
+func (c *CMS) siteCode(rc *ResolveContext, page *PageRow, body string, v *siteView, files pageFiles, split bool) (map[string]any, error) {
+	nested := files
+	if split {
+		nested.shell = ""
+	}
+	path, source := nested.entry()
 	entry, err := c.linkEntry(v, path, source)
 	if err != nil {
 		return nil, err
+	}
+	var shell *siteLinked
+	if split && files.shell != "" {
+		path, source := files.shellEntry()
+		if shell, err = c.linkEntry(v, path, source); err != nil {
+			return nil, err
+		}
 	}
 	css, err := c.siteCSS(rc, v)
 	if err != nil {
@@ -127,6 +151,26 @@ func (c *CMS) siteCode(rc *ResolveContext, page *PageRow, body string, v *siteVi
 		modules[i] = moduleSrc(m.build.hash)
 		builds = append(builds, m.build)
 	}
+	ui := entry.ui
+	// One ctx for both: a Shell that re-renders after a visit reads the ctx
+	// the newest page entry set.
+	refs := rc.siteRefs(v, entry, shell)
+	var shellCode map[string]any
+	if shell != nil {
+		shellModules := make([]any, len(shell.closure))
+		for i, m := range shell.closure {
+			shellModules[i] = moduleSrc(m.build.hash)
+			builds = append(builds, m.build)
+		}
+		shellCode = map[string]any{"kind": "shell", "src": moduleSrc(shell.build.hash), "modules": shellModules,
+			"props": map[string]any{"data": map[string]any{"shell": data["shell"]}, "ctx": refs}}
+		delete(data, "shell")
+		for _, name := range shell.ui {
+			if !slices.Contains(ui, name) {
+				ui = append(ui, name)
+			}
+		}
+	}
 	// A draft's modules stay in memory; only what visitors get is stored.
 	if v.release > 0 {
 		if err := c.storeModules(rc, builds); err != nil {
@@ -136,12 +180,15 @@ func (c *CMS) siteCode(rc *ResolveContext, page *PageRow, body string, v *siteVi
 
 	code := map[string]any{
 		"kind": fmt.Sprintf("page:%d", page.ID), "src": moduleSrc(entry.build.hash), "css": moduleCSS(css), "modules": modules,
-		"props": map[string]any{"data": data, "record": record, "ctx": rc.siteRefs(v, entry)},
+		"props": map[string]any{"data": data, "record": record, "ctx": refs},
 	}
-	if len(entry.ui) > 0 {
+	if shellCode != nil {
+		code["shell"] = shellCode
+	}
+	if len(ui) > 0 {
 		// libs sorts before modules: the server render loads them in that order.
 		preload := []string{}
-		for _, name := range entry.ui {
+		for _, name := range ui {
 			for _, file := range uisdk.Needs(name) {
 				if src := uiSrc(file); !slices.Contains(preload, src) {
 					preload = append(preload, src)
@@ -201,9 +248,15 @@ func (rc *ResolveContext) siteData(path string, b *siteBuild, record map[string]
 
 // siteRefs are the locale and the URLs of every link(id) and media(id) in
 // the entry's files.
-func (rc *ResolveContext) siteRefs(v *siteView, entry *siteLinked) map[string]any {
+func (rc *ResolveContext) siteRefs(v *siteView, entries ...*siteLinked) map[string]any {
 	links, media := map[string]any{}, map[string]any{}
-	for _, m := range entry.closure {
+	var closure []*siteLinked
+	for _, e := range entries {
+		if e != nil {
+			closure = append(closure, e.closure...)
+		}
+	}
+	for _, m := range closure {
 		for _, ref := range siteRef.FindAllStringSubmatch(v.files[m.path], -1) {
 			id := ref[2]
 			if ref[1] == "media" {

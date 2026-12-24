@@ -186,7 +186,7 @@ func (c *CMS) pageProps(rc *ResolveContext, page *PageRow, path string, language
 		"isPreview":   false,
 	}
 	// A page with code draws itself, its layout included.
-	code, err := c.sitePageCode(resolved.ctx, page, resolved.body)
+	code, err := c.sitePageCode(resolved.ctx, page, resolved.body, true)
 	if err != nil {
 		return nil, err
 	}
