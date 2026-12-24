@@ -52,7 +52,7 @@ The cms keeps traffic sources (UTM tags, gclid/fbclid…, referrer, landing path
 - A host's own server event: `site.Track(r, cms.AnalyticsEvent{Name: "sign_up", Params: …, User: cms.AnalyticsUser{Email: …}})`. Pass the request as ctx: the visitor (GA client and session, `_fbp`/`_fbc`, IP, user agent, consent) is read from it, and the next page fires the event in the browser with the same id.
 - A server event without a request (a payment webhook, a job): store `cms.VisitorOf(r)` with the cart or order when the visitor is there, and pass it as `Visitor`; give a stable `ID` (the order id) when the browser fires the same event too.
 - Browser-only events (view_item, add_to_cart from an API response): `track(name, params)` from `analytics.ts`; search results: `trackSearch(term, total)`, with the number of results found (`results: 0` marks a search that found nothing; register `results` as a custom metric in GA4 to see those).
-- Names and params follow GA4's recommended events; Meta gets its own names (Lead, Purchase, AddToCart…).
+- Names and params follow GA4's recommended events; Meta gets its own names (Lead, Purchase, AddToCart…). `event`, `event_id` and `cms_server` are the helper's own dataLayer fields: a param with one of these names is dropped in GTM mode.
 
 ## 4. Never counted twice
 

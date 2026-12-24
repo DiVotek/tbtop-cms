@@ -3,7 +3,7 @@
 // brought them.
 import { beforeAll, expect, test } from "bun:test";
 import { http, router } from "@inertiajs/react";
-import { initAnalytics, trackSearch, type ServerEvent } from "../../../go/skills/tbtop-cms-analytics/assets/analytics";
+import { initAnalytics, track, trackSearch, type ServerEvent } from "../../../go/skills/tbtop-cms-analytics/assets/analytics";
 
 type Pushed = Record<string, unknown>;
 
@@ -91,4 +91,19 @@ test("a search sends its term and how many results it found", () => {
         { search_term: "linen shirt", results: 0 },
         { search_term: "scarf", results: undefined },
     ]);
+});
+
+test("an event's own params never replace the fields the tags fire on", () => {
+    track(
+        "sign_up",
+        { event: "override", event_id: "bad", cms_server: "none", method: "email" },
+        { eventId: "user-1", server: ["ga4"] },
+    );
+
+    expect((window.dataLayer as Pushed[]).at(-1)).toEqual({
+        event: "sign_up",
+        event_id: "user-1",
+        cms_server: "ga4",
+        method: "email",
+    });
 });

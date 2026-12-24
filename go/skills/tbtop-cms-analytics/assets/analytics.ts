@@ -93,7 +93,8 @@ export function track(name: string, params: Params = {}, options: { eventId?: st
             window.dataLayer.push({ ecommerce: null });
             window.dataLayer.push({ ...base, ecommerce: params });
         } else {
-            window.dataLayer.push({ ...base, ...params });
+            // base last: a param named event would stop the tag's trigger.
+            window.dataLayer.push({ ...params, ...base });
         }
 
         return;
