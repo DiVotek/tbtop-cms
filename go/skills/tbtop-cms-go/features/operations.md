@@ -2,7 +2,7 @@
 
 # Running the site
 
-`go doc github.com/DiVotek/tbtop-cms/go/cms <name>` has the details of a `Config` field's type, an interface or a function.
+`go doc github.com/DiVotek/tbtop-cms/go/cms <name>` has the details of any name below: read it before using one.
 
 ## Backups
 
@@ -26,9 +26,9 @@ says what it would replace; `--force` loads the backup.
 
 Finds what is set up wrong: scheduler, mail, media disk, backups, system pages.
 
-- `CMS.Health()`: Health runs every check, in locale
 - `cms:doctor`: Run the CMS health checks and report anything that needs attention
 - `cms.site-health` admin page: Site health (System → Site health)
+- `go doc`: `CMS.Health()`
 
 ## Content cache
 

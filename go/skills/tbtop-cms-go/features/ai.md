@@ -2,7 +2,7 @@
 
 # AI readers of the site
 
-`go doc github.com/DiVotek/tbtop-cms/go/cms <name>` has the details of a `Config` field's type, an interface or a function.
+`go doc github.com/DiVotek/tbtop-cms/go/cms <name>` has the details of any name below: read it before using one.
 
 ## llms.txt
 
@@ -11,12 +11,12 @@ A map of the site for AI agents, at /llms.txt.
 **Off by default**; `seo.llms_txt.enabled` turns it on.
 
 - `Config.SEO.LlmsSections`: LlmsSections each add one "## title" file list to llms.txt after the page type sections
-- `LlmsSection`: LlmsSection is a host's own llms.txt section; no links leaves it out
 - `seo.llms_txt.enabled` (SEO → SEO settings → AI; default `false`): Publish llms.txt. Serves /llms.txt: a markdown map of the site for AI agents. Not served while indexing is off
 - `seo.llms_txt.intro` (SEO → SEO settings → AI): Notes for AI
 - `seo.llms_txt.per_type` (SEO → SEO settings → AI): Pages per type
 - `seo.llms_txt.summary` (SEO → SEO settings → AI): Site summary for AI
 - `seo.llms_txt.types` (SEO → SEO settings → AI): Page types to list. Leave all unticked to list every page type
+- `go doc`: `LlmsSection`
 
 ## Pages as markdown
 
@@ -24,10 +24,8 @@ An agent reads a page's text at its URL plus .md, without running the site's Jav
 
 **Off by default**; `seo.markdown.enabled` turns it on.
 
-- `ChildrenMarkdown()`: ChildrenMarkdown is "## In this section" with the page's live, indexable children, up to the llms.txt per-type limit; ok false without one
-- `MarkdownBlock`: MarkdownBlock is the block in the page's markdown twin, from its resolved props
-- `PageTypeMarkdown`: PageTypeMarkdown is the type's part of a page's markdown twin, after the blocks; ok false adds nothing
 - `seo.markdown.enabled` (SEO → SEO settings → AI; default `false`): Serve pages as markdown. Serves every live page as markdown at its URL plus .md. Not served while indexing is off
+- `go doc`: `ChildrenMarkdown()`, `MarkdownBlock`, `PageTypeMarkdown`
 
 ## Content signals
 

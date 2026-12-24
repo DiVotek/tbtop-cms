@@ -52,6 +52,9 @@ var pages = Area{Key: "pages", Title: "Pages and page types", Everyday: true, Fe
 		Handles: []string{"Config.Revisions.*"},
 	},
 	{
+		Name: "Scheduled publishing", Why: "A page goes live and comes down at the times the editor set (Publish at, Unpublish at), with no job to write.",
+	},
+	{
 		Name: "Draft preview links", Why: "A signed link shows a page that is not live, without an admin session.",
 		Handles: []string{"Config.Preview.LinkTTL"},
 	},

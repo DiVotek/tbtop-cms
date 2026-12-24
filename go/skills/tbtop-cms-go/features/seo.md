@@ -2,7 +2,7 @@
 
 # SEO
 
-`go doc github.com/DiVotek/tbtop-cms/go/cms <name>` has the details of a `Config` field's type, an interface or a function.
+`go doc github.com/DiVotek/tbtop-cms/go/cms <name>` has the details of any name below: read it before using one.
 
 ## Indexing switch and robots.txt
 
@@ -31,11 +31,12 @@ Bing, Yandex and others hear of a changed page within a minute instead of at the
 
 Works in production only, and only while indexing is on. A page whose content lives in host tables (a
 product's price, stock) is not written on such a change: send it with
-`cms.From(ctx).IndexNow(ctx, url)`.
+`cms.From(ctx).IndexNow(ctx, url)`, and call `SourcePages().Touch(ctx, type, ids)` so the sitemap's date and
+`dateModified` move too.
 
-- `CMS.IndexNow()`: IndexNow queues urls for the next IndexNow submission, beside the pages the cms queues itself
 - `Config.SEO.IndexNowEndpoint`: IndexNowEndpoint is where IndexNow submissions go (IndexNowEndpoint when empty); the editor turns them on under SEO → Indexing
 - `seo.indexnow.enabled` (SEO → SEO settings → Indexing; default `false`): Notify search engines of changes (IndexNow). When a live, indexable page is published, changed, unpublished or deleted, its addresses are sent to IndexNow, which shares them with Bing, Yandex and the other participating search engines so they recrawl it quickly. Google does not take part. Nothing is sent while indexing is off
+- `go doc`: `CMS.IndexNow()`
 
 ## Title and description templates
 
@@ -45,14 +46,13 @@ Titles and descriptions built from a pattern, for the site or per page type.
 - `seo.description_template` (SEO → SEO settings → Titles): Description template. Placeholders: {description}, {site_name}, {sep}, {parent}, {date}
 - `seo.title_separator` (SEO → SEO settings → Titles): Title separator
 - `seo.title_template` (SEO → SEO settings → Titles): Title template. Placeholders: {title}, {site_name}, {sep}, {parent}, {date}
-- `seo.type_templates.{type}.description` (SEO → SEO settings → Page types): Description template
-- `seo.type_templates.{type}.title` (SEO → SEO settings → Page types): Title template
+- `seo.type_templates.{type}.{description,title}` (SEO → SEO settings → Page types): Description template; Title template
 
 ## Descriptions written by the type
 
 A page whose editor wrote no description gets one from its data (a product's name and price).
 
-- `SeoDescribed`: SeoDescribed writes the meta description of a page whose editor wrote none (a product's, from its name and price)
+- `go doc`: `SeoDescribed`
 
 ## Social sharing card
 
@@ -74,23 +74,20 @@ URL. Read `go doc cms.OGTemplate` before writing a template.
 
 - `Config.OGImage.Fonts`: Fonts are what a template's font-family may name, besides the built-in Inter (400 and 700, Latin, Greek and Cyrillic)
 - `Config.OGImage.Template`: Template is the site's template; nil takes DefaultOGTemplate
-- `DefaultOGTemplate()`: DefaultOGTemplate is the built-in OG image
-- `OGImaged`: OGImaged is a page type with its own OG image template, in place of Config.OGImage.Template
 - `seo.og.color` (SEO → SEO settings → Social): Brand colour of social images. A hex colour such as #2563eb
 - `seo.og.generate` (SEO → SEO settings → Social; default `false`): Generate social images. Pages with no social image of their own get one drawn from a template: the title, the site's name and logo, the page's image. An image uploaded to a page still wins
+- `go doc`: `DefaultOGTemplate()`, `OGImaged`
 
 ## Structured data
 
 schema.org JSON-LD per page type and block, for rich results.
 
+Facts only the JSON-LD needs per page (a SoftwareApplication's version, an event's dates) go in the schema
+type with `SchemaTypeFields`, not in a page type field. They are stored in `seo.<SeoKey>` and edited in the
+SEO tab, or through `schema.fields` in the API.
+
 - `Config.SchemaTypes`: SchemaTypes are every schema.org type the site's pages may publish
-- `DefaultSchemaTypes()`: DefaultSchemaTypes are the stock schema.org types, a recipe for Config.SchemaTypes
-- `ReplaceSchemaType()`: ReplaceSchemaType is types with the one of t's key swapped for t, or t added when none has it
-- `SchemaBlock`: SchemaBlock adds the block's schema.org node to the page's seo.jsonLd, from its resolved props
-- `SchemaOpenGraph`: SchemaOpenGraph is the type's Open Graph facts (og:type and the article times); without it a page of the type is og:type website
-- `SchemaType`: SchemaType is a schema.org type a page publishes
-- `SchemaTypeFields`: SchemaTypeFields is a schema type with fields an editor fills in per page
-- `SchemaTyped`: SchemaTyped lists the schema.org types a page of this type may be; the first is the default (a page picks another in seo.schema.type)
+- `go doc`: `DefaultSchemaTypes()`, `ReplaceSchemaType()`, `SchemaBlock`, `SchemaOpenGraph`, `SchemaType`, `SchemaTypeFields`, `SchemaTyped`
 
 ## Identity
 
@@ -99,13 +96,8 @@ Who runs the site (a person, an organisation, a local business), for the JSON-LD
 **Off** until `seo.identity.type` is changed from `none`.
 
 - `cms.identity-settings` admin page: Identity
-- `seo.identity.address.country` (Settings → Site → Identity): Country code. Two-letter ISO 3166-1 code, e.g. UA or US
-- `seo.identity.address.locality` (Settings → Site → Identity): City
-- `seo.identity.address.postal_code` (Settings → Site → Identity): Postal code
-- `seo.identity.address.region` (Settings → Site → Identity): Region
-- `seo.identity.address.street` (Settings → Site → Identity): Street address
-- `seo.identity.geo.latitude` (Settings → Site → Identity): Latitude. Optional coordinates of the business, published only when both latitude and longitude are set
-- `seo.identity.geo.longitude` (Settings → Site → Identity): Longitude
+- `seo.identity.address.{country,locality,postal_code,region,street}` (Settings → Site → Identity): Country code; City; Postal code; Region; Street address
+- `seo.identity.geo.{latitude,longitude}` (Settings → Site → Identity): Latitude; Longitude
 - `seo.identity.legal_name` (Settings → Site → Identity): Legal name
 - `seo.identity.opening_hours` (Settings → Site → Identity): Opening hours. One row per group of days with the same hours. Open all day is 00:00–23:59; leave a closed day out
 - `seo.identity.subtype` (Settings → Site → Identity; default `LocalBusiness`): Business type. The schema.org type that describes the business best. Choose "Other" to enter one that is not listed
@@ -114,12 +106,14 @@ Who runs the site (a person, an organisation, a local business), for the JSON-LD
 
 ## SEO report
 
-Every live page checked for missing titles, descriptions, images and translations, with a daily history.
+Every live page checked for missing titles, descriptions, images and translations, with a history of the counts.
 
-- `CMS.PageChecks()`: PageChecks are the SEO checklists of the pages ids in the default content locale, by page id, for a host's list of pages (an ecom product's variant pages)
-- `CMS.SeoAudit()`: SeoAudit checks every live page; its strings are in locale (the admin's)
+A day gets a point in the history only when someone opens the report or `cms:seo:snapshot` runs. The cms
+does not schedule that command: put it on the host's scheduler, daily.
+
 - `cms:seo:snapshot`: Capture today's SEO audit snapshot (pages scanned, issue counts)
 - `cms.seo-report` admin page: SEO report (SEO → SEO report)
+- `go doc`: `CMS.PageChecks()`, `CMS.SeoAudit()`
 
 ## SEO settings page
 

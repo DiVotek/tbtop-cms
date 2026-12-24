@@ -38,7 +38,7 @@ var seo = Area{Key: "seo", Title: "SEO", Features: []Feature{
 		Handles: []string{"seo.identity.*", "page:cms.identity-settings"},
 	},
 	{
-		Name: "SEO report", Why: "Every live page checked for missing titles, descriptions, images and translations, with a daily history.",
+		Name: "SEO report", Why: "Every live page checked for missing titles, descriptions, images and translations, with a history of the counts.",
 		Handles: []string{"page:cms.seo-report", "cms:seo:snapshot", "CMS.SeoAudit()", "CMS.PageChecks()"},
 	},
 	{

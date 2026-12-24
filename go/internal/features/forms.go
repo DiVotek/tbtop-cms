@@ -18,7 +18,7 @@ var forms = Area{Key: "forms", Title: "Forms", Features: []Feature{
 		Handles: []string{"Config.Forms.Limits"},
 	},
 	{
-		Name: "Keep no submissions", Why: "A site that may not store personal data hands submissions on and keeps nothing.", Switch: "Config.Forms.Discard",
+		Name: "Keep no submissions", Why: "A site that may not store personal data keeps no submissions; its own code takes them.", Switch: "Config.Forms.Discard",
 		Handles: []string{"Config.Forms.Discard"},
 	},
 	{

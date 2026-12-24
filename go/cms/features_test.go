@@ -136,7 +136,8 @@ type handle struct {
 	doc     string
 	where   string // a setting's or a page's place in the admin
 	setting bool
-	value   any // a setting's default; nil is empty
+	code    bool // an interface, a function or a method of CMS
+	value   any  // a setting's default; nil is empty
 }
 
 func cmsHandles(t *testing.T) map[string]handle {
@@ -200,9 +201,9 @@ func sourceHandles(t *testing.T, out map[string]handle) map[string]string {
 					descriptions[recv] = returnedText(d)
 				case !d.Name.IsExported():
 				case recv == "":
-					out[d.Name.Name+"()"] = handle{doc: d.Doc.Text()}
+					out[d.Name.Name+"()"] = handle{code: true, doc: d.Doc.Text()}
 				case recv == "CMS":
-					out["CMS."+d.Name.Name+"()"] = handle{doc: d.Doc.Text()}
+					out["CMS."+d.Name.Name+"()"] = handle{code: true, doc: d.Doc.Text()}
 				}
 			}
 		}
@@ -226,7 +227,7 @@ func typeHandles(d *ast.GenDecl, fields map[string]string, out map[string]handle
 		switch typ := ts.Type.(type) {
 		case *ast.InterfaceType:
 			if doc := ts.Doc.Text() + d.Doc.Text(); ts.Name.IsExported() {
-				out[ts.Name.Name] = handle{doc: doc}
+				out[ts.Name.Name] = handle{code: true, doc: doc}
 			}
 		case *ast.StructType:
 			for _, f := range typ.Fields.List {
@@ -583,7 +584,7 @@ func (c catalogue) areaFile(area features.Area) string {
 	if intro := c.notes[introOf(area)]; intro != "" {
 		b.WriteString(intro + "\n\n")
 	}
-	b.WriteString("`go doc github.com/DiVotek/tbtop-cms/go/cms <name>` has the details of a `Config` field's type, an interface or a function.\n")
+	b.WriteString("`go doc github.com/DiVotek/tbtop-cms/go/cms <name>` has the details of any name below: read it before using one.\n")
 	for _, f := range area.Features {
 		c.write(&b, "##", f)
 	}
@@ -599,30 +600,59 @@ func (c catalogue) write(b *strings.Builder, level string, f features.Feature) {
 	if note := c.notes[f.Name]; note != "" {
 		fmt.Fprintf(b, "\n%s\n", note)
 	}
-	b.WriteString("\n")
+	var lines, code []string
 	for _, id := range c.owned[f.Name] {
 		h := c.handles[id]
-		fmt.Fprintf(b, "- `%s`", strings.TrimPrefix(id, "page:"))
 		switch {
+		case h.code:
+			code = append(code, "`"+id+"`")
+		case h.setting && slices.Contains(lines, "- "+c.settingsLine(f, id)):
 		case h.setting:
-			fmt.Fprintf(b, " (%s", h.where)
-			if h.value != nil {
-				fmt.Fprintf(b, "; default `%v`", h.value)
-			}
-			fmt.Fprintf(b, "): %s", strings.TrimRight(h.doc, "."))
+			lines = append(lines, "- "+c.settingsLine(f, id))
 		case strings.HasPrefix(id, "page:"):
-			fmt.Fprintf(b, " admin page: %s", h.doc)
+			line := fmt.Sprintf("- `%s` admin page: %s", strings.TrimPrefix(id, "page:"), h.doc)
 			if h.where != "" {
-				fmt.Fprintf(b, " (%s)", h.where)
+				line += " (" + h.where + ")"
 			}
+			lines = append(lines, line)
 		default:
-			fmt.Fprintf(b, ": %s", brief(h.doc))
+			lines = append(lines, fmt.Sprintf("- `%s`: %s", id, brief(h.doc)))
 		}
-		b.WriteString("\n")
+	}
+	if len(code) > 0 {
+		// Names only: what each does is its doc comment.
+		lines = append(lines, "- `go doc`: "+strings.Join(code, ", "))
+	}
+	if len(lines) > 0 {
+		b.WriteString("\n" + strings.Join(lines, "\n") + "\n")
 	}
 	for _, part := range f.Parts {
 		c.write(b, level+"#", part)
 	}
+}
+
+// settingsLine is a setting's line, or the one line of the settings of a
+// deeper group (seo.identity.address.*), which gives their labels only.
+func (c catalogue) settingsLine(f features.Feature, id string) string {
+	h := c.handles[id]
+	if group := id[:strings.LastIndex(id, ".")]; strings.Count(group, ".") >= 2 {
+		var names, labels []string
+		for _, other := range c.owned[f.Name] {
+			if name, ok := strings.CutPrefix(other, group+"."); ok && c.handles[other].setting && !strings.Contains(name, ".") {
+				names = append(names, name)
+				labels = append(labels, brief(c.handles[other].doc))
+			}
+		}
+		if len(names) > 1 {
+			return fmt.Sprintf("`%s.{%s}` (%s): %s", group, strings.Join(names, ","), h.where, strings.Join(labels, "; "))
+		}
+	}
+	line := fmt.Sprintf("`%s` (%s", id, h.where)
+	if h.value != nil {
+		line += fmt.Sprintf("; default `%v`", h.value)
+	}
+
+	return line + "): " + strings.TrimRight(h.doc, ".")
 }
 
 // state says whether the feature is on in a site that set nothing, from its

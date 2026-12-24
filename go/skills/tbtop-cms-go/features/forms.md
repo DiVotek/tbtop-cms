@@ -2,27 +2,21 @@
 
 # Forms
 
-`go doc github.com/DiVotek/tbtop-cms/go/cms <name>` has the details of a `Config` field's type, an interface or a function.
+`go doc github.com/DiVotek/tbtop-cms/go/cms <name>` has the details of any name below: read it before using one.
 
 ## Form blocks
 
 A validated form whose submissions land in the admin's inbox.
 
-- `CMS.SubmissionLabels()`: SubmissionLabels are the submitted fields' labels in locale from the block that took the submission; empty when the page or the block is gone
-- `FieldLabeler`: FieldLabeler names a form's fields in locale (ctx carries the translations) for the inbox and the notifications, in the order they are shown
-- `FormChecker`: FormChecker is a form block's own checks of a submission, from its stored values in the submit locale, after R passed its rules
-- `FormHandler`: FormHandler is a form block's own handling of a valid submission, in place of the default SubmitContext.Save
-- `LeadContact()`: LeadContact is how to reach the lead
-- `LeadLabel()`: LeadLabel is who sent a submission
-- `LeadName()`: LeadName is the name field of a submission's payload
 - `cms.submissions` admin page: Form submissions (Form submissions)
 - `cms.submissions.show` admin page: Submission
+- `go doc`: `CMS.SubmissionLabels()`, `FieldLabeler`, `FormChecker`, `FormHandler`, `LeadContact()`, `LeadLabel()`, `LeadName()`
 
 ## Forms a template draws
 
 A form on every page of a type (an order form), with no block for an editor to place.
 
-- `NamedForm`: NamedForm is a form block that posts from any live page, not only where an editor placed it
+- `go doc`: `NamedForm`
 
 ## Spam honeypot
 
@@ -38,9 +32,13 @@ Larger files than the default 16 MiB in a form.
 
 ## Keep no submissions
 
-A site that may not store personal data hands submissions on and keeps nothing.
+A site that may not store personal data keeps no submissions; its own code takes them.
 
 **Off** until the host sets `Config.Forms.Discard`.
+
+The cms then neither stores a submission nor sends a notification of it, so without the host's own code it
+is lost while the visitor reads that it was sent. Give every form block a `Handle` (`FormHandler`) that
+passes the submission on.
 
 - `Config.Forms.Discard`: Discard keeps no submissions
 
@@ -48,5 +46,4 @@ A site that may not store personal data hands submissions on and keeps nothing.
 
 A submission whose notification failed is sent again from its page or from code.
 
-- `CMS.RetrySubmission()`: RetrySubmission runs both sides again
-- `IsRetryable()`: IsRetryable is whether a retry would take the row at the time at
+- `go doc`: `CMS.RetrySubmission()`, `IsRetryable()`
