@@ -225,7 +225,10 @@ func pageEvent(e model.Updated[PageRow]) string {
 }
 
 // queueWebhooks stores a delivery of event to every active webhook that
-// takes it and queues it.
+// takes it and queues it. On the sync driver the send runs here, inside the
+// visitor's submit or the editor's save: a receiver that is down must not
+// fail them, nor keep the event from the next webhook. The delivery's row
+// holds the error.
 func (c *CMS) queueWebhooks(ctx context.Context, event string, data map[string]any) error {
 	hooks, err := db.Table(tableWebhooks).WhereEq("is_active", true).Get[WebhookRow](ctx)
 	if err != nil || len(hooks) == 0 {
@@ -245,7 +248,12 @@ func (c *CMS) queueWebhooks(ctx context.Context, event string, data map[string]a
 			return err
 		}
 		if _, err := queue.Dispatch(ctx, DeliverWebhook{ID: id}); err != nil {
-			return err
+			// Still pending: the job never ran, so nothing else marks the row.
+			slog.WarnContext(ctx, "cms.webhook.dispatch_failed", "delivery", id, "error", err)
+			if _, err := db.Table(tableWebhookDeliveries).WhereEq("id", id).WhereEq("status", "pending").
+				Update(ctx, db.Values{"status": "failed", "error": err.Error()}); err != nil {
+				return err
+			}
 		}
 	}
 
