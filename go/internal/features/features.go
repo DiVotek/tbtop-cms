@@ -65,7 +65,7 @@ type Feature struct {
 }
 
 // Areas are the catalogue, in the order the skill lists them.
-var Areas = []Area{blocks, pages, seo, ai, forms, notifications, analytics, access, api, operations, setup}
+var Areas = []Area{blocks, pages, seo, redirects, ai, forms, notifications, analytics, access, api, operations, setup}
 
 // Plumbing are exported names that are no feature of their own: what the
 // host's wiring calls, and helpers other packages of ours build screens with.

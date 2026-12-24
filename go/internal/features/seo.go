@@ -38,14 +38,6 @@ var seo = Area{Key: "seo", Title: "SEO", Features: []Feature{
 		Handles: []string{"seo.identity.*", "page:cms.identity-settings"},
 	},
 	{
-		Name: "Redirects", Why: "Old addresses keep working after a migration or a renamed page.",
-		Handles: []string{"page:cms.redirects", "CMS.SaveRedirect()", "Config.AllowedExternalHosts"},
-	},
-	{
-		Name: "404 log", Why: "Which missing addresses visitors ask for, to turn into redirects.", Switch: "seo.not_found.enabled",
-		Handles: []string{"seo.not_found.*", "page:cms.not-found", "Config.NotFoundIgnore", "Config.NoNotFoundPrune", "cms:not-found:prune", "CMS.PruneNotFound()"},
-	},
-	{
 		Name: "SEO report", Why: "Every live page checked for missing titles, descriptions, images and translations, with a daily history.",
 		Handles: []string{"page:cms.seo-report", "cms:seo:snapshot", "CMS.SeoAudit()", "CMS.PageChecks()"},
 	},

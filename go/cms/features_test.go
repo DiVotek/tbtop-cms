@@ -39,7 +39,7 @@ const (
 
 	// An agent reads SKILL.md whole and an area's file when it needs one, so
 	// neither may grow into a book.
-	skillLines, areaLines = 150, 200
+	skillLines, areaLines = 100, 150
 )
 
 // TestFeatures holds the catalogue to the code: every handle belongs to one

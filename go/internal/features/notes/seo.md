@@ -14,7 +14,3 @@ URL. Read `go doc cms.OGTemplate` before writing a template.
 Works in production only, and only while indexing is on. A page whose content lives in host tables (a
 product's price, stock) is not written on such a change: send it with
 `cms.From(ctx).IndexNow(ctx, url)`.
-
-## Redirects
-
-Save them through `CMS.SaveRedirect`, never with an insert: it takes a Cyrillic path in either spelling.

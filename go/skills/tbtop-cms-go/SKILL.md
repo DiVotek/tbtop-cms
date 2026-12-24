@@ -49,7 +49,8 @@ Every day:
 
 Set up once, often off until someone turns it on:
 
-- **SEO** (`features/seo.md`): Indexing switch and robots.txt; Sitemap; IndexNow; Title and description templates; Descriptions written by the type; Social sharing card; Generated social images; Structured data; Identity; Redirects; 404 log; SEO report; SEO settings page.
+- **SEO** (`features/seo.md`): Indexing switch and robots.txt; Sitemap; IndexNow; Title and description templates; Descriptions written by the type; Social sharing card; Generated social images; Structured data; Identity; SEO report; SEO settings page.
+- **Redirects and the 404 log** (`features/redirects.md`): Redirects; 404 log.
 - **AI readers of the site** (`features/ai.md`): llms.txt; Pages as markdown; Content signals.
 - **Forms** (`features/forms.md`): Form blocks; Forms a template draws; Spam honeypot; Upload limits; Keep no submissions; Retry a failed delivery.
 - **Notifications** (`features/notifications.md`): Mail, Telegram and the bell; The host's own notification types; The host's own channels; Replacing a built-in notification.
