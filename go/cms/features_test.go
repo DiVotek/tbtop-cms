@@ -36,6 +36,10 @@ const (
 	catalogueDir = "../skills/tbtop-cms-go/features"
 	indexStart   = "<!-- features:start (written by TestFeatures, see internal/features) -->"
 	indexEnd     = "<!-- features:end -->"
+
+	// An agent reads SKILL.md whole and an area's file when it needs one, so
+	// neither may grow into a book.
+	skillLines, areaLines = 150, 200
 )
 
 // TestFeatures holds the catalogue to the code: every handle belongs to one
@@ -80,6 +84,13 @@ func TestFeatures(t *testing.T) {
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(files)) {
+		limit := areaLines
+		if name == skillFile {
+			limit = skillLines
+		}
+		if n := strings.Count(files[name], "\n"); n > limit {
+			t.Errorf("%s has %d lines, over %d: shorten the notes, join features, or split it (an area in two, a part of the skill into a file of its own)", name, n, limit)
+		}
 		got, _ := os.ReadFile(name)
 		if string(got) == files[name] {
 			continue
@@ -469,7 +480,12 @@ func assign(handles map[string]handle, areas []features.Area, plumbing []string)
 	return owned, problems
 }
 
-// readNotes are the hand-written texts by feature name.
+// introOf is where readNotes keeps an area's introduction, apart from the
+// features' names.
+func introOf(area features.Area) string { return "area:" + area.Key }
+
+// readNotes are the hand-written texts by feature name, and the areas'
+// introductions by introOf.
 func readNotes(from fs.FS, areas []features.Area) (map[string]string, []string) {
 	notes, taken := map[string]string{}, map[string]bool{}
 	var problems []string
@@ -490,11 +506,11 @@ func readNotes(from fs.FS, areas []features.Area) (map[string]string, []string) 
 		for i, section := range strings.Split("\n"+string(raw), "\n## ") {
 			title, text, _ := strings.Cut(section, "\n")
 			switch {
-			case i == 0 && strings.TrimSpace(section) != "":
-				problems = append(problems, name+": text before the first ## heading is under no feature")
-			case i > 0 && !names[title]:
+			case i == 0:
+				notes[introOf(area)] = strings.TrimSpace(section)
+			case !names[title]:
 				problems = append(problems, fmt.Sprintf("%s: no feature of the area is named %q", name, title))
-			case i > 0:
+			default:
 				notes[title] = strings.TrimSpace(text)
 			}
 		}
@@ -558,12 +574,15 @@ func brief(doc string) string {
 type catalogue struct {
 	handles map[string]handle
 	owned   map[string][]string // by feature name
-	notes   map[string]string   // by feature name
+	notes   map[string]string   // as readNotes gives them
 }
 
 func (c catalogue) areaFile(area features.Area) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "<!-- Written by TestFeatures from go/internal/features and the code; do not edit. -->\n\n# %s\n\n", area.Title)
+	if intro := c.notes[introOf(area)]; intro != "" {
+		b.WriteString(intro + "\n\n")
+	}
 	b.WriteString("`go doc github.com/DiVotek/tbtop-cms/go/cms <name>` has the details of a `Config` field's type, an interface or a function.\n")
 	for _, f := range area.Features {
 		c.write(&b, "##", f)

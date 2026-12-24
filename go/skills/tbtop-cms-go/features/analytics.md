@@ -2,6 +2,9 @@
 
 # Analytics
 
+Read the `tbtop-cms-analytics` skill before wiring any of this: the root view, `analytics.ts`, the queue
+worker.
+
 `go doc github.com/DiVotek/tbtop-cms/go/cms <name>` has the details of a `Config` field's type, an interface or a function.
 
 ## Site analytics
@@ -9,8 +12,6 @@
 Page views and leads in GA4 and Meta, from the browser and the server, counted once.
 
 **On by default**; the host's `Config.Analytics.Off` turns it off.
-
-The wiring (the root view, `analytics.ts`, the queue worker) is in the `tbtop-cms-analytics` skill.
 
 - `CMS.Track()`: Track measures the event e, such as a lead or a purchase
 - `Config.Analytics.Edit`: Edit sees every event before it goes out, and may change it (add a param, drop the email); false drops it

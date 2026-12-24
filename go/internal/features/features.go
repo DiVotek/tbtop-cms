@@ -12,8 +12,15 @@
 // Exported structs, func types, constants and variables are not checked, nor
 // are the methods of types other than CMS.
 //
-// An area is a file here. Longer advice goes in notes/{area}.md, under a "## {feature name}" heading:
-// the catalogue prints it under that feature, and never writes the file.
+// An area is a file here. Longer advice goes in notes/{area}.md: under a
+// "## {feature name}" heading for one feature, before the first heading for
+// the whole area. The catalogue prints it in place, and never writes the file.
+//
+// Write a note only when an agent would get it wrong without one: an order
+// that matters, a limit the names do not show, the call to use instead of the
+// obvious one. A note that repeats the Why or a doc comment is left out, and
+// what is said here is not said again in SKILL.md. The test also fails when
+// SKILL.md or an area's file grows past its limit of lines.
 package features
 
 import "embed"

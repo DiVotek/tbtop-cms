@@ -12,6 +12,8 @@ The database and the media files copied every day, and a command that loads them
 
 Send the archives to a disk off the server (`Disks: []string{"s3"}`): the default is local. PostgreSQL
 and MySQL need their dump and client binaries on the server, SQLite needs nothing. The scheduler must run.
+A failed backup is reported to the staff. `cms:restore` only
+says what it would replace; `--force` loads the backup.
 
 - `Config.Backup`: Backup turns on daily backups of the database and the media files (spatie/laravel-backup-go) and cms:restore; nil leaves them off
 - `Config.Backup.At`: At is when backup:run runs each day, in the app's timezone ("01:30")

@@ -56,7 +56,8 @@ Postgres the test user needs `CREATE DATABASE`.
   that covers it.
 - A new setting, `Config` field, command, admin page, exported interface or
   function belongs to a feature in `go/internal/features` (its `Why` in one
-  sentence; longer advice in `notes/{area}.md`), or `TestFeatures` fails. Then
+  sentence; a note in `notes/{area}.md` only where an agent would go wrong
+  without it), or `TestFeatures` fails. Then
   `cd go && UPDATE_FEATURES=1 go test ./cms -run TestFeatures` writes the
   catalogue in `go/skills/tbtop-cms-go/features`; commit it with the change. A
   new exported struct, func type, constant or variable, or a change of
