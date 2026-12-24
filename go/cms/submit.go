@@ -239,6 +239,9 @@ func (c *CMS) trippedHoneypot(r *web.Request) (bool, error) {
 // SubmissionLabels are the submitted fields' labels in locale from the block
 // that took the submission; empty when the page or the block is gone.
 func (c *CMS) SubmissionLabels(ctx context.Context, row *SubmissionRow, locale string) ([]FieldLabel, error) {
+	if name, ok := strings.CutPrefix(row.Kind, siteFormPrefix); ok && c.cfg.SiteCode.Enabled {
+		return c.siteFormLabels(ctx, name, locale)
+	}
 	if row.PageID == nil {
 		return nil, nil
 	}

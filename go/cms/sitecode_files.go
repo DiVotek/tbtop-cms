@@ -124,8 +124,8 @@ func createSiteFiles(ctx context.Context) error {
 }
 
 var (
-	sitePath   = regexp.MustCompile(`^(theme\.css|(layout|components|ui|templates|pages)(/[A-Za-z0-9_-]+)*/[A-Za-z0-9._-]+\.tsx)$`)
-	siteImport = regexp.MustCompile(`^@site/((?:layout|components|ui|templates|pages)/[A-Za-z0-9._/-]+)$`)
+	sitePath   = regexp.MustCompile(`^(theme\.css|(layout|components|ui|templates|pages|forms)(/[A-Za-z0-9_-]+)*/[A-Za-z0-9._-]+\.tsx)$`)
+	siteImport = regexp.MustCompile(`^@site/((?:layout|components|ui|templates|pages|forms)/[A-Za-z0-9._/-]+)$`)
 	siteSlot   = regexp.MustCompile(`@@site:([^@"]+)@@`)
 	// siteRef finds the ids a file links to, which the cms resolves before
 	// the render: they must be written as literals.

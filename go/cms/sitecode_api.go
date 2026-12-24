@@ -102,19 +102,7 @@ func (c *CMS) siteDataFunc(name string) (SiteFunc, bool) {
 
 // siteDataFuncs are the cms's own data functions and the host's.
 func (c *CMS) siteDataFuncs() []SiteFunc {
-	return append([]SiteFunc{
-		SiteData("pages", "Live pages of a type as links, in the site's order.", func(rc *ResolveContext, in struct {
-			Type  string `json:"type"`
-			Limit int    `json:"limit,omitempty"`
-		}) ([]PageRef, error) {
-			links, err := rc.PagesOfLinks(in.Type)
-			if in.Limit > 0 && len(links) > in.Limit {
-				links = links[:in.Limit]
-			}
-
-			return links, err
-		}),
-	}, c.cfg.SiteCode.Data...)
+	return append(c.builtinSiteData(), c.cfg.SiteCode.Data...)
 }
 
 // siteDescriptor is what a data function returns in the module: the cms
@@ -208,6 +196,13 @@ func (c *CMS) siteActionsJS() string {
   return body.data;
 }
 `)
+	// submitForm takes the page, its language and whether it is a draft
+	// preview from the page's ctx, and answers a refusal instead of throwing.
+	b.WriteString(`export const submitForm = async (form, values) => {
+  const ctx = globalThis.__tbtopSite?.ctx ?? {};
+  return call("submitForm", { form, values, page: ctx.page, locale: ctx.locale, preview: ctx.preview === true });
+};
+`)
 	for _, f := range c.cfg.SiteCode.Actions {
 		fmt.Fprintf(&b, "export const %s = (input) => call(%q, input);\n", f.name, f.name)
 	}
@@ -217,7 +212,7 @@ func (c *CMS) siteActionsJS() string {
 
 // siteTypes is the d.ts of every module a site file may import.
 func (c *CMS) siteTypes() map[string]string {
-	out := map[string]string{"@site/data": siteFuncsDTS(c.siteDataFuncs(), false), "@site/actions": siteFuncsDTS(c.cfg.SiteCode.Actions, true)}
+	out := map[string]string{"@site/data": siteFuncsDTS(c.siteDataFuncs(), false) + "/** pages()' answer under its first name, kept for files that import it. */\nexport type PageRef = SitePage;\n", "@site/actions": siteFormDTS + siteFuncsDTS(c.cfg.SiteCode.Actions, true)}
 	for _, m := range c.cfg.SiteCode.Modules {
 		out[m.Name] = m.Types
 	}
@@ -358,7 +353,8 @@ func (g *tsGen) decls() string {
 // serveAction answers POST /_cms/actions/{name}: {data} or {message}.
 func (c *CMS) serveAction(r *web.Request) *web.Response {
 	name := r.PathValue("name")
-	i := slices.IndexFunc(c.cfg.SiteCode.Actions, func(f SiteFunc) bool { return f.name == name })
+	actions := c.siteActions()
+	i := slices.IndexFunc(actions, func(f SiteFunc) bool { return f.name == name })
 	if i < 0 {
 		return web.JSON(map[string]any{"message": "No action [" + name + "]."}).WithStatus(http.StatusNotFound)
 	}
@@ -368,7 +364,7 @@ func (c *CMS) serveAction(r *web.Request) *web.Response {
 			return web.JSON(map[string]any{"message": "The body is not JSON."}).WithStatus(http.StatusBadRequest)
 		}
 	}
-	out, err := c.cfg.SiteCode.Actions[i].action(r, raw)
+	out, err := actions[i].action(r, raw)
 	if err != nil {
 		var refused SiteRefusal
 		if asSiteRefusal(err, &refused) {
@@ -380,6 +376,17 @@ func (c *CMS) serveAction(r *web.Request) *web.Response {
 
 	return web.JSON(map[string]any{"data": out})
 }
+
+// siteActions are the cms's own actions and the host's.
+func (c *CMS) siteActions() []SiteFunc {
+	return append([]SiteFunc{SiteAction("submitForm", "", c.submitSiteForm)}, c.cfg.SiteCode.Actions...)
+}
+
+// siteFormDTS declares submitForm, which the cms writes by hand: it takes
+// the page from the ctx, not from its caller.
+const siteFormDTS = `/** Sends a form of forms/{name}.tsx: the cms checks values against its fields and keeps it in the inbox. In a draft preview it only checks. Never throws for invalid input: read ok and errors. */
+export declare function submitForm(form: string, values: Record<string, string | number | boolean>): Promise<{ ok: boolean; preview?: boolean; message?: string; errors?: Record<string, string> }>;
+`
 
 // SiteRefusal is an action's answer to input it refuses: 422 with the
 // message and the errors by field.

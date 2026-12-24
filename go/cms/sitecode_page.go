@@ -155,6 +155,8 @@ func (c *CMS) siteCode(rc *ResolveContext, page *PageRow, body string, v *siteVi
 	// One ctx for both: a Shell that re-renders after a visit reads the ctx
 	// the newest page entry set.
 	refs := rc.siteRefs(v, entry, shell)
+	// For submitForm: the page a form is sent from, and whether it is a draft preview.
+	refs["page"], refs["preview"] = page.ID, rc.draftFiles != nil
 	var shellCode map[string]any
 	if shell != nil {
 		shellModules := make([]any, len(shell.closure))
@@ -220,8 +222,31 @@ func (rc *ResolveContext) siteRecord(page *PageRow, body string) map[string]any 
 	if url, ok := rc.PageURL(page.ID); ok {
 		record["url"] = url
 	}
+	record["alternates"] = rc.siteAlternates(page)
 
 	return record
+}
+
+// siteAlternates are the page's paths in the site's other languages, by
+// locale, for a language switcher: a locale it has no slug in is left out.
+func (rc *ResolveContext) siteAlternates(page *PageRow) map[string]string {
+	out := map[string]string{}
+	languages, err := rc.site.store.languages(rc)
+	if err != nil {
+		report(rc, err, "reading the languages")
+
+		return out
+	}
+	for _, l := range languages {
+		if !l.IsFrontendActive || l.Locale == rc.Locales.Locale {
+			continue
+		}
+		if path, ok := rc.path(page.ID, l.Locale); ok {
+			out[l.Locale] = rc.site.urlPath(path, l.Locale, rc.Locales.Fallback)
+		}
+	}
+
+	return out
 }
 
 // siteData is what the file's data export returns, its data functions run.

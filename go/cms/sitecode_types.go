@@ -38,7 +38,9 @@ export declare function media(id: number | string): string;
 /** A link inside the site: the next page loads without a reload and the Shell keeps its state. href is link(id) or a path; prefetch "hover" loads it on hover. */
 export declare function Link(props: { href: string; children?: import("react").ReactNode; className?: string; prefetch?: boolean | "hover" | "click" | "mount"; preserveScroll?: boolean; replace?: boolean; [attr: string]: unknown }): import("react").ReactElement;
 /** The page's row, as a template and data() get it. */
-export interface SiteRecord { id: number; type: string; name: string | null; title: string | null; heading: string | null; summary: string | null; body: string; image?: string; url?: string; published_at: string | null; fields: Record<string, any> }
+export interface SiteRecord { id: number; type: string; name: string | null; title: string | null; heading: string | null; summary: string | null; body: string; image?: string; url?: string; published_at: string | null; fields: Record<string, any>; /** Its path in each other language of the site, by locale. */ alternates: Record<string, string> }
+/** A field of forms/{name}.tsx: export const fields: FormField[] = [...]. */
+export interface FormField { name: string; label: string | Record<string, string>; type: "text" | "email" | "tel" | "textarea" | "date" | "time" | "number" | "select" | "checkbox"; required?: boolean; options?: (string | { value: string; label: string | Record<string, string> })[]; min?: number; max?: number }
 export declare const f: any;
 `
 

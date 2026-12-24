@@ -1118,6 +1118,20 @@ lazy part is missing from the first render of every runtime, without an error.
   without `withCmsLayouts` draws it around the page and loses that). The
   last page stays on screen until the next one's module has loaded. The
   site's stylesheet and module preloads go into the server-rendered head.
+- **Built-in data.** Before the host's functions, `@site/data` has
+  `pages({type, parent, limit})` (live pages as cards: summary, image,
+  published date, the type's fields), `site()` (name, logo, contacts,
+  address, opening hours, as the admin holds them) and
+  `entries({collection})`. A template's `record.alternates` is the page's
+  path in each other language.
+- **Forms.** `forms/{name}.tsx` exports `fields` (`FormField[]`: name, label
+  as text or by locale, type, required, options, min and max); the agent
+  draws the form and sends it with `submitForm(name, values)` from
+  `@site/actions`. The cms checks the values against the published fields,
+  answers `{ok}` or `{ok: false, errors}` in the page's language, and keeps
+  the submission in the inbox as kind `site:{name}` with the same
+  notifications as a form block. From a draft preview it checks against the
+  drafts and keeps nothing.
 - **Text.** `/path.md` is the page's HTML without the Shell, as markdown. A
   component file may `export const markdown = (props) => …` (text, JSX, or
   `false` to leave it out) and `export const schema = (props) => …`, schema.org

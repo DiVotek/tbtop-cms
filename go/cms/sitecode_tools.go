@@ -26,6 +26,8 @@ const siteFilesGuide = `The site's front is TSX files in the cms; you edit them 
 Each file default-exports a React component. Besides site files it may import react, @tbtop/site, @site/data, @site/actions and the host's modules (d.ts under modules).
 - Server data: export const data = ({ locale, record }) => ({ posts: latestPosts({ limit: 3 }) }) in a page, a template or the Shell; Go runs the functions before the render and the component gets the object as props. Only those three have data: pass it on to components as props. data sees no answers, and no other site file.
 - From @tbtop/site: t({ uk: "…", en: "…" }) picks the language, link(17) is a page's URL, media(42) a file's. Ids must be literals. Call them inside a component, never at the top level of a file.
+- Forms: forms/booking.tsx exports the fields: export const fields: FormField[] = [{ name: "guests", label: { uk: "Гості", en: "Guests" }, type: "number", required: true, min: 1, max: 12 }, …] (import type { FormField } from "@tbtop/site") with type one of text, email, tel, textarea, date (YYYY-MM-DD), time (HH:MM), number, select (options: ["a", "b"] or [{ value, label }]), checkbox. Draw the form yourself (import { fields } from "@site/forms/booking" for the labels) and send it with await submitForm("booking", values) from @site/actions: { ok: true }, or { ok: false, errors } by field name in the page's language. The cms checks the values, keeps the submission in the inbox with notifications (name, email and phone fields name the lead), and in a draft preview only checks.
+- Site data from the admin: pages({ type, parent, limit }) cards (name, url, summary, image, published_at, fields), site() for the name, logo, phones, emails, socials, address and opening hours, entries({ collection }) for a collection. Read them in data instead of writing contacts or lists into code; record.alternates is the page in the other languages.
 - Links between the site's pages are <Link href={link(17)}> from @tbtop/site, not <a>: the next page loads without a reload and layout/Shell.tsx stays mounted (an open menu, a player keep their state; close a menu on navigation yourself). Use <a> for other sites, files, tel: and mailto:.
 - Interactive parts (dialog, select, menu, tabs, accordion, tooltip, date picker) come from @ui-sdk/react: import { Dialog, DialogTrigger, DialogContent } from "@ui-sdk/react/dialog". It has no styles: wrap it in a ui/*.tsx file with the site's classes and use that. A DialogContent has no place of its own: "fixed inset-0 m-auto h-fit w-full max-w-md" centers it. Read cms.files.uiDocs first; do not write focus or keyboard handling by hand.
 - Type a component's props: function Button({ children, variant = "primary" }: { children: ReactNode; variant?: "primary" | "ghost" }). A save refuses new type errors: a misspelled or missing prop, a wrong value, wherever the component is used. cms.files.read with types: true shows the props of the components you name; import type { SiteRecord } from "@tbtop/site" is a template's record.
@@ -343,6 +345,20 @@ func (a *apiCall) siteCheck(v, before *siteView, paths map[string]bool) (map[str
 			continue
 		}
 		if _, err := a.c.linkFile(v, p); err != nil && !slices.Contains(errs, err.Error()) {
+			errs = append(errs, err.Error())
+		}
+	}
+	for _, p := range slices.Sorted(maps.Keys(v.files)) {
+		if !strings.HasPrefix(p, "forms/") || len(errs) > 0 {
+			continue
+		}
+		m := siteFormPath.FindStringSubmatch(p)
+		if m == nil {
+			errs = append(errs, p+": a form is forms/{name}.tsx, name in lowercase letters, digits and -")
+
+			continue
+		}
+		if _, err := a.c.siteForm(a, v, m[1]); err != nil {
 			errs = append(errs, err.Error())
 		}
 	}

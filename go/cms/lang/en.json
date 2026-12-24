@@ -2110,5 +2110,12 @@
         "bad_path": "A path is theme.css or layout|components|ui|templates|pages/Name.tsx",
         "drafts": "drafts to publish",
         "deleted": "Deleted in the drafts"
+    },
+    "site_forms": {
+        "required": "Fill in :field.",
+        "invalid": "Check :field.",
+        "too_long": ":field is too long.",
+        "check": "Check the highlighted fields.",
+        "no_page": "This page does not take submissions."
     }
 }
