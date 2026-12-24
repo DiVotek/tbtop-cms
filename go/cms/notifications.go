@@ -213,6 +213,7 @@ func Messages(enabled []string, m mail.Message, short Short) notification.Messag
 //		},
 //	}}
 type Notifications struct {
+	// FormSubmission makes the team's notification of a submission, in place of the built-in one.
 	FormSubmission func(FormSubmissionNotification) notification.Notification[Recipient]
 }
 

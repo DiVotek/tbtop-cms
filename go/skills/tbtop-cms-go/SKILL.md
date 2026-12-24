@@ -1,6 +1,6 @@
 ---
 name: tbtop-cms-go
-description: Builds sites on tbtop cms for Go (github.com/DiVotek/tbtop-cms/go/cms) from the installed module's doc comments. Use when adding or changing blocks, Resolve, field types, page types, layouts, settings groups, collections, system pages, form blocks, notifications or the cms wiring in bootstrap.
+description: Builds sites on tbtop cms for Go (github.com/DiVotek/tbtop-cms/go/cms) from the installed module's doc comments. Use when adding or changing blocks, Resolve, field types, page types, layouts, settings groups, collections, system pages, form blocks, notifications or the cms wiring in bootstrap, and before building a feature the cms may already have (SEO, social images, redirects, backups, consent, webhooks).
 ---
 
 # tbtop cms for Go
@@ -36,7 +36,32 @@ Done when the API you are about to call is in `go doc` output for the installed 
 - **PageType / Layout / SystemPage** — kinds of page, what wraps a page ("shell" wraps all), pages that must always exist.
 - **Form block** — embeds `cms.Accepts[Request]`; the submit is validated into the laravel-go request, then `Handle` or the inbox.
 
-## 3. Practices
+## 3. What the cms already has
+
+Look here before building something for the site, and after an upgrade. The names below are the whole list; open an area's file for what each feature is for, whether it is off by default, and the settings, `Config` fields, commands and functions it is made of.
+
+<!-- features:start (written by TestFeatures, see internal/features) -->
+
+Every day:
+
+- **Blocks and fields** (`features/blocks.md`): Blocks; Generated site types; Batched reads; Custom field types; Shared blocks; Layouts; Collections; Media library.
+- **Pages and page types** (`features/pages.md`): Pages; Page types; Page pickers; Archive pages; Source-backed pages; System pages; Breadcrumbs through another page; Revisions; Draft preview links.
+
+Set up once, often off until someone turns it on:
+
+- **SEO** (`features/seo.md`): Indexing switch and robots.txt; Sitemap; IndexNow; Title and description templates; Descriptions written by the type; Social sharing card; Generated social images; Structured data; Identity; Redirects; 404 log; SEO report; SEO settings page.
+- **AI readers of the site** (`features/ai.md`): llms.txt; Pages as markdown; Content signals.
+- **Forms** (`features/forms.md`): Form blocks; Forms a template draws; Spam honeypot; Upload limits; Keep no submissions; Retry a failed delivery.
+- **Notifications** (`features/notifications.md`): Mail, Telegram and the bell; The host's own notification types; The host's own channels; Replacing a built-in notification.
+- **Analytics** (`features/analytics.md`): Site analytics; Consent banner; Traffic sources.
+- **Admin access and audit** (`features/access.md`): Admin users; Access decided by the host; Section abilities; Sign-in and profile; Audit log.
+- **API, MCP and webhooks** (`features/api.md`): Pages API; MCP for the owner's agent; The host's own operations; Webhooks.
+- **Running the site** (`features/operations.md`): Backups; Site health; Content cache; Security headers; Debug.
+- **Site setup** (`features/setup.md`): Installing; Languages; Name, logo and favicon; The host's own settings; Translating texts; URL helpers; Admin dashboard and client.
+
+<!-- features:end -->
+
+## 4. Practices
 
 - Deciding whether content is a page field, a type field, a block or a layout part: read the `tbtop-cms-content` skill first.
 - Start page types and schema types from `cms.DefaultPageTypes()` and `cms.DefaultSchemaTypes()`: the cms registers none itself.
@@ -59,7 +84,7 @@ Done when the API you are about to call is in `go doc` output for the installed 
 - Upgrade in dependency order: admin, then cms, then anything built on the cms.
 - This skill is installed by `skills:install`; rerun it after upgrading the module, never edit the installed copy.
 
-## 4. Check a page in development
+## 5. Check a page in development
 
 The cms ships no browser. Check how a page looks with a browser MCP server the agent already has (Playwright MCP or Chrome DevTools MCP). If none is connected, ask for one rather than installing a browser into the app.
 
