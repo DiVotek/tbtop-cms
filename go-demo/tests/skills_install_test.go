@@ -17,4 +17,7 @@ func TestSkillsInstallWritesTheCmsSkill(t *testing.T) {
 			t.Errorf("%s is not installed: %v", skill, err)
 		}
 	}
+	if _, err := os.Stat(filepath.Join(dir, "tbtop-cms-go", "features.md")); err != nil {
+		t.Errorf("the feature catalogue is not installed: %v", err)
+	}
 }

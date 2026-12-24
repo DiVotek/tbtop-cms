@@ -8,3 +8,6 @@ app's `.agents/skills/`:
 laravel skills:install          # install or update after go get -u
 laravel skills:install --check  # CI: fails when an installed skill is out of date
 ```
+
+`tbtop-cms-go/features.md` is written by a test from `internal/features` and the code: edit those, then
+run `UPDATE_FEATURES=1 go test ./cms -run TestFeatures`.

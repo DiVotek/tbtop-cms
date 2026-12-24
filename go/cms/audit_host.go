@@ -52,7 +52,7 @@ type AuditEntry struct {
 	Context map[string]any
 }
 
-// Audit logs e when a signed-in user (or the user an API token acts as)
+// Audit logs the entry e when a signed-in user (or the user an API token acts as)
 // made the change, in ctx's transaction; a change with nobody signed in
 // (a webhook, a job) logs nothing.
 func Audit(ctx context.Context, e AuditEntry) error {

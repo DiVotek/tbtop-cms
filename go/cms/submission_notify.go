@@ -283,8 +283,8 @@ type RetryOutcome struct {
 	Error string
 }
 
-// IsRetryable is whether a retry would take the row at at: failed, or
-// pending or processing and left stale.
+// IsRetryable is whether a retry would take the row at the time at. Such
+// a row failed, or is pending or processing and left stale.
 func IsRetryable(row *SubmissionRow, at time.Time) bool {
 	switch row.Status {
 	case SubmissionFailed:
