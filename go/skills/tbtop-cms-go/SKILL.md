@@ -38,27 +38,27 @@ Done when the API you are about to call is in `go doc` output for the installed 
 
 ## 3. What the cms already has
 
-Look here before building something for the site, and after an upgrade. Not in the list: the stock block kinds (`go/cms/blocks`), the API operations and the methods of single types, so search `go doc` for those too. Open an area's file before working in that area: it says where agents go wrong, what each feature is for, whether it is off by default, and the settings, `Config` fields, commands and functions it is made of.
+Look here before building something for the site, and after an upgrade: much of it is off until someone turns it on. `features.md` next to this file has a line for each: what it is for, its switch, what agents get wrong, and the source file to read. Not in the list: the stock block kinds (`cms/blocks`), the API operations and the methods of single types, so search `go doc` for those too.
 
 <!-- features:start (written by TestFeatures, see internal/features) -->
 
 Every day:
 
-- **Blocks and fields** (`features/blocks.md`): Blocks; Generated site types; Batched reads; Custom field types; Shared blocks; Layouts; Collections; Media library.
-- **Pages and page types** (`features/pages.md`): Pages; Page types; Page pickers; Archive pages; Source-backed pages; System pages; Breadcrumbs through another page; Revisions; Scheduled publishing; Draft preview links.
+- **Blocks and fields**: Blocks; Generated site types; Batched reads; Custom field types; Shared blocks; Layouts; Collections; Media library.
+- **Pages and page types**: Pages; Page types; Page pickers; Archive pages; Source-backed pages; System pages; Breadcrumbs through another page; Revisions; Scheduled publishing; Draft preview links.
 
 Set up once, often off until someone turns it on:
 
-- **SEO** (`features/seo.md`): Indexing switch and robots.txt; Sitemap; IndexNow; Title and description templates; Descriptions written by the type; Social sharing card; Generated social images; Structured data; Identity; SEO report; SEO settings page.
-- **Redirects and the 404 log** (`features/redirects.md`): Redirects; 404 log.
-- **AI readers of the site** (`features/ai.md`): llms.txt; Pages as markdown; Content signals.
-- **Forms** (`features/forms.md`): Form blocks; Forms a template draws; Spam honeypot; Upload limits; Keep no submissions; Retry a failed delivery.
-- **Notifications** (`features/notifications.md`): Mail, Telegram and the bell; The host's own notification types; The host's own channels; Replacing a built-in notification.
-- **Analytics** (`features/analytics.md`): Site analytics; Consent banner; Traffic sources.
-- **Admin access and audit** (`features/access.md`): Admin users; Access decided by the host; Section abilities; Sign-in and profile; Audit log.
-- **API, MCP and webhooks** (`features/api.md`): Pages API; MCP for the owner's agent; The host's own operations; Webhooks.
-- **Running the site** (`features/operations.md`): Backups; Site health; Content cache; Security headers; Debug.
-- **Site setup** (`features/setup.md`): Installing; Languages; Name, logo and favicon; The host's own settings; Translating texts; URL helpers; Admin dashboard and client.
+- **SEO**: Indexing switch and robots.txt; Sitemap; IndexNow; Title and description templates; Descriptions written by the type; Social sharing card; Generated social images; Structured data; Identity; SEO report.
+- **Redirects and the 404 log**: Redirects; 404 log.
+- **AI readers of the site**: llms.txt; Pages as markdown; Content signals.
+- **Forms**: Form blocks; Forms a template draws; Spam honeypot; Upload limits; Keep no submissions; Retry a failed delivery.
+- **Notifications**: Mail, Telegram and the bell; The host's own notification types; The host's own channels; Replacing a built-in notification.
+- **Analytics**: Site analytics; Consent banner; Traffic sources.
+- **Admin access and audit**: Admin users; Access decided by the host; Section abilities; Sign-in and profile; Audit log.
+- **API, MCP and webhooks**: Pages API; MCP for the owner's agent; The host's own operations; Webhooks.
+- **Running the site**: Backups; Site health; Content cache; Security headers; Debug.
+- **Site setup**: Installing; Languages; Name, logo and favicon; The host's own settings; Translating texts; URL helpers; Admin dashboard and client.
 
 <!-- features:end -->
 

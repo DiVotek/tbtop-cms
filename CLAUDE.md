@@ -55,14 +55,14 @@ Postgres the test user needs `CREATE DATABASE`.
   host-facing change updates its doc comment and the part of `go/README.md`
   that covers it.
 - A new setting, `Config` field, command, admin page, exported interface or
-  function belongs to a feature in `go/internal/features` (its `Why` in one
-  sentence; a note in `notes/{area}.md` only where an agent would go wrong
+  function belongs to a feature in `go/internal/features` (`Why` in one
+  sentence, the `File` to read, a `Note` only where an agent would go wrong
   without it), or `TestFeatures` fails. Then
-  `cd go && UPDATE_FEATURES=1 go test ./cms -run TestFeatures` writes the
-  catalogue in `go/skills/tbtop-cms-go/features`; commit it with the change. A
-  new exported struct, func type, constant or variable, or a change of
-  behaviour without a new name, is not caught: update the `Why` or
-  the note by hand.
+  `cd go && UPDATE_FEATURES=1 go test ./cms -run TestFeatures` writes
+  `go/skills/tbtop-cms-go/features.md` and the index in `SKILL.md`; commit
+  them with the change. A new exported struct, func type, constant or
+  variable, or a change of behaviour without a new name, is not caught:
+  update the `Why` or the `Note` by hand.
 - Strings live in `go/cms/lang/{en,uk}.json`; keep en and uk together.
 - Commit subjects use the `go` scope (`feat(go): …`, `fix(go): …`):
   `go/bin/release` builds `go/CHANGELOG.md` from the commits touching the Go

@@ -9,13 +9,13 @@ import (
 	"io/fs"
 	"maps"
 	"os"
-	"path/filepath"
 	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
@@ -28,44 +28,32 @@ import (
 )
 
 /* The feature catalogue of the tbtop-cms-go skill: internal/features says
-which handles make a feature and why a site wants it, the rest (defaults,
-places in the admin, descriptions) is read here from the code. */
+which handles make a feature, why a site wants it and where its code is. The
+handles themselves, and what is on by default, are read here from the code. */
 
 const (
-	skillFile    = "../skills/tbtop-cms-go/SKILL.md"
-	catalogueDir = "../skills/tbtop-cms-go/features"
-	indexStart   = "<!-- features:start (written by TestFeatures, see internal/features) -->"
-	indexEnd     = "<!-- features:end -->"
+	skillFile     = "../skills/tbtop-cms-go/SKILL.md"
+	catalogueFile = "../skills/tbtop-cms-go/features.md"
+	indexStart    = "<!-- features:start (written by TestFeatures, see internal/features) -->"
+	indexEnd      = "<!-- features:end -->"
 
-	// An agent reads SKILL.md whole and an area's file when it needs one, so
-	// neither may grow into a book.
-	skillLines, areaLines = 100, 150
+	// An agent reads both whole, so neither may grow into a book.
+	skillLines, catalogueLines = 100, 150
 )
 
 // TestFeatures holds the catalogue to the code: every handle belongs to one
-// feature, every feature names handles that exist, and the skill's files are
-// what the two give. UPDATE_FEATURES=1 writes the files.
+// feature, every feature names handles and a file that exist, and the skill's
+// files are what the two give. UPDATE_FEATURES=1 writes the files.
 func TestFeatures(t *testing.T) {
 	handles := cmsHandles(t)
 	owned, problems := assign(handles, features.Areas, features.Plumbing)
-	notes, noteProblems := readNotes(features.Notes, features.Areas)
-	for _, p := range append(problems, noteProblems...) {
+	for _, p := range append(problems, fileProblems(os.DirFS("."), features.Areas, owned)...) {
 		t.Error(p)
 	}
 	if t.Failed() {
 		return
 	}
 
-	for id, h := range handles {
-		if brief(h.doc) == "" && !slices.Contains(owned["Plumbing"], id) {
-			t.Errorf("%s has no description: write its doc comment", id)
-		}
-	}
-	c := catalogue{handles: handles, owned: owned, notes: notes}
-	files := map[string]string{}
-	for _, area := range features.Areas {
-		files[filepath.Join(catalogueDir, area.Key+".md")] = c.areaFile(area)
-	}
 	skill, err := os.ReadFile(skillFile)
 	if err != nil {
 		t.Fatal(err)
@@ -75,54 +63,45 @@ func TestFeatures(t *testing.T) {
 	if !ok || !ok2 {
 		t.Fatalf("%s has no feature index markers", skillFile)
 	}
-	files[skillFile] = before + indexStart + "\n" + featureIndex(features.Areas) + indexEnd + after
-
-	old, _ := filepath.Glob(filepath.Join(catalogueDir, "*.md"))
-	for _, name := range old {
-		if _, kept := files[name]; !kept {
-			files[name] = ""
+	for _, f := range []struct {
+		name, want string
+		limit      int
+	}{
+		{skillFile, before + indexStart + "\n" + featureIndex(features.Areas) + indexEnd + after, skillLines},
+		{catalogueFile, catalogue{handles: handles, owned: owned}.text(features.Areas), catalogueLines},
+	} {
+		if n := strings.Count(f.want, "\n"); n > f.limit {
+			t.Errorf("%s has %d lines, over %d: shorten it or join features", f.name, n, f.limit)
 		}
-	}
-	for _, name := range slices.Sorted(maps.Keys(files)) {
-		limit := areaLines
-		if name == skillFile {
-			limit = skillLines
-		}
-		if n := strings.Count(files[name], "\n"); n > limit {
-			t.Errorf("%s has %d lines, over %d: shorten the notes, join features, or split it (an area in two, a part of the skill into a file of its own)", name, n, limit)
-		}
-		got, _ := os.ReadFile(name)
-		if string(got) == files[name] {
+		got, _ := os.ReadFile(f.name)
+		if string(got) == f.want {
 			continue
 		}
-		switch {
-		case os.Getenv("UPDATE_FEATURES") == "":
-			t.Errorf("%s is stale: run UPDATE_FEATURES=1 go test ./cms -run TestFeatures from go/ and commit it", name)
-		case files[name] == "":
-			err = os.Remove(name)
-		default:
-			_ = os.MkdirAll(filepath.Dir(name), 0o755)
-			err = os.WriteFile(name, []byte(files[name]), 0o644)
-		}
-		if err != nil {
+		if os.Getenv("UPDATE_FEATURES") == "" {
+			t.Errorf("%s is stale: run UPDATE_FEATURES=1 go test ./cms -run TestFeatures from go/ and commit it", f.name)
+		} else if err := os.WriteFile(f.name, []byte(f.want), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
 }
 
 // A handle no feature takes, one two features take, a pattern nothing
-// matches and a feature without a why are each named.
+// matches, a feature without a why and a file that is gone or has nothing of
+// the feature are each named.
 func TestAFeatureListOutOfStepWithTheCodeIsRefused(t *testing.T) {
 	handles := map[string]handle{"seo.a": {}, "seo.b": {}, "seo.new_thing": {}}
-	areas := []features.Area{{Key: "seo", Title: "SEO", Features: []features.Feature{
+	areas := []features.Area{{Title: "SEO", Features: []features.Feature{
 		{Name: "A", Why: "a", Handles: []string{"seo.a", "seo.b"}},
 		{Name: "B", Switch: "seo.a", Handles: []string{"seo.b", "seo.gone"}},
 	}}}
-	_, problems := assign(handles, areas, nil)
+	owned, problems := assign(handles, areas, nil)
+	areas[0].Features[0].File, areas[0].Features[1].File = "gone.go", "moved.go"
+	problems = append(problems, fileProblems(fstest.MapFS{"moved.go": {Data: []byte("package cms")}}, areas, owned)...)
 	got := strings.Join(problems, "\n")
 	for _, want := range []string{
 		"seo.new_thing belongs to no feature", "seo.b belongs to both A and B", `B: "seo.gone" matches nothing`,
 		"B has no Why", `B: its switch "seo.a" is not one of its handles`,
+		`A: its File "gone.go" is not in cms/`, "B: its File moved.go mentions none of its handles",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no problem says %q in:\n%s", want, got)
@@ -133,18 +112,15 @@ func TestAFeatureListOutOfStepWithTheCodeIsRefused(t *testing.T) {
 // handle is one thing a site can use or set; its id is written as
 // features.Feature.Handles says.
 type handle struct {
-	doc     string
-	where   string // a setting's or a page's place in the admin
 	setting bool
-	code    bool // an interface, a function or a method of CMS
-	value   any  // a setting's default; nil is empty
+	value   any // a setting's default; nil is empty
 }
 
 func cmsHandles(t *testing.T) map[string]handle {
 	t.Helper()
 	out := map[string]handle{}
-	fields := sourceHandles(t, out)
-	configHandles(reflect.TypeFor[Config](), "Config", fields, out)
+	sourceHandles(t, out)
+	configHandles(reflect.TypeFor[Config](), "Config", out)
 	adminHandles(t, out)
 
 	return out
@@ -153,7 +129,7 @@ func cmsHandles(t *testing.T) map[string]handle {
 // configHandles adds the fields of a config struct. One that holds another
 // config stands for its fields (Config.SEO.RobotsDisallow); a pointer to one
 // is a switch of its own as well (Config.Backup).
-func configHandles(typ reflect.Type, path string, docs map[string]string, out map[string]handle) {
+func configHandles(typ reflect.Type, path string, out map[string]handle) {
 	for i := range typ.NumField() {
 		f := typ.Field(i)
 		if !f.IsExported() {
@@ -167,73 +143,54 @@ func configHandles(typ reflect.Type, path string, docs map[string]string, out ma
 		nested := inner.Kind() == reflect.Struct && inner.PkgPath() == typ.PkgPath() &&
 			(!pointer || strings.HasSuffix(inner.Name(), "Config"))
 		if !nested || pointer {
-			out[id] = handle{doc: docs[typ.Name()+"."+f.Name]}
+			out[id] = handle{}
 		}
 		if nested {
-			configHandles(inner, id, docs, out)
+			configHandles(inner, id, out)
 		}
 	}
 }
 
 // sourceHandles adds the exported interfaces and functions, the methods of
-// CMS and the commands, and returns the structs' field docs ("Config.SEO").
-func sourceHandles(t *testing.T, out map[string]handle) map[string]string {
+// CMS and the commands.
+func sourceHandles(t *testing.T, out map[string]handle) {
 	t.Helper()
 	pkgs, err := parser.ParseDir(token.NewFileSet(), ".", func(info fs.FileInfo) bool {
 		return !strings.HasSuffix(info.Name(), "_test.go")
-	}, parser.ParseComments)
+	}, parser.SkipObjectResolution)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fields := map[string]string{}
-	names, descriptions := map[string]string{}, map[string]string{}
 	for _, file := range pkgs["cms"].Files {
 		for _, decl := range file.Decls {
 			switch d := decl.(type) {
 			case *ast.GenDecl:
-				typeHandles(d, fields, out)
+				typeHandles(d, out)
 			case *ast.FuncDecl:
 				recv := receiver(d)
 				switch {
 				case strings.HasSuffix(recv, "Command") && d.Name.Name == "Name":
-					names[recv] = returnedText(d)
-				case strings.HasSuffix(recv, "Command") && d.Name.Name == "Description":
-					descriptions[recv] = returnedText(d)
+					name := returnedText(d)
+					if name == "" {
+						t.Fatalf("%s: its Name is not a plain string", recv)
+					}
+					out[name] = handle{}
 				case !d.Name.IsExported():
 				case recv == "":
-					out[d.Name.Name+"()"] = handle{code: true, doc: d.Doc.Text()}
+					out[d.Name.Name+"()"] = handle{}
 				case recv == "CMS":
-					out["CMS."+d.Name.Name+"()"] = handle{code: true, doc: d.Doc.Text()}
+					out["CMS."+d.Name.Name+"()"] = handle{}
 				}
 			}
 		}
 	}
-	for recv, name := range names {
-		if name == "" || descriptions[recv] == "" {
-			t.Fatalf("%s: its Name or Description is not a plain string", recv)
-		}
-		out[name] = handle{doc: descriptions[recv]}
-	}
-
-	return fields
 }
 
-func typeHandles(d *ast.GenDecl, fields map[string]string, out map[string]handle) {
+func typeHandles(d *ast.GenDecl, out map[string]handle) {
 	for _, spec := range d.Specs {
-		ts, ok := spec.(*ast.TypeSpec)
-		if !ok {
-			continue
-		}
-		switch typ := ts.Type.(type) {
-		case *ast.InterfaceType:
-			if doc := ts.Doc.Text() + d.Doc.Text(); ts.Name.IsExported() {
-				out[ts.Name.Name] = handle{code: true, doc: doc}
-			}
-		case *ast.StructType:
-			for _, f := range typ.Fields.List {
-				for _, name := range f.Names {
-					fields[ts.Name.Name+"."+name.Name] = f.Doc.Text()
-				}
+		if ts, ok := spec.(*ast.TypeSpec); ok && ts.Name.IsExported() {
+			if _, ok := ts.Type.(*ast.InterfaceType); ok {
+				out[ts.Name.Name] = handle{}
 			}
 		}
 	}
@@ -288,49 +245,26 @@ func adminHandles(t *testing.T, out map[string]handle) {
 	s := admin.NewS(admin.NewCtx(client.Context()))
 	ctx := s.Ctx()
 
-	places := map[string]string{}
 	for _, p := range panel.Pages {
-		id, place := p.Name, ""
+		id := p.Name
 		if id == "" {
 			id = p.Path
 		}
-		if p.Nav != nil {
-			place = p.Nav.LabelFn(ctx)
-			if p.Nav.Group != "" {
-				place = p.Nav.Group + " → " + place
-			}
-		}
-		places[p.Name] = place
-		title := p.Title
-		if title == "" && p.Nav != nil {
-			title = p.Nav.LabelFn(ctx)
-		}
-		out["page:"+id] = handle{doc: title, where: place}
+		out["page:"+id] = handle{}
 	}
 	specs, err := c.settingsSpecs(s, ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, spec := range specs {
-		page := "cms." + spec.key + "-settings"
-		if spec.key == "notifications" {
-			page = "cms.notification-settings"
-		}
-		place, known := places[page]
-		if !known {
-			t.Fatalf("no admin page for the settings %q", spec.key)
-		}
-		if place == "" { // a tab of the site's settings page
-			place = places["cms.site-settings"] + " → " + spec.label
-		}
-		settingHandles(t, spec, ctx, place, out)
+		settingHandles(t, spec, ctx, out)
 	}
 }
 
 // typeTemplateKey is a per page type setting: one handle for every type.
 var typeTemplateKey = regexp.MustCompile(`^(seo\.type_templates\.)[^.]+`)
 
-func settingHandles(t *testing.T, spec settingsSpec, ctx *admin.Ctx, place string, out map[string]handle) {
+func settingHandles(t *testing.T, spec settingsSpec, ctx *admin.Ctx, out map[string]handle) {
 	t.Helper()
 	wire, err := spec.body.Wire(ctx)
 	if err != nil {
@@ -345,7 +279,7 @@ func settingHandles(t *testing.T, spec settingsSpec, ctx *admin.Ctx, place strin
 		t.Fatal(err)
 	}
 	shown := map[string]handle{}
-	walkFields(body, place, shown)
+	walkFields(body, shown)
 	for _, pair := range spec.form.fields {
 		h, ok := shown[pair[0]]
 		if !ok {
@@ -354,49 +288,30 @@ func settingHandles(t *testing.T, spec settingsSpec, ctx *admin.Ctx, place strin
 		if v, ok := spec.form.defaults[pair[0]]; ok {
 			h.value = v
 		}
-		key := typeTemplateKey.ReplaceAllString(pair[1], "${1}{type}")
-		if key != pair[1] {
-			h.doc, _, _ = strings.Cut(h.doc, ":")
-		}
-		out[key] = h
+		out[typeTemplateKey.ReplaceAllString(pair[1], "${1}{type}")] = h
 	}
 }
 
-// walkFields collects the wire's fields by name: label and helper text as
-// the doc, the tabs above as the place.
-func walkFields(node any, place string, out map[string]handle) {
+// walkFields collects the wire's fields by name, with their defaults.
+func walkFields(node any, out map[string]handle) {
 	switch n := node.(type) {
 	case []any:
 		for _, child := range n {
-			walkFields(child, place, out)
+			walkFields(child, out)
 		}
 	case map[string]any:
-		if n["kind"] == "tabs" {
-			options, _ := n["options"].(map[string]any)
-			tabs, _ := options["tabs"].([]any)
-			for _, tab := range tabs {
-				tab := tab.(map[string]any)
-				walkFields(tab["body"], place+" → "+tab["label"].(string), out)
-			}
-
-			return
-		}
 		options, _ := n["options"].(map[string]any)
 		if name, ok := n["name"].(string); ok && options["label"] != nil {
-			doc := fmt.Sprint(options["label"])
-			if help, ok := options["helperText"].(string); ok {
-				doc += ". " + help
-			}
 			value := options["default"]
 			if value == nil && (n["kind"] == "boolean" || n["kind"] == "checkbox") {
 				value = false
 			}
-			out[name] = handle{setting: true, doc: doc, where: place, value: value}
+			out[name] = handle{setting: true, value: value}
 
 			return // a repeater's inner fields are part of its value
 		}
 		for _, child := range n {
-			walkFields(child, place, out)
+			walkFields(child, out)
 		}
 	}
 }
@@ -481,49 +396,42 @@ func assign(handles map[string]handle, areas []features.Area, plumbing []string)
 	return owned, problems
 }
 
-// introOf is where readNotes keeps an area's introduction, apart from the
-// features' names.
-func introOf(area features.Area) string { return "area:" + area.Key }
-
-// readNotes are the hand-written texts by feature name, and the areas'
-// introductions by introOf.
-func readNotes(from fs.FS, areas []features.Area) (map[string]string, []string) {
-	notes, taken := map[string]string{}, map[string]bool{}
+// fileProblems names the features whose File is not there, or mentions none
+// of their handles any more.
+func fileProblems(pkg fs.FS, areas []features.Area, owned map[string][]string) []string {
 	var problems []string
-	for _, area := range areas {
-		name := "notes/" + area.Key + ".md"
-		taken[name] = true
-		raw, err := fs.ReadFile(from, name)
-		if err != nil {
-			continue // an area without notes
-		}
-		names := map[string]bool{}
-		for _, f := range area.Features {
-			names[f.Name] = true
-			for _, part := range f.Parts {
-				names[part.Name] = true
-			}
-		}
-		for i, section := range strings.Split("\n"+string(raw), "\n## ") {
-			title, text, _ := strings.Cut(section, "\n")
+	var check func(list []features.Feature)
+	check = func(list []features.Feature) {
+		for _, f := range list {
+			raw, err := fs.ReadFile(pkg, f.File)
+			ids := owned[f.Name]
 			switch {
-			case i == 0:
-				notes[introOf(area)] = strings.TrimSpace(section)
-			case !names[title]:
-				problems = append(problems, fmt.Sprintf("%s: no feature of the area is named %q", name, title))
-			default:
-				notes[title] = strings.TrimSpace(text)
+			case err != nil:
+				problems = append(problems, fmt.Sprintf("%s: its File %q is not in cms/", f.Name, f.File))
+			case len(ids) > 0 && !slices.ContainsFunc(ids, func(id string) bool { return mentions(string(raw), id) }):
+				problems = append(problems, fmt.Sprintf("%s: its File %s mentions none of its handles", f.Name, f.File))
 			}
+			check(f.Parts)
 		}
 	}
-	files, _ := fs.Glob(from, "notes/*")
-	for _, f := range files {
-		if !taken[f] {
-			problems = append(problems, f+" is named after no area")
-		}
+	for _, a := range areas {
+		check(a.Features)
 	}
 
-	return notes, problems
+	return problems
+}
+
+// mentions reports whether source names a handle: the last part of a Config
+// field or method, and a setting in full or, where the group is put before
+// it, by its own quoted key.
+func mentions(source, id string) bool {
+	id = strings.TrimSuffix(strings.TrimPrefix(id, "page:"), ")")
+	last := id[strings.LastIndex(id, ".")+1:]
+	if strings.HasPrefix(id, "Config.") || strings.HasPrefix(id, "CMS.") {
+		return strings.Contains(source, last)
+	}
+
+	return strings.Contains(source, id) || strings.Contains(source, strconv.Quote(last))
 }
 
 // featureIndex is the skill's own list: names only, a line per area.
@@ -543,7 +451,7 @@ func featureIndex(areas []features.Area) string {
 			for _, f := range a.Features {
 				names = append(names, f.Name)
 			}
-			fmt.Fprintf(&b, "- **%s** (`features/%s.md`): %s.\n", a.Title, a.Key, strings.Join(names, "; "))
+			fmt.Fprintf(&b, "- **%s**: %s.\n", a.Title, strings.Join(names, "; "))
 		}
 	}
 	b.WriteString("\n")
@@ -551,130 +459,71 @@ func featureIndex(areas []features.Area) string {
 	return b.String()
 }
 
-var (
-	docLink     = regexp.MustCompile(`\[([A-Z][\w.]*)\]`)
-	sentenceEnd = regexp.MustCompile(`[.:](?:\s|$)`)
-)
-
-// brief is a doc comment's first sentence, on one line.
-func brief(doc string) string {
-	doc, _, _ = strings.Cut(strings.TrimSpace(doc), "\n\n")
-	doc = docLink.ReplaceAllString(strings.Join(strings.Fields(doc), " "), "$1")
-	for _, end := range sentenceEnd.FindAllStringIndex(doc, -1) {
-		if first := doc[:end[0]]; strings.Count(first, "(") <= strings.Count(first, ")") {
-			doc = first
-
-			break
-		}
-	}
-
-	return strings.TrimRight(strings.TrimSpace(doc), ".:")
-}
-
-// catalogue writes the area files.
+// catalogue writes the skill's features.md.
 type catalogue struct {
 	handles map[string]handle
 	owned   map[string][]string // by feature name
-	notes   map[string]string   // as readNotes gives them
 }
 
-func (c catalogue) areaFile(area features.Area) string {
+func (c catalogue) text(areas []features.Area) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "<!-- Written by TestFeatures from go/internal/features and the code; do not edit. -->\n\n# %s\n\n", area.Title)
-	if intro := c.notes[introOf(area)]; intro != "" {
-		b.WriteString(intro + "\n\n")
-	}
-	b.WriteString("`go doc github.com/DiVotek/tbtop-cms/go/cms <name>` has the details of any name below: read it before using one.\n")
-	for _, f := range area.Features {
-		c.write(&b, "##", f)
+	b.WriteString(`<!-- Written by TestFeatures from go/internal/features and the code; do not edit. -->
+
+# What the cms has
+
+A line per feature: what a site gets, whether it is off, and the file to read. The files are in the directory
+that ` + "`.agents/skills/tbtop-cms-go/scripts/source-path.sh`" + ` prints (the module cache of the installed version).
+The code and its doc comments are the reference: open the file, or
+` + "`go doc github.com/DiVotek/tbtop-cms/go/cms <name>`" + `. Settings and their defaults are in ` + "`cms/*settings*.go`" + `.
+`)
+	for _, a := range areas {
+		fmt.Fprintf(&b, "\n## %s\n\n", a.Title)
+		for _, f := range a.Features {
+			c.write(&b, "", f)
+		}
 	}
 
 	return b.String()
 }
 
-func (c catalogue) write(b *strings.Builder, level string, f features.Feature) {
-	fmt.Fprintf(b, "\n%s %s\n\n%s\n", level, f.Name, f.Why)
-	if state := c.state(f.Switch); state != "" {
-		fmt.Fprintf(b, "\n%s\n", state)
+func (c catalogue) write(b *strings.Builder, indent string, f features.Feature) {
+	fmt.Fprintf(b, "%s- **%s**%s: %s ", indent, f.Name, c.state(f.Switch), f.Why)
+	if name := c.lead(f); name != "" {
+		fmt.Fprintf(b, "`%s`, ", name)
 	}
-	if note := c.notes[f.Name]; note != "" {
-		fmt.Fprintf(b, "\n%s\n", note)
+	fmt.Fprintf(b, "`cms/%s`.", f.File)
+	if f.Note != "" {
+		b.WriteString(" " + f.Note)
 	}
-	var lines, code []string
-	for _, id := range c.owned[f.Name] {
-		h := c.handles[id]
-		switch {
-		case h.code:
-			code = append(code, "`"+id+"`")
-		case h.setting && slices.Contains(lines, "- "+c.settingsLine(f, id)):
-		case h.setting:
-			lines = append(lines, "- "+c.settingsLine(f, id))
-		case strings.HasPrefix(id, "page:"):
-			line := fmt.Sprintf("- `%s` admin page: %s", strings.TrimPrefix(id, "page:"), h.doc)
-			if h.where != "" {
-				line += " (" + h.where + ")"
-			}
-			lines = append(lines, line)
-		default:
-			lines = append(lines, fmt.Sprintf("- `%s`: %s", id, brief(h.doc)))
-		}
-	}
-	if len(code) > 0 {
-		// Names only: what each does is its doc comment.
-		lines = append(lines, "- `go doc`: "+strings.Join(code, ", "))
-	}
-	if len(lines) > 0 {
-		b.WriteString("\n" + strings.Join(lines, "\n") + "\n")
-	}
+	b.WriteString("\n")
 	for _, part := range f.Parts {
-		c.write(b, level+"#", part)
+		c.write(b, indent+"  ", part)
 	}
 }
 
-// settingsLine is a setting's line, or the one line of the settings of a
-// deeper group (seo.identity.address.*), which gives their labels only.
-func (c catalogue) settingsLine(f features.Feature, id string) string {
-	h := c.handles[id]
-	if group := id[:strings.LastIndex(id, ".")]; strings.Count(group, ".") >= 2 {
-		var names, labels []string
-		for _, other := range c.owned[f.Name] {
-			if name, ok := strings.CutPrefix(other, group+"."); ok && c.handles[other].setting && !strings.Contains(name, ".") {
-				names = append(names, name)
-				labels = append(labels, brief(c.handles[other].doc))
-			}
+// lead is the first of the feature's handles to look up: code, a Config field
+// or a command.
+func (c catalogue) lead(f features.Feature) string {
+	for _, id := range f.Handles {
+		if h, exact := c.handles[id]; exact && id != f.Switch && !h.setting && !strings.HasPrefix(id, "page:") {
+			return id
 		}
-		if len(names) > 1 {
-			return fmt.Sprintf("`%s.{%s}` (%s): %s", group, strings.Join(names, ","), h.where, strings.Join(labels, "; "))
-		}
-	}
-	line := fmt.Sprintf("`%s` (%s", id, h.where)
-	if h.value != nil {
-		line += fmt.Sprintf("; default `%v`", h.value)
 	}
 
-	return line + "): " + strings.TrimRight(h.doc, ".")
+	return ""
 }
 
 // state says whether the feature is on in a site that set nothing, from its
 // switch: a setting's default, or the zero value of a Config field, where Off
 // and Disable… name what the field takes away.
 func (c catalogue) state(id string) string {
-	h := c.handles[id]
 	name := id[strings.LastIndex(id, ".")+1:]
-	switch {
+	switch h := c.handles[id]; {
 	case id == "":
 		return ""
-	case h.setting && (h.value == true):
-		return "**On by default**; `" + id + "` turns it off."
-	case h.setting && h.value == false:
-		return "**Off by default**; `" + id + "` turns it on."
-	case h.setting && h.value == nil:
-		return "**Off** until `" + id + "` is filled in."
-	case h.setting:
-		return fmt.Sprintf("**Off** until `%s` is changed from `%v`.", id, h.value)
-	case name == "Off" || strings.HasPrefix(name, "Disable"):
-		return "**On by default**; the host's `" + id + "` turns it off."
+	case h.setting && h.value == true, !h.setting && (name == "Off" || strings.HasPrefix(name, "Disable")):
+		return " (on; `" + id + "` turns it off)"
 	default:
-		return "**Off** until the host sets `" + id + "`."
+		return " (off until `" + id + "`)"
 	}
 }
