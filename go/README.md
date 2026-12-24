@@ -1287,7 +1287,7 @@ The operations: `cms.site.describe` (what the site is made of), pages
 host's), collections (`cms.entries.*`), layouts (`cms.layouts.*`), shared
 blocks (`cms.sharedBlocks.*`), redirects (`cms.redirects.*`), media
 (`cms.media.list`, `import`) and form submissions (`cms.submissions.*`); with [site code](#site-code) also its files
-(`cms.files.list`, `read`, `write`, `publish`, `releases`, `rollback`,
+(`cms.files.list`, `read`, `write`, `preview`, `publish`, `releases`, `rollback`,
 `uiDocs`).
 `describe(path)` in the script prints one level as TypeScript:
 `describe("cms")` the namespaces, `describe("cms.pages")` a line per

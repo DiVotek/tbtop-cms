@@ -41,13 +41,13 @@ const siteDiffedPages = 3
 
 func siteFileTools() []mcpTool {
 	return []mcpTool{
-		{path: "cms.files.list", run: (*apiCall).siteList,
+		{path: "cms.files.list", run: (*apiCall).siteList, returns: returns[siteFileList],
 			description: "The site's front files (drafts): path, lock_version, state against the published release (same, changed, new), the page a pages/ file belongs to; deleted lists published files a draft removes."},
-		{path: "cms.files.read", run: (*apiCall).siteRead, required: []string{"paths"},
+		{path: "cms.files.read", run: (*apiCall).siteRead, required: []string{"paths"}, returns: returns[siteFileSources],
 			properties: map[string]any{"paths": toolPaths(""),
 				"types": map[string]any{"type": "boolean", "description": "Instead of the sources, only the declarations: the props each component, template or layout takes. Enough to use a component you do not change."}},
 			description: "Draft sources of the site's front files, with lock_version."},
-		{path: "cms.files.write", writes: true, run: (*apiCall).siteWrite, required: []string{"files"},
+		{path: "cms.files.write", writes: true, run: (*apiCall).siteWrite, required: []string{"files"}, returns: returns[siteSaved],
 			properties: map[string]any{"files": map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{
 				"path": toolStr("layout/Shell.tsx, components/Faq.tsx, pages/17.tsx, theme.css"), "source": map[string]any{"type": []any{"string", "null"}, "description": "The whole file; null deletes it."},
 				"edits": map[string]any{"type": "array", "description": "Instead of source, for a file that exists: replacements made in order. old is copied exactly and is in the file once.",
@@ -58,11 +58,14 @@ func siteFileTools() []mcpTool {
 			properties: map[string]any{"page": toolStr("dialog, select, menu … or a guide: styling-and-animation, parts-and-composition, forms. Leave out for the list."),
 				"section": toolStr("A heading of the page, for the sections the answer lists under more.")},
 			description: "Docs of @ui-sdk/react, the library of behaviours (focus, keyboard, ARIA) site files import for a dialog, select, menu, tabs, calendar and the like. Read a component's page before you use it."},
-		{path: "cms.files.publish", writes: true, run: (*apiCall).sitePublish, required: []string{"paths"},
+		{path: "cms.files.preview", run: (*apiCall).sitePreviewLinks, required: []string{"pages"}, returns: returns[sitePreviews],
+			properties:  map[string]any{"pages": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "Page ids, up to 50."}},
+			description: "Signed draft links of the pages you name: each shows every file draft, as cms.files.write's previews do. A page's own preview_url (cms.pages.get) shows its unpublished row, not the file drafts."},
+		{path: "cms.files.publish", writes: true, run: (*apiCall).sitePublish, required: []string{"paths"}, returns: returns[sitePublished],
 			properties:  map[string]any{"paths": toolPaths("The drafts to publish, a deleted file too."), "note": toolStr("What changed, for the release list.")},
 			description: "Publish the drafts you name as one release; the others stay drafts (drafts_left). Refused when what you name does not work without another draft."},
-		{path: "cms.files.releases", run: (*apiCall).siteReleases, description: "The last 20 releases of the site's front files."},
-		{path: "cms.files.rollback", writes: true, run: (*apiCall).siteRollback, required: []string{"release"},
+		{path: "cms.files.releases", run: (*apiCall).siteReleases, returns: returns[siteReleaseList], description: "The last 20 releases of the site's front files."},
+		{path: "cms.files.rollback", writes: true, run: (*apiCall).siteRollback, required: []string{"release"}, returns: returns[siteRolledBack],
 			properties:  map[string]any{"release": toolInt("A release id."), "discard_drafts": map[string]any{"type": "boolean", "description": "Drop the unpublished drafts."}},
 			description: "Put every file back as a release had it, as a new release. Page rows (texts, slugs, SEO) stay as they are."},
 	}
@@ -302,7 +305,7 @@ func (a *apiCall) siteWrite() (apiAnswer, error) {
 	check["saved"] = saved
 	changed, added, deleted := siteDiff(files, published)
 	check["other_drafts"] = orEmpty(slices.DeleteFunc(slices.Concat(changed, added, deleted), func(p string) bool { return paths[p] }))
-	check["next"] = "Look at the previews (they show every draft, other_drafts too), then cms.files.publish with your paths."
+	check["next"] = "Look at the previews (they show every draft, other_drafts too; cms.files.preview gives other pages'), then cms.files.publish with your paths."
 
 	return apiJSON(200, check), nil
 }
@@ -483,6 +486,37 @@ func (a *apiCall) siteDraftLinks(page *PageRow) (map[string]string, error) {
 	}
 
 	return out, nil
+}
+
+// sitePreviewLinks is cms.files.preview: the draft links of the pages named.
+func (a *apiCall) sitePreviewLinks() (apiAnswer, error) {
+	ids, _ := a.input["pages"].([]any)
+	if len(ids) == 0 || len(ids) > 50 {
+		return siteRefused(422, "Name 1 to 50 page ids in pages."), nil
+	}
+	out, missing := []any{}, []string{}
+	for _, raw := range ids {
+		id, ok := asInteger(raw)
+		page, err := firstRow[PageRow](a, pagesQuery().WhereEq("id", id))
+		if err != nil {
+			return apiAnswer{}, err
+		}
+		if !ok || page == nil {
+			missing = append(missing, fmt.Sprint(raw))
+
+			continue
+		}
+		links, err := a.siteDraftLinks(page)
+		if err != nil {
+			return apiAnswer{}, err
+		}
+		out = append(out, map[string]any{"page": page.ID, "urls": links})
+	}
+	if len(missing) > 0 {
+		return siteRefused(404, "No page with id "+strings.Join(missing, ", ")+": list them with cms.pages.list."), nil
+	}
+
+	return apiJSON(200, map[string]any{"data": out}), nil
 }
 
 func (a *apiCall) sitePublish() (apiAnswer, error) {

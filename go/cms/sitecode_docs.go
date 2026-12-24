@@ -37,6 +37,9 @@ func (a *apiCall) uiDocs() (apiAnswer, error) {
 	if !ok {
 		return siteRefused(404, "No docs page ["+page+"]: call cms.files.uiDocs without page for the list."), nil
 	}
+	// The docs are the library's, for a build of your own; here the cms adds
+	// the layer to the site's stylesheet and refuses the import.
+	text = strings.ReplaceAll(text, "@import \"@ui-sdk/core/layer.css\";", "/* The cms adds the ui-sdk layer to theme.css's output itself: do not import @ui-sdk/core/layer.css (a save refuses it). */")
 	starts := docHeading.FindAllStringSubmatchIndex(text, -1)
 	section := func(i int) string {
 		end := len(text)
