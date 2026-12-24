@@ -6,8 +6,13 @@ import (
 	"testing"
 
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/web"
 	"go.laravel.com/webtest"
+
+	"demo/bootstrap"
 
 	"github.com/DiVotek/tbtop-cms/go/cms"
 	"github.com/DiVotek/tbtop-cms/go/sources"
@@ -51,4 +56,24 @@ func TestSourcesWaitForMarketingConsent(t *testing.T) {
 	client.WithCookie(cms.ConsentCookie, "analytics").Get("/blog/first-post").AssertCookieExpired(sources.Cookie)
 	post(client.WithCookie(cms.ConsentCookie, "analytics"), "cb1", url.Values{"phone": {"2"}})
 	client.AssertDatabaseEmpty(sources.Table)
+}
+
+// A site that wants no sources cookie removes the middleware, and the other
+// function middleware of its stacks stays.
+func TestAHostTakesTheSourcesOut(t *testing.T) {
+	o := bootstrap.OptionsWith(nil, nil)
+	demo := o.Middleware
+	o.Middleware = func(m *laravel.Middleware, cfg *config.Config) {
+		demo(m, cfg)
+		m.Web.Append(web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+			return next(r).WithHeader("X-Host", "kept")
+		}))
+		m.Remove(sources.Track(nil, nil))
+	}
+	client := newTestClient(t, o, testEnv(t), laraveltest.RefreshDatabase)
+	seedScenario(t, client, "blog")
+	res := arrive(client).AssertOK().AssertCookieMissing(sources.Cookie)
+	if res.Header.Get("X-Host") != "kept" {
+		t.Error("the host's own middleware went with it")
+	}
 }

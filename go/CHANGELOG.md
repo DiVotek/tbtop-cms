@@ -30,7 +30,15 @@
 - **go:** The cms's strings in laravel-go translations
 
   Config.Messages is gone. Move each line to the host's
-  lang/{locale}.json under "cms::" and register the files with
+  lang/{locale}.json under "tbtop-cms::" and register the files with
+  laravel.Options.Translations:
+  `Messages: lang.Messages{"pl": {"forms.submit_failed": "…"}}` becomes
+  `{"tbtop-cms::forms.submit_failed": "…"}` in lang/pl.json. A host's
+  NotificationType.Label and FieldLabeler.FieldLabels take the context
+  first: `Label(ctx context.Context, locale string) string`,
+  `FieldLabels(ctx context.Context, in cms.Input, locale string) []cms.FieldLabel`.
+  cms/lang callers pass it too: `lang.T(ctx, locale, key)`; lang.Add,
+  lang.Messages, lang.Bundled and lang.Locales are gone.
 - **go:** The host's strings in laravel-go translations
 
   Cms.Config.Lang and cms.Lang are gone. Move each
