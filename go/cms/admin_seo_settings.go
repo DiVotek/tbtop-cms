@@ -218,7 +218,8 @@ func (c *CMS) seoAI(s *admin.S, ctx *admin.Ctx, t func(string) string) admin.Nod
 			HelperText(t("settings.port.serves_every_live_page_as")),
 		s.Textarea("seo_llms_txt_intro").Label(t("settings.seo.fields.llms_txt_intro")).Translatable().Rules("max:5000").
 			HiddenIf(admin.CondNot(admin.CondAny(admin.CondTruthy("seo_llms_txt_enabled"), admin.CondTruthy("seo_markdown_enabled")))),
-		s.Boolean("seo_content_signals_enabled").Label(t("settings.seo.fields.content_signals_enabled")),
+		s.Boolean("seo_content_signals_enabled").Label(t("settings.seo.fields.content_signals_enabled")).
+			HelperText(t("settings.seo.helpers.content_signals_enabled")),
 		s.Boolean("seo_content_signals_search").Label(t("settings.seo.fields.content_signals_search")).HiddenIf(signalsOff),
 		s.Boolean("seo_content_signals_ai_input").Label(t("settings.seo.fields.content_signals_ai_input")).HiddenIf(signalsOff),
 		s.Boolean("seo_content_signals_ai_train").Label(t("settings.seo.fields.content_signals_ai_train")).HiddenIf(signalsOff),
