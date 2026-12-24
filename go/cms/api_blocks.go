@@ -149,9 +149,9 @@ func (a *apiCall) blockKinds() (apiAnswer, error) {
 		for i, f := range fields {
 			list[i] = f.describe()
 		}
-		item := Obj("kind", entry.kind, "label", s.Ctx().Text(entry.label()))
+		item := Obj("kind", entry.kind, "label", hostText(s.Ctx(), entry.label()))
 		if d, ok := entry.block.(Described); ok {
-			item.Set("description", s.Ctx().Text(d.Description()))
+			item.Set("description", hostText(s.Ctx(), d.Description()))
 		}
 		item.Set("fields", list)
 		data = append(data, item)

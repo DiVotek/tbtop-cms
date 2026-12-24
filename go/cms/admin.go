@@ -190,6 +190,20 @@ func choice(ctx *admin.Ctx, key string, count int) string {
 	return lang.Choice(ctx, ui(ctx), key, int64(count), "count", strconv.Itoa(count))
 }
 
+// hostText is text a host wrote (a block's label, a field's) in ctx's
+// locale, from the application's translations. An API call has no panel, and
+// there admin's Ctx.Text answers the text as written.
+func hostText(ctx *admin.Ctx, text string) string {
+	if ctx == nil {
+		return text
+	}
+	if line, ok := lang.Translated(ctx, ui(ctx), text); ok {
+		return line
+	}
+
+	return ctx.Text(text)
+}
+
 // trFn is a page title or nav label in the panel's locale.
 func trFn(key string) func(*admin.PageCtx) string {
 	return func(ctx *admin.PageCtx) string { return tr(ctx.Ctx, key) }

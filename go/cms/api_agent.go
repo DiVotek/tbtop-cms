@@ -28,10 +28,10 @@ func (a *apiCall) describe() (apiAnswer, error) {
 		allowed, requiresParent, maxDepth := a.c.nesting(key)
 		subtypes := []any{}
 		for _, sub := range a.c.subtypesOf(key) {
-			subtypes = append(subtypes, Obj("key", sub.key, "label", s.Ctx().Text(sub.label()),
+			subtypes = append(subtypes, Obj("key", sub.key, "label", hostText(s.Ctx(), sub.label()),
 				"fields", briefFields(a.c.apiFieldsOf(s, sub.key), "fields.")))
 		}
-		item := Obj("key", key, "label", s.Ctx().Text(entry.label()),
+		item := Obj("key", key, "label", hostText(s.Ctx(), entry.label()),
 			"allowed_children", orEmpty(allowed), "requires_parent", requiresParent, "max_depth", maxDepth,
 			"source_backed", a.c.sourceTypeRefusal(a.translate(), key) != "",
 			"fields", briefFields(a.c.apiFieldsOf(s, key), "fields."))
@@ -356,9 +356,9 @@ func (a *apiCall) blockBriefs(s *admin.S) []any {
 		if len(asked) > 0 && !asked["all"] && !asked[entry.kind] {
 			continue // asked for some kinds: only those
 		}
-		item := Obj("kind", entry.kind, "label", s.Ctx().Text(entry.label()))
+		item := Obj("kind", entry.kind, "label", hostText(s.Ctx(), entry.label()))
 		if d, ok := entry.block.(Described); ok {
-			item.Set("description", s.Ctx().Text(d.Description()))
+			item.Set("description", hostText(s.Ctx(), d.Description()))
 		}
 		if asked["all"] || asked[entry.kind] {
 			fields, _ := a.c.apiBlockFields(s, entry.kind)

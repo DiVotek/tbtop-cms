@@ -223,6 +223,10 @@ func TestDescribeLabelsPageFieldsInThePanelLocale(t *testing.T) {
 	if !strings.Contains(text, `"name (Назва): text, required, translatable"`) || !strings.Contains(text, `body (Контент): richtext`) {
 		t.Errorf("page fields are not in Ukrainian: %s", truncate(text))
 	}
+	// The host's own labels too, from its lang/uk.json.
+	if text := asJSON(site["blocks"]); !strings.Contains(text, `"label":"Питання та відповіді"`) {
+		t.Errorf("the FAQ block is not in Ukrainian: %s", truncate(text))
+	}
 }
 
 // Config.API.PanelTools brings the admin's generic tools back beside the

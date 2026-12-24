@@ -89,11 +89,11 @@ type apiOption struct{ value, label string }
 // translated is f with its own and its options' and children's labels
 // through the host's strings.
 func (f apiField) translated(ctx *admin.Ctx) apiField {
-	f.label = ctx.Text(f.label)
+	f.label = hostText(ctx, f.label)
 	if f.options != nil {
 		options := make([]apiOption, len(f.options))
 		for i, o := range f.options {
-			options[i] = apiOption{o.value, ctx.Text(o.label)}
+			options[i] = apiOption{o.value, hostText(ctx, o.label)}
 		}
 		f.options = options
 	}
