@@ -17,6 +17,6 @@ export { type CatalogLike, type DroppedBlock, dropBrokenBlocks, hasElements, typ
 export { type ContactFormProps, contactFormProps, type HeroProps, heroProps } from "./blocks.generated";
 export { ContactForm } from "./blocks/ContactForm";
 export { Hero } from "./blocks/Hero";
-export { SiteCode, type SiteCodeProps, installSiteSSR, registerSiteModule } from "./SiteCode";
+export { SiteCode, type SiteCodeProps, installSiteSSR, registerSiteModule, siteCodeReady } from "./SiteCode";
 export { catalog } from "./catalog";
 export { registry } from "./registry";

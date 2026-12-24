@@ -1116,8 +1116,17 @@ lazy part is missing from the first render of every runtime, without an error.
   without a reload, and `layout/Shell.tsx` is its own module in
   `withCmsLayouts`' persistent layout, so it stays mounted (a host page
   without `withCmsLayouts` draws it around the page and loses that). The
-  last page stays on screen until the next one's module has loaded. The
-  site's stylesheet and module preloads go into the server-rendered head.
+  last page stays on screen until the next one's module has loaded, then
+  scrolls to the URL's `#anchor`; a `Link` to the page on screen carries
+  `aria-current="page"`. The site's stylesheet and module preloads go into
+  the server-rendered head. Hydrate after `siteCodeReady` from
+  `@tbtop/cms-client` (`siteCodeReady.then(() => hydrateRoot(…))`, as
+  `go-demo/resources/js/app.tsx`): Inertia renders again right after
+  hydration, and a page whose module is not in yet is then rendered from
+  scratch, blank for a moment, instead of keeping the server's HTML. A host
+  page that draws its own frame around the cms page leaves it off a page
+  with `code`: the Shell is the site's, and the host's rules would win over
+  the site's classes.
 - **Built-in data.** Before the host's functions, `@site/data` has
   `pages({type, parent, limit})` (live pages as cards: summary, image,
   published date, the type's fields), `site()` (name, logo, contacts,
@@ -1128,7 +1137,8 @@ lazy part is missing from the first render of every runtime, without an error.
   as text or by locale, type, required, options, min and max); the agent
   draws the form and sends it with `submitForm(name, values)` from
   `@site/actions`. The cms checks the values against the published fields,
-  answers `{ok}` or `{ok: false, errors}` in the page's language, and keeps
+  answers `{ok}` or `{ok: false, errors}` in the page's language (a field's
+  `messages` replace the cms's texts), and keeps
   the submission in the inbox as kind `site:{name}` with the same
   notifications as a form block. From a draft preview it checks against the
   drafts and keeps nothing.

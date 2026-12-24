@@ -3,7 +3,7 @@ import "@tbtop/inertia-admin/styles.css";
 import { createInertiaApp, type ResolvedComponent } from "@inertiajs/react";
 import { AdminErrorPage, AdminPage } from "@tbtop/inertia-admin";
 import "@cms/admin/blocks";
-import { registerSiteModule } from "@tbtop/cms-client";
+import { registerSiteModule, siteCodeReady } from "@tbtop/cms-client";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import * as ui from "./site/ui";
 
@@ -32,8 +32,9 @@ createInertiaApp({
     },
     setup({ el, App, props }) {
         // The cms server-renders site pages when INERTIA_SSR is on.
+        // A site-code page hydrates once its modules are in, or React renders it again from scratch.
         if (el.hasAttribute("data-server-rendered")) {
-            hydrateRoot(el, <App {...props} />);
+            void siteCodeReady.then(() => hydrateRoot(el, <App {...props} />));
             return;
         }
         createRoot(el).render(<App {...props} />);
