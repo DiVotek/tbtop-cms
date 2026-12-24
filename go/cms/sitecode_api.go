@@ -212,7 +212,7 @@ func (c *CMS) siteActionsJS() string {
 
 // siteTypes is the d.ts of every module a site file may import.
 func (c *CMS) siteTypes() map[string]string {
-	out := map[string]string{"@site/data": siteFuncsDTS(c.siteDataFuncs(), false) + "/** pages()' answer under its first name, kept for files that import it. */\nexport type PageRef = SitePage;\n", "@site/actions": siteFormDTS + siteFuncsDTS(c.cfg.SiteCode.Actions, true)}
+	out := map[string]string{"@tbtop/site": siteRuntimeTypes, "@site/data": siteFuncsDTS(c.siteDataFuncs(), false) + "/** pages()' answer under its first name, kept for files that import it. */\nexport type PageRef = SitePage;\n", "@site/actions": siteFormDTS + siteFuncsDTS(c.cfg.SiteCode.Actions, true)}
 	for _, m := range c.cfg.SiteCode.Modules {
 		out[m.Name] = m.Types
 	}

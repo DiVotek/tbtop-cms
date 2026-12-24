@@ -2112,9 +2112,9 @@
         "deleted": "Deleted in the drafts"
     },
     "site_forms": {
-        "required": "Fill in :field.",
-        "invalid": "Check :field.",
-        "too_long": ":field is too long.",
+        "required": "Fill in this field.",
+        "invalid": "Check this value.",
+        "too_long": "This is too long.",
         "check": "Check the highlighted fields.",
         "no_page": "This page does not take submissions."
     }

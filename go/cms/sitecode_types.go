@@ -30,7 +30,7 @@ const siteTypesTimeout = 15 * time.Second
 
 // siteRuntimeTypes is the d.ts of @tbtop/site for site files.
 const siteRuntimeTypes = `/** The text in the page's language. */
-export declare function t(texts: Record<string, string>): string;
+export declare function t(texts: string | Record<string, string>): string;
 /** A page's URL; id is a literal. */
 export declare function link(id: number): string;
 /** A file's URL; id is a literal. */
@@ -40,7 +40,7 @@ export declare function Link(props: { href: string; children?: import("react").R
 /** The page's row, as a template and data() get it. */
 export interface SiteRecord { id: number; type: string; name: string | null; title: string | null; heading: string | null; summary: string | null; body: string; image?: string; url?: string; published_at: string | null; fields: Record<string, any>; /** Its path in each other language of the site, by locale. */ alternates: Record<string, string> }
 /** A field of forms/{name}.tsx: export const fields: FormField[] = [...]. */
-export interface FormField { name: string; label: string | Record<string, string>; type: "text" | "email" | "tel" | "textarea" | "date" | "time" | "number" | "select" | "checkbox"; required?: boolean; options?: (string | { value: string; label: string | Record<string, string> })[]; min?: number; max?: number }
+export interface FormField { name: string; label: string | Record<string, string>; type: "text" | "email" | "tel" | "textarea" | "date" | "time" | "number" | "select" | "checkbox"; required?: boolean; /** What the visitor reads under the field instead of the cms's "Fill in this field." and "Check this value.". */ messages?: { required?: string | Record<string, string>; invalid?: string | Record<string, string> }; options?: (string | { value: string; label: string | Record<string, string> })[]; min?: number; max?: number }
 export declare const f: any;
 `
 
@@ -139,7 +139,6 @@ func (c *CMS) writeSiteProject(dir string, files map[string]string) error {
 		}
 	}
 	modules := c.siteTypes()
-	modules["@tbtop/site"] = siteRuntimeTypes
 	for name, dts := range modules {
 		file := "modules/" + strings.NewReplacer("@", "", "/", "_").Replace(name) + ".d.ts"
 		if err := write(file, dts+"\nexport {};\n"); err != nil {

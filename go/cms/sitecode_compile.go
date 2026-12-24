@@ -29,7 +29,7 @@ func (e siteEnv) imports() []string {
 // siteRuntimeJS is the @tbtop/site module.
 const siteRuntimeJS = `
 const ctx = () => globalThis.__tbtopSite?.ctx ?? {};
-export const t = (texts) => texts[ctx().locale] ?? texts[ctx().fallback] ?? Object.values(texts)[0] ?? "";
+export const t = (texts) => typeof texts === "string" ? texts : texts[ctx().locale] ?? texts[ctx().fallback] ?? Object.values(texts)[0] ?? "";
 export const link = (id) => ctx().links?.[id] ?? "#";
 export const media = (id) => ctx().media?.[id] ?? "";
 // An Inertia visit where the host bundle has one (the browser, its server

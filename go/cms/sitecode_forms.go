@@ -35,6 +35,7 @@ type siteFormField struct {
 	Options  []siteFormOption `json:"options"`
 	Min      *float64         `json:"min"`
 	Max      *float64         `json:"max"`
+	Messages map[string]any   `json:"messages"`
 	labels   map[string]string
 }
 
@@ -171,7 +172,20 @@ func (f siteFormField) label(locales Locales) string {
 func (c *CMS) checkSiteForm(ctx context.Context, fields []siteFormField, values map[string]any, locale string) (*Object, map[string]string) {
 	out, errs := &Object{}, map[string]string{}
 	msg := func(key string, f siteFormField) string {
-		return strings.ReplaceAll(lang.T(ctx, locale, "site_forms."+key), ":field", f.label(Locales{Locale: locale}))
+		own := textsOf(f.Messages[key])
+		if key == "too_long" {
+			own = textsOf(f.Messages["invalid"])
+		}
+		for _, l := range []string{locale, ""} {
+			if s := own[l]; s != "" {
+				return s
+			}
+		}
+		for _, s := range own {
+			return s
+		}
+
+		return lang.T(ctx, locale, "site_forms."+key)
 	}
 	for _, f := range fields {
 		raw, sent := values[f.Name]
@@ -204,8 +218,10 @@ func (c *CMS) checkSiteForm(ctx context.Context, fields []siteFormField, values 
 		var bad bool
 		switch f.Type {
 		case "email":
+			// net/mail takes "anna@host"; a visitor's address has a dot in its domain.
 			_, err := mail.ParseAddress(text)
-			bad = err != nil || strings.ContainsAny(text, " <>")
+			at := strings.LastIndex(text, "@")
+			bad = err != nil || strings.ContainsAny(text, " <>") || at < 1 || !strings.Contains(text[at+1:], ".") || strings.HasSuffix(text, ".")
 		case "tel":
 			bad = !siteTel.MatchString(text)
 		case "date":
