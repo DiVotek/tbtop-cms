@@ -1751,7 +1751,7 @@
                 "identity_opening_hours": "One row per group of days with the same hours. Open all day is 00:00–23:59; leave a closed day out.",
                 "identity_geo": "Optional coordinates of the business, published only when both latitude and longitude are set.",
                 "not_found_enabled": "When off, requests that resolve to nothing are still 404s — they just stop being recorded in the 404 log.",
-                "not_found_retention_days": "Rows not seen within this many days are deleted once a day.",
+                "not_found_retention_days": "Rows not seen within this many days are deleted by the cms:not-found:prune command, which runs once a day unless the host turned that off.",
                 "llms_txt_enabled": "Serves /llms.txt: a markdown map of the site for AI agents with the summary, notes, contacts and the live indexable pages. Not served while indexing is off.",
                 "markdown_enabled": "Serves every live page as markdown for AI agents at its URL plus .md (/about.md, /index.md for the home page) and to requests that ask for text/markdown: frontmatter, text, blocks and the page's structured data. Not served while indexing is off.",
                 "llms_txt_summary": "One or two sentences on what the site is. Left empty, the default meta description is used.",

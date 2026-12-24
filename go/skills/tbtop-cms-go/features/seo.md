@@ -134,7 +134,7 @@ Which missing addresses visitors ask for, to turn into redirects.
 - `cms:not-found:prune`: Delete 404 log rows not seen within the configured retention window
 - `cms.not-found` admin page: 404 log (SEO → 404 log)
 - `seo.not_found.enabled` (SEO → SEO settings → 404 log; default `true`): Record missed paths. When off, requests that resolve to nothing are still 404s — they just stop being recorded in the 404 log
-- `seo.not_found.retention_days` (SEO → SEO settings → 404 log; default `90`): Retention (days). Rows not seen within this many days are deleted once a day
+- `seo.not_found.retention_days` (SEO → SEO settings → 404 log; default `90`): Retention (days). Rows not seen within this many days are deleted by the cms:not-found:prune command, which runs once a day unless the host turned that off
 
 ## SEO report
 

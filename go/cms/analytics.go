@@ -85,7 +85,7 @@ const AnalyticsFlash = "cmsAnalytics"
 // to them.
 const analyticsSession = "_cms_analytics"
 
-// Track measures e: Config.Analytics.Skip and Edit see it, then the server
+// Track measures the event e, such as a lead or a purchase. Config.Analytics.Skip and Edit see it, then the server
 // sends it where the editor's settings and the visitor's consent allow (from
 // the queue, with retries), and, when ctx is a page request, the next page
 // gets it as a BrowserEvent. Off, or with nothing set up, it does nothing.

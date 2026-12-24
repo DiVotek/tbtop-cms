@@ -38,7 +38,7 @@ Done when the API you are about to call is in `go doc` output for the installed 
 
 ## 3. What the cms already has
 
-Look here before building something for the site, and after an upgrade. The names below are the whole list; open an area's file for what each feature is for, whether it is off by default, and the settings, `Config` fields, commands and functions it is made of.
+Look here before building something for the site, and after an upgrade. Not in the list: the stock block kinds (`go/cms/blocks`), the API operations and the methods of single types, so search `go doc` for those too. Open an area's file for what each feature is for, whether it is off by default, and the settings, `Config` fields, commands and functions it is made of.
 
 <!-- features:start (written by TestFeatures, see internal/features) -->
 

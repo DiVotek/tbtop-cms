@@ -289,7 +289,7 @@ func adminHandles(t *testing.T, out map[string]handle) {
 		}
 		places[p.Name] = place
 		title := p.Title
-		if title == "" {
+		if title == "" && p.Nav != nil {
 			title = p.Nav.LabelFn(ctx)
 		}
 		out["page:"+id] = handle{doc: title, where: place}

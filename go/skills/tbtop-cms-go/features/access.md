@@ -48,7 +48,7 @@ The admin's sign-in page and each admin's own name, language, password and notif
 
 Who changed what and when, in the admin and through the API; the host's records can join.
 
-- `Audit()`: Audit logs e when a signed-in user (or the user an API token acts as) made the change, in ctx's transaction; a change with nobody signed in (a webhook, a job) logs nothing
+- `Audit()`: Audit logs the entry e when a signed-in user (or the user an API token acts as) made the change, in ctx's transaction; a change with nobody signed in (a webhook, a job) logs nothing
 - `CMS.PruneAudit()`: PruneAudit deletes the audit-log entries older than Config.AuditRetentionDays (365 by default); how many, and the days kept
 - `Config.AuditRetentionDays`: AuditRetentionDays is how long cms:audit:prune keeps audit-log entries; 0 means 365
 - `Config.AuditTypes`: AuditTypes are the host's own record types it writes to the audit log with Audit, after the cms's

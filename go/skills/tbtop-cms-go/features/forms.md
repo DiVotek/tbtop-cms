@@ -49,4 +49,4 @@ A site that may not store personal data hands submissions on and keeps nothing.
 A submission whose notification failed is sent again from its page or from code.
 
 - `CMS.RetrySubmission()`: RetrySubmission runs both sides again
-- `IsRetryable()`: IsRetryable is whether a retry would take the row at at
+- `IsRetryable()`: IsRetryable is whether a retry would take the row at the time at
