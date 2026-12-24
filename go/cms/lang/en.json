@@ -238,6 +238,7 @@
             }
         },
         "port": {
+            "edit_entry": "Edit entry",
             "add_the_first_one": "Add the first one.",
             "it_disappears_from_every_block": "It disappears from every block that lists it.",
             "new_entry": "New :label",
@@ -878,6 +879,8 @@
         "edit_title": "Edit :slot layout",
         "port": {
             "areas": "Areas",
+            "edit_area": "Edit layout area",
+            "edit_layout": "Edit layout",
             "edit_blocks": "Edit blocks",
             "fields": "Fields",
             "no_page_type_uses_it": "No page type uses it yet",

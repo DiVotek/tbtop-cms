@@ -132,7 +132,7 @@ func (c *CMS) deleteSharedAction(s *admin.S, ctx *admin.PageCtx, id int64) *admi
 
 func (c *CMS) sharedBlockEditPage() *admin.Page {
 	return &admin.Page{
-		Path: "cms/shared-blocks/{shared}/edit", Name: "cms.shared-blocks.edit", Title: "Edit shared block",
+		Path: "cms/shared-blocks/{shared}/edit", Name: "cms.shared-blocks.edit", Title: "Edit shared block", TitleFn: trFn("shared-blocks.reference.edit_source"),
 		Breadcrumbs: func(ctx *admin.PageCtx) []admin.Crumb {
 			return []admin.Crumb{{Label: tr(ctx.Ctx, "nav.items.shared_blocks"), URL: ctx.URL("cms.shared-blocks")}, {Label: "#" + ctx.Params["shared"]}}
 		},

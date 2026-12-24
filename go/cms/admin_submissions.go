@@ -232,6 +232,9 @@ func (c *CMS) submissionsDeleteBulkAction(s *admin.S, ctx *admin.Ctx) *admin.Act
 func (c *CMS) submissionPage() *admin.Page {
 	return &admin.Page{
 		Path: "cms/submissions/{submission}", Name: "cms.submissions.show", Title: "Submission",
+		TitleFn: func(ctx *admin.PageCtx) string {
+			return tr(ctx.Ctx, "form-submissions.port.submission_number", "id", ctx.Params["submission"])
+		},
 		Breadcrumbs: func(ctx *admin.PageCtx) []admin.Crumb {
 			return []admin.Crumb{
 				{Label: tr(ctx.Ctx, "form-submissions.title"), URL: ctx.URL("cms.submissions")},

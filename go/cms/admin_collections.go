@@ -215,7 +215,7 @@ func (c *CMS) createEntryAction(s *admin.S, ctx *admin.Ctx, col Collection, ec *
 
 func (c *CMS) collectionEntryPage() *admin.Page {
 	return &admin.Page{
-		Path: "cms/collections/{collection}/{entry}/edit", Name: "cms.collections.edit", Title: "Edit entry",
+		Path: "cms/collections/{collection}/{entry}/edit", Name: "cms.collections.edit", Title: "Edit entry", TitleFn: trFn("collections.port.edit_entry"),
 		Breadcrumbs: func(ctx *admin.PageCtx) []admin.Crumb {
 			key := ctx.Params["collection"]
 			label := key
