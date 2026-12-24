@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"go.laravel.com/storage"
+	"go.laravel.com/urls"
 	"go.laravel.com/web"
 )
 
@@ -14,7 +15,7 @@ const ogDir = "tbtop-cms/og"
 
 // ogImageRoute answers /_cms/og/{locale}/{page}/{hash}.png: the stored PNG,
 // else the page's image as it is now, rendered once and stored. A live page
-// only, unless the visitor may preview drafts; 404 while generation is off.
+// only, unless the URL is signed (a draft's preview); 404 while generation is off.
 func (c *CMS) ogImageRoute(r *web.Request) *web.Response {
 	hash, ok := strings.CutSuffix(r.PathValue("file"), ".png")
 	pageID, err := strconv.ParseInt(r.PathValue("page"), 10, 64)
@@ -99,9 +100,8 @@ func (c *CMS) ogPageContext(r *web.Request, locale string, pageID int64) (*Resol
 		return nil, nil, nil, err
 	}
 	if !page.IsLive(rc.now) {
-		preview, err := c.hasPreviewAccess(r)
-		if err != nil || !preview {
-			return nil, nil, nil, err
+		if urls.Verify(r, r.URL) != nil {
+			return nil, nil, nil, nil
 		}
 	}
 	source, ok, err := c.pageSource(rc, page)

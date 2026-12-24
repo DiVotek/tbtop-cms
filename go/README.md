@@ -292,7 +292,8 @@ one, else the site's default. The URL (`/_cms/og/{locale}/{page}/{hash}.png`)
 carries a hash of what the image shows: its first request renders it (resvg in
 wasm, pure Go, ~1 s for the first image of a process, then 40–600 ms) and stores
 it on the media disk under `tbtop-cms/og/`; a new title is a new URL, which
-social networks fetch again. The look is the host's:
+social networks fetch again. The image sets no cookie, so a CDN keeps it; a
+draft's preview gets a signed URL. The look is the host's:
 
 ```go
 cms.Config{OGImage: cms.OGImage{
