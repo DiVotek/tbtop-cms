@@ -2,6 +2,7 @@ package cms
 
 import (
 	"context"
+	"encoding/json"
 	"maps"
 	"slices"
 	"strconv"
@@ -81,9 +82,10 @@ type BrowserEvent struct {
 // request.
 const AnalyticsFlash = "cmsAnalytics"
 
-// analyticsSession keeps the request's flashed events, so a second Track adds
-// to them.
-const analyticsSession = "_cms_analytics"
+// inertiaFlash is the session key where Inertia keeps the flash no page has
+// shown yet: key to JSON. The page that shows it removes it. The inertia
+// package writes it (inertia.Flash) but has no reader.
+const inertiaFlash = "inertia.flash_data"
 
 // Track measures the event e, such as a lead or a purchase. Config.Analytics.Skip and Edit see it, then the server
 // sends it where the editor's settings and the visitor's consent allow (from
@@ -143,16 +145,24 @@ func nonNil(list []string) []string {
 }
 
 // flashBrowserEvent hands e to the next page; a JSON call (not Inertia) has no
-// next page, and a request without a session nowhere to keep it.
+// next page, and a request without a session nowhere to keep it. It adds e to
+// the events no page has shown yet (this request's, or those of the redirects
+// before it): inertia.Flash replaces what its key holds.
 func flashBrowserEvent(r *web.Request, e BrowserEvent) {
 	if wantsJSON(r) || !hasSession(r) {
 		return
 	}
-	s := r.Session()
-	events, _ := s.Value[[]BrowserEvent](analyticsSession)
-	events = append(events, e)
-	s.Flash(analyticsSession, events)
-	inertia.Flash(r, AnalyticsFlash, events)
+	waiting, _ := r.Session().Value[map[string]string](inertiaFlash)
+	var events []any
+	if list := waiting[AnalyticsFlash]; list != "" {
+		var earlier []json.RawMessage
+		if err := json.Unmarshal([]byte(list), &earlier); err == nil {
+			for _, raw := range earlier {
+				events = append(events, raw)
+			}
+		}
+	}
+	inertia.Flash(r, AnalyticsFlash, append(events, e))
 }
 
 func wantsJSON(r *web.Request) bool {

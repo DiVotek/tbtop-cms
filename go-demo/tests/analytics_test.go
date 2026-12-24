@@ -8,8 +8,13 @@ import (
 	"testing"
 
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
 	"go.laravel.com/httpclienttest"
+	"go.laravel.com/inertia"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
 
 	"github.com/DiVotek/tbtop-cms/go/cms"
 
@@ -29,11 +34,14 @@ const (
 // by the admin as values says.
 func analyticsClient(t *testing.T, values admintest.Bag, change func(*cms.Config)) *laraveltest.Client {
 	t.Helper()
-	client := newTestClient(t, bootstrap.OptionsWith(func(c *cms.Config) {
-		if change != nil {
-			change(c)
-		}
-	}, nil), testEnv(t), laraveltest.RefreshDatabase)
+
+	return analyticsClientOn(t, values, bootstrap.OptionsWith(change, nil))
+}
+
+// analyticsClientOn is analyticsClient on opts.
+func analyticsClientOn(t *testing.T, values admintest.Bag, opts laravel.Options) *laraveltest.Client {
+	t.Helper()
+	client := newTestClient(t, opts, testEnv(t), laraveltest.RefreshDatabase)
 	seedScenario(t, client, "blog")
 	addBlocks(t, client, 1, map[string]any{"id": "cb1", "kind": "callback", "data": map[string]any{}})
 	if values != nil {
@@ -113,6 +121,59 @@ func TestALeadGoesToGA4AndMetaFromTheServer(t *testing.T) {
 	if len(events) != 1 || events[0].Event != "generate_lead" || events[0].EventID != eventID ||
 		strings.Join(events[0].Server, ",") != "ga4,meta" {
 		t.Errorf("flashed = %+v", events)
+	}
+}
+
+// The browser gets each event with one page: all of a request's events
+// together, one a redirect chain has not shown yet with the page at its end,
+// and none again when the page that showed it, or a later one, tracks too.
+func TestTheBrowserGetsEachEventOnce(t *testing.T) {
+	opts := bootstrap.OptionsWith(nil, nil)
+	hostWeb := opts.Routes.Web
+	opts.Routes.Web = func(route *routing.Router, cfg *config.Config) {
+		hostWeb(route, cfg)
+		// Tracks each of ?track, then goes ?to or shows a page.
+		route.Get("/track", func(r *web.Request) *web.Response {
+			for _, name := range r.URL.Query()["track"] {
+				if err := cms.Track(r, cms.AnalyticsEvent{Name: name, ID: name}); err != nil {
+					return web.Fail(err)
+				}
+			}
+			if to := r.URL.Query().Get("to"); to != "" {
+				return web.Redirect(to)
+			}
+
+			return inertia.Render("Tracked", nil)
+		})
+	}
+	client := analyticsClientOn(t, admintest.Bag{"ga4_id": "G-ABC123"}, opts).
+		WithoutRedirects().WithHeader("X-Inertia", "true")
+
+	for _, step := range []struct{ url, want string }{
+		{"/track?track=a&track=b", "a,b"},
+		{"/track?track=c", "c"},
+		{"/track?track=d&to=/track", ""},
+		{"/track?track=e&to=/track", ""},
+		{"/track?track=f", "d,e,f"},
+		{"/track?track=g", "g"},
+		{"/track", ""},
+	} {
+		res := client.Get(step.url)
+		res.AssertSessionMissing("_cms_analytics")
+		if step.want == "" {
+			if res.Status == 200 {
+				res.AssertFlashMissing(cms.AnalyticsFlash)
+			}
+
+			continue
+		}
+		var got []string
+		for _, e := range res.Flash[[]cms.BrowserEvent](cms.AnalyticsFlash) {
+			got = append(got, e.EventID)
+		}
+		if strings.Join(got, ",") != step.want {
+			t.Errorf("%s flashed %v, want %q", step.url, got, step.want)
+		}
 	}
 }
 
