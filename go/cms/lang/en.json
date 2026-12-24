@@ -459,12 +459,12 @@
     "forms": {
         "submit_failed": "Sorry, we could not process your submission. Please try again.",
         "contact": {
-            "heading": "Contact us",
             "attributes": {
                 "name": "name",
                 "email": "email",
                 "message": "message"
             },
+            "heading": "Contact us",
             "submit": "Send",
             "success": "Thanks, we will be in touch.",
             "fields": {
@@ -599,6 +599,7 @@
                 }
             },
             "scheduler_heartbeat": {
+                "not_shared": "Not checked: the cache lives in each process's memory (CACHE_STORE=memory), so the scheduler's heartbeat is not visible here. A shared store, such as CACHE_STORE=database, makes it visible.",
                 "label": "Scheduler heartbeat",
                 "ok": "The scheduler ticked within the last 5 minutes.",
                 "missing": "No scheduler heartbeat has been recorded yet.",
@@ -878,9 +879,9 @@
         },
         "edit_title": "Edit :slot layout",
         "port": {
-            "areas": "Areas",
             "edit_area": "Edit layout area",
             "edit_layout": "Edit layout",
+            "areas": "Areas",
             "edit_blocks": "Edit blocks",
             "fields": "Fields",
             "no_page_type_uses_it": "No page type uses it yet",

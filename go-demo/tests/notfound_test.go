@@ -114,8 +114,8 @@ func TestInstallThenDoctor(t *testing.T) {
 	}
 
 	adminUser(t, client, "owner@example.com")
-	client.Command("cms:doctor").AssertSuccessful().AssertErrorOutputContains("13 ok, 3 warning(s), 0 error(s).").
-		AssertOutputContains("[WARN] Scheduler heartbeat: No scheduler heartbeat has been recorded yet.")
+	client.Command("cms:doctor").AssertSuccessful().AssertErrorOutputContains("14 ok, 2 warning(s), 0 error(s).").
+		AssertOutputContains("[OK] Scheduler heartbeat: Not checked")
 	// The cms's scheduled heartbeat is what doctor reads back.
 	client.Command("schedule:run").AssertSuccessful()
 	res := client.Command("cms:doctor").AssertSuccessful().AssertErrorOutputContains("14 ok, 2 warning(s), 0 error(s).")

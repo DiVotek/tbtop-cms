@@ -892,7 +892,8 @@ keeps `Config.AuditRetentionDays` of the audit log, 365 by default). The cms
 puts both prunes on the host's scheduler daily (`Config.NoNotFoundPrune` and
 `Config.NoAuditPrune` leave them off) and a
 heartbeat every minute, which `cms:doctor` reads: run `schedule:run` from
-cron every minute. Doctor also probes the media disk, the backups with
+cron every minute. With `CACHE_STORE=memory`, laravel-go's default, the beat
+stays in the process that ran the schedule and doctor says it cannot check. Doctor also probes the media disk, the backups with
 `Config.Backup` (spatie's backup:monitor checks, read without notifying: a
 warning before the first archive, an error for an unreachable disk or a stale
 archive), the enabled notification channels' settings, APP_URL in production and Shell block lists

@@ -111,6 +111,10 @@ func checkSchedulerHeartbeat(ctx context.Context, locale string) (HealthResult, 
 		return HealthResult{}, err
 	}
 	beat, perr := time.Parse(time.RFC3339, raw)
+	if !ok && config.From(ctx).Cache.Store == "memory" {
+		// schedule:run beats in its own process, out of sight from here.
+		return result(ctx, locale, id, HealthOK, "not_shared", ""), nil
+	}
 	if !ok || perr != nil {
 		return result(ctx, locale, id, HealthWarning, "missing", "hints.missing"), nil
 	}
