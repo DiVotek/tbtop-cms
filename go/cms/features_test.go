@@ -428,7 +428,7 @@ func mentions(source, id string) bool {
 	id = strings.TrimSuffix(strings.TrimPrefix(id, "page:"), ")")
 	last := id[strings.LastIndex(id, ".")+1:]
 	if strings.HasPrefix(id, "Config.") || strings.HasPrefix(id, "CMS.") {
-		return strings.Contains(source, last)
+		return regexp.MustCompile(`\b` + regexp.QuoteMeta(last)).MatchString(source)
 	}
 
 	return strings.Contains(source, id) || strings.Contains(source, strconv.Quote(last))

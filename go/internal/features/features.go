@@ -35,7 +35,8 @@ type Feature struct {
 	// Why is what a site gets from it, in a sentence.
 	Why string
 	// File is the file of the cms package to read first. It names at least
-	// one of the feature's handles.
+	// one of the feature's handles; for a feature without any (scheduled
+	// publishing is two fields of a page) only that it exists is checked.
 	File string
 	// Note is what an agent gets wrong without it; most features have none.
 	Note string
