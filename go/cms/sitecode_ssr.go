@@ -270,8 +270,31 @@ func (c *CMS) renderSSR(ctx context.Context, page []byte) (*ssrPage, error) {
 		report(ctx, errors.New(line), "server-rendering a page")
 	}
 	out.Logs = nil
+	out.hoistSiteLinks()
 
 	return out, nil
+}
+
+// siteLinkPattern is a stylesheet or module preload of the site files, as
+// React's renderToString writes it where SiteCode renders it.
+var siteLinkPattern = regexp.MustCompile(`<link rel="(?:stylesheet|modulepreload)" href="/_cms/ui(?:-sdk)?/[^"]+"(?: data-precedence="tbtop-site")?/>`)
+
+// hoistSiteLinks moves the site's stylesheet and module preloads from the
+// body to the head. renderToString leaves them in the body, where Chrome
+// does not block the first paint on them: the page showed in the host's
+// colours for a frame on every load. React's client finds a precedence
+// stylesheet by its href anywhere in the document, so hydration is not
+// affected.
+func (p *ssrPage) hoistSiteLinks() {
+	seen := map[string]bool{}
+	p.Body = siteLinkPattern.ReplaceAllStringFunc(p.Body, func(link string) string {
+		if !seen[link] {
+			seen[link] = true
+			p.Head = append(p.Head, link)
+		}
+
+		return ""
+	})
 }
 
 func (r *ssrRuntime) render(s *siteSSR, page []byte) (*ssrPage, error) {
