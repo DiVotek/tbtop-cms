@@ -53,11 +53,11 @@ A marketer manages the tags; the server-side container is optional.
 
 Nothing is measured with cookies until the visitor agrees.
 
-**Off** until `analytics.consent` is filled in.
+**Off by default**; `analytics.consent` turns it on.
 
 - `CMS.ConsentOf()`: ConsentOf is the package-level ConsentOf for this cms
 - `ConsentOf()`: ConsentOf is what r's visitor allows the site to do
-- `analytics.consent` (Settings → Site → Analytics): Ask visitors for consent. Required for visitors from the EU: nothing is measured with cookies until they agree. The site shows the banner with these texts
+- `analytics.consent` (Settings → Site → Analytics; default `false`): Ask visitors for consent. Required for visitors from the EU: nothing is measured with cookies until they agree. The site shows the banner with these texts
 - `analytics.consent_accept` (Settings → Site → Analytics): Accept button
 - `analytics.consent_policy_url` (Settings → Site → Analytics): Privacy policy URL
 - `analytics.consent_reject` (Settings → Site → Analytics): Reject button

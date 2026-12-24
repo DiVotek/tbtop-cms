@@ -376,7 +376,7 @@ func walkFields(node any, place string, out map[string]handle) {
 				doc += ". " + help
 			}
 			value := options["default"]
-			if value == nil && n["kind"] == "boolean" {
+			if value == nil && (n["kind"] == "boolean" || n["kind"] == "checkbox") {
 				value = false
 			}
 			out[name] = handle{setting: true, doc: doc, where: place, value: value}
