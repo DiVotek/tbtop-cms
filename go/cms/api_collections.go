@@ -9,7 +9,7 @@ import (
 )
 
 /* Collection entries in the API (phones, emails, social links, the host's
-own collections): list, create, change and delete, through the entry form's
+own collections): list, create, change, delete and restore, through the entry form's
 own fields and rules, as the panel's entry editor saves them. A change names
 only the fields it changes and is checked against the entry's lock_version
 (If-Match), like a page. */
@@ -204,8 +204,8 @@ func (a *apiCall) updateEntry() (apiAnswer, error) {
 	return a.entryAnswer(col, e.ID, http.StatusOK)
 }
 
-// deleteEntry is DELETE collections/{collection}/entries/{entry}; pages and
-// blocks that picked it simply stop showing it.
+// deleteEntry is DELETE collections/{collection}/entries/{entry}: the entry
+// goes to the trash; pages and blocks that picked it simply stop showing it.
 func (a *apiCall) deleteEntry() (apiAnswer, error) {
 	col, missing := a.collection()
 	if missing != nil {
@@ -215,11 +215,33 @@ func (a *apiCall) deleteEntry() (apiAnswer, error) {
 	if refused != nil || err != nil {
 		return deref(refused), err
 	}
-	if _, err := a.c.store.deleteEntry(a, col.Key(), e.ID); err != nil {
+	if _, err := a.c.store.trashEntry(a, col.Key(), e.ID); err != nil {
 		return apiAnswer{}, err
 	}
 
 	return apiAnswer{status: http.StatusNoContent}, nil
+}
+
+// restoreEntry is POST collections/{collection}/entries/{entry}/restore: an
+// entry in the trash comes back as it was, a published one on the site.
+func (a *apiCall) restoreEntry() (apiAnswer, error) {
+	col, missing := a.collection()
+	if missing != nil {
+		return *missing, nil
+	}
+	id, ok := a.pathID("entry")
+	if !ok {
+		return apiMessage(404, "No such entry."), nil
+	}
+	restored, err := a.c.store.restoreEntry(a, col.Key(), id)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	if !restored {
+		return apiMessage(404, "No entry with this id is in the trash of ["+col.Key()+"]."), nil
+	}
+
+	return a.entryAnswer(col, id, http.StatusOK)
 }
 
 func (a *apiCall) entryAnswer(col Collection, id int64, status int) (apiAnswer, error) {

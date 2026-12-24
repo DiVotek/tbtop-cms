@@ -83,11 +83,18 @@ func (e HostEntries) Update(ctx context.Context, collection string, id int64, bo
 	return e.c.hostCall(ctx, entryParams(collection, id), body, (*apiCall).updateEntry)
 }
 
-// Delete removes the entry; pages and blocks that picked it stop showing it.
+// Delete moves the entry to the trash: pages and blocks that picked it stop
+// showing it, List leaves it out. An admin deletes it for good.
 func (e HostEntries) Delete(ctx context.Context, collection string, id int64) error {
 	_, err := e.c.hostCall(ctx, entryParams(collection, id), map[string]any{}, (*apiCall).deleteEntry)
 
 	return err
+}
+
+// Restore brings a deleted entry back from the trash as it was, a published
+// one on the site again; a 404 refusal when it is not there.
+func (e HostEntries) Restore(ctx context.Context, collection string, id int64) (map[string]any, error) {
+	return e.c.hostCall(ctx, entryParams(collection, id), map[string]any{}, (*apiCall).restoreEntry)
 }
 
 func entryParams(collection string, id int64) map[string]string {

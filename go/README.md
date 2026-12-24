@@ -696,7 +696,9 @@ lists entries with `cms.CollectionPick(s, "reviews", "reviews")` (`.Single()`,
 `.Max(n)`, `.Modes(...)`, chained with `.Label` and the other field setters in
 any order): the editor picks all, the latest N, those related
 to the page or by hand, and the site gets `[{id, ...fields}]` of the published
-ones. Code reads them with `rc.Collection("reviews")`.
+ones. Code reads them with `rc.Collection("reviews")`. A deleted entry goes to
+the trash (`deleted_at`): the Deleted tab restores it or deletes it for good,
+and a block that picked it by hand shows it again once restored.
 
 Page types are only what the host lists in `Config.PageTypes`: the cms
 registers none itself. The stock ones are a recipe, `cms.DefaultPageTypes()`
@@ -1013,7 +1015,8 @@ On MySQL or Postgres the user needs `CREATE DATABASE`: laraveltest makes its
 so a host hears `model.Created`, `model.Updated` and `model.Deleted` of them
 with `laravel.Listen` (after the commit), as a Laravel host hears eloquent
 events. A publish is an `Updated[cms.PageRow]` whose `Changed("status")` moves
-to `published`; a trash or a restore is one whose `Changed("deleted_at")`.
+to `published`; a trash or a restore is one whose `Changed("deleted_at")`, of
+a page or a collection entry alike (`Deleted` is a delete for good).
 Models: `cms.PageRow`, `cms.SubmissionRow`, `cms.EntryRow`, `cms.LayoutRow`,
 `cms.SharedBlockRow`, `cms.RedirectRow`, `cms.LanguageRow`, `cms.ProfileRow`
 (admin access granted = created, revoked = deleted), and `cms.SettingRow` (one row
@@ -1172,7 +1175,7 @@ skips the forms, the content cache and the audit log:
 `site.Layouts().Update(ctx, "shell", values)` and `SetBlocks(ctx, layout,
 area, blocks)` (Design → Layouts), `site.SaveSettings(ctx, group, values)`
 (only the keys sent change), `site.Entries()` with `List`, `Create(ctx,
-collection, {data, status})`, `Update` and `Delete`. Values and refusals are
+collection, {data, status})`, `Update`, `Delete` (to the trash) and `Restore`. Values and refusals are
 the API's (`PATCH /layouts/{layout}`, `PATCH /settings/{group}`,
 `/collections/{collection}/entries`: its GET answers 50 a page with `meta`,
 takes `page`, `per_page`, `status` and `updated_since`, and gives each

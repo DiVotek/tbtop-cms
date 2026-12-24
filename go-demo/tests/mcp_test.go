@@ -416,6 +416,22 @@ func TestAnAgentKeepsCollections(t *testing.T) {
 		t.Fatalf("delete = %v", gone)
 	}
 	client.WithToken(bearer).GetJSON(cms.APIPrefix+"/collections/socials/entries").AssertOK().AssertJSONPath("data", []any{})
+	if list, _ := toolCall(t, client, bearer, "cms.entries.list", map[string]any{"collection": "socials"}); asJSON(list["items"]) != "[]" {
+		t.Errorf("a trashed entry is listed: %s", asJSON(list))
+	}
+	if refused, isErr := toolCall(t, client, bearer, "cms.entries.save", map[string]any{"collection": "socials", "id": id, "data": map[string]any{"label": "X"}}); !isErr {
+		t.Errorf("a trashed entry was changed: %v", refused)
+	}
+	// Another collection's restore does not reach it.
+	if refused, isErr := toolCall(t, client, bearer, "cms.entries.restore", map[string]any{"collection": "emails", "id": id}); !isErr {
+		t.Errorf("restored through another collection: %v", refused)
+	}
+	if back, isErr := toolCall(t, client, bearer, "cms.entries.restore", map[string]any{"collection": "socials", "id": id}); isErr || back["status"] != "draft" {
+		t.Fatalf("restore = %v", back)
+	}
+	if again, isErr := toolCall(t, client, bearer, "cms.entries.restore", map[string]any{"collection": "socials", "id": id}); !isErr || !strings.Contains(asJSON(again), "is in the trash") {
+		t.Errorf("restoring a live entry = %v", again)
+	}
 }
 
 // An agent edits a layout's own values and an area's blocks, and keeps a

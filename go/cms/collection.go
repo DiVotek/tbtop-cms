@@ -10,6 +10,7 @@ import (
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/db"
+	"go.laravel.com/schema"
 
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
 	"github.com/DiVotek/tbtop-cms/go/cms/mdtext"
@@ -219,6 +220,8 @@ type EntryRow struct {
 	LockVersion int64      `db:"lock_version"`
 	CreatedAt   *time.Time `db:"created_at"`
 	UpdatedAt   *time.Time `db:"updated_at"`
+	// DeletedAt is when the entry went to the trash, nil out of it.
+	DeletedAt *time.Time `db:"deleted_at"`
 }
 
 // The statuses of a collection entry; only published entries reach the site.
@@ -239,8 +242,9 @@ func (r EntryRow) Data() map[string]any {
 	return map[string]any{}
 }
 
+// entriesQuery is the collection's entries out of the trash, in the editor's order.
 func entriesQuery(key string) *db.Query {
-	return db.Table(tableEntries).WhereEq("collection", key).OrderBy("sort_order").OrderBy("id")
+	return db.Table(tableEntries).WhereEq("collection", key).WhereNull("deleted_at").OrderBy("sort_order").OrderBy("id")
 }
 
 // entries are a collection's rows in the editor's order; drafts too when withDrafts.
@@ -253,8 +257,9 @@ func (store) entries(ctx context.Context, key string, withDrafts bool) ([]EntryR
 	return q.Get[EntryRow](ctx)
 }
 
+// entry is the entry of id, nil when there is none or it is in the trash.
 func (store) entry(ctx context.Context, id int64) (*EntryRow, error) {
-	return firstRow[EntryRow](ctx, db.Table(tableEntries).WhereEq("id", id))
+	return firstRow[EntryRow](ctx, db.Table(tableEntries).WhereEq("id", id).WhereNull("deleted_at"))
 }
 
 // searchEntries are the first limit entries whose title holds term (any
@@ -268,11 +273,14 @@ func (store) searchEntries(ctx context.Context, key, term string, limit int) ([]
 	return q.Get[EntryRow](ctx)
 }
 
-// entriesByID are the collection's entries with these ids, drafts too.
+// entriesByID are the collection's entries with these ids, drafts and trashed
+// ones too: a stored pick of an entry in the trash still has its name.
 func (store) entriesByID(ctx context.Context, key string, ids []int64) ([]EntryRow, error) {
 	return db.Table(tableEntries).WhereEq("collection", key).WhereIn("id", ids).Get[EntryRow](ctx)
 }
 
+// countEntries counts the collection's entries with these ids, trashed ones
+// too: a page that picked one saves, and shows it again once it is restored.
 func (st store) countEntries(ctx context.Context, key string, ids []int64) (int, error) {
 	return db.Table(tableEntries).WhereEq("collection", key).WhereIn("id", ids).Count(ctx)
 }
@@ -308,7 +316,7 @@ func (s store) updateEntry(ctx context.Context, id, lockVersion int64, title, st
 		written, err = updateRow(ctx, id, db.Values{
 			"data": jsonColumn(orEmptyMap(data)), "title": title, "status": status,
 			"lock_version": lockVersion + 1, "updated_at": now(ctx),
-		}, func(e *EntryRow) bool { return e.LockVersion == lockVersion })
+		}, func(e *EntryRow) bool { return e.DeletedAt == nil && e.LockVersion == lockVersion })
 
 		return err
 	})
@@ -316,16 +324,61 @@ func (s store) updateEntry(ctx context.Context, id, lockVersion int64, title, st
 	return written, s.bumped(ctx, err)
 }
 
-func (s store) deleteEntry(ctx context.Context, key string, id int64) (bool, error) {
-	deleted := false
-	err := audited(ctx, auditEntry, id, "", nil, func() error {
+// trashEntry moves the collection's entry to the trash: the site and the
+// lists leave it out, and restoreEntry brings it back in its place. False
+// when there is no such entry out of the trash.
+func (s store) trashEntry(ctx context.Context, key string, id int64) (bool, error) {
+	at := now(ctx)
+
+	return s.moveEntry(ctx, key, id, false, "deleted", func(check func(*EntryRow) bool) (bool, error) {
+		return updateRow(ctx, id, db.Values{"deleted_at": at, "updated_at": at}, check)
+	})
+}
+
+// restoreEntry takes the collection's entry out of the trash as it was, a
+// published one back on the site; false when it is not there.
+func (s store) restoreEntry(ctx context.Context, key string, id int64) (bool, error) {
+	return s.moveEntry(ctx, key, id, true, "restored", func(check func(*EntryRow) bool) (bool, error) {
+		return updateRow(ctx, id, db.Values{"deleted_at": nil, "updated_at": now(ctx)}, check)
+	})
+}
+
+// forceDeleteEntry removes the collection's trashed entry for good; false
+// when it is not in the trash.
+func (s store) forceDeleteEntry(ctx context.Context, key string, id int64) (bool, error) {
+	return s.moveEntry(ctx, key, id, true, "force_deleted", func(check func(*EntryRow) bool) (bool, error) {
+		return deleteRow(ctx, id, check)
+	})
+}
+
+// moveEntry runs write on the collection's entry of id, which must be in the
+// trash or out of it as trashed says, and logs event; false when it is not.
+func (s store) moveEntry(ctx context.Context, key string, id int64, trashed bool, event string, write func(check func(*EntryRow) bool) (bool, error)) (bool, error) {
+	check := func(e *EntryRow) bool { return e.Collection == key && (e.DeletedAt != nil) == trashed }
+	// Looked at first: the log takes the event as it is told, done or not.
+	row, err := firstRow[EntryRow](ctx, db.Table(tableEntries).WhereEq("id", id))
+	if err != nil || row == nil || !check(row) {
+		return false, err
+	}
+	done := false
+	err = audited(ctx, auditEntry, id, event, nil, func() error {
 		var err error
-		deleted, err = deleteRow(ctx, id, func(e *EntryRow) bool { return e.Collection == key })
+		done, err = write(check)
 
 		return err
 	})
 
-	return deleted, s.bumped(ctx, err)
+	return done, s.bumped(ctx, err)
+}
+
+// addEntryTrash gives the entries the trash pages have.
+func addEntryTrash(ctx context.Context) error {
+	exists, err := schema.HasColumn(ctx, tableEntries, "deleted_at")
+	if err != nil || exists {
+		return err
+	}
+
+	return schema.Alter(ctx, tableEntries, func(t *schema.Blueprint) { t.SoftDeletes() })
 }
 
 // Collection is the published entries of key, each {id, ...fields} in the

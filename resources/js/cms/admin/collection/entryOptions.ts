@@ -5,6 +5,8 @@ export interface EntryOption {
 	value: string;
 	label: string;
 	draft: boolean;
+	/** In the trash: only a stored pick is still one. */
+	deleted: boolean;
 }
 
 function toOption(raw: unknown): EntryOption | null {
@@ -20,6 +22,7 @@ function toOption(raw: unknown): EntryOption | null {
 		value,
 		label: typeof bag.label === "string" && bag.label !== "" ? bag.label : `#${value}`,
 		draft: bag.draft === true,
+		deleted: bag.deleted === true,
 	};
 }
 

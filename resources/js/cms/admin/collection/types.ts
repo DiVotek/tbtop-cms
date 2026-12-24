@@ -23,6 +23,7 @@ export interface CollectionOptions {
 	emptyText?: string;
 	addLabel?: string;
 	removeLabel?: string;
+	deletedLabel?: string;
 	single?: boolean;
 }
 

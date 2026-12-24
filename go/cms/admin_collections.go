@@ -15,8 +15,8 @@ import (
 )
 
 /* Collections in the admin: one page with a tab per collection (the built-ins
-first), each an entries table (drag to reorder, click to edit, delete per row)
-and an "Add" modal; an entry's page, saved with optimistic locking; and POST
+first), each an entries table (drag to reorder, click to edit, delete per row,
+a Deleted tab to restore from or delete for good) and an "Add" modal; an entry's page, saved with optimistic locking; and POST
 {admin}/entry-search, the collection field's picker. */
 
 // collectionTabs is the tabs block's name: ?tab[collections]=key opens one.
@@ -82,12 +82,31 @@ func (c *CMS) entriesTable(s *admin.S, ctx *admin.Ctx, col Collection) *admin.Ta
 				EntryDraft:     {Label: tr(ctx, "common.draft"), Color: admin.ColorGray},
 			}),
 			admin.Col("updated_at").Label(tr(ctx, "collections.columns.updated_at")).Datetime(),
+			// Off by default: projected so the row actions tell trashed rows apart.
+			admin.Col("deleted_at").Label(tr(ctx, "collections.columns.deleted_at")).Datetime().Toggleable(true, true),
+		).
+		// The first tab is the one rows are dragged in.
+		Tabs(
+			admin.NewTab("all").Label(tr(ctx, "collections.tabs.all")).
+				Query(func(_ *admin.Ctx, q any) (any, error) { return q.(*db.Query).WhereNull("deleted_at"), nil }),
+			admin.NewTab("deleted").Label(tr(ctx, "common.deleted")).Count().Description(tr(ctx, "collections.tabs.deleted_description")).
+				Query(func(_ *admin.Ctx, q any) (any, error) { return q.(*db.Query).WhereNotNull("deleted_at"), nil }),
 		).
 		Selects("id").
 		Searchable("title").
 		Reorderable("sort_order", c.reorderEntries(key)).
-		RecordURL(func(row admin.Row) string { return ctx.URL("cms.collections.edit", key, row["id"]) }).
-		RowActions(c.deleteEntryAction(s, ctx, key, name)).
+		RecordURL(func(row admin.Row) string {
+			if row["deleted_at"] != nil {
+				return ""
+			}
+
+			return ctx.URL("cms.collections.edit", key, row["id"])
+		}).
+		RowActions(
+			c.deleteEntryAction(s, ctx, key, name),
+			c.restoreEntryAction(s, ctx, key, name),
+			c.forceDeleteEntryAction(s, ctx, key, name),
+		).
 		EmptyState(tr(ctx, "collections.empty.title"), tr(ctx, "collections.empty.description"), "library")
 }
 
@@ -97,7 +116,7 @@ func (c *CMS) reorderEntries(key string) admin.ReorderUsing {
 	return func(actx *admin.ActionCtx, ids []any, _ any) (*admin.Effects, error) {
 		err := db.Transaction(actx, func(ctx context.Context) error {
 			for index, id := range ids {
-				if _, err := db.Table(tableEntries).WhereEq("collection", key).WhereEq("id", id).
+				if _, err := db.Table(tableEntries).WhereEq("collection", key).WhereEq("id", id).WhereNull("deleted_at").
 					Update(ctx, db.Values{"sort_order": index}); err != nil {
 					return err
 				}
@@ -113,16 +132,41 @@ func (c *CMS) reorderEntries(key string) admin.ReorderUsing {
 func (c *CMS) deleteEntryAction(s *admin.S, ctx *admin.Ctx, key, table string) *admin.ActionBuilder {
 	return RowDelete(s, ctx, table+"Delete", tr(ctx, "tbtop-admin::action.delete"),
 		tr(ctx, "collections.actions.delete_title"), tr(ctx, "collections.actions.delete_confirm"),
-		func(actx *admin.ActionCtx) (admin.Outcome, error) {
-			if id, ok := clickedID(actx); ok {
-				// Scoped to the table's collection: a row of another one is not deleted through it.
-				if _, err := c.store.deleteEntry(actx, key, id); err != nil {
-					return nil, err
-				}
-			}
+		entryRowHandler(c.store.trashEntry, key, table, "collections.actions.deleted")).
+		HiddenIf(admin.CondNotEmpty("deleted_at"))
+}
 
-			return admin.NewEffects().Notify(tr(actx.Ctx, "common.deleted")).RefreshTable(table), nil
-		})
+func (c *CMS) restoreEntryAction(s *admin.S, ctx *admin.Ctx, key, table string) *admin.ActionBuilder {
+	return RowButton(s.Action(table+"Restore"), "rotate-ccw", tr(ctx, "tbtop-admin::action.restore")).
+		Handle(entryRowHandler(c.store.restoreEntry, key, table, "collections.actions.restored"), admin.NeedRow).
+		HiddenIf(admin.CondEmpty("deleted_at"))
+}
+
+func (c *CMS) forceDeleteEntryAction(s *admin.S, ctx *admin.Ctx, key, table string) *admin.ActionBuilder {
+	return RowDelete(s, ctx, table+"ForceDelete", tr(ctx, "tbtop-admin::action.force_delete"),
+		tr(ctx, "tbtop-admin::force_delete.confirm.title"), tr(ctx, "tbtop-admin::force_delete.confirm.body"),
+		entryRowHandler(c.store.forceDeleteEntry, key, table, "collections.actions.force_deleted")).
+		HiddenIf(admin.CondEmpty("deleted_at"))
+}
+
+// entryRowHandler runs move on the clicked entry of the table's collection (a
+// row of another one is not touched through it) and says done.
+func entryRowHandler(move func(ctx context.Context, key string, id int64) (bool, error), key, table, done string) admin.ActionHandler {
+	return func(actx *admin.ActionCtx) (admin.Outcome, error) {
+		id, ok := clickedID(actx)
+		if !ok {
+			return nil, notFoundError(tr(actx.Ctx, "collections.port.no_entry"))
+		}
+		moved, err := move(actx, key, id)
+		if err != nil {
+			return nil, err
+		}
+		if !moved {
+			return nil, notFoundError(tr(actx.Ctx, "collections.port.no_entry"))
+		}
+
+		return admin.NewEffects().Notify(tr(actx.Ctx, done)).RefreshTable(table), nil
+	}
 }
 
 // entryFields are the collection's fields as the editor shows them (the
@@ -291,7 +335,7 @@ func (c *CMS) collectionEntryEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node,
 // entrySearch is POST {admin}/entry-search: {collection, search} → the
 // first 20 entries by the editor's order whose title holds search;
 // {collection, ids} → those entries in the order given. Drafts are offered
-// and marked. Admins only.
+// and marked; one in the trash is only looked up by id, marked too. Admins only.
 func (c *CMS) entrySearch(r *web.Request) *web.Response {
 	userID := auth.ID(r.Context())
 	if userID == "" {
@@ -357,7 +401,7 @@ func (c *CMS) entrySearch(r *web.Request) *web.Response {
 			label = fmt.Sprintf("#%d", row.ID)
 		}
 		options = append(options, map[string]any{
-			"value": fmt.Sprintf("%d", row.ID), "label": label, "draft": row.Status != EntryPublished,
+			"value": fmt.Sprintf("%d", row.ID), "label": label, "draft": row.Status != EntryPublished, "deleted": row.DeletedAt != nil,
 		})
 	}
 

@@ -182,9 +182,14 @@
     },
     "collections": {
         "title": "Collections",
+        "tabs": {
+            "all": "All",
+            "deleted_description": "Entries moved to the trash — restore them or delete permanently."
+        },
         "columns": {
             "title": "Name",
-            "updated_at": "Updated"
+            "updated_at": "Updated",
+            "deleted_at": "Deleted"
         },
         "fields": {
             "status": "Status"
@@ -197,7 +202,10 @@
             "new": "Add :name",
             "edit": "Edit",
             "delete_title": "Delete this entry?",
-            "delete_confirm": "Blocks stop showing it; this cannot be undone."
+            "delete_confirm": "Blocks stop showing it. You can restore it later from Deleted.",
+            "deleted": "Entry deleted",
+            "restored": "Entry restored",
+            "force_deleted": "Entry deleted permanently"
         },
         "edit_title": ":collection: :name",
         "conflict": "This entry was changed by someone else while you were editing, so your unsaved edits were not applied — the form now shows the latest version.",
@@ -212,7 +220,8 @@
             "limit": "How many",
             "search": "Search…",
             "empty": "Nothing found.",
-            "remove": "Remove"
+            "remove": "Remove",
+            "deleted": "Deleted"
         },
         "phones": {
             "label": "Phones",

@@ -119,9 +119,61 @@ func TestAnEntryIsCreatedEditedWithALockAndDeleted(t *testing.T) {
 		AssertNotified("This entry was changed by someone else while you were editing, so your unsaved edits were not applied — the form now shows the latest version.", "error")
 	panel.Page("cms/collections/{collection}/{entry}/edit", admintest.Params{"collection": "phones", "entry": 1}).AssertStatus(404)
 
-	panel.Page("cms/collections").Table("entries_reviews").OpenRowAction("entries_reviewsDelete", 1).CallAction("entries_reviewsDeleteConfirm").AssertNotified("Deleted")
-	if n, _ := db.Table("tbtop_entries").Count(client.Context()); n != 0 {
-		t.Errorf("%d entries left", n)
+	panel.Page("cms/collections").Table("entries_reviews").OpenRowAction("entries_reviewsDelete", 1).CallAction("entries_reviewsDeleteConfirm").AssertNotified("Entry deleted")
+	panel.Page("cms/collections/{collection}/{entry}/edit", admintest.Params{"collection": "reviews", "entry": 1}).AssertStatus(404)
+}
+
+// A deleted entry leaves the site, the lists and the picker's search, keeps
+// its place in a page's pick, and comes back from the trash as it was; only
+// a trashed one is deleted for good, and only through its own collection.
+func TestADeletedEntryIsRestoredOrDeletedForGood(t *testing.T) {
+	client, panel := landingAdmin(t)
+	for i, name := range []string{"Ada", "Bo", "Cy"} {
+		insertEntry(t, client, "reviews", "published", i+1, map[string]any{"author": name})
+	}
+	placeTestimonials(t, client, map[string]any{"mode": "manual", "ids": []any{"2", "1"}})
+	authors := func(want string) {
+		t.Helper()
+		if got := strings.Join(pickedAuthors(t, client), ","); got != want {
+			t.Errorf("the site shows %s, want %s", got, want)
+		}
+	}
+	table := func() *admintest.Table { return panel.Page("cms/collections").AssertOK().Table("entries_reviews") }
+	trash := func() *admintest.Table { return table().Tab("deleted") }
+	authors("Bo,Ada")
+
+	table().OpenRowAction("entries_reviewsDelete", 2).CallAction("entries_reviewsDeleteConfirm").AssertNotified("Entry deleted")
+	authors("Ada")
+	if got := status(t, client.PostJSON("/admin/entry-search", map[string]any{"collection": "reviews", "search": "Bo"}), 200); asJSON(got["options"]) != `[]` {
+		t.Errorf("the search offers a trashed entry: %v", got)
+	}
+	if got := status(t, client.PostJSON("/admin/entry-search", map[string]any{"collection": "reviews", "ids": []any{2}}), 200); asJSON(got["options"]) != `[{"deleted":true,"draft":false,"label":"Bo","value":"2"}]` {
+		t.Errorf("a trashed pick = %v", got)
+	}
+	panel.Page("cms/pages/{page}/edit", admintest.Params{"page": 1}).Form("pageEditor").
+		Fill(admintest.Bag{"block_t1_reviews": map[string]any{"mode": "manual", "ids": []any{"2", "1"}}}).Submit().AssertHasNoErrors()
+
+	trash().CallRowAction("entries_reviewsRestore", 2).AssertNotified("Entry restored")
+	authors("Bo,Ada")
+	if at := column(t, client, "tbtop_entries", "deleted_at", "id", 2); at != nil {
+		t.Errorf("deleted_at = %v after a restore", at)
+	}
+
+	// A live entry is not deleted for good, nor one of another collection.
+	table().OpenRowAction("entries_reviewsForceDelete", 2).CallAction("entries_reviewsForceDeleteConfirm").AssertStatus(404)
+	table().OpenRowAction("entries_reviewsDelete", 2).CallAction("entries_reviewsDeleteConfirm").AssertNotified("Entry deleted")
+	trash().OpenRowAction("entries_reviewsForceDelete", 2).CallAction("entries_reviewsForceDeleteConfirm").AssertNotified("Entry deleted permanently")
+	if n, _ := db.Table("tbtop_entries").WhereEq("id", 2).Count(client.Context()); n != 0 {
+		t.Error("the entry is still there after a delete for good")
+	}
+	authors("Ada")
+
+	events, err := db.Table("activity_log").WhereEq("subject_type", "entry").OrderBy("id").Pluck[string](client.Context(), "event")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(events, ","); got != "deleted,restored,deleted,force_deleted" {
+		t.Errorf("the audit log = %s", got)
 	}
 }
 
@@ -134,17 +186,17 @@ func TestThePickerSearchesAndAForeignIdIsRefused(t *testing.T) {
 	insertEntry(t, client, "phones", "published", 1, map[string]any{"number": "+380 44 000 00 00"})
 
 	got := status(t, client.PostJSON("/admin/entry-search", map[string]any{"collection": "reviews", "search": "ADA"}), 200)
-	if asJSON(got["options"]) != `[{"draft":false,"label":"Ada","value":"1"},{"draft":true,"label":"Adam","value":"2"}]` {
+	if asJSON(got["options"]) != `[{"deleted":false,"draft":false,"label":"Ada","value":"1"},{"deleted":false,"draft":true,"label":"Adam","value":"2"}]` {
 		t.Errorf("search = %v", got)
 	}
 	insertEntry(t, client, "reviews", "published", 3, map[string]any{"author": "Олена 50%"})
 	insertEntry(t, client, "reviews", "published", 4, map[string]any{"author": "Олена 500"})
 	got = status(t, client.PostJSON("/admin/entry-search", map[string]any{"collection": "reviews", "search": "Олена 50%"}), 200)
-	if asJSON(got["options"]) != `[{"draft":false,"label":"Олена 50%","value":"4"}]` {
+	if asJSON(got["options"]) != `[{"deleted":false,"draft":false,"label":"Олена 50%","value":"4"}]` {
 		t.Errorf("a literal %% = %v", got)
 	}
 	got = status(t, client.PostJSON("/admin/entry-search", map[string]any{"collection": "reviews", "ids": []any{2, "3", 1}}), 200)
-	if asJSON(got["options"]) != `[{"draft":true,"label":"Adam","value":"2"},{"draft":false,"label":"Ada","value":"1"}]` {
+	if asJSON(got["options"]) != `[{"deleted":false,"draft":true,"label":"Adam","value":"2"},{"deleted":false,"draft":false,"label":"Ada","value":"1"}]` {
 		t.Errorf("by ids = %v", got)
 	}
 	if res := newClient(t).PostJSON("/admin/entry-search", map[string]any{"collection": "reviews"}); res.Status == 200 {

@@ -29,6 +29,7 @@ reaches everything that admin sees.
 	| PATCH settings/{group} ({values}: only the keys sent)    | write  |
 	| GET collections/{key}/entries                            | read   |
 	| POST collections/{key}/entries, PATCH|DELETE …/{id}      | write  |
+	| POST collections/{key}/entries/{id}/restore              | write  |
 	| GET layouts/{key}, shared-blocks, shared-blocks/{id}     | read   |
 	| PATCH layouts/{key} ({values}), PUT layouts/{key}/areas/{area} | write |
 	| POST shared-blocks, PATCH|DELETE shared-blocks/{id}      | write  |
@@ -106,6 +107,7 @@ func (c *CMS) apiRoutes(route *routing.Router) {
 		route.Post("/collections/{collection}/entries", c.apiHandler((*apiCall).createEntry)).Name("tbtop-cms.api.entries.store")
 		route.Patch("/collections/{collection}/entries/{entry}", c.apiHandler((*apiCall).updateEntry)).Name("tbtop-cms.api.entries.update")
 		route.Delete("/collections/{collection}/entries/{entry}", c.apiHandler((*apiCall).deleteEntry)).Name("tbtop-cms.api.entries.destroy")
+		route.Post("/collections/{collection}/entries/{entry}/restore", c.apiHandler((*apiCall).restoreEntry)).Name("tbtop-cms.api.entries.restore")
 		route.Get("/layouts/{layout}", c.apiHandler((*apiCall).layout)).Name("tbtop-cms.api.layouts.show")
 		route.Patch("/layouts/{layout}", c.apiHandler((*apiCall).updateLayout)).Name("tbtop-cms.api.layouts.update")
 		route.Put("/layouts/{layout}/areas/{area}", c.apiHandler((*apiCall).putLayoutBlocks)).Name("tbtop-cms.api.layouts.area")

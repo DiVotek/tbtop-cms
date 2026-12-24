@@ -217,7 +217,7 @@ func (c *CMS) listEntries(r *web.Request, in entriesList) (mcp.Page[entryView], 
 	if err != nil {
 		return mcp.Page[entryView]{}, err
 	}
-	q := db.Table(tableEntries).WhereEq("collection", col.Key())
+	q := db.Table(tableEntries).WhereEq("collection", col.Key()).WhereNull("deleted_at")
 	if len(in.Sort) == 0 {
 		q = q.OrderBy("sort_order")
 	}
