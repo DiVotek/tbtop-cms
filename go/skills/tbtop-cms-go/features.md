@@ -103,6 +103,7 @@ The code and its doc comments are the reference: open the file, or
 
 - **Backups** (off until `Config.Backup`): The database and the media files copied every day, and a command that loads them back. `cms:restore`, `cms/backup.go`. The default disk is local: set `Disks`. The scheduler must run, and PostgreSQL and MySQL need their dump and client binaries.
 - **Site health**: Finds what is set up wrong: scheduler, mail, media disk, backups, system pages. `cms:doctor`, `cms/doctor.go`.
+- **What is on and off**: Which of the optional features this site has on, and where each is switched. `cms:features`, `cms/features_command.go`.
 - **Content cache** (on; `Config.Cache.Off` turns it off): The site's content reads are kept between requests and dropped on every write. `cms/content_cache.go`.
 - **Security headers**: Headers every site response carries; replace or drop any of them. `Config.SecurityHeaders`, `cms/cms.go`.
 - **Debug**: Block errors shown on the page in development. `Config.Debug`, `cms/cms.go`.

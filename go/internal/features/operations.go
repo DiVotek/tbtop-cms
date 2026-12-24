@@ -13,6 +13,11 @@ var operations = Area{Title: "Running the site", Features: []Feature{
 		Handles: []string{"cms:doctor", "page:cms.site-health", "CMS.Health()"},
 	},
 	{
+		Name: "What is on and off", Why: "Which of the optional features this site has on, and where each is switched.",
+		File:    "features_command.go",
+		Handles: []string{"cms:features"},
+	},
+	{
 		Name: "Content cache", Why: "The site's content reads are kept between requests and dropped on every write.", Switch: "Config.Cache.Off",
 		File:    "content_cache.go",
 		Handles: []string{"Config.Cache.*"},

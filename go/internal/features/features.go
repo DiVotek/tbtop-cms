@@ -1,5 +1,6 @@
 // Package features names what the cms can do, for the catalogue agents read
-// in the tbtop-cms-go skill (skills/tbtop-cms-go/features.md).
+// in the tbtop-cms-go skill (skills/tbtop-cms-go/features.md) and for the
+// command cms:features.
 //
 // The code knows every handle a site can use (a Config field, a setting, a
 // command, an admin page, an exported interface or function), not which of
@@ -19,6 +20,8 @@
 // The test also fails when SKILL.md or the catalogue grows past its limit of
 // lines.
 package features
+
+import "strings"
 
 // Area is a section of the catalogue, and a file here.
 type Area struct {
@@ -57,6 +60,14 @@ type Feature struct {
 	Handles []string
 	// Parts split a large feature.
 	Parts []Feature
+}
+
+// SwitchedOff reports a switch that takes the feature away when it is set:
+// a Config field named Off or Disable….
+func (f Feature) SwitchedOff() bool {
+	name := f.Switch[strings.LastIndex(f.Switch, ".")+1:]
+
+	return strings.HasPrefix(f.Switch, "Config.") && (name == "Off" || strings.HasPrefix(name, "Disable"))
 }
 
 // Areas are the catalogue, in the order the skill lists them.

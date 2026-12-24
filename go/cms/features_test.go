@@ -487,7 +487,7 @@ The code and its doc comments are the reference: open the file, or
 }
 
 func (c catalogue) write(b *strings.Builder, indent string, f features.Feature) {
-	fmt.Fprintf(b, "%s- **%s**%s: %s ", indent, f.Name, c.state(f.Switch), f.Why)
+	fmt.Fprintf(b, "%s- **%s**%s: %s ", indent, f.Name, c.state(f), f.Why)
 	if name := c.lead(f); name != "" {
 		fmt.Fprintf(b, "`%s`, ", name)
 	}
@@ -516,14 +516,13 @@ func (c catalogue) lead(f features.Feature) string {
 // state says whether the feature is on in a site that set nothing, from its
 // switch: a setting's default, or the zero value of a Config field, where Off
 // and Disable… name what the field takes away.
-func (c catalogue) state(id string) string {
-	name := id[strings.LastIndex(id, ".")+1:]
-	switch h := c.handles[id]; {
-	case id == "":
+func (c catalogue) state(f features.Feature) string {
+	switch h := c.handles[f.Switch]; {
+	case f.Switch == "":
 		return ""
-	case h.setting && h.value == true, !h.setting && (name == "Off" || strings.HasPrefix(name, "Disable")):
-		return " (on; `" + id + "` turns it off)"
+	case h.setting && h.value == true, f.SwitchedOff():
+		return " (on; `" + f.Switch + "` turns it off)"
 	default:
-		return " (off until `" + id + "`)"
+		return " (off until `" + f.Switch + "`)"
 	}
 }

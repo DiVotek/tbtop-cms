@@ -38,7 +38,7 @@ Done when the API you are about to call is in `go doc` output for the installed 
 
 ## 3. What the cms already has
 
-Look here before building something for the site, and after an upgrade: much of it is off until someone turns it on. `features.md` next to this file has a line for each: what it is for, its switch, what agents get wrong, and the source file to read. Not in the list: the stock block kinds (`cms/blocks`), the API operations and the methods of single types, so search `go doc` for those too.
+Look here before building something for the site: much of it is off until someone turns it on. After an upgrade and before a launch run `cms:features --off`, which lists what this site has off, and offer the owner the ones that fit; turn none on unasked. `features.md` next to this file has a line for each: what it is for, its switch, what agents get wrong, and the source file to read. Not in the list: the stock block kinds (`cms/blocks`), the API operations and the methods of single types, so search `go doc` for those too.
 
 <!-- features:start (written by TestFeatures, see internal/features) -->
 
@@ -57,7 +57,7 @@ Set up once, often off until someone turns it on:
 - **Analytics**: Site analytics; Consent banner; Traffic sources.
 - **Admin access and audit**: Admin users; Access decided by the host; Section abilities; Sign-in and profile; Audit log.
 - **API, MCP and webhooks**: Pages API; MCP for the owner's agent; The host's own operations; Webhooks.
-- **Running the site**: Backups; Site health; Content cache; Security headers; Debug.
+- **Running the site**: Backups; Site health; What is on and off; Content cache; Security headers; Debug.
 - **Site setup**: Installing; Languages; Name, logo and favicon; The host's own settings; Translating texts; URL helpers; Admin dashboard and client.
 
 <!-- features:end -->

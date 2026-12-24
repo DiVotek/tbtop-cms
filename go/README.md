@@ -888,7 +888,8 @@ Setup and upkeep commands: `cms:install` (runs `migrate --force` unless
 `--skip-migrations`, seeds `Config.Languages`, creates the home and error
 pages; a configured default goes in as non-default, with a warning, when the
 database already has another default), `cms:system-pages` (the missing system pages), `cms:doctor` (health
-checks, exit 1 on an error), `cms:page-refs:rebuild`, `cms:not-found:prune` (it
+checks, exit 1 on an error), `cms:features` (which optional features this site
+has on and off and where each is switched; `--off` lists only those that are off), `cms:page-refs:rebuild`, `cms:not-found:prune` (it
 keeps `seo.not_found.retention_days`, 90 by default) and `cms:audit:prune` (it
 keeps `Config.AuditRetentionDays` of the audit log, 365 by default). The cms
 puts both prunes on the host's scheduler daily (`Config.NoNotFoundPrune` and
