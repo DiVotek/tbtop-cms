@@ -79,7 +79,7 @@ func (c *CMS) starterMove(s *admin.S, ctx *admin.Ctx, page *PageRow, typ, id str
 func (c *CMS) starterRemove(s *admin.S, ctx *admin.Ctx, page *PageRow, typ, id string) *admin.ActionBuilder {
 	return s.Action("pageStarterBlockRemove_"+typ+"_"+id).Label(tr(ctx, "pages.blocks.remove")).
 		Color(admin.ColorDanger).Icon("trash-2").
-		Confirm(tr(ctx, "pages.blocks.remove_title"), tr(ctx, "pages.blocks.remove_confirm")).
+		Confirm(tr(ctx, "pages.blocks.remove_title"), tr(ctx, "tbtop-admin::force_delete.confirm.body")).
 		Handle(c.starterHandler(page.ID, typ, tr(ctx, "pages.blocks.removed"), func(els []map[string]any) ([]map[string]any, bool) {
 			return slices.DeleteFunc(els, func(el map[string]any) bool { return asString(el["id"]) == id }), true
 		}))

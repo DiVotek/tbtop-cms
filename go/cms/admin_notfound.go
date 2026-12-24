@@ -88,7 +88,7 @@ func (c *CMS) notFoundRedirectAction(s *admin.S, ctx *admin.Ctx, locales []admin
 			_, err := c.SaveRedirect(actx, redirectInput(form), 0)
 			var invalid *RedirectError
 			if errors.As(err, &invalid) {
-				return admin.NewEffects().HaltModal(invalid.Message(actx.Locale)), nil
+				return admin.NewEffects().HaltModal(invalid.Message(actx, actx.Locale)), nil
 			}
 			if err != nil {
 				return nil, err
@@ -157,7 +157,7 @@ func ignoredIs(ignore bool) admin.Cond {
 }
 
 func (c *CMS) notFoundDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
-	return RowDelete(s, ctx, "notFoundDelete", tr(ctx, "not-found.actions.delete"), tr(ctx, "not-found.actions.delete_title"), tr(ctx, "not-found.actions.delete_confirm"),
+	return RowDelete(s, ctx, "notFoundDelete", tr(ctx, "tbtop-admin::action.delete"), tr(ctx, "not-found.actions.delete_title"), tr(ctx, "tbtop-admin::force_delete.confirm.body"),
 		func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			id, ok := clickedID(actx)
 			if !ok {
@@ -167,7 +167,7 @@ func (c *CMS) notFoundDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuil
 				return nil, err
 			}
 
-			return admin.NewEffects().Notify(tr(actx.Ctx, "not-found.actions.deleted")).RefreshTable(notFoundTable), nil
+			return admin.NewEffects().Notify(tr(actx.Ctx, "common.deleted")).RefreshTable(notFoundTable), nil
 		})
 }
 
@@ -183,7 +183,7 @@ func (c *CMS) notFoundBulkIgnoreAction(s *admin.S, ctx *admin.Ctx) *admin.Action
 }
 
 func (c *CMS) notFoundBulkDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
-	return s.Action("notFoundBulkDelete").Label(tr(ctx, "not-found.actions.delete")).Color(admin.ColorDanger).
+	return s.Action("notFoundBulkDelete").Label(tr(ctx, "tbtop-admin::action.delete")).Color(admin.ColorDanger).
 		Confirm(tr(ctx, "not-found.port.delete_the_selected_rows"), tr(ctx, "not-found.port.they_come_back_on_the")).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			n, err := c.removeNotFound(actx, selectedIDs(actx.Selection))

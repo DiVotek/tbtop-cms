@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 	"testing"
@@ -43,8 +44,8 @@ func TestEveryEditMovesThePagesModifiedDate(t *testing.T) {
 	assertModified(t, client, "api", client.Now())
 
 	client.Travel(time.Hour)
-	if _, isErr := toolCall(t, client, bearer, "cms_update_page", map[string]any{"id": 11, "translations": map[string]any{"en": map[string]any{"heading": "Over MCP"}}}); isErr {
-		t.Fatal("cms_update_page refused")
+	if _, isErr := toolCall(t, client, bearer, "cms.pages.update", map[string]any{"id": 11, "translations": map[string]any{"en": map[string]any{"heading": "Over MCP"}}}); isErr {
+		t.Fatal("cms.pages.update refused")
 	}
 	assertModified(t, client, "mcp", client.Now())
 }
@@ -53,7 +54,7 @@ func TestEveryEditMovesThePagesModifiedDate(t *testing.T) {
 // it reports its publish time as its last change, never the earlier save.
 func TestAScheduledPublishIsThePagesModifiedDate(t *testing.T) {
 	client, panel := blogAdmin(t)
-	publishAt := client.Now().Add(24 * time.Hour).Truncate(time.Minute)
+	publishAt := client.Now().UTC().Add(24 * time.Hour).Truncate(time.Minute)
 	pageEditor(panel, 11).Form("pageEditor").Fill(admintest.Bag{
 		"status": "published", "published_at": publishAt.Format("2006-01-02 15:04:05"),
 	}).Submit().AssertHasNoErrors()
@@ -96,23 +97,23 @@ func TestASaveWithoutChangesKeepsThePagesModifiedDate(t *testing.T) {
 func TestASharedBlockEditMovesThePagesItIsOn(t *testing.T) {
 	client := blogClient(t)
 	bearer := issue(t, client, "agent@example.test", "")
-	shared, _ := toolCall(t, client, bearer, "cms_save_shared_block", map[string]any{"kind": "Hero", "name": "Sale banner",
+	shared, _ := toolCall(t, client, bearer, "cms.sharedBlocks.save", map[string]any{"kind": "Hero", "name": "Sale banner",
 		"data": map[string]any{"title": map[string]any{"en": "Sale"}}})
-	if _, isErr := toolCall(t, client, bearer, "cms_set_blocks", map[string]any{"id": 11, "blocks": []any{map[string]any{"shared": shared["id"]}}}); isErr {
+	if _, isErr := toolCall(t, client, bearer, "cms.pages.setBlocks", map[string]any{"id": 11, "blocks": []any{map[string]any{"shared": shared["id"]}}}); isErr {
 		t.Fatal("placing the shared block refused")
 	}
 	placed := client.Now()
 	other := column(t, client, "tbtop_pages", "updated_at", "id", 1)
 
 	client.Travel(time.Hour)
-	if _, isErr := toolCall(t, client, bearer, "cms_save_shared_block", map[string]any{"id": shared["id"], "lock_version": 0, "name": "Renamed",
+	if _, isErr := toolCall(t, client, bearer, "cms.sharedBlocks.save", map[string]any{"id": shared["id"], "lock_version": 0, "name": "Renamed",
 		"data": map[string]any{"title": map[string]any{"en": "Sale"}}}); isErr {
 		t.Fatal("renaming the shared block refused")
 	}
 	assertModified(t, client, "a new name only", placed)
 
 	client.Travel(time.Hour)
-	if _, isErr := toolCall(t, client, bearer, "cms_save_shared_block", map[string]any{"id": shared["id"], "lock_version": 1,
+	if _, isErr := toolCall(t, client, bearer, "cms.sharedBlocks.save", map[string]any{"id": shared["id"], "lock_version": 1,
 		"data": map[string]any{"title": map[string]any{"en": "Big sale"}}}); isErr {
 		t.Fatal("updating the shared block refused")
 	}
@@ -120,4 +121,77 @@ func TestASharedBlockEditMovesThePagesItIsOn(t *testing.T) {
 	if got := column(t, client, "tbtop_pages", "updated_at", "id", 1); asJSON(got) != asJSON(other) {
 		t.Errorf("a page without the block moved: %v, was %v", got, other)
 	}
+}
+
+// assertLastmods checks the first post and the blog listing it, in both
+// languages, and the sitemap index, which carries the latest date of its pages.
+func assertLastmods(t *testing.T, client *laraveltest.Client, step string, want map[string]time.Time) {
+	t.Helper()
+	lastmod := func(file, loc string) string {
+		m := regexp.MustCompile(`<loc>http://localhost` + regexp.QuoteMeta(loc) + `</loc><lastmod>([^<]+)`).FindStringSubmatch(client.Get(file).AssertOK().Body)
+		if m == nil {
+			return "none"
+		}
+
+		return m[1]
+	}
+	var last time.Time
+	for path, at := range want {
+		if got := lastmod("/sitemap-1.xml", path); got != at.UTC().Format("2006-01-02T15:04:05+00:00") {
+			t.Errorf("%s: lastmod of %s = %s, want %s", step, path, got, at.UTC())
+		}
+		if at.After(last) {
+			last = at
+		}
+	}
+	if got := lastmod("/sitemap.xml", "/sitemap-1.xml"); got != last.UTC().Format("2006-01-02T15:04:05+00:00") {
+		t.Errorf("%s: the index says %s, want %s", step, got, last.UTC())
+	}
+}
+
+// A page's date moves only in the language an edit changes, and its category's
+// only when the edit changes what the list shows of it.
+func TestAnEditMovesOnlyTheLanguageAndTheListItChanges(t *testing.T) {
+	const post, postUk, list, listUk = "/blog/first-post", "/uk/bloh/pershyy-dopys", "/blog", "/uk/bloh"
+	client := blogClient(t)
+	bearer := issue(t, client, "agent@example.test", "")
+	edit := func(id int, locale string, values map[string]any) {
+		t.Helper()
+		client.Travel(time.Hour)
+		status(t, client.WithToken(bearer).PatchJSON(fmt.Sprintf("%s/pages/%d", api, id), map[string]any{"translations": map[string]any{locale: values}}), 200)
+	}
+	start := client.Now()
+	want := map[string]time.Time{post: start, postUk: start, list: start, listUk: start}
+	client.Travel(time.Hour)
+	assertLastmods(t, client, "time alone", want)
+
+	edit(11, "uk", map[string]any{"seo": map[string]any{"description": "Опис"}})
+	want[postUk] = client.Now()
+	assertLastmods(t, client, "uk SEO, not on the list", want)
+
+	edit(11, "en", map[string]any{"summary": "A new summary"})
+	want[post], want[list] = client.Now(), client.Now()
+	assertLastmods(t, client, "en summary, on the list", want)
+
+	edit(13, "uk", map[string]any{"name": "Чернетка"})
+	assertLastmods(t, client, "a draft no list shows", want)
+
+	client.Travel(time.Hour)
+	status(t, client.WithToken(bearer).PostJSON(api+"/pages/13/publish", map[string]any{}), 200)
+	want[list], want[listUk] = client.Now(), client.Now()
+	assertLastmods(t, client, "a child published", want)
+
+	client.Travel(time.Hour)
+	set, _ := toolCall(t, client, bearer, "cms.pages.setBlocks", map[string]any{"id": 11, "blocks": []any{
+		map[string]any{"kind": "Hero", "data": map[string]any{"title": map[string]any{"en": "Hello", "uk": "Привіт"}}}}})
+	want[post], want[postUk] = client.Now(), client.Now()
+	assertLastmods(t, client, "a block in both languages over MCP", want)
+
+	client.Travel(time.Hour)
+	if _, isErr := toolCall(t, client, bearer, "cms.pages.updateBlock", map[string]any{"id": 11, "block": set["blocks"].([]any)[0].(map[string]any)["id"],
+		"data": map[string]any{"title": map[string]any{"uk": "Вітаємо"}}}); isErr {
+		t.Fatal("cms.pages.updateBlock refused")
+	}
+	want[postUk] = client.Now()
+	assertLastmods(t, client, "one block's uk title over MCP", want)
 }

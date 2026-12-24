@@ -111,7 +111,7 @@ func (c *CMS) pageEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	if row := findSlug(slugs, ctx.DefaultLocale()); row != nil {
 		path = &row.Path
 	}
-	footer := append([]admin.Node{s.Spacer(), s.Action("cancel").Label(tr(ctx.Ctx, "common.actions.cancel")).URL(ctx.URL("cms.pages"))}, save("save")...)
+	footer := append([]admin.Node{s.Spacer(), s.Action("cancel").Label(tr(ctx.Ctx, "tbtop-admin::action.cancel")).URL(ctx.URL("cms.pages"))}, save("save")...)
 	if !page.IsSystem && !hasChildren {
 		footer = append([]admin.Node{c.pageDeleteAction(s, ctx.Ctx, page)}, footer...)
 	}
@@ -170,7 +170,7 @@ func (c *CMS) pageSidebar(s *admin.S, pctx *admin.PageCtx, page *PageRow) admin.
 		),
 		card(tr(ctx, "pages.sections.structure"), structure...),
 		card(tr(ctx, "pages.sections.ordering"), s.Number("sort_order").Label(tr(ctx, "pages.fields.sort_order"))),
-		card(tr(ctx, "pages.sections.image"), s.Media("image").Label(tr(ctx, "pages.fields.image")).Variant("preview")),
+		card(tr(ctx, "pages.fields.image"), s.Media("image").Label(tr(ctx, "pages.fields.image")).Variant("preview")),
 	}
 	if sourceBacked {
 		cards = append(cards, c.sourceCard(s, pctx, page))
@@ -180,7 +180,7 @@ func (c *CMS) pageSidebar(s *admin.S, pctx *admin.PageCtx, page *PageRow) admin.
 }
 
 func (c *CMS) pageDeleteAction(s *admin.S, ctx *admin.Ctx, page *PageRow) *admin.ActionBuilder {
-	return s.Action("pageEditDelete").Label(tr(ctx, "pages.actions.delete")).Color(admin.ColorDanger).
+	return s.Action("pageEditDelete").Label(tr(ctx, "tbtop-admin::action.delete")).Color(admin.ColorDanger).
 		Confirm(tr(ctx, "pages.actions.delete_title"), tr(ctx, "pages.actions.delete_confirm")).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			msg, err := c.trashPageChecked(actx, func(key string, pairs ...string) string { return tr(actx.Ctx, key, pairs...) }, page, auth.ID(actx))
@@ -610,7 +610,7 @@ func (c *CMS) saveConfirms(ctx *admin.Ctx, page *PageRow) ([]saveConfirm, error)
 // carry mod+s: the client binds a shortcut only while its action is shown.
 func (c *CMS) saveActions(s *admin.S, ctx *admin.Ctx, name string, confirms []saveConfirm) []admin.Node {
 	action := func(name string) *admin.ActionBuilder {
-		a := s.Action(name).Label(tr(ctx, "pages.actions.save")).Color(admin.ColorPrimary).Submit("pageEditor")
+		a := s.Action(name).Label(tr(ctx, "tbtop-admin::action.save")).Color(admin.ColorPrimary).Submit("pageEditor")
 		if strings.HasPrefix(name, "save") && !strings.HasPrefix(name, "saveTop") {
 			a = a.Keybinding("mod+s")
 		}

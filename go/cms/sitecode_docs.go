@@ -35,7 +35,7 @@ func (a *apiCall) uiDocs() (apiAnswer, error) {
 		text, ok = uisdk.Doc(page)
 	}
 	if !ok {
-		return siteRefused(404, "No docs page ["+page+"]: call cms_ui_docs without page for the list."), nil
+		return siteRefused(404, "No docs page ["+page+"]: call cms.files.uiDocs without page for the list."), nil
 	}
 	starts := docHeading.FindAllStringSubmatchIndex(text, -1)
 	section := func(i int) string {

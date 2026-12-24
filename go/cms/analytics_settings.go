@@ -155,9 +155,9 @@ func (c *CMS) analyticsSettingsSpec(s *admin.S, ctx *admin.Ctx) (settingsSpec, e
 		).Title("Meta").Variant("card"),
 		s.Section(
 			s.Text("gtm_id").Label(t("fields.gtm_id")).Placeholder("GTM-XXXXXXX").Rules("nullable", "max:32", "regex:/^GTM-[A-Z0-9]+$/").HiddenIf(notGTM),
-			s.Text("sgtm_url").Label(t("fields.sgtm_url")).Placeholder("https://sgtm.example.com").Rules("nullable", "url", "max:255").
+			s.Text("sgtm_url").InputMode("url").Label(t("fields.sgtm_url")).Placeholder("https://sgtm.example.com").Rules("nullable", "url", "max:255").
 				HelperText(t("helpers.sgtm_url")).HiddenIf(notGTM),
-		).Title("Google Tag Manager").Description(t("helpers.gtm")).Variant("card"),
+		).Title("Google Tag Manager").Description(t("helpers.gtm")).Variant("card").HiddenIf(notGTM),
 		s.Section(
 			s.Checkbox("consent").Label(t("fields.consent")).HelperText(t("helpers.consent")),
 			s.Text("consent_title").Label(t("fields.consent_title")).Translatable().Rules("nullable", "max:255").HiddenIf(noConsent),

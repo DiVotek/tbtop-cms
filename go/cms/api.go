@@ -19,15 +19,17 @@ reaches everything that admin sees.
 	| GET token, locales, pages, pages/{id}, types/{type}/fields | read   |
 	| GET blocks, describe, pages/{id}/check, pages/{id}/markdown | read |
 	| GET not-found, redirects, settings, settings/{group}     | read   |
+	| GET media, media/{id}                                    | read   |
 	| POST pages, PATCH pages/{id}, DELETE pages/{id}          | write  |
 	| POST pages/{id}/publish, pages/{id}/unpublish            | write  |
 	| POST pages/{id}/restore (out of the trash)               | write  |
-	| PUT pages/{id}/blocks                                    | write  |
+	| PUT pages/{id}/blocks, PATCH pages/{id}/blocks/{block}   | write  |
 	| POST media, not-found/{id}/ignore|unignore               | write  |
 	| POST redirects, PATCH|DELETE redirects/{id} (its own)    | write  |
 	| PATCH settings/{group} ({values}: only the keys sent)    | write  |
 	| GET collections/{key}/entries                            | read   |
 	| POST collections/{key}/entries, PATCH|DELETE …/{id}      | write  |
+	| POST collections/{key}/entries/{id}/restore              | write  |
 	| GET layouts/{key}, shared-blocks, shared-blocks/{id}     | read   |
 	| PATCH layouts/{key} ({values}), PUT layouts/{key}/areas/{area} | write |
 	| POST shared-blocks, PATCH|DELETE shared-blocks/{id}      | write  |
@@ -88,7 +90,10 @@ func (c *CMS) apiRoutes(route *routing.Router) {
 		route.Post("/pages/{page}/restore", c.apiHandler((*apiCall).restore)).Name("tbtop-cms.api.pages.restore")
 		route.Post("/pages/{page}/publish", c.apiHandler((*apiCall).publish)).Name("tbtop-cms.api.pages.publish")
 		route.Put("/pages/{page}/blocks", c.apiHandler((*apiCall).putBlocks)).Name("tbtop-cms.api.pages.blocks")
+		route.Patch("/pages/{page}/blocks/{block}", c.apiHandler((*apiCall).patchBlock)).Name("tbtop-cms.api.pages.block")
 		route.Post("/pages/{page}/unpublish", c.apiHandler((*apiCall).unpublish)).Name("tbtop-cms.api.pages.unpublish")
+		route.Get("/media", c.apiHandler((*apiCall).mediaIndex)).Name("tbtop-cms.api.media.index")
+		route.Get("/media/{media}", c.apiHandler((*apiCall).mediaShow)).Name("tbtop-cms.api.media.show")
 		route.Post("/media", c.apiHandler((*apiCall).importMedia)).Name("tbtop-cms.api.media.store")
 		route.Get("/blocks", c.apiHandler((*apiCall).blockKinds)).Name("tbtop-cms.api.blocks")
 		route.Get("/describe", c.apiHandler((*apiCall).describe)).Name("tbtop-cms.api.describe")
@@ -102,6 +107,7 @@ func (c *CMS) apiRoutes(route *routing.Router) {
 		route.Post("/collections/{collection}/entries", c.apiHandler((*apiCall).createEntry)).Name("tbtop-cms.api.entries.store")
 		route.Patch("/collections/{collection}/entries/{entry}", c.apiHandler((*apiCall).updateEntry)).Name("tbtop-cms.api.entries.update")
 		route.Delete("/collections/{collection}/entries/{entry}", c.apiHandler((*apiCall).deleteEntry)).Name("tbtop-cms.api.entries.destroy")
+		route.Post("/collections/{collection}/entries/{entry}/restore", c.apiHandler((*apiCall).restoreEntry)).Name("tbtop-cms.api.entries.restore")
 		route.Get("/layouts/{layout}", c.apiHandler((*apiCall).layout)).Name("tbtop-cms.api.layouts.show")
 		route.Patch("/layouts/{layout}", c.apiHandler((*apiCall).updateLayout)).Name("tbtop-cms.api.layouts.update")
 		route.Put("/layouts/{layout}/areas/{area}", c.apiHandler((*apiCall).putLayoutBlocks)).Name("tbtop-cms.api.layouts.area")

@@ -31,7 +31,7 @@ type Registry = Parameters<typeof JSONUIProvider>[0]["registry"];
 
 const RenderContext = createContext<{ catalog: CatalogLike; registry: Registry }>({ catalog, registry });
 
-interface LayoutPageProps {
+export interface LayoutPageProps {
     page?: { layout?: LayoutProp | null };
     cms?: { shell?: LayoutProp; debug?: boolean };
     isPreview?: boolean;

@@ -1,5 +1,112 @@
 # Changelog
 
+## v0.5.0 — 2026-12-24
+
+### Breaking changes
+
+- **go:** The MCP agent calls cms operations by path in run, with describe
+
+  Config.API.CodeMode is removed (run is always on); an agent
+  that called cms_* tools calls the same names as operations in run, e.g.
+  cms_get_page({id}) is cms.pages.get({id}) inside the run tool's code.
+- **go:** The cms's operations name rows by id and keys by key, list as the registry does and type their answers
+
+  On the branch's operations (unreleased): cms.settings.get({group})
+  is cms.settings.get({key}) (cms.settings.list for the groups), cms.layouts.*({layout})
+  take key, cms.entries.save/delete({entry}) and cms.redirects.save/delete({redirect})
+  take id, cms.sharedBlocks.get() without id is cms.sharedBlocks.list(), and the lists
+  answer {items, more} with where instead of page, per_page and their filters.
+- **go:** Cms.pages.list gives pages in brief, with their block kinds and missing SEO texts
+
+  On the branch's operations (unreleased): cms.pages.list items are
+  {id, type, status, name, url, blocks (kinds), seo_missing, …}; read a page's
+  texts, fields and block data with cms.pages.get.
+- **go:** Build on laravel-go v0.5.0
+
+  A host notification sent with site.Notify takes the
+  context first, as laravel-go v0.5.0 asks:
+  `func (n OrderPlaced) Messages(ctx context.Context, to cms.Recipient) (notification.Messages, error)`.
+  A host on the cms needs laravel-go v0.5.0 too (see its docs/upgrade.md#v0-5-0).
+- **go:** The cms's strings in laravel-go translations
+
+  Config.Messages is gone. Move each line to the host's
+  lang/{locale}.json under "tbtop-cms::" and register the files with
+  laravel.Options.Translations:
+  `Messages: lang.Messages{"pl": {"forms.submit_failed": "…"}}` becomes
+  `{"tbtop-cms::forms.submit_failed": "…"}` in lang/pl.json. A host's
+  NotificationType.Label and FieldLabeler.FieldLabels take the context
+  first: `Label(ctx context.Context, locale string) string`,
+  `FieldLabels(ctx context.Context, in cms.Input, locale string) []cms.FieldLabel`.
+  cms/lang callers pass it too: `lang.T(ctx, locale, key)`; lang.Add,
+  lang.Messages, lang.Bundled and lang.Locales are gone.
+- **go:** The host's strings in laravel-go translations
+
+  Cms.Config.Lang and cms.Lang are gone. Move each
+  dictionary line to the host's lang/{locale}.json (passed in
+  laravel.Options.Translations): Lang{"uk": {"blocks.faq": "Питання"}}
+  becomes "blocks.faq": "Питання" in lang/uk.json. A key of your own needs
+  its line in every language, en included, or write the English text where
+  it goes ("Questions") and give only the other languages. site.T takes the
+  context first: site.T(ctx, locale, key, pairs...). rc.T reads the page's
+  language, else APP_FALLBACK_LOCALE (no longer the site's default
+  language). The start no longer checks the dictionaries.
+- **go:** The cms's strings under tbtop-cms::, beside tbtop-admin::
+
+  A host's lang/{locale}.json lines for cms strings move
+  from "cms::key" to "tbtop-cms::key" (unreleased since f9352b4).
+
+### Features
+
+- **go:** Operations declared through the admin's mcp.Ops groups
+- **go:** The MCP instructions point at describe() for every namespace; pin admin 930c9b0
+- **go:** Site.MCP serves the operations as the host's HTTP API (mcp.Config.Routes)
+- **go:** The cms mounts its operations' HTTP API itself, apart from site.MCP
+- **go:** One block's change, a page created with its blocks, describe of the kinds asked
+- **go:** Site form errors in the page's language
+- **go:** One cms string for each repeated label
+- **go:** Build on tbtop admin main (70220132)
+- **go:** The admin's words for the actions every page shares
+
+### Fixes
+
+- **go:** Pin the admin whose agent ops keep text as text and hide writes from a --read token
+- **go:** Add each cms operation as a read or a write, on the admin that checks schema ops' keys
+- **go:** Pin the admin whose op refusals without a status answer 403
+- **go:** A package's operations refuse a token whose user lost cms access
+- **go:** Cms.pages.markdown's answer type names its status
+- **go:** A host Lang key that is a cms string points at the lang files
+- **go:** Build on tbtop admin main (1773b430), its uk of Laravel's messages
+- **go:** A page's modified date follows its language and its list
+
+### Documentation
+
+- **go:** The MCP server's instructions say describe of a namespace is an index
+
+## v0.4.0 — 2026-12-22
+
+### Features
+
+- **go:** The title suffix skips a title that names the brand, site.name per locale
+- **go:** API page writes take published_at and unpublish_at, and an API page goes after its siblings
+- **go:** Cms:audit:prune keeps a year of the audit log, daily on the scheduler
+- **go:** Site health and cms:doctor check the backups
+- **go:** Typecheck fails when the cms prop drops a key @tbtop/cms-client reads
+- **go:** The pages list orders siblings as the site does, by sort order
+- **go:** A block moves up or down in the page and layout editors
+- **go:** GET media and cms_list_media read the media library
+- **go:** The entries API pages like the pages API and filters by status and updated_since
+
+### Fixes
+
+- **go:** API and host writes check translations in the site's default language
+- **go:** API and MCP rich text opens in the admin editor
+- **go:** SEO settings save with a blank sitemap size or 404 retention
+- **go:** One Telegram message for a chat both linked and listed
+- **go:** Settings forms show chats saved as a string and unset SEO switches
+- **go:** Site health counts admins' own mail and Telegram as recipients
+- **go:** A translation alone, changed in a held block, is stored
+- **go:** Run cms_run on moejs, whose heap limit holds
+
 ## v0.3.0 — 2026-12-18
 
 ### Features

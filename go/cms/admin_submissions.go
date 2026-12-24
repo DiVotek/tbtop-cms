@@ -25,7 +25,7 @@ func (c *CMS) submissionsPage() *admin.Page {
 }
 
 func (c *CMS) submissionsView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
-	tabs := []*admin.Tab{admin.NewTab("all").Label(tr(ctx.Ctx, "form-submissions.tabs.all"))}
+	tabs := []*admin.Tab{admin.NewTab("all").Label(tr(ctx.Ctx, "tbtop-admin::table.tabs.all"))}
 	for _, status := range LeadStatuses {
 		tabs = append(tabs, admin.NewTab(string(status)).Label(leadStatusLabel(ctx.Ctx, status)).Count().
 			Query(func(_ *admin.Ctx, q any) (any, error) { return q.(*db.Query).WhereEq("lead_status", status), nil }))
@@ -232,6 +232,9 @@ func (c *CMS) submissionsDeleteBulkAction(s *admin.S, ctx *admin.Ctx) *admin.Act
 func (c *CMS) submissionPage() *admin.Page {
 	return &admin.Page{
 		Path: "cms/submissions/{submission}", Name: "cms.submissions.show", Title: "Submission",
+		TitleFn: func(ctx *admin.PageCtx) string {
+			return tr(ctx.Ctx, "form-submissions.port.submission_number", "id", ctx.Params["submission"])
+		},
 		Breadcrumbs: func(ctx *admin.PageCtx) []admin.Crumb {
 			return []admin.Crumb{
 				{Label: tr(ctx.Ctx, "form-submissions.title"), URL: ctx.URL("cms.submissions")},

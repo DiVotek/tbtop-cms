@@ -413,7 +413,7 @@
                 "seo": null,
                 "is_indexable": 1,
                 "is_system": 0,
-                "sort_order": 0,
+                "sort_order": 1,
                 "lock_version": 0,
                 "created_by": 1,
                 "updated_by": 1,

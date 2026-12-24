@@ -496,18 +496,18 @@ func (c *CMS) checkIndexNow(ctx context.Context, locale string) (HealthResult, e
 		return HealthResult{}, err
 	}
 	if !state.active {
-		return result(locale, id, HealthOK, "off", ""), nil
+		return result(ctx, locale, id, HealthOK, "off", ""), nil
 	}
 	last, err := c.indexNowLast(ctx)
 	if err != nil || last == nil {
-		return result(locale, id, HealthOK, "never", ""), err
+		return result(ctx, locale, id, HealthOK, "never", ""), err
 	}
 	at := last.at.UTC().Format("2006-01-02 15:04 UTC")
 	if last.err != "" {
-		return result(locale, id, HealthWarning, "refused", "hints.refused", "at", at, "error", last.err), nil
+		return result(ctx, locale, id, HealthWarning, "refused", "hints.refused", "at", at, "error", last.err), nil
 	}
 
-	return result(locale, id, HealthOK, "ok", "", "at", at, "status", strconv.Itoa(last.status)), nil
+	return result(ctx, locale, id, HealthOK, "ok", "", "at", at, "status", strconv.Itoa(last.status)), nil
 }
 
 // indexNowScheduled queues the pages whose publish or unpublish time went by
@@ -569,7 +569,7 @@ func (c *CMS) indexNowRedirect(ctx context.Context, r *RedirectRow) error {
 	var urls []string
 	for _, l := range languages {
 		if l.IsFrontendActive && (r.Locale == nil || *r.Locale == l.Locale) {
-			urls = append(urls, c.absolute(c.urlPath(normalizePath(r.FromPath), l.Locale, def)))
+			urls = append(urls, asciiURL(c.absolute(c.urlPath(redirectPath(r.FromPath), l.Locale, def))))
 		}
 	}
 

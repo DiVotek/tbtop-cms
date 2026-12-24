@@ -88,6 +88,10 @@ func TestAPageWithoutAnImageGetsAGeneratedOne(t *testing.T) {
 	if res.Header.Get("Content-Type") != "image/png" || !strings.Contains(res.Header.Get("Cache-Control"), "immutable") {
 		t.Errorf("headers %v", res.Header)
 	}
+	// A CDN keeps no answer that sets a cookie.
+	if cookies := res.Header.Values("Set-Cookie"); len(cookies) > 0 {
+		t.Errorf("the image sets cookies: %v", cookies)
+	}
 	decodePNG(t, res.Body, 1200, 630)
 	client.Disk("public").AssertExists("tbtop-cms/og/11-en-" + m[2] + ".png")
 	if again := client.Get(path).AssertOK(); again.Body != res.Body {
@@ -141,6 +145,17 @@ func TestAnUploadedImageWinsAndDraftsStayHidden(t *testing.T) {
 	} {
 		client.Get(path).AssertStatus(404)
 	}
+
+	// A draft's preview signs its image: the link opens it with no session,
+	// the bare path does not.
+	admin := client.ActingAs(adminUser(t, client, "admin@example.com"))
+	signed := strings.TrimPrefix(asString(ogImageOf(t, admin, "/blog/draft-post")["ogImage"]), "http://localhost")
+	path, _, ok := strings.Cut(signed, "?")
+	if !ok {
+		t.Fatalf("a draft's og:image is not signed: %q", signed)
+	}
+	client.NewBrowser().Get(path).AssertStatus(404)
+	client.NewBrowser().Get(signed).AssertOK()
 }
 
 // The page's cover is drawn in, scaled from the media disk; the brand

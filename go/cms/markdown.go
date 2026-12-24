@@ -2,6 +2,7 @@ package cms
 
 import (
 	"cmp"
+	"context"
 	"net/url"
 	"slices"
 	"strconv"
@@ -42,6 +43,16 @@ type MarkdownContext struct {
 
 // Locale is the locale the page is rendered in.
 func (mc *MarkdownContext) Locale() string { return mc.Locales.Locale }
+
+// Context is the request the page renders in, whose application holds the
+// translations; nil outside one.
+func (mc *MarkdownContext) Context() context.Context {
+	if mc.rc == nil {
+		return nil
+	}
+
+	return mc.rc
+}
 
 // Field is one of the page's resolved type fields; nil when it has none.
 func (mc *MarkdownContext) Field(name string) any { return mc.Fields[name] }
@@ -436,7 +447,7 @@ func (c *CMS) aboutMarkdown(mc *MarkdownContext, settings map[string]any) string
 	if len(parts) == 0 {
 		return ""
 	}
-	label := lang.With(mc.Locale(), "llms.markdown.about", "site", c.siteName(settings, mc.Locales))
+	label := lang.With(mc.Context(), mc.Locale(), "llms.markdown.about", "site", c.siteName(settings, mc.Locales))
 
 	return mc.Heading(label, 2) + "\n\n" + strings.Join(parts, "\n\n")
 }

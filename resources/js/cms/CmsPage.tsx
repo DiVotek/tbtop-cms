@@ -7,7 +7,7 @@ import { SiteCode, type SiteCodeProps } from "./SiteCode";
 import { type LayoutComponent, useCmsRender, withCmsLayouts } from "./CmsLayout";
 import { CmsRenderer } from "./CmsRenderer";
 
-interface CmsPageProps {
+export interface CmsPageProps {
     page?: { id: number | null; heading?: string | null };
     render: RenderSpec;
     seo: Seo;

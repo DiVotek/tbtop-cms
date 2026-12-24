@@ -62,10 +62,7 @@
             "changes": "Changed fields"
         },
         "filters": {
-            "type": "Entity type",
             "subject_id": "Entity ID",
-            "event": "Action",
-            "author": "Author",
             "period": "Period"
         },
         "empty": {
@@ -185,14 +182,14 @@
     },
     "collections": {
         "title": "Collections",
+        "tabs": {
+            "all": "All",
+            "deleted_description": "Entries moved to the trash — restore them or delete permanently."
+        },
         "columns": {
             "title": "Name",
-            "status": "Status",
-            "updated_at": "Updated"
-        },
-        "status": {
-            "draft": "Draft",
-            "published": "Published"
+            "updated_at": "Updated",
+            "deleted_at": "Deleted"
         },
         "fields": {
             "status": "Status"
@@ -203,14 +200,12 @@
         },
         "actions": {
             "new": "Add :name",
-            "create": "Create",
             "edit": "Edit",
-            "save": "Save",
-            "saved": "Saved",
-            "delete": "Delete",
             "delete_title": "Delete this entry?",
-            "delete_confirm": "Blocks stop showing it; this cannot be undone.",
-            "deleted": "Deleted"
+            "delete_confirm": "Blocks stop showing it. You can restore it later from Deleted.",
+            "deleted": "Entry deleted",
+            "restored": "Entry restored",
+            "force_deleted": "Entry deleted permanently"
         },
         "edit_title": ":collection: :name",
         "conflict": "This entry was changed by someone else while you were editing, so your unsaved edits were not applied — the form now shows the latest version.",
@@ -225,8 +220,8 @@
             "limit": "How many",
             "search": "Search…",
             "empty": "Nothing found.",
-            "add": "Add",
-            "remove": "Remove"
+            "remove": "Remove",
+            "deleted": "Deleted"
         },
         "phones": {
             "label": "Phones",
@@ -252,6 +247,7 @@
             }
         },
         "port": {
+            "edit_entry": "Edit entry",
             "add_the_first_one": "Add the first one.",
             "it_disappears_from_every_block": "It disappears from every block that lists it.",
             "new_entry": "New :label",
@@ -261,17 +257,17 @@
         }
     },
     "common": {
-        "actions": {
-            "cancel": "Cancel"
-        },
         "port": {
             "back": "Back",
             "deleted": "Deleted.",
             "deleted_page": "Deleted page",
-            "saved": "Saved.",
-            "actions": "Actions",
-            "save": "Save"
-        }
+            "saved": "Saved."
+        },
+        "deleted": "Deleted",
+        "published": "Published",
+        "draft": "Draft",
+        "add": "Add",
+        "open": "Open"
     },
     "dashboard": {
         "title": "Dashboard",
@@ -389,9 +385,6 @@
             "locale": "Locale",
             "submitted": "Submitted"
         },
-        "tabs": {
-            "all": "All"
-        },
         "date_format": "M j, Y H:i",
         "statuses": {
             "new": "New",
@@ -475,6 +468,11 @@
     "forms": {
         "submit_failed": "Sorry, we could not process your submission. Please try again.",
         "contact": {
+            "attributes": {
+                "name": "name",
+                "email": "email",
+                "message": "message"
+            },
             "heading": "Contact us",
             "submit": "Send",
             "success": "Thanks, we will be in touch.",
@@ -606,10 +604,11 @@
                     "mail_no_recipients": "Mail notifications are enabled but no recipients are set — add at least one on the Notifications settings page.",
                     "mail_no_from": "Mail notifications are enabled but no from-address is configured (MAIL_FROM_ADDRESS).",
                     "telegram_no_token": "Telegram notifications are enabled but no bot token is set — add one on the Notifications settings page.",
-                    "telegram_no_chat_ids": "Telegram notifications are enabled but no chat ids are set — add at least one on the Notifications settings page."
+                    "telegram_no_chat_ids": "Telegram notifications are enabled but no chat is set — add a group's chat ID on the Notifications settings page or link a personal Telegram in the profile."
                 }
             },
             "scheduler_heartbeat": {
+                "not_shared": "Not checked: the cache lives in each process's memory (CACHE_STORE=memory), so the scheduler's heartbeat is not visible here. A shared store, such as CACHE_STORE=database, makes it visible.",
                 "label": "Scheduler heartbeat",
                 "ok": "The scheduler ticked within the last 5 minutes.",
                 "missing": "No scheduler heartbeat has been recorded yet.",
@@ -638,6 +637,17 @@
                 "refused": "The last submission (:at) was refused: :error.",
                 "hints": {
                     "refused": "A 403 means the engine could not read the key file at /{key}.txt on APP_URL's host: check that APP_URL is the public address and that nothing in front of the site blocks .txt files. A 422 means a URL does not belong to that host."
+                }
+            },
+            "backups": {
+                "label": "Backups",
+                "off": "Off: no backups are made (Config.Backup is not set).",
+                "ok": "Every backup disk is reachable; the newest archive is from :at.",
+                "failing": "Backups on the disk \":disk\" fail their check: :error",
+                "none": "Backups are on, but no disk holds an archive yet.",
+                "hints": {
+                    "failing": "Run backup:list and backup:run on the server to see why: the disk may be unreachable (credentials, a full disk) or the scheduler may not be running backup:run.",
+                    "none": "backup:run runs daily at Config.Backup.At (01:30 by default) once schedule:run is on cron; run it once by hand to check the disk now."
                 }
             },
             "owner_and_default_language": {
@@ -874,11 +884,12 @@
         "empty": "No blocks yet",
         "actions": {
             "edit": "Edit",
-            "save": "Save",
             "saved": "Layout saved"
         },
         "edit_title": "Edit :slot layout",
         "port": {
+            "edit_area": "Edit layout area",
+            "edit_layout": "Edit layout",
             "areas": "Areas",
             "edit_blocks": "Edit blocks",
             "fields": "Fields",
@@ -1017,10 +1028,7 @@
             "unignore": "Unignore",
             "ignored": "Marked as ignored",
             "unignored": "Marked as active",
-            "delete": "Delete",
-            "deleted": "Deleted",
             "delete_title": "Delete this row?",
-            "delete_confirm": "This cannot be undone.",
             "bulk_ignore": "Ignore selected",
             "bulk_ignore_done": "Selected rows marked as ignored"
         },
@@ -1054,8 +1062,7 @@
         },
         "bell": {
             "title": "New form submission",
-            "view": "View submission",
-            "open": "Open"
+            "view": "View submission"
         },
         "telegram": {
             "message_title": "New form submission",
@@ -1084,17 +1091,12 @@
         "tab_description": ":tab — categories group content, pages stand alone, articles live under a category.",
         "tabs": {
             "all": "All",
-            "deleted": "Deleted",
             "pages": "Pages",
             "system": "System"
         },
         "tabs_deleted_description": "Pages moved to the trash — restore them or delete permanently.",
         "columns": {
             "title": "Title",
-            "type": "Type",
-            "subtype": "Subtype",
-            "parent": "Parent",
-            "status": "Status",
             "seo": "SEO",
             "updated": "Updated",
             "updated_by": "Updated by",
@@ -1131,7 +1133,6 @@
         },
         "tabs_edit": {
             "general": "General",
-            "seo": "SEO",
             "add_block": "+ Add block"
         },
         "sections": {
@@ -1141,7 +1142,6 @@
             "structure": "Structure",
             "ordering": "Ordering",
             "social": "Social networks",
-            "image": "Image",
             "schema": "Structured data",
             "source": "Source"
         },
@@ -1199,20 +1199,13 @@
             "view_on_site": "View on site",
             "preview_link": "Preview link",
             "preview_link_title": "Draft preview link",
-            "create": "Create",
             "create_title": "New page",
             "created": "Page created",
-            "save": "Save",
             "saved": "Page saved",
-            "delete": "Delete",
             "delete_title": "Delete page?",
             "delete_confirm": "The page will be moved to Deleted, where you can restore it later.",
             "deleted": "Page deleted",
-            "restore": "Restore",
             "restored": "Page restored",
-            "force_delete": "Delete permanently",
-            "force_delete_title": "Delete permanently?",
-            "force_delete_confirm": "This cannot be undone.",
             "force_deleted": "Page deleted permanently",
             "duplicate": "Duplicate"
         },
@@ -1225,11 +1218,9 @@
             "type": "Block type",
             "active": "Active",
             "sort": "Order",
-            "add": "Add",
             "added": "Block added (inactive) and saved. Configure and activate it when ready.",
             "remove": "Remove block",
             "remove_title": "Remove block?",
-            "remove_confirm": "This cannot be undone.",
             "removed": "Block removed"
         },
         "problem_blocks": {
@@ -1292,7 +1283,6 @@
                 "save": "Saved",
                 "restore": "Restored"
             },
-            "restore": "Restore",
             "restore_title": "Restore this revision?",
             "restore_confirm": "Any unsaved changes in this form will be lost. The page will be reverted to this revision's content.",
             "restored": "Page restored to the selected revision"
@@ -1353,7 +1343,6 @@
         },
         "og_preview": {
             "section_title": "Social preview",
-            "empty_title": "No title yet",
             "empty_description": "No description yet.",
             "no_image_hint": "No image resolved — set one here, on the page image, or as the site default."
         },
@@ -1443,6 +1432,7 @@
             "add_block": "Add block",
             "block_added": "Block added.",
             "block_removed": "Block removed.",
+            "block_moved": "Block moved",
             "detach_this_block": "Detach this block?",
             "detached_this_copy_is_edited": "Detached: this copy is edited here now.",
             "drafts": "Drafts",
@@ -1486,8 +1476,6 @@
             "dark": "Dark"
         },
         "actions": {
-            "save": "Save",
-            "saved": "Saved",
             "update_password": "Update password",
             "password_updated": "Password updated."
         },
@@ -1519,7 +1507,6 @@
         "columns": {
             "from": "From",
             "to": "To",
-            "locale": "Locale",
             "status": "Status",
             "auto": "Auto",
             "updated_by": "Updated by"
@@ -1541,14 +1528,10 @@
         },
         "actions": {
             "new": "New",
-            "create": "Create",
             "create_title": "New redirect",
             "created": "Redirect created",
-            "edit": "Edit",
             "edit_title": "Edit redirect",
-            "save": "Save",
             "saved": "Redirect saved",
-            "delete": "Delete",
             "deleted": "Redirect deleted",
             "delete_title": "Delete redirect?",
             "delete_confirm": "This cannot be undone."
@@ -1644,7 +1627,6 @@
     },
     "settings": {
         "common": {
-            "save": "Save",
             "saved": "Saved",
             "secret_set": "A value is saved. Type a new one to replace it, or leave blank to keep it.",
             "secret_clear": "Clear the saved value"
@@ -1991,12 +1973,8 @@
         },
         "actions": {
             "new": "New shared block",
-            "create": "Create",
             "create_title": "New shared block",
-            "edit": "Edit",
-            "save": "Save",
             "saved": "Shared block saved",
-            "delete": "Delete",
             "delete_title": "Delete shared block?",
             "delete_confirm": "The block is placed on no page; this cannot be undone.",
             "delete_in_use": "{1} Still placed in :count place — remove it there first.|[2,*] Still placed in :count places — remove it there first.",
@@ -2051,8 +2029,6 @@
         "title": "Users",
         "subtitle": "Create, edit, and grant or revoke cms access for users.",
         "columns": {
-            "name": "Name",
-            "email": "Email",
             "access": "CMS access"
         },
         "access": {
@@ -2083,9 +2059,7 @@
             "create": "Create user",
             "create_title": "Create user",
             "created": "User created",
-            "edit": "Edit",
             "edit_title": "Edit user",
-            "save": "Save",
             "saved": "User updated"
         },
         "empty": {

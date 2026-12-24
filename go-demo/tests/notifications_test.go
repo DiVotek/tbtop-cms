@@ -440,7 +440,7 @@ type orderShipped struct {
 	Channels []string
 }
 
-func (n orderShipped) Messages(to cms.Recipient) (notification.Messages, error) {
+func (n orderShipped) Messages(ctx context.Context, to cms.Recipient) (notification.Messages, error) {
 	return cms.Messages(n.Channels,
 		mail.Message{Subject: "Order " + n.Number + " shipped", HTML: "<p>On its way.</p>"},
 		cms.Short{
@@ -453,10 +453,10 @@ func (n orderShipped) Messages(to cms.Recipient) (notification.Messages, error) 
 // mail to the buyer ticked apart from the team's.
 type shippedType struct{}
 
-func (shippedType) Key() string               { return "shop.order_shipped" }
-func (shippedType) Label(string) string       { return "Order shipped" }
-func (shippedType) DefaultChannels() []string { return []string{"bell"} }
-func (shippedType) MailsCustomer() bool       { return true }
+func (shippedType) Key() string                          { return "shop.order_shipped" }
+func (shippedType) Label(context.Context, string) string { return "Order shipped" }
+func (shippedType) DefaultChannels() []string            { return []string{"bell"} }
+func (shippedType) MailsCustomer() bool                  { return true }
 
 // A host sends its own notification with laravel-go to the cms's team
 // through site.Notify: mail through the app's mailer, the bell through the
@@ -545,7 +545,7 @@ func TestAHostNotificationGoesOutOnTheCmsChannels(t *testing.T) {
 // leadArrived is a host's own form.submission: the bell only, its own words.
 type leadArrived struct{ cms.FormSubmissionNotification }
 
-func (n leadArrived) Messages(to cms.Recipient) (notification.Messages, error) {
+func (n leadArrived) Messages(ctx context.Context, to cms.Recipient) (notification.Messages, error) {
 	p := n.Payloads[to.Locale]
 
 	return cms.Messages([]string{"bell"}, mail.Message{}, cms.Short{

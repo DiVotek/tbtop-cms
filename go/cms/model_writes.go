@@ -38,10 +38,19 @@ func createRow[T any](ctx context.Context, values db.Values) (int64, error) {
 // while check (nil for none) looks at it; false when the row is gone or check
 // refuses it.
 func updateRow[T any](ctx context.Context, id int64, values db.Values, check func(*T) bool) (bool, error) {
+	return updateRowWith(ctx, id, check, func(context.Context, *T) (db.Values, error) { return values, nil })
+}
+
+// updateRowWith is updateRow with the values worked out from the locked row.
+func updateRowWith[T any](ctx context.Context, id int64, check func(*T) bool, valuesOf func(context.Context, *T) (db.Values, error)) (bool, error) {
 	written := false
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		rows, err := model.Query[T]().WhereEq("id", id).LockForUpdate().Get(ctx)
 		if err != nil || len(rows) == 0 || (check != nil && !check(&rows[0])) {
+			return err
+		}
+		values, err := valuesOf(ctx, &rows[0])
+		if err != nil {
 			return err
 		}
 		written = true
@@ -63,14 +72,35 @@ func deleteRow[T any](ctx context.Context, id int64, check func(*T) bool) (bool,
 	return true, model.Delete(ctx, &rows[0])
 }
 
-// createPage inserts a page row of values.
-func (store) createPage(ctx context.Context, values db.Values) (int64, error) {
-	return createRow[PageRow](ctx, values)
+// createPage inserts a page row of values; a live one moves the date of the
+// category that lists it.
+func (s store) createPage(ctx context.Context, values db.Values) (int64, error) {
+	row, err := rowOf[PageRow](values)
+	if err != nil {
+		return 0, err
+	}
+	if row.ParentID == nil {
+		return createRow[PageRow](ctx, values)
+	}
+	languages, err := liveLanguages(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var id int64
+	err = db.Transaction(ctx, func(ctx context.Context) error {
+		if id, err = createRow[PageRow](ctx, values); err != nil {
+			return err
+		}
+
+		return s.touchLists(ctx, nil, &row, nil, languages, now(ctx))
+	})
+
+	return id, err
 }
 
 // updatePageRow writes values to page id; 0 when the row is gone.
 func (s store) updatePageRow(ctx context.Context, id int64, values db.Values) (int64, error) {
-	ok, err := updateRow[PageRow](ctx, id, values, nil)
+	ok, err := s.updatePageAt(ctx, id, values, -1)
 	if !ok || err != nil {
 		return 0, err
 	}
@@ -79,9 +109,12 @@ func (s store) updatePageRow(ctx context.Context, id int64, values db.Values) (i
 }
 
 // updatePageAt writes values to page id; false when the row is gone or moved
-// past expectedLock (-1 for none).
-func (store) updatePageAt(ctx context.Context, id int64, values db.Values, expectedLock int64) (bool, error) {
-	return updateRow(ctx, id, values, func(p *PageRow) bool { return expectedLock < 0 || p.LockVersion == expectedLock })
+// past expectedLock (-1 for none). A write that moves updated_at dates the
+// locales it changes, and the category listing the page.
+func (s store) updatePageAt(ctx context.Context, id int64, values db.Values, expectedLock int64) (bool, error) {
+	return updateRowWith(ctx, id,
+		func(p *PageRow) bool { return expectedLock < 0 || p.LockVersion == expectedLock },
+		func(ctx context.Context, p *PageRow) (db.Values, error) { return s.datePageWrite(ctx, p, values) })
 }
 
 // deletePageRow removes page id.

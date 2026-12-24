@@ -59,17 +59,23 @@ func (c *CMS) identitySettingsSpec(s *admin.S, ctx *admin.Ctx) settingsSpec {
 		s.Select("identity_type").Label(t("settings.seo.fields.identity_type")).Options(types...).
 			HelperText(t("settings.seo.helpers.identity_type")).Rules("nullable", "in:"+strings.Join(identityTypes, ",")),
 		muted(s, t("settings.seo.helpers.identity_contacts")),
-		s.Section(identityOrganisationFields(s, t)...).Title(t("settings.seo.sections.identity_organization")).Variant("card"),
-		s.Section(identityBusinessFields(s, t)...).Title(t("settings.seo.sections.identity_local_business")).Variant("card"),
+		s.Section(identityOrganisationFields(s, t)...).Title(t("settings.seo.sections.identity_organization")).Variant("card").HiddenIf(notOrganisation),
+		s.Section(identityBusinessFields(s, t)...).Title(t("settings.seo.sections.identity_local_business")).Variant("card").HiddenIf(notBusiness),
 	)
 
 	return settingsSpec{key: "identity", label: t("settings.seo.tabs.identity"), formName: "identitySettings", form: form, body: body}
 }
 
+// The identity types a card of the form does not apply to: it is hidden with
+// its fields.
+var (
+	notOrganisation = admin.CondNotIn("identity_type", "organization", "online_store", "local_business")
+	notBusiness     = admin.CondNeq("identity_type", "local_business")
+)
+
 // identityOrganisationFields are an organisation's legal name and address;
 // street and city are required for a local business, in the default locale.
 func identityOrganisationFields(s *admin.S, t func(string) string) []admin.Node {
-	notOrganisation := admin.CondNotIn("identity_type", "organization", "online_store", "local_business")
 	business := admin.CondEq("identity_type", "local_business")
 
 	return []admin.Node{
@@ -90,7 +96,6 @@ func identityOrganisationFields(s *admin.S, t func(string) string) []admin.Node 
 // identityBusinessFields are a local business's schema.org type, opening
 // hours and coordinates.
 func identityBusinessFields(s *admin.S, t func(string) string) []admin.Node {
-	notBusiness := admin.CondNeq("identity_type", "local_business")
 	subtypes := make([]admin.Choice, 0, len(businessSubtypes)+1)
 	for _, subtype := range businessSubtypes {
 		subtypes = append(subtypes, admin.Opt(subtype, subtype))

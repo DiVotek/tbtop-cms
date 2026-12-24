@@ -184,6 +184,7 @@ function ManualPicks({ id, ids, cap, onChange, disabled, invalid, describedBy, o
 							<li key={value} className="flex items-center gap-2 rounded border px-2 py-1 text-sm">
 								<span className="min-w-0 flex-1 truncate">{option?.label ?? `#${value}`}</span>
 								{option?.draft ? <Badge variant="secondary">draft</Badge> : null}
+								{option?.deleted ? <Badge variant="secondary">{options?.deletedLabel ?? "Deleted"}</Badge> : null}
 								<Button type="button" variant="ghost" size="sm" disabled={disabled || index === 0} onClick={() => move(index, -1)} aria-label="Up">
 									↑
 								</Button>

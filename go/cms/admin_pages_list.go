@@ -90,13 +90,13 @@ func (c *CMS) pagesList(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 		Selects("id", "parent_id", "status", "published_at", "unpublish_at", "title", "summary", "is_indexable", "is_system", "system_key", "updated_by").
 		Columns(
 			admin.Col("name").Label(t("pages.columns.title")).Translatable().Emphasized().Sortable(),
-			admin.Col("type").Label(t("pages.columns.type")).Muted().Uppercase().
+			admin.Col("type").Label(t("pages.fields.type")).Muted().Uppercase().
 				FormatUsing(func(v any, _ admin.Row) any { return c.typeLabel(ctx.Ctx, asString(v)) }),
 			// Only once a host registers a subtype: before that every row would be blank.
-			admin.Col("subtype").Label(t("pages.columns.subtype")).Muted().Uppercase().
+			admin.Col("subtype").Label(t("pages.fields.subtype")).Muted().Uppercase().
 				FormatUsing(func(v any, _ admin.Row) any { return c.typeLabel(ctx.Ctx, asString(v)) }).
 				Visible(func(*admin.Ctx) bool { return len(c.baseTypeOrder()) < len(c.typeOrder) }),
-			admin.Col("parent_name").Label(t("pages.columns.parent")).Muted().Computed().
+			admin.Col("parent_name").Label(t("pages.fields.parent")).Muted().Computed().
 				FormatUsing(func(_ any, row admin.Row) any {
 					if id, ok := positiveID(row["parent_id"]); ok {
 						return data.names[id]
@@ -104,7 +104,7 @@ func (c *CMS) pagesList(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 
 					return ""
 				}),
-			admin.Col("display_state").Label(t("pages.columns.status")).Computed().
+			admin.Col("display_state").Label(t("pages.fields.status")).Computed().
 				FormatUsing(func(_ any, row admin.Row) any { return t("pages.status." + rowDisplayState(row, at)) }).
 				Badge(admin.Badges{
 					t("pages.status.published"): {Color: admin.ColorSuccess},
@@ -153,11 +153,11 @@ func (c *CMS) pagesList(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 		).
 		Tabs(tabs...).
 		Filters(
-			s.Select("parent_id").Label(t("pages.columns.parent")).Options(filterParents...).
+			s.Select("parent_id").Label(t("pages.fields.parent")).Options(filterParents...).
 				FilterUsing(func(_ *admin.Ctx, q any, v any) (any, error) {
 					return q.(*db.Query).WhereEq("parent_id", asString(v)), nil
 				}),
-			s.Select("display_state").Label(t("pages.columns.status")).Options(
+			s.Select("display_state").Label(t("pages.fields.status")).Options(
 				admin.Opt("draft", t("pages.status.draft")), admin.Opt("scheduled", t("pages.status.scheduled")),
 				admin.Opt("published", t("pages.status.published")), admin.Opt("expired", t("pages.status.expired")),
 			).FilterUsing(c.pageStateFilter(func(p *PageRow) string { return displayState(p, now(ctx)) })),
@@ -302,7 +302,7 @@ func (c *CMS) pageTabs(adminCtx *admin.Ctx, t translate) ([]*admin.Tab, error) {
 		Query(func(_ *admin.Ctx, q any) (any, error) {
 			return q.(*db.Query).WhereNull("deleted_at").WhereEq("is_system", true).WhereNe("system_key", "home"), nil
 		}))
-	tabs = append(tabs, admin.NewTab("deleted").Label(t("pages.tabs.deleted")).Count().
+	tabs = append(tabs, admin.NewTab("deleted").Label(t("common.deleted")).Count().
 		Description(t("pages.tabs_deleted_description")).
 		Query(func(_ *admin.Ctx, q any) (any, error) { return q.(*db.Query).WhereNotNull("deleted_at"), nil }))
 
@@ -492,7 +492,7 @@ func optionalID(v any) *int64 {
 }
 
 func (c *CMS) pageCreateAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
-	create := s.Action("pageCreateSave").Label(tr(ctx, "pages.actions.create")).Color(admin.ColorPrimary).
+	create := s.Action("pageCreateSave").Label(tr(ctx, "tbtop-admin::action.create")).Color(admin.ColorPrimary).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			t := func(key string, pairs ...string) string { return tr(actx.Ctx, key, pairs...) }
 			typ, parent, sub, why, err := c.createPlace(actx, t, actx.Form)
@@ -553,7 +553,7 @@ func (c *CMS) pageDuplicateAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuild
 }
 
 func (c *CMS) pageRestoreAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
-	return RowButton(s.Action("pageRestore"), "rotate-ccw", tr(ctx, "pages.actions.restore")).
+	return RowButton(s.Action("pageRestore"), "rotate-ccw", tr(ctx, "tbtop-admin::action.restore")).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			page, err := c.clickedTrashedPage(actx)
 			if err != nil || page == nil {
@@ -573,7 +573,7 @@ func (c *CMS) pageRestoreAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder
 }
 
 func (c *CMS) pageForceDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
-	return RowDelete(s, ctx, "pageForceDelete", tr(ctx, "pages.actions.force_delete"), tr(ctx, "pages.actions.force_delete_title"), tr(ctx, "pages.actions.force_delete_confirm"),
+	return RowDelete(s, ctx, "pageForceDelete", tr(ctx, "tbtop-admin::action.force_delete"), tr(ctx, "tbtop-admin::force_delete.confirm.title"), tr(ctx, "tbtop-admin::force_delete.confirm.body"),
 		func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			page, err := c.clickedTrashedPage(actx)
 			if err != nil || page == nil {

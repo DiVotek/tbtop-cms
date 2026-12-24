@@ -61,7 +61,6 @@ func (c *CMS) ExtendPanel(p *admin.Panel) error {
 	}
 	p.User = namedUser(p.User)
 	c.uiLocales, c.uiLocale = p.Locales, p.Locale
-	p.Strings = c.panelStrings(p.Strings)
 	p.Pages = append(p.Pages,
 		c.dashboardPage(), c.profilePage(),
 		c.section(c.pagesIndexPage(), AbilityPages), c.section(c.pageEditPage(), AbilityPages),
@@ -158,29 +157,54 @@ func (c *CMS) addNavGroups(p *admin.Panel) {
 // navLabel is the label in the panel's locale when the cms has it, else fallback.
 func navLabel(fallback, key string) func(*admin.Ctx) string {
 	return func(ctx *admin.Ctx) string {
-		if locale := lang.Bundled(ctx.Locale); lang.Has(locale, key) {
-			return lang.T(locale, key)
+		if lang.Has(ctx, ctx.Locale, key) {
+			return lang.T(ctx, ctx.Locale, key)
 		}
 
 		return fallback
 	}
 }
 
-// ui is the panel's locale as a bundled one.
-func ui(ctx *admin.Ctx) string { return lang.Bundled(ctx.Locale) }
+// ui is the panel's locale.
+func ui(ctx *admin.Ctx) string { return ctx.Locale }
 
 // tr is the cms UI string key in the panel's locale.
-func tr(ctx *admin.Ctx, key string, pairs ...string) string {
-	if len(pairs) > 0 {
-		return lang.With(ui(ctx), key, pairs...)
+// inSection is section's key ("users" and "actions.invite" is
+// "users.actions.invite"), or key itself when it is one of the strings every
+// page shares ("tbtop-admin::entity.update.success", "tbtop-admin::action.save").
+func inSection(section, key string) string {
+	if strings.HasPrefix(key, "common.") || strings.HasPrefix(key, lang.AdminPrefix) {
+		return key
 	}
 
-	return lang.T(ui(ctx), key)
+	return section + "." + key
+}
+
+func tr(ctx *admin.Ctx, key string, pairs ...string) string {
+	if len(pairs) > 0 {
+		return lang.With(ctx, ui(ctx), key, pairs...)
+	}
+
+	return lang.T(ctx, ui(ctx), key)
 }
 
 // choice is a pluralized UI string with :count filled.
 func choice(ctx *admin.Ctx, key string, count int) string {
-	return lang.Choice(ui(ctx), key, int64(count), "count", strconv.Itoa(count))
+	return lang.Choice(ctx, ui(ctx), key, int64(count), "count", strconv.Itoa(count))
+}
+
+// hostText is text a host wrote (a block's label, a field's) in ctx's
+// locale, from the application's translations. An API call has no panel, and
+// there admin's Ctx.Text answers the text as written.
+func hostText(ctx *admin.Ctx, text string) string {
+	if ctx == nil {
+		return text
+	}
+	if line, ok := lang.Translated(ctx, ui(ctx), text); ok {
+		return line
+	}
+
+	return ctx.Text(text)
 }
 
 // trFn is a page title or nav label in the panel's locale.

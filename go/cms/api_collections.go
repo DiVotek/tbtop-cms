@@ -9,7 +9,7 @@ import (
 )
 
 /* Collection entries in the API (phones, emails, social links, the host's
-own collections): list, create, change and delete, through the entry form's
+own collections): list, create, change, delete and restore, through the entry form's
 own fields and rules, as the panel's entry editor saves them. A change names
 only the fields it changes and is checked against the entry's lock_version
 (If-Match), like a page. */
@@ -57,21 +57,40 @@ func (a *apiCall) collectionBriefs() ([]any, error) {
 }
 
 func entryJSON(e EntryRow, fs apiTypeFields) *Object {
-	return Obj("id", e.ID, "status", e.Status, "lock_version", e.LockVersion, "title", e.Title, "data", fs.present(e.Data()))
+	return Obj("id", e.ID, "status", e.Status, "lock_version", e.LockVersion, "title", e.Title, "data", fs.present(e.Data()),
+		"created_at", isoTime(e.CreatedAt), "updated_at", isoTime(e.UpdatedAt))
 }
 
-// entries is GET collections/{collection}/entries: every entry, drafts too,
-// in the editor's order.
+// entries is GET collections/{collection}/entries: the entries, drafts
+// too, in the editor's order, 50 a page (page, per_page); status filters,
+// updated_since keeps the entries changed at or after a date, as for pages.
 func (a *apiCall) entries() (apiAnswer, error) {
 	col, missing := a.collection()
 	if missing != nil {
 		return *missing, nil
 	}
+	var errs apiErrors
+	q := entriesQuery(col.Key())
+	per := perPage(a.input, &errs)
+	if text, ok := stringFilter(a.input, "status", &errs); ok {
+		q = q.WhereEq("status", text)
+	}
+	if at, ok := dateFilter(a.input, "updated_since", &errs); ok {
+		q = q.Where("updated_at", ">=", at)
+	}
+	if !errs.empty() {
+		return apiInvalid(&errs), nil
+	}
 	_, fs, err := a.entryForm(col)
 	if err != nil {
 		return apiAnswer{}, err
 	}
-	rows, err := a.c.store.entries(a, col.Key(), true)
+	total, err := q.Count(a)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	page := pageNumber(a.input)
+	rows, err := q.Offset(int((page - 1) * per)).Limit(int(per)).Get[EntryRow](a)
 	if err != nil {
 		return apiAnswer{}, err
 	}
@@ -80,7 +99,7 @@ func (a *apiCall) entries() (apiAnswer, error) {
 		data[i] = entryJSON(e, fs)
 	}
 
-	return apiJSON(200, Obj("key", col.Key(), "fields", briefFields(fs, ""), "data", data)), nil
+	return apiJSON(200, Obj("key", col.Key(), "fields", briefFields(fs, ""), "data", data, "meta", pageMeta(page, per, int64(total)))), nil
 }
 
 // entryInput is the {data, status} sent, laid over stored and checked by
@@ -185,8 +204,8 @@ func (a *apiCall) updateEntry() (apiAnswer, error) {
 	return a.entryAnswer(col, e.ID, http.StatusOK)
 }
 
-// deleteEntry is DELETE collections/{collection}/entries/{entry}; pages and
-// blocks that picked it simply stop showing it.
+// deleteEntry is DELETE collections/{collection}/entries/{entry}: the entry
+// goes to the trash; pages and blocks that picked it simply stop showing it.
 func (a *apiCall) deleteEntry() (apiAnswer, error) {
 	col, missing := a.collection()
 	if missing != nil {
@@ -196,11 +215,33 @@ func (a *apiCall) deleteEntry() (apiAnswer, error) {
 	if refused != nil || err != nil {
 		return deref(refused), err
 	}
-	if _, err := a.c.store.deleteEntry(a, col.Key(), e.ID); err != nil {
+	if _, err := a.c.store.trashEntry(a, col.Key(), e.ID); err != nil {
 		return apiAnswer{}, err
 	}
 
 	return apiAnswer{status: http.StatusNoContent}, nil
+}
+
+// restoreEntry is POST collections/{collection}/entries/{entry}/restore: an
+// entry in the trash comes back as it was, a published one on the site.
+func (a *apiCall) restoreEntry() (apiAnswer, error) {
+	col, missing := a.collection()
+	if missing != nil {
+		return *missing, nil
+	}
+	id, ok := a.pathID("entry")
+	if !ok {
+		return apiMessage(404, "No such entry."), nil
+	}
+	restored, err := a.c.store.restoreEntry(a, col.Key(), id)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	if !restored {
+		return apiMessage(404, "No entry with this id is in the trash of ["+col.Key()+"]."), nil
+	}
+
+	return a.entryAnswer(col, id, http.StatusOK)
 }
 
 func (a *apiCall) entryAnswer(col Collection, id int64, status int) (apiAnswer, error) {

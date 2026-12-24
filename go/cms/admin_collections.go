@@ -15,8 +15,8 @@ import (
 )
 
 /* Collections in the admin: one page with a tab per collection (the built-ins
-first), each an entries table (drag to reorder, click to edit, delete per row)
-and an "Add" modal; an entry's page, saved with optimistic locking; and POST
+first), each an entries table (drag to reorder, click to edit, delete per row,
+a Deleted tab to restore from or delete for good) and an "Add" modal; an entry's page, saved with optimistic locking; and POST
 {admin}/entry-search, the collection field's picker. */
 
 // collectionTabs is the tabs block's name: ?tab[collections]=key opens one.
@@ -77,17 +77,36 @@ func (c *CMS) entriesTable(s *admin.S, ctx *admin.Ctx, col Collection) *admin.Ta
 
 					return "#" + admin.ToString(row["id"])
 				}),
-			admin.Col("status").Label(tr(ctx, "collections.columns.status")).Badge(admin.Badges{
-				EntryPublished: {Label: tr(ctx, "collections.status.published"), Color: admin.ColorSuccess},
-				EntryDraft:     {Label: tr(ctx, "collections.status.draft"), Color: admin.ColorGray},
+			admin.Col("status").Label(tr(ctx, "collections.fields.status")).Badge(admin.Badges{
+				EntryPublished: {Label: tr(ctx, "common.published"), Color: admin.ColorSuccess},
+				EntryDraft:     {Label: tr(ctx, "common.draft"), Color: admin.ColorGray},
 			}),
 			admin.Col("updated_at").Label(tr(ctx, "collections.columns.updated_at")).Datetime(),
+			// Off by default: projected so the row actions tell trashed rows apart.
+			admin.Col("deleted_at").Label(tr(ctx, "collections.columns.deleted_at")).Datetime().Toggleable(true, true),
+		).
+		// The first tab is the one rows are dragged in.
+		Tabs(
+			admin.NewTab("all").Label(tr(ctx, "collections.tabs.all")).
+				Query(func(_ *admin.Ctx, q any) (any, error) { return q.(*db.Query).WhereNull("deleted_at"), nil }),
+			admin.NewTab("deleted").Label(tr(ctx, "common.deleted")).Count().Description(tr(ctx, "collections.tabs.deleted_description")).
+				Query(func(_ *admin.Ctx, q any) (any, error) { return q.(*db.Query).WhereNotNull("deleted_at"), nil }),
 		).
 		Selects("id").
 		Searchable("title").
 		Reorderable("sort_order", c.reorderEntries(key)).
-		RecordURL(func(row admin.Row) string { return ctx.URL("cms.collections.edit", key, row["id"]) }).
-		RowActions(c.deleteEntryAction(s, ctx, key, name)).
+		RecordURL(func(row admin.Row) string {
+			if row["deleted_at"] != nil {
+				return ""
+			}
+
+			return ctx.URL("cms.collections.edit", key, row["id"])
+		}).
+		RowActions(
+			c.deleteEntryAction(s, ctx, key, name),
+			c.restoreEntryAction(s, ctx, key, name),
+			c.forceDeleteEntryAction(s, ctx, key, name),
+		).
 		EmptyState(tr(ctx, "collections.empty.title"), tr(ctx, "collections.empty.description"), "library")
 }
 
@@ -97,7 +116,7 @@ func (c *CMS) reorderEntries(key string) admin.ReorderUsing {
 	return func(actx *admin.ActionCtx, ids []any, _ any) (*admin.Effects, error) {
 		err := db.Transaction(actx, func(ctx context.Context) error {
 			for index, id := range ids {
-				if _, err := db.Table(tableEntries).WhereEq("collection", key).WhereEq("id", id).
+				if _, err := db.Table(tableEntries).WhereEq("collection", key).WhereEq("id", id).WhereNull("deleted_at").
 					Update(ctx, db.Values{"sort_order": index}); err != nil {
 					return err
 				}
@@ -111,18 +130,43 @@ func (c *CMS) reorderEntries(key string) admin.ReorderUsing {
 }
 
 func (c *CMS) deleteEntryAction(s *admin.S, ctx *admin.Ctx, key, table string) *admin.ActionBuilder {
-	return RowDelete(s, ctx, table+"Delete", tr(ctx, "collections.actions.delete"),
+	return RowDelete(s, ctx, table+"Delete", tr(ctx, "tbtop-admin::action.delete"),
 		tr(ctx, "collections.actions.delete_title"), tr(ctx, "collections.actions.delete_confirm"),
-		func(actx *admin.ActionCtx) (admin.Outcome, error) {
-			if id, ok := clickedID(actx); ok {
-				// Scoped to the table's collection: a row of another one is not deleted through it.
-				if _, err := c.store.deleteEntry(actx, key, id); err != nil {
-					return nil, err
-				}
-			}
+		entryRowHandler(c.store.trashEntry, key, table, "collections.actions.deleted")).
+		HiddenIf(admin.CondNotEmpty("deleted_at"))
+}
 
-			return admin.NewEffects().Notify(tr(actx.Ctx, "collections.actions.deleted")).RefreshTable(table), nil
-		})
+func (c *CMS) restoreEntryAction(s *admin.S, ctx *admin.Ctx, key, table string) *admin.ActionBuilder {
+	return RowButton(s.Action(table+"Restore"), "rotate-ccw", tr(ctx, "tbtop-admin::action.restore")).
+		Handle(entryRowHandler(c.store.restoreEntry, key, table, "collections.actions.restored"), admin.NeedRow).
+		HiddenIf(admin.CondEmpty("deleted_at"))
+}
+
+func (c *CMS) forceDeleteEntryAction(s *admin.S, ctx *admin.Ctx, key, table string) *admin.ActionBuilder {
+	return RowDelete(s, ctx, table+"ForceDelete", tr(ctx, "tbtop-admin::action.force_delete"),
+		tr(ctx, "tbtop-admin::force_delete.confirm.title"), tr(ctx, "tbtop-admin::force_delete.confirm.body"),
+		entryRowHandler(c.store.forceDeleteEntry, key, table, "collections.actions.force_deleted")).
+		HiddenIf(admin.CondEmpty("deleted_at"))
+}
+
+// entryRowHandler runs move on the clicked entry of the table's collection (a
+// row of another one is not touched through it) and says done.
+func entryRowHandler(move func(ctx context.Context, key string, id int64) (bool, error), key, table, done string) admin.ActionHandler {
+	return func(actx *admin.ActionCtx) (admin.Outcome, error) {
+		id, ok := clickedID(actx)
+		if !ok {
+			return nil, notFoundError(tr(actx.Ctx, "collections.port.no_entry"))
+		}
+		moved, err := move(actx, key, id)
+		if err != nil {
+			return nil, err
+		}
+		if !moved {
+			return nil, notFoundError(tr(actx.Ctx, "collections.port.no_entry"))
+		}
+
+		return admin.NewEffects().Notify(tr(actx.Ctx, done)).RefreshTable(table), nil
+	}
 }
 
 // entryFields are the collection's fields as the editor shows them (the
@@ -138,8 +182,8 @@ func (c *CMS) entryFields(s *admin.S, ctx *admin.Ctx, col Collection, ec *Editor
 	nodes = c.renamedForm(nodes, func(name string) string { return name }, ec)
 
 	return append(nodes, s.Select("status").Label(tr(ctx, "collections.fields.status")).Required().Options(
-		admin.Opt(EntryPublished, tr(ctx, "collections.status.published")),
-		admin.Opt(EntryDraft, tr(ctx, "collections.status.draft")),
+		admin.Opt(EntryPublished, tr(ctx, "common.published")),
+		admin.Opt(EntryDraft, tr(ctx, "common.draft")),
 	).Rules("in:"+EntryDraft+","+EntryPublished))
 }
 
@@ -196,7 +240,7 @@ func entryTitle(col Collection, data map[string]any, locale, fallback string) st
 func (c *CMS) createEntryAction(s *admin.S, ctx *admin.Ctx, col Collection, ec *EditorContext) *admin.ActionBuilder {
 	suffix := "_" + strings.ReplaceAll(col.Key(), "-", "_")
 	title := tr(ctx, "collections.actions.new", "name", collectionLabel(ctx, col, true))
-	create := s.Action("entryCreateSave"+suffix).Label(tr(ctx, "collections.actions.create")).Color(admin.ColorPrimary).
+	create := s.Action("entryCreateSave"+suffix).Label(tr(ctx, "tbtop-admin::action.create")).Color(admin.ColorPrimary).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			data := entryData(col, actx.Form, nil)
 			id, err := c.store.insertEntry(actx, col.Key(), entryTitle(col, data, ec.Locale, ec.Locale), entryStatus(actx.Form), data)
@@ -204,7 +248,7 @@ func (c *CMS) createEntryAction(s *admin.S, ctx *admin.Ctx, col Collection, ec *
 				return nil, err
 			}
 
-			return admin.NewEffects().CloseModal().Notify(tr(actx.Ctx, "collections.actions.saved")).
+			return admin.NewEffects().CloseModal().Notify(tr(actx.Ctx, "tbtop-admin::entity.update.success")).
 				Redirect(actx.URL("cms.collections.edit", col.Key(), id)), nil
 		}, admin.NeedForm)
 	form := s.Form("entryCreate"+suffix, append(c.entryFields(s, ctx, col, ec), ModalFooter(s, ctx, "entryCreateCancel"+suffix, create))...).
@@ -215,7 +259,7 @@ func (c *CMS) createEntryAction(s *admin.S, ctx *admin.Ctx, col Collection, ec *
 
 func (c *CMS) collectionEntryPage() *admin.Page {
 	return &admin.Page{
-		Path: "cms/collections/{collection}/{entry}/edit", Name: "cms.collections.edit", Title: "Edit entry",
+		Path: "cms/collections/{collection}/{entry}/edit", Name: "cms.collections.edit", Title: "Edit entry", TitleFn: trFn("collections.port.edit_entry"),
 		Breadcrumbs: func(ctx *admin.PageCtx) []admin.Crumb {
 			key := ctx.Params["collection"]
 			label := key
@@ -259,7 +303,7 @@ func (c *CMS) collectionEntryEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node,
 		record[k] = v
 	}
 	reload := ctx.URL("cms.collections.edit", col.Key(), id)
-	buttons := EditButtons{Save: tr(ctx.Ctx, "collections.actions.save"), Cancel: collectionListURL(ctx.Ctx, col.Key())}
+	buttons := EditButtons{Save: tr(ctx.Ctx, "tbtop-admin::action.save"), Cancel: collectionListURL(ctx.Ctx, col.Key())}
 	children := []admin.Node{s.Number("lock_version").SetMeta("hidden", true)}
 	children = append(children, c.entryFields(s, ctx.Ctx, col, ec)...)
 	form := EditForm(s, ctx.Ctx, "entryEditor", buttons, children...).Record(record).
@@ -277,7 +321,7 @@ func (c *CMS) collectionEntryEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node,
 				return admin.NewEffects().Notify(tr(actx.Ctx, "collections.conflict"), "error").Redirect(reload), nil
 			}
 
-			return admin.NewEffects().Notify(tr(actx.Ctx, "collections.actions.saved")).Redirect(reload), nil
+			return admin.NewEffects().Notify(tr(actx.Ctx, "tbtop-admin::entity.update.success")).Redirect(reload), nil
 		})
 	name := entryTitle(col, stored, ui(ctx.Ctx), ec.Locale)
 	if name == "" {
@@ -291,7 +335,7 @@ func (c *CMS) collectionEntryEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node,
 // entrySearch is POST {admin}/entry-search: {collection, search} → the
 // first 20 entries by the editor's order whose title holds search;
 // {collection, ids} → those entries in the order given. Drafts are offered
-// and marked. Admins only.
+// and marked; one in the trash is only looked up by id, marked too. Admins only.
 func (c *CMS) entrySearch(r *web.Request) *web.Response {
 	userID := auth.ID(r.Context())
 	if userID == "" {
@@ -357,11 +401,11 @@ func (c *CMS) entrySearch(r *web.Request) *web.Response {
 			label = fmt.Sprintf("#%d", row.ID)
 		}
 		options = append(options, map[string]any{
-			"value": fmt.Sprintf("%d", row.ID), "label": label, "draft": row.Status != EntryPublished,
+			"value": fmt.Sprintf("%d", row.ID), "label": label, "draft": row.Status != EntryPublished, "deleted": row.DeletedAt != nil,
 		})
 	}
 
 	return web.JSON(map[string]any{"options": options})
 }
 
-func hasUIString(ctx *admin.Ctx, key string) bool { return lang.Has(ui(ctx), key) }
+func hasUIString(ctx *admin.Ctx, key string) bool { return lang.Has(ctx, ui(ctx), key) }

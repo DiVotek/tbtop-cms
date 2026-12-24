@@ -73,6 +73,13 @@ func (c *CMS) seoSettingsSpec(s *admin.S, ctx *admin.Ctx) settingsSpec {
 			}
 
 			return "", nil
+		}, show: func(record, _ map[string]any) {
+			// The site reads a stored null as unset, so the form shows its fallback.
+			for field, fallback := range seoDefaults {
+				if record[field] == nil {
+					record[field] = fallback
+				}
+			}
 		}}
 	for _, key := range c.typeOrder {
 		for _, slot := range []string{"title", "description"} {
@@ -97,7 +104,7 @@ func (c *CMS) seoIndexing(s *admin.S, ctx *admin.Ctx, t func(string) string) adm
 		s.Boolean("seo_indexing_enabled").Label(t("settings.seo.fields.indexing_enabled")).
 			HelperText(t("settings.seo.helpers.indexing_enabled")),
 		s.Number("seo_sitemap_per_chunk").Label(t("settings.port.sitemap_entries_per_file")).Placeholder("1000").
-			Rules("integer", "min:1", "max:50000"),
+			Rules("nullable", "integer", "min:1", "max:50000"),
 		s.Textarea("seo_robots_extra").Label(t("settings.seo.fields.robots_extra")).Placeholder("Crawl-delay: 10").
 			HelperText(t("settings.port.appended_to_robots_txt_below")).Rules("max:4000"),
 		s.Boolean("seo_indexnow_enabled").Label(t("settings.seo.fields.indexnow_enabled")).
@@ -186,7 +193,7 @@ func seoNotFound(s *admin.S, t func(string) string) admin.Node {
 		s.Boolean("seo_not_found_enabled").Label(t("settings.seo.fields.not_found_enabled")).Default(true).
 			HelperText(t("settings.seo.helpers.not_found_enabled")),
 		s.Number("seo_not_found_retention_days").Label(t("settings.seo.fields.not_found_retention_days")).
-			Rules("integer", "min:1").Default(90).
+			Rules("nullable", "integer", "min:1").Default(90).
 			HelperText(t("settings.seo.helpers.not_found_retention_days")),
 	)
 }

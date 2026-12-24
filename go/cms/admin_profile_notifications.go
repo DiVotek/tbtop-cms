@@ -38,10 +38,10 @@ func (c *CMS) notificationsTab(s *admin.S, ctx *admin.PageCtx) (*admin.TabSpec, 
 	for _, key := range keys {
 		field := channelsField(key)
 		record[field] = c.adminChannels(picks, key, settings)
-		fields = append(fields, s.CheckboxList(field).Label(c.notificationTypes[key].Label(ui(ctx.Ctx))).Options(options...))
+		fields = append(fields, s.CheckboxList(field).Label(c.notificationTypes[key].Label(ctx, ui(ctx.Ctx))).Options(options...))
 	}
 	fields = append(fields, s.DisplayText(t("profile.notifications.telegram_hint")),
-		s.Flex(s.Spacer(), s.Action("save_notifications").Label(t("profile.actions.save")).Color(admin.ColorPrimary).Submit()).Justify("end"))
+		s.Flex(s.Spacer(), s.Action("save_notifications").Label(t("tbtop-admin::action.save")).Color(admin.ColorPrimary).Submit()).Justify("end"))
 	form := s.Form("notifications", fields...).Record(record).
 		OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
 			userID := auth.ID(actx)
@@ -70,7 +70,7 @@ func (c *CMS) notificationsTab(s *admin.S, ctx *admin.PageCtx) (*admin.TabSpec, 
 				return nil, err
 			}
 
-			return admin.NewEffects().Notify(tr(actx.Ctx, "profile.actions.saved")), nil
+			return admin.NewEffects().Notify(tr(actx.Ctx, "tbtop-admin::entity.update.success")), nil
 		})
 
 	return tab.Children(form), nil

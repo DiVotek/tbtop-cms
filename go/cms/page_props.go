@@ -265,7 +265,7 @@ func (c *CMS) fallbackProps(rc *ResolveContext) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	heading := lang.T(rc.Locales.Locale, "errors.4xx.heading")
+	heading := lang.T(rc, rc.Locales.Locale, "errors.4xx.heading")
 	card := "summary"
 	if asString(settings["seo.twitter_card"]) == "summary_large_image" {
 		card = "summary_large_image"
@@ -312,7 +312,7 @@ const maxRedirectHops = 10
 // redirect is the redirect for a path no page answers, following chains; nil
 // for no match or a loop.
 func (c *CMS) redirect(ctx context.Context, path string, locales Locales, query string) (*answer, error) {
-	from := normalizePath(path)
+	from := redirectPath(path)
 	first, err := c.matchRedirect(ctx, from, locales.Locale)
 	if err != nil || first == nil {
 		return nil, err
@@ -329,7 +329,7 @@ func (c *CMS) redirect(ctx context.Context, path string, locales Locales, query 
 
 			break
 		}
-		to := normalizePath(current.ToPath)
+		to := redirectPath(current.ToPath)
 		if slices.Contains(seen, to) {
 			return nil, nil
 		}
@@ -346,7 +346,7 @@ func (c *CMS) redirect(ctx context.Context, path string, locales Locales, query 
 		current = next
 	}
 
-	return &answer{kind: answerRedirect, location: withQuery(target, query), status: first.StatusCode}, nil
+	return &answer{kind: answerRedirect, location: asciiURL(withQuery(target, query)), status: first.StatusCode}, nil
 }
 
 // matchRedirect: the locale's own row wins over an any-locale one; both

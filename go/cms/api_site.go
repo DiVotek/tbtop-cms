@@ -3,6 +3,7 @@ package cms
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -308,11 +309,14 @@ func (a *apiCall) writeRedirect(id int64) (apiAnswer, error) {
 		}
 	}
 	if to != "" && locale != "" {
-		live, err := a.isPublishedPage(to, locale)
+		live, waiting, err := a.publishedPage(to, locale)
 		if err != nil {
 			return apiAnswer{}, err
 		}
-		if !live {
+		switch {
+		case waiting != nil:
+			errs.add("to_path", fmt.Sprintf("%s is page %d, not live yet: a redirect to it would lead to a 404. Publish page %d first, then save the redirect.", to, waiting.ID, waiting.ID))
+		case !live:
 			errs.add("to_path", "The target must be the path of a published page of this site with an address in this locale.")
 		}
 	}
@@ -322,7 +326,7 @@ func (a *apiCall) writeRedirect(id int64) (apiAnswer, error) {
 	created := id == 0
 	id, err := a.c.SaveRedirect(a, RedirectInput{Locale: locale, From: from, To: to, Status: status}, id)
 	if re, ok := errors.AsType[*RedirectError](err); ok {
-		errs.add(apiRedirectField(re.Field), re.Message("en"))
+		errs.add(apiRedirectField(re.Field), re.Message(a, "en"))
 
 		return apiInvalid(&errs), nil
 	}
@@ -374,21 +378,26 @@ func containsString(list []string, s string) bool {
 	return false
 }
 
-func (a *apiCall) isPublishedPage(target, locale string) (bool, error) {
+// publishedPage reports target a live page in locale, or the page there
+// that is not live yet (a draft, or one scheduled later).
+func (a *apiCall) publishedPage(target, locale string) (bool, *PageRow, error) {
 	target = strings.TrimSpace(target)
 	if isExternal(target) {
-		return false, nil
+		return false, nil, nil
 	}
 	id, found, err := a.c.store.pageIDByPath(a, locale, normalizePath(target))
 	if err != nil || !found {
-		return false, err
+		return false, nil, err
 	}
 	p, err := a.c.store.page(a, id)
-	if err != nil || p == nil {
-		return false, err
+	if err != nil || p == nil || p.isErrorPage() || p.DeletedAt != nil {
+		return false, nil, err
+	}
+	if !p.IsLive(now(a)) {
+		return false, p, nil
 	}
 
-	return p.IsLive(now(a)) && !p.isErrorPage(), nil
+	return true, nil, nil
 }
 
 // deleteRedirect is DELETE redirects/{id}: only a redirect this token created.

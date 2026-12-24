@@ -31,15 +31,15 @@ func (c *CMS) checkMediaDisk(ctx context.Context, locale string) (HealthResult, 
 	written, cleaned, err := probeDisk(ctx, storage.Use(name), probe)
 	switch {
 	case err != nil:
-		return result(locale, id, HealthError, "failed", "hints.failed", "disk", name, "error", err.Error()), nil
+		return result(ctx, locale, id, HealthError, "failed", "hints.failed", "disk", name, "error", err.Error()), nil
 	case !written:
-		return result(locale, id, HealthError, "failed", "hints.failed", "disk", name,
-			"error", lang.T(locale, "health.checks.media_disk_writable.write_verified_false")), nil
+		return result(ctx, locale, id, HealthError, "failed", "hints.failed", "disk", name,
+			"error", lang.T(ctx, locale, "health.checks.media_disk_writable.write_verified_false")), nil
 	case !cleaned:
-		return result(locale, id, HealthWarning, "delete_failed", "hints.delete_failed", "disk", name, "path", probe), nil
+		return result(ctx, locale, id, HealthWarning, "delete_failed", "hints.delete_failed", "disk", name, "path", probe), nil
 	}
 
-	return result(locale, id, HealthOK, "ok", "", "disk", name), nil
+	return result(ctx, locale, id, HealthOK, "ok", "", "disk", name), nil
 }
 
 func probeDisk(ctx context.Context, disk *storage.Disk, probe string) (written, cleaned bool, err error) {
@@ -68,11 +68,19 @@ func (c *CMS) checkNotifications(ctx context.Context, locale string) (HealthResu
 	if err != nil {
 		return HealthResult{}, err
 	}
+	staff, err := c.staffRecipients(ctx, settings)
+	if err != nil {
+		return HealthResult{}, err
+	}
+	routed, err := c.routeRecipients(ctx, FormSubmission, staff)
+	if err != nil {
+		return HealthResult{}, err
+	}
 	enabled := enabledChannels(FormSubmission, typeDefaultChannels(c.notificationTypes[FormSubmission]), settings)
-	hint := func(key string) string { return lang.T(locale, "health.checks."+id+".hints."+key) }
+	hint := func(key string) string { return lang.T(ctx, locale, "health.checks."+id+".hints."+key) }
 	var problems []string
 	if slices.Contains(enabled, "mail") {
-		if len(listSetting(settings["notifications.mail.recipients"])) == 0 {
+		if !slices.ContainsFunc(routed, func(r Recipient) bool { return r.Email != "" }) {
 			problems = append(problems, hint("mail_no_recipients"))
 		}
 		if strings.TrimSpace(config.From(ctx).Mail.FromAddress) == "" {
@@ -83,15 +91,15 @@ func (c *CMS) checkNotifications(ctx context.Context, locale string) (HealthResu
 		if token, _ := settings["notifications.telegram.bot_token"].(string); strings.TrimSpace(token) == "" {
 			problems = append(problems, hint("telegram_no_token"))
 		}
-		if len(chatIDs(settings["notifications.telegram.chat_ids"])) == 0 {
+		if !slices.ContainsFunc(routed, func(r Recipient) bool { return r.ChatID != "" }) {
 			problems = append(problems, hint("telegram_no_chat_ids"))
 		}
 	}
 	if len(problems) == 0 {
-		return result(locale, id, HealthOK, "ok", ""), nil
+		return result(ctx, locale, id, HealthOK, "ok", ""), nil
 	}
 
-	return result(locale, id, HealthWarning, "warning", "hints.combined", "details", strings.Join(problems, " ")), nil
+	return result(ctx, locale, id, HealthWarning, "warning", "hints.combined", "details", strings.Join(problems, " ")), nil
 }
 
 // checkSchedulerHeartbeat reads the beat the scheduled heartbeat writes each
@@ -103,14 +111,18 @@ func checkSchedulerHeartbeat(ctx context.Context, locale string) (HealthResult, 
 		return HealthResult{}, err
 	}
 	beat, perr := time.Parse(time.RFC3339, raw)
+	if !ok && config.From(ctx).Cache.Store == "memory" {
+		// schedule:run beats in its own process, out of sight from here.
+		return result(ctx, locale, id, HealthOK, "not_shared", ""), nil
+	}
 	if !ok || perr != nil {
-		return result(locale, id, HealthWarning, "missing", "hints.missing"), nil
+		return result(ctx, locale, id, HealthWarning, "missing", "hints.missing"), nil
 	}
 	if age := now(ctx).Sub(beat); age > heartbeatStale {
-		return result(locale, id, HealthWarning, "stale", "hints.stale", "minutes", fmt.Sprint(int(age.Minutes()))), nil
+		return result(ctx, locale, id, HealthWarning, "stale", "hints.stale", "minutes", fmt.Sprint(int(age.Minutes()))), nil
 	}
 
-	return result(locale, id, HealthOK, "ok", ""), nil
+	return result(ctx, locale, id, HealthOK, "ok", ""), nil
 }
 
 // checkAppURL wants an absolute http(s) URL with a host in production, and
@@ -119,7 +131,7 @@ func (c *CMS) checkAppURL(ctx context.Context, locale string) (HealthResult, err
 	const id = "app_url"
 	env := string(config.From(ctx).App.Env)
 	if env != "production" {
-		return result(locale, id, HealthOK, "not_production", "", "environment", env), nil
+		return result(ctx, locale, id, HealthOK, "not_production", "", "environment", env), nil
 	}
 	raw := c.baseURL()
 	if raw == "" {
@@ -132,13 +144,13 @@ func (c *CMS) checkAppURL(ctx context.Context, locale string) (HealthResult, err
 			shown = "(empty)"
 		}
 
-		return result(locale, id, HealthError, "malformed", "hints.malformed", "url", shown), nil
+		return result(ctx, locale, id, HealthError, "malformed", "hints.malformed", "url", shown), nil
 	}
 	if strings.Contains(u.Hostname(), "localhost") || u.Hostname() == "127.0.0.1" || u.Scheme == "http" {
-		return result(locale, id, HealthWarning, "suspicious", "hints.suspicious", "url", raw), nil
+		return result(ctx, locale, id, HealthWarning, "suspicious", "hints.suspicious", "url", raw), nil
 	}
 
-	return result(locale, id, HealthOK, "ok", "", "url", raw), nil
+	return result(ctx, locale, id, HealthOK, "ok", "", "url", raw), nil
 }
 
 // checkShellBlocks names the stored shell block lists the Shell no longer
@@ -165,8 +177,8 @@ func (c *CMS) checkShellBlocks(ctx context.Context, locale string) (HealthResult
 	}
 	slices.Sort(orphaned)
 	if len(orphaned) == 0 {
-		return result(locale, id, HealthOK, "ok", ""), nil
+		return result(ctx, locale, id, HealthOK, "ok", ""), nil
 	}
 
-	return result(locale, id, HealthWarning, "warning", "hints.warning", "fields", strings.Join(orphaned, ", ")), nil
+	return result(ctx, locale, id, HealthWarning, "warning", "hints.warning", "fields", strings.Join(orphaned, ", ")), nil
 }

@@ -17,9 +17,9 @@ func TestSubmissionsNeedATokenWithTheSubmissionsAbility(t *testing.T) {
 		t.Errorf("a plain token = %v", got)
 	}
 	status(t, plain.DeleteJSON(api+"/submissions/1", nil), 403)
-	if got, isErr := toolCall(t, client, issue(t, client, "agent@example.test", ""), "cms_list_submissions", map[string]any{"form": "ContactForm"}); !isErr ||
+	if got, isErr := toolCall(t, client, issue(t, client, "agent@example.test", ""), "cms.submissions.list", map[string]any{"form": "ContactForm"}); !isErr ||
 		!strings.Contains(asJSON(got), "--submissions") {
-		t.Errorf("cms_list_submissions with a plain token = %v", got)
+		t.Errorf("cms.submissions.list with a plain token = %v", got)
 	}
 
 	reader := client.WithToken(issue(t, client, "reader@example.test", "--read --submissions"))
@@ -43,11 +43,11 @@ func TestSubmissionsNeedATokenWithTheSubmissionsAbility(t *testing.T) {
 	status(t, reader.DeleteJSON(api+"/submissions/1", nil), 403)
 
 	bearer := issue(t, client, "owner@example.test", "--submissions")
-	if got, isErr := toolCall(t, client, bearer, "cms_list_submissions", map[string]any{"form": "ContactForm"}); isErr || len(got["data"].([]any)) != 1 {
-		t.Errorf("cms_list_submissions = %v", got)
+	if got, isErr := toolCall(t, client, bearer, "cms.submissions.list", map[string]any{"form": "ContactForm"}); isErr || len(got["items"].([]any)) != 1 {
+		t.Errorf("cms.submissions.list = %v", got)
 	}
-	if got, isErr := toolCall(t, client, bearer, "cms_delete_submission", map[string]any{"id": 1}); isErr {
-		t.Errorf("cms_delete_submission = %v", got)
+	if got, isErr := toolCall(t, client, bearer, "cms.submissions.delete", map[string]any{"id": 1}); isErr {
+		t.Errorf("cms.submissions.delete = %v", got)
 	}
 	if n, _ := db.Table("tbtop_form_submissions").Count(client.Context()); n != 0 {
 		t.Errorf("%d submissions left", n)

@@ -262,7 +262,7 @@ func (sp SourcePages) Ensure(ctx context.Context, in EnsureSourcePage) (EnsuredS
 
 // t is a cms message in the default language, for a refusal to host code.
 func (SourcePages) t(key string, pairs ...string) string {
-	return lang.With(lang.Fallback, key, pairs...)
+	return lang.With(nil, lang.Fallback, key, pairs...)
 }
 
 // errSourcePageTaken is create losing the race for an object's page.
@@ -560,7 +560,7 @@ func (sp SourcePages) Touch(ctx context.Context, typ string, sourceIDs []string)
 	}
 	_, err := db.Table(tablePages).WhereEq("type", typ).
 		WhereIn("source_id", slices.Compact(slices.Sorted(slices.Values(sourceIDs)))).
-		Update(ctx, db.Values{"updated_at": now(ctx)})
+		Update(ctx, db.Values{"updated_at": now(ctx), "unchanged_since": nil})
 
 	return sp.c.store.bumped(ctx, err)
 }

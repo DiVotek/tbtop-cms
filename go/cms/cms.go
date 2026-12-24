@@ -12,6 +12,7 @@ import (
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
+	"github.com/DiVotek/tbtop/packages/go/admin/mcp"
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/middleware"
@@ -43,21 +44,6 @@ type Config struct {
 	// Collections are kinds of entries (reviews, team members), after the
 	// built-in phones, emails and socials.
 	Collections []Collection
-	// Lang are the host's own strings by language ("uk": lang.UK): a block,
-	// field, page type, layout, collection, settings group or schema type
-	// text that equals a key is shown translated in the admin's language,
-	// and rc.T reads them on the site. Every language must have the same
-	// keys. See Lang.
-	Lang map[string]Lang
-	// Messages change the cms's own strings by language and dotted key, as
-	// admin.Panel.Messages do the admin's: a locale the cms does not bundle
-	// adds a language (its missing keys read en), so a Polish site gives
-	//
-	//	Messages: lang.Messages{"pl": {"forms.submit_failed": "Nie udało się wysłać formularza."}}
-	//
-	// A key that is no cms string is a start error. Like Laravel's
-	// Lang::addLines they join the process's strings: a second New adds to them.
-	Messages lang.Messages
 	// SystemPages are the host's system pages (cart, search), after the
 	// built-in home, error_4xx and error_5xx; one with a built-in key
 	// replaces it. See SystemPage.
@@ -100,6 +86,12 @@ type Config struct {
 	// NoNotFoundPrune leaves cms:not-found:prune off the scheduler, for a host
 	// that prunes the 404 log another way or keeps every row.
 	NoNotFoundPrune bool
+	// AuditRetentionDays is how long cms:audit:prune keeps audit-log entries;
+	// 0 means 365.
+	AuditRetentionDays int
+	// NoAuditPrune leaves cms:audit:prune off the scheduler, for a host that
+	// keeps the whole audit log or prunes it another way.
+	NoAuditPrune bool
 	// Languages are what cms:install seeds, in sort order.
 	Languages []LanguageRow
 	// UsersTable is the host's users table cms:admin:* reads and writes ("users").
@@ -213,11 +205,14 @@ type APIConfig struct {
 	// authenticate. The cms's default bell store writes it as
 	// notifications.notifiable_type too.
 	TokenableType string
-	// CodeMode adds cms_run to the MCP server: the agent's JavaScript runs
-	// in a sandbox with the cms tools as functions. Experimental.
-	CodeMode bool
-	// CodeTimeout bounds one cms_run (20 s when zero).
+	// CodeTimeout bounds one script of the MCP run tool (20 s when zero).
 	CodeTimeout time.Duration
+	// Ops declare a package's operations (a shop's) beside the cms's, as
+	// the admin's mcp.Ops does: functions at their path in the MCP run
+	// tool, levels of its describe(path) and POST /api/{path} routes,
+	// behind the cms's token auth. A path under "cms" is the cms's. The
+	// host's own go in the mcp.Config it passes to MCP.
+	Ops []func(o *mcp.Ops)
 	// PanelTools also serves the admin's generic MCP tools (search, query,
 	// execute: every admin page's forms) beside the cms tools. Off by
 	// default: the cms tools cover pages, settings and collections in the
@@ -364,12 +359,6 @@ func New(cfg Config) *CMS {
 
 func build(cfg Config) (*CMS, error) {
 	cfg = cfg.withDefaults()
-	if err := checkLang(cfg.Lang); err != nil {
-		return nil, err
-	}
-	if err := lang.Add(cfg.Messages); err != nil {
-		return nil, err
-	}
 	c := &CMS{
 		cfg:             cfg,
 		blocks:          map[string]*blockEntry{},
@@ -583,6 +572,7 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 	app.Services(c)
 	app.Migrations(c.Migrations()...)
 	app.Views(ViewNamespace, packageViews())
+	app.Translations(lang.Files())
 	app.ViewFuncs(c.viewFuncs)
 	app.NotificationChannels(notificationChannels()...)
 	app.Mailer("smtp", newSMTPTransport(app.Env()))
@@ -594,7 +584,7 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 		app.Listeners(c.webhookListeners()...)
 		app.Commands(&webhookAddCommand{})
 	}
-	app.Commands(&adminCreateCommand{}, adminGrantCommand{}, adminRevokeCommand{}, adminPasswordCommand{}, &apiTokenCommand{}, notFoundPruneCommand{}, pageRefsRebuildCommand{}, &installCommand{}, systemPagesCommand{}, doctorCommand{}, &blockTypesCommand{}, seoSnapshotCommand{})
+	app.Commands(&adminCreateCommand{}, adminGrantCommand{}, adminRevokeCommand{}, adminPasswordCommand{}, &apiTokenCommand{}, notFoundPruneCommand{}, auditPruneCommand{}, pageRefsRebuildCommand{}, &installCommand{}, systemPagesCommand{}, doctorCommand{}, &blockTypesCommand{}, seoSnapshotCommand{})
 	if c.cfg.SiteCode.Enabled {
 		app.Commands(siteCheckCommand{})
 	}
@@ -606,10 +596,15 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 	}
 	if c.cfg.API.Enabled {
 		app.Bare(func(route *routing.Router, _ *config.Config) { c.apiRoutes(route) })
+		if err := c.opsAPI().Register(app); err != nil {
+			return err
+		}
 	}
 	// Telegram posts the bot's updates with no session or CSRF token.
 	app.Bare(func(route *routing.Router, _ *config.Config) {
 		route.Post(telegramWebhookPath, c.telegramWebhook).Name("tbtop-cms.telegram.webhook")
+		// No session: a CDN keeps no answer that sets a cookie.
+		route.Get("/_cms/og/{locale}/{page}/{file}", c.ogImageRoute).Name("tbtop-cms.og-image")
 	})
 	// The admin client reads and writes its theme cookie in JS.
 	app.Middleware(func(m *laravel.Middleware) {

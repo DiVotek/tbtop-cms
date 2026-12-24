@@ -65,3 +65,12 @@ func TestRestoreAsksForForce(t *testing.T) {
 		AssertErrorOutputContains("Database: connection default (sqlite) is replaced").
 		AssertErrorOutputContains("Nothing was changed. Run again with --force to restore.")
 }
+
+// Site health and cms:doctor read the backups as backup:monitor does: no
+// archive yet (before the first backup:run) is a warning.
+func TestDoctorChecksTheBackups(t *testing.T) {
+	client := newClientOn(t, "storage/testing.sqlite", func(c *cms.Config) {
+		c.Backup = &cms.BackupConfig{Configure: func(b *backup.Config) { b.Name = "doctor-check-" + t.Name() }}
+	})
+	client.Command("cms:doctor").AssertOutputContains(`[WARN] Backups: Backups are on, but no disk holds an archive yet.`)
+}

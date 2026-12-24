@@ -31,7 +31,7 @@ A component imports them: `import { latestPosts } from "@site/data"`,
 descriptor that the cms resolves in Go before the render; an action posts to
 /_cms/actions/{name}; a module is the host bundle's own, registered in both
 of its bundles with registerSiteModule. The d.ts of all three, generated from
-the Go types, is in cms_describe. */
+the Go types, is in cms.site.describe. */
 
 // SiteFunc is a data function or an action of site files.
 type SiteFunc struct {

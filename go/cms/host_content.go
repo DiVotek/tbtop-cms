@@ -49,22 +49,27 @@ type HostEntries struct{ c *CMS }
 
 // Entries reads and writes a collection's entries from host code with the
 // collections API's rules. An entry answers as the API gives it: id, status,
-// lock_version, title, data.
+// lock_version, title, data, created_at, updated_at.
 func (c *CMS) Entries() HostEntries { return HostEntries{c} }
 
 // List is every entry of the collection, drafts too, in the editor's order:
 // what a seeder reads to skip an entry it already wrote.
 func (e HostEntries) List(ctx context.Context, collection string) ([]map[string]any, error) {
-	out, err := e.c.hostCall(ctx, map[string]string{"collection": collection}, map[string]any{}, (*apiCall).entries)
-	if err != nil {
-		return nil, err
-	}
 	list := []map[string]any{}
-	for _, item := range anyList(out["data"]) {
-		list = append(list, asMap(item))
+	// The API answers a page at a time: read them all.
+	for page := 1; ; page++ {
+		out, err := e.c.hostCall(ctx, map[string]string{"collection": collection}, map[string]any{"page": page, "per_page": 100}, (*apiCall).entries)
+		if err != nil {
+			return nil, err
+		}
+		for _, item := range anyList(out["data"]) {
+			list = append(list, asMap(item))
+		}
+		last, _ := asInteger(asMap(out["meta"])["last_page"])
+		if int64(page) >= last {
+			return list, nil
+		}
 	}
-
-	return list, nil
 }
 
 // Create adds an entry from {data, status}: status published unless
@@ -78,11 +83,18 @@ func (e HostEntries) Update(ctx context.Context, collection string, id int64, bo
 	return e.c.hostCall(ctx, entryParams(collection, id), body, (*apiCall).updateEntry)
 }
 
-// Delete removes the entry; pages and blocks that picked it stop showing it.
+// Delete moves the entry to the trash: pages and blocks that picked it stop
+// showing it, List leaves it out. An admin deletes it for good.
 func (e HostEntries) Delete(ctx context.Context, collection string, id int64) error {
 	_, err := e.c.hostCall(ctx, entryParams(collection, id), map[string]any{}, (*apiCall).deleteEntry)
 
 	return err
+}
+
+// Restore brings a deleted entry back from the trash as it was, a published
+// one on the site again; a 404 refusal when it is not there.
+func (e HostEntries) Restore(ctx context.Context, collection string, id int64) (map[string]any, error) {
+	return e.c.hostCall(ctx, entryParams(collection, id), map[string]any{}, (*apiCall).restoreEntry)
 }
 
 func entryParams(collection string, id int64) map[string]string {

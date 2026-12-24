@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"image"
 	"image/png"
 	"io"
@@ -75,6 +76,23 @@ func TestTheAPIImportsMediaFromAURL(t *testing.T) {
 		t.Errorf("url = %v", got["url"])
 	}
 	client.AssertDatabaseHas("tbtop_media", map[string]any{"id": got["id"], "name": "Cat", "alt": "A cat"})
+
+	// The library reads back: an agent finds the file instead of importing it again.
+	listed := status(t, as.Get(api+"/media?q=CAT"), 200)
+	data := listed["data"].([]any)
+	if len(data) != 1 || data[0].(map[string]any)["id"] != got["id"] || data[0].(map[string]any)["alt"] != "A cat" || !strings.HasSuffix(data[0].(map[string]any)["url"].(string), ".png") {
+		t.Errorf("GET media?q = %v", listed)
+	}
+	if meta := listed["meta"].(map[string]any); meta["total"] != float64(1) {
+		t.Errorf("meta = %v", meta)
+	}
+	if none := status(t, as.Get(api+"/media?q=dog"), 200); len(none["data"].([]any)) != 0 {
+		t.Errorf("q=dog = %v", none)
+	}
+	if one := status(t, as.Get(fmt.Sprintf("%s/media/%v", api, got["id"])), 200); one["name"] != "Cat" {
+		t.Errorf("GET media/{id} = %v", one)
+	}
+	status(t, as.Get(api+"/media/999"), 404)
 
 	refused := status(t, as.PostJSON(api+"/media", map[string]any{"url": "https://cdn.example.com/page"}), 422)
 	if refused["message"] != "This file type is not allowed." {

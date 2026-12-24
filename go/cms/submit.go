@@ -10,6 +10,7 @@ import (
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/db"
+	fwlang "go.laravel.com/lang"
 	"go.laravel.com/queue"
 	"go.laravel.com/web"
 
@@ -24,6 +25,17 @@ hand it to the block. */
 type located struct {
 	entry *blockEntry
 	data  Input
+}
+
+// localizeForm runs a submit in the form's language, its refusals included:
+// the error answer is written outside Submit, in the request's own locale.
+func (c *CMS) localizeForm(r *web.Request, next web.Next) *web.Response {
+	locales, err := c.submitLocales(r, r.PathValue("locale"))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return next(r.WithContext(fwlang.WithLocale(r, locales.Locale)))
 }
 
 // Submit answers a visitor's form submit. The cms registers it with a
@@ -82,7 +94,7 @@ func (c *CMS) settle(r *web.Request, sc *SubmitContext, taken error) *web.Respon
 		}
 		report(r, failed.err, "handling a form submission", "cms.page.id", sc.Page.ID, "cms.block.id", sc.blockID)
 
-		return c.back(r).WithError("form", lang.T(sc.Locale, "forms.submit_failed"))
+		return c.back(r).WithError("form", lang.T(r, sc.Locale, "forms.submit_failed"))
 	}
 	if failed != nil {
 		report(r, failed.err, "handling a saved form submission", "cms.page.id", sc.Page.ID, "cms.block.id", sc.blockID, "cms.submission", sc.savedID)
@@ -248,5 +260,5 @@ func (c *CMS) SubmissionLabels(ctx context.Context, row *SubmissionRow, locale s
 		return nil, nil
 	}
 
-	return labeler.FieldLabels(found.data, locale), nil
+	return labeler.FieldLabels(ctx, found.data, locale), nil
 }

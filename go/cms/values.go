@@ -139,6 +139,10 @@ func intValue(value any) (int64, bool) {
 		return int64(v), true
 	case int64:
 		return v, true
+	case json.Number: // the operations' HTTP API decodes with UseNumber
+		n, err := v.Int64()
+
+		return n, err == nil
 	case string:
 		n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64)
 

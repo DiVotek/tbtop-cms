@@ -23,7 +23,7 @@ copies more data through laravel-go's ViewFuncs.
 
 Besides laravel-go's helpers, every view (the host's too) gets:
 
-	{{cmsT .ReaderLocale "notifications.mail.fields.page"}}   a cms or host (Config.Lang) string in a locale, :name pairs after the key
+	{{cmsT .ReaderLocale "notifications.mail.fields.page"}}   a cms or host (lang files) string in a locale, :name pairs after the key
 	{{cmsBreaks .Value}}                                    text escaped, its new lines as <br /> */
 
 // ViewNamespace is the cms's views namespace: "tbtop-cms::notifications.form-submission.mail".
@@ -42,7 +42,7 @@ func packageViews() fs.FS {
 // viewFuncs are the functions the cms adds to every view.
 func (c *CMS) viewFuncs(ctx context.Context) template.FuncMap {
 	return template.FuncMap{
-		"cmsT":      c.viewText,
+		"cmsT":      func(locale, key string, pairs ...string) string { return c.viewText(ctx, locale, key, pairs...) },
 		"cmsBreaks": breaks,
 		// {{cmsAnalytics}} first in the root view's <head>: consent defaults,
 		// then the editor's GA4 and Pixel, or GTM.
@@ -50,14 +50,14 @@ func (c *CMS) viewFuncs(ctx context.Context) template.FuncMap {
 	}
 }
 
-// viewText is key in locale: a cms string, else a host one (Config.Lang),
+// viewText is key in locale: a cms string, else a host one (lang files),
 // else key itself, with :name placeholders filled from pairs.
-func (c *CMS) viewText(locale, key string, pairs ...string) string {
-	if lang.Has(locale, key) {
-		return lang.With(locale, key, pairs...)
+func (c *CMS) viewText(ctx context.Context, locale, key string, pairs ...string) string {
+	if lang.Has(ctx, locale, key) {
+		return lang.With(ctx, locale, key, pairs...)
 	}
 
-	return c.T(locale, key, pairs...)
+	return c.T(ctx, locale, key, pairs...)
 }
 
 // breaks is text escaped for HTML with each new line a <br />.

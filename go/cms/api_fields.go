@@ -42,8 +42,8 @@ var commonFields = []commonField{
 const requiredText = "name"
 
 var (
-	createKeys = []string{"type", "subtype", "parent_id", "external_id", "translations", "image", "og_image", "fields", "schema"}
-	updateKeys = []string{"external_id", "translations", "image", "og_image", "fields", "subtype", "parent_id", "is_indexable", "schema"}
+	createKeys = []string{"type", "subtype", "parent_id", "external_id", "translations", "image", "og_image", "fields", "schema", "published_at", "unpublish_at", "blocks"}
+	updateKeys = []string{"external_id", "translations", "image", "og_image", "fields", "subtype", "parent_id", "is_indexable", "schema", "published_at", "unpublish_at"}
 )
 
 // translationKeys are the keys under translations.{locale}: name, slug, …, seo.
@@ -89,11 +89,11 @@ type apiOption struct{ value, label string }
 // translated is f with its own and its options' and children's labels
 // through the host's strings.
 func (f apiField) translated(ctx *admin.Ctx) apiField {
-	f.label = ctx.Text(f.label)
+	f.label = hostText(ctx, f.label)
 	if f.options != nil {
 		options := make([]apiOption, len(f.options))
 		for i, o := range f.options {
-			options[i] = apiOption{o.value, ctx.Text(o.label)}
+			options[i] = apiOption{o.value, hostText(ctx, o.label)}
 		}
 		f.options = options
 	}
@@ -265,10 +265,9 @@ func (fs apiTypeFields) overlay(stored, input map[string]any) map[string]any {
 		}
 		value := input[key]
 		if locales, isMap := value.(map[string]any); f.translatable && isMap {
-			merged := asMap(stored[key])
-			if merged == nil {
-				merged = map[string]any{}
-			}
+			// A copy: the page memoizes its stored values, and a save that
+			// changed them in place would look like no change at all.
+			merged := cloneMap(asMap(stored[key]))
 			for locale, v := range locales {
 				merged[locale] = toStorage(f, v)
 			}

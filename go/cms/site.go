@@ -82,12 +82,11 @@ type notFoundHit struct {
 }
 
 func (c *CMS) routes(route *routing.Router) {
-	route.Middleware(middleware.Throttle{Limit: rate.PerMinute(10), Bucket: "tbtop-cms.forms"}).
+	route.Middleware(web.MiddlewareFunc(c.localizeForm), middleware.Throttle{Limit: rate.PerMinute(10), Bucket: "tbtop-cms.forms"}).
 		Post("/_cms/forms/{locale}/{page}/{block}", c.Submit).Name("tbtop-cms.forms.submit").
 		Limits(c.cfg.Forms.Limits)
 	route.Post(c.cfg.AdminPath+"/entry-search", c.entrySearch).Name("tbtop-cms.entry-search")
 	route.Post(c.cfg.AdminPath+linkPageSearchPath, c.linkPageSearch).Name("tbtop-cms.link.page-search")
-	route.Get("/_cms/og/{locale}/{page}/{file}", c.ogImageRoute).Name("tbtop-cms.og-image")
 	if c.cfg.SiteCode.Enabled {
 		route.Post(c.cfg.AdminPath+siteCodePath, c.siteCodeCall).Name("tbtop-cms.site-code")
 		route.Get("/_cms/ui-sdk/{hash}/{file}", c.serveUI).Name("tbtop-cms.ui-sdk")
@@ -229,7 +228,7 @@ func (c *CMS) answer(ctx context.Context, req siteRequest, at time.Time) (*answe
 		if err != nil {
 			return nil, err
 		}
-		a.miss = &notFoundHit{locale: locale, path: path, referer: req.referer, userAgent: req.userAgent}
+		a.miss = &notFoundHit{locale: locale, path: redirectPath(path), referer: req.referer, userAgent: req.userAgent}
 
 		return a, nil
 	}
@@ -568,7 +567,7 @@ func (c *CMS) shared(rc *ResolveContext, languages []LanguageRow, formPage *Page
 			"systemPages":   systemPages,
 			"debug":         c.debug(),
 			"strings": map[string]any{
-				"previewBanner": lang.T(rc.Locales.Locale, "pages.preview.banner"),
+				"previewBanner": lang.T(rc, rc.Locales.Locale, "pages.preview.banner"),
 			},
 		},
 	}, nil

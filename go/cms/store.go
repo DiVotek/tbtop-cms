@@ -72,6 +72,9 @@ type PageRow struct {
 	UpdatedBy  *string `db:"updated_by"`
 	// ExternalID is the page's id in the system an API client syncs from.
 	ExternalID *string `db:"external_id"`
+	// RawUnchangedSince is locale → its last change, for the locales the last
+	// writes left as they were.
+	RawUnchangedSince *string `db:"unchanged_since"`
 
 	decoded map[string]any
 }
@@ -80,6 +83,7 @@ var pageColumns = []string{
 	"id", "type", "subtype", "source_id", "parent_id", "status", "published_at", "unpublish_at", "created_at", "updated_at",
 	"deleted_at", "is_indexable", "is_system", "system_key", "sort_order", "lock_version", "image", "content",
 	"fields", "name", "title", "heading", "summary", "body", "seo", "starter_blocks", "created_by", "updated_by", "external_id",
+	"unchanged_since",
 }
 
 // IsLive reports published, past published_at and before unpublish_at.
@@ -87,18 +91,6 @@ func (p *PageRow) IsLive(now time.Time) bool {
 	return p.Status == "published" &&
 		(p.PublishedAt == nil || !p.PublishedAt.After(now)) &&
 		(p.UnpublishAt == nil || p.UnpublishAt.After(now))
-}
-
-// modifiedAt is when the page last changed for a reader: updated_at, or
-// published_at once a scheduled publish that came later has passed, so a
-// page never claims its last change from before it went live (sitemap
-// lastmod, dateModified).
-func (p *PageRow) modifiedAt(now time.Time) *time.Time {
-	if p.PublishedAt != nil && !p.PublishedAt.After(now) && (p.UpdatedAt == nil || p.PublishedAt.After(*p.UpdatedAt)) {
-		return p.PublishedAt
-	}
-
-	return p.UpdatedAt
 }
 
 // IsHome reports the site root at /, whose slug is always empty.

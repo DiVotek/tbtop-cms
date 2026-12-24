@@ -48,7 +48,7 @@ func (a *apiCall) layoutBriefs() []any {
 		for _, area := range areas(l) {
 			names = append(names, area.name)
 		}
-		out = append(out, Obj("key", key, "label", s.Ctx().Text(l.Label()),
+		out = append(out, Obj("key", key, "label", hostText(s.Ctx(), l.Label()),
 			"fields", briefFields(layoutFields(s, layoutOwn(s, l)), ""), "areas", names))
 	}
 
@@ -109,7 +109,7 @@ func (a *apiCall) layout() (apiAnswer, error) {
 		list.Set(area.name, a.blocksJSON(asList(decodeJSON(rows[areaSlot(key, area.name)].RawContent))))
 	}
 
-	return apiJSON(200, Obj("key", key, "label", s.Ctx().Text(l.Label()), "fields", briefFields(fs, ""),
+	return apiJSON(200, Obj("key", key, "label", hostText(s.Ctx(), l.Label()), "fields", briefFields(fs, ""),
 		"values", values, "areas", list)), nil
 }
 

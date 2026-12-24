@@ -143,7 +143,7 @@ func (c *CMS) layoutParam(ctx *admin.PageCtx) (string, Layout, error) {
 
 func (c *CMS) layoutEditPage() *admin.Page {
 	return &admin.Page{
-		Path: "cms/layouts/{layout}", Name: "cms.layouts.edit", Title: "Edit layout",
+		Path: "cms/layouts/{layout}", Name: "cms.layouts.edit", Title: "Edit layout", TitleFn: trFn("layout.port.edit_layout"),
 		Breadcrumbs: func(ctx *admin.PageCtx) []admin.Crumb {
 			return []admin.Crumb{{Label: tr(ctx.Ctx, "nav.items.layout"), URL: ctx.URL("cms.layouts")}, {Label: ctx.Params["layout"]}}
 		},
@@ -228,7 +228,7 @@ func (c *CMS) layoutDataForm(s *admin.S, ctx *admin.PageCtx, key string, own []a
 	}
 	own = c.renamedForm(own, func(name string) string { return name }, ec)
 	reload := ctx.URL("cms.layouts.edit", key)
-	buttons := EditButtons{Save: tr(ctx.Ctx, "layout.actions.save"), Cancel: ctx.URL("cms.layouts")}
+	buttons := EditButtons{Save: tr(ctx.Ctx, "tbtop-admin::action.save"), Cancel: ctx.URL("cms.layouts")}
 
 	return EditForm(s, ctx.Ctx, "layoutFields", buttons, own...).Record(record).
 		OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
@@ -246,7 +246,7 @@ func (c *CMS) layoutDataForm(s *admin.S, ctx *admin.PageCtx, key string, own []a
 
 func (c *CMS) layoutAreaPage() *admin.Page {
 	return &admin.Page{
-		Path: "cms/layouts/{layout}/areas/{area}", Name: "cms.layouts.area", Title: "Edit layout area",
+		Path: "cms/layouts/{layout}/areas/{area}", Name: "cms.layouts.area", Title: "Edit layout area", TitleFn: trFn("layout.port.edit_area"),
 		Breadcrumbs: func(ctx *admin.PageCtx) []admin.Crumb {
 			return []admin.Crumb{
 				{Label: tr(ctx.Ctx, "nav.items.layout"), URL: ctx.URL("cms.layouts")},
@@ -294,7 +294,7 @@ func (c *CMS) layoutAreaEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, erro
 	if err != nil {
 		return nil, err
 	}
-	buttons := EditButtons{Save: tr(ctx.Ctx, "layout.actions.save"), Cancel: ctx.URL("cms.layouts.edit", key)}
+	buttons := EditButtons{Save: tr(ctx.Ctx, "tbtop-admin::action.save"), Cancel: ctx.URL("cms.layouts.edit", key)}
 	if problems := editor.problemsAction(s, ctx.Ctx, "layout"); problems != nil {
 		buttons.Actions = append(buttons.Actions, problems)
 	}

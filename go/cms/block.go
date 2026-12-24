@@ -54,7 +54,7 @@ type Described interface{ Description() string }
 
 // Categorized groups a block in the picker by its key; content, forms,
 // media, shop, navigation and layout are titled in the cms's own words,
-// any other key through the host dictionary.
+// any other through the application's lang files.
 type Categorized interface{ Category() string }
 
 // SchemaBlock adds the block's schema.org node to the page's seo.jsonLd, from

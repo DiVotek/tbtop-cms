@@ -57,7 +57,7 @@ func softwareClient(t *testing.T) *laraveltest.Client {
 }
 
 // A schema type's fields are picked and filled through the API, shown in the
-// page answer and cms_describe, and reach the JSON-LD.
+// page answer and cms.site.describe, and reach the JSON-LD.
 func TestTheAPIWritesASchemaTypesFields(t *testing.T) {
 	client := softwareClient(t)
 	as := client.WithToken(goldenToken)

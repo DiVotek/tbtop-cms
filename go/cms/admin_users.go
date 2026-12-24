@@ -88,14 +88,14 @@ func (c *CMS) usersView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	t := func(key string) string { return tr(ctx.Ctx, "users."+key) }
+	t := func(key string) string { return tr(ctx.Ctx, inSection("users", key)) }
 	id := func(row admin.Row) string { return admin.ToString(row["id"]) }
 	table := s.Table(usersTable).
 		Source(admin.TableSource{Table: c.cfg.UsersTable}).
 		Query(func(*admin.Ctx) (any, error) { return db.Table(c.cfg.UsersTable), nil }).
 		Columns(
-			admin.Col("name").Label(t("columns.name")).Searchable().Sortable(),
-			admin.Col("email").Label(t("columns.email")).Searchable().Sortable(),
+			admin.Col("name").Label(t("fields.name")).Searchable().Sortable(),
+			admin.Col("email").Label(t("fields.email")).Searchable().Sortable(),
 			// The row actions compare against these labels.
 			admin.Col("has_access").Label(t("columns.access")).Computed().
 				FormatUsing(func(_ any, row admin.Row) any {
@@ -175,7 +175,7 @@ func (c *CMS) userRowAction(s *admin.S, name string, run func(actx *admin.Action
 }
 
 func (c *CMS) userGrantAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
-	t := func(key string) string { return tr(ctx, "users."+key) }
+	t := func(key string) string { return tr(ctx, inSection("users", key)) }
 
 	return c.userRowAction(s, "userGrant", c.grantFromAdmin, "users.actions.granted").
 		Label(t("actions.grant")).Confirm(t("actions.grant_title"), t("actions.grant_confirm")).
@@ -203,7 +203,7 @@ func (c *CMS) grantFromAdmin(ctx *admin.ActionCtx, id string) error {
 }
 
 func (c *CMS) userRevokeAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
-	t := func(key string) string { return tr(ctx, "users."+key) }
+	t := func(key string) string { return tr(ctx, inSection("users", key)) }
 
 	return c.userRowAction(s, "userRevoke", c.revokeFromAdmin, "users.actions.revoked").
 		Label(t("actions.revoke")).Color(admin.ColorDanger).Confirm(t("actions.revoke_title"), t("actions.revoke_confirm")).
@@ -290,8 +290,8 @@ func (c *CMS) loadUser(ctx context.Context, id string) (*userRow, error) {
 }
 
 func userFields(s *admin.S, ctx *admin.Ctx, create bool) []admin.Node {
-	t := func(key string) string { return tr(ctx, "users."+key) }
-	email := s.Text("email").Label(t("fields.email")).Required().Rules("email")
+	t := func(key string) string { return tr(ctx, inSection("users", key)) }
+	email := s.Text("email").InputMode("email").Label(t("fields.email")).Required().Rules("email")
 	if create {
 		return []admin.Node{
 			email,
@@ -308,8 +308,8 @@ func userFields(s *admin.S, ctx *admin.Ctx, create bool) []admin.Node {
 }
 
 func (c *CMS) userEditAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
-	t := func(key string) string { return tr(ctx, "users."+key) }
-	save := s.Action("userEditSave").Label(t("actions.save")).Color(admin.ColorPrimary).
+	t := func(key string) string { return tr(ctx, inSection("users", key)) }
+	save := s.Action("userEditSave").Label(t("tbtop-admin::action.save")).Color(admin.ColorPrimary).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			id, err := c.rowUserID(actx)
 			if err != nil {
@@ -326,7 +326,7 @@ func (c *CMS) userEditAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
 		}, admin.NeedRow, admin.NeedForm)
 	body := s.Form("userEdit", append(userFields(s, ctx, false), ModalFooter(s, ctx, "userEditCancel", save))...)
 
-	return s.Action("userEdit").Label(t("actions.edit")).Modal(t("actions.edit_title"), body).
+	return RowButton(s.Action("userEdit"), "pencil", t("tbtop-admin::action.edit")).Modal(t("actions.edit_title"), body).
 		Query(func(actx *admin.ActionCtx) (map[string]any, error) {
 			id, err := c.rowUserID(actx)
 			if err != nil {
@@ -365,7 +365,7 @@ func haltUser(ctx *admin.ActionCtx, err error) (admin.Outcome, error) {
 }
 
 func (c *CMS) userCreateAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
-	t := func(key string) string { return tr(ctx, "users."+key) }
+	t := func(key string) string { return tr(ctx, inSection("users", key)) }
 	create := s.Action("userCreateSave").Label(t("actions.create")).Color(admin.ColorPrimary).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			err := db.Transaction(actx, func(txCtx context.Context) error {

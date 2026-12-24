@@ -2,6 +2,7 @@ package tests
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -112,6 +113,27 @@ func TestHostCodeSavesLayoutsSettingsAndEntriesAsTheAPIDoes(t *testing.T) {
 	list, err := entries.List(ctx, "socials")
 	if err != nil || len(list) != 1 || asJSON(list[0]["data"]) != `{"href":"https://t.me/seeded","label":"Tg","name":"Telegram"}` {
 		t.Fatalf("list = %v (%v)", list, err)
+	}
+	if err := entries.Delete(ctx, "socials", int64(id)); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := entries.List(ctx, "socials"); err != nil || len(list) != 0 {
+		t.Errorf("list after a delete = %v (%v)", list, err)
+	}
+	if back, err := entries.Restore(ctx, "socials", int64(id)); err != nil || back["title"] != "Telegram" {
+		t.Fatalf("restore = %v (%v)", back, err)
+	}
+	if _, err := entries.Restore(ctx, "socials", int64(id)); !errors.As(err, &refused) || refused.Status != 404 {
+		t.Errorf("restoring a live entry = %v", err)
+	}
+	// List reads every page of the API's answer.
+	for i := range 101 {
+		if _, err := entries.Create(ctx, "emails", map[string]any{"data": map[string]any{"address": fmt.Sprintf("m%d@example.test", i)}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if all, err := entries.List(ctx, "emails"); err != nil || len(all) != 101 {
+		t.Errorf("emails listed = %d (%v), want 101", len(all), err)
 	}
 
 	staleContent(t, client)

@@ -80,7 +80,7 @@ describe("CollectionForm manual picks", () => {
 		const post = mock(async (_url: string, body: unknown) => {
 			const payload = body as { ids?: string[]; search?: string };
 			if (payload.ids !== undefined) {
-				return { options: [{ value: "4", label: "Anna", draft: false }] };
+				return { options: [{ value: "4", label: "Anna", draft: false, deleted: true }] };
 			}
 			return { options: [{ value: "7", label: "Boris", draft: true }] };
 		});
@@ -88,6 +88,7 @@ describe("CollectionForm manual picks", () => {
 		const { getByText, findByText } = renderForm({ value: { mode: "manual", ids: ["4"] }, onChange, client: stubClient(post as AdminClient["post"]) });
 
 		expect(await findByText("Anna")).toBeTruthy();
+		expect(getByText("Deleted")).toBeTruthy();
 		fireEvent.click(getByText("Add · Reviews"));
 		fireEvent.click(await findByText("Boris"));
 

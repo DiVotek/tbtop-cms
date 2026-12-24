@@ -17,21 +17,21 @@ import (
 	"go.laravel.com/urls"
 )
 
-const siteFilesGuide = `The site's front is TSX files in the cms; you edit them with cms_read_files, cms_write_files and cms_publish_files.
+const siteFilesGuide = `The site's front is TSX files in the cms; you edit them with cms.files.read, cms.files.write and cms.files.publish.
 - layout/Shell.tsx: header and footer around every page with code; gets children.
 - templates/{type}.tsx: around every page of a type (article, page); gets { record, children }. record is the page's row: id, name, title, heading, summary, body (HTML), image, url, published_at, fields. children is the page's own code; null without any: show record.body then.
-- pages/{id}.tsx: the code of one page, or pages/{id}.{locale}.tsx for one language. Create the page first (cms_create_page): its slug, status, name and SEO live in its row, not in code.
+- pages/{id}.tsx: the code of one page, or pages/{id}.{locale}.tsx for one language. Create the page first (cms.pages.create): its slug, status, name and SEO live in its row, not in code.
 - components/*.tsx, ui/*.tsx: anything you import, as import Faq from "@site/components/Faq".
 - theme.css: the site's Tailwind v4 entry (@import, @theme).
 Each file default-exports a React component. Besides site files it may import react, @tbtop/site, @site/data, @site/actions and the host's modules (d.ts under modules).
 - Server data: export const data = ({ locale, record }) => ({ posts: latestPosts({ limit: 3 }) }) in a page, a template or the Shell; Go runs the functions before the render and the component gets the object as props. Only those three have data: pass it on to components as props. data sees no answers, and no other site file.
 - From @tbtop/site: t({ uk: "…", en: "…" }) picks the language, link(17) is a page's URL, media(42) a file's. Ids must be literals. Call them inside a component, never at the top level of a file.
-- Interactive parts (dialog, select, menu, tabs, accordion, tooltip, date picker) come from @ui-sdk/react: import { Dialog, DialogTrigger, DialogContent } from "@ui-sdk/react/dialog". It has no styles: wrap it in a ui/*.tsx file with the site's classes and use that. A DialogContent has no place of its own: "fixed inset-0 m-auto h-fit w-full max-w-md" centers it. Read cms_ui_docs first; do not write focus or keyboard handling by hand.
-- Type a component's props: function Button({ children, variant = "primary" }: { children: ReactNode; variant?: "primary" | "ghost" }). A save refuses new type errors: a misspelled or missing prop, a wrong value, wherever the component is used. cms_read_files with types: true shows the props of the components you name; import type { SiteRecord } from "@tbtop/site" is a template's record.
+- Interactive parts (dialog, select, menu, tabs, accordion, tooltip, date picker) come from @ui-sdk/react: import { Dialog, DialogTrigger, DialogContent } from "@ui-sdk/react/dialog". It has no styles: wrap it in a ui/*.tsx file with the site's classes and use that. A DialogContent has no place of its own: "fixed inset-0 m-auto h-fit w-full max-w-md" centers it. Read cms.files.uiDocs first; do not write focus or keyboard handling by hand.
+- Type a component's props: function Button({ children, variant = "primary" }: { children: ReactNode; variant?: "primary" | "ghost" }). A save refuses new type errors: a misspelled or missing prop, a wrong value, wherever the component is used. cms.files.read with types: true shows the props of the components you name; import type { SiteRecord } from "@tbtop/site" is a template's record.
 - The page's text for agents (its .md) is made from its HTML without the Shell. A component file may say it better, from the same props: export const markdown = ({ items }: Props) => items.map((i) => "### " + i.q + "\n\n" + i.a).join("\n\n"), JSX instead of a string, or export const markdown = false to leave the component out. Write it only where the HTML is not enough (tabs, charts, a calculator) or is of no use to a reader (decoration, sharing, related links).
 - export const schema = ({ items }: Props) => ({ "@type": "FAQPage", mainEntity: […] }) adds schema.org markup from the component's props. Neither reaches the browser.
 - Write whole Tailwind class names.
-cms_write_files saves drafts of several files at once, or none of them: it compiles them and renders the pages they change, and answers the errors, or the preview links and what changed in the text and the schema.org markup of the first pages (without the Shell; a change of looks shows only in the preview). For a small change send edits, not the whole source. Others may have drafts too: cms_publish_files publishes only the paths you name.`
+cms.files.write saves drafts of several files at once, or none of them: it compiles them and renders the pages they change, and answers the errors, or the preview links and what changed in the text and the schema.org markup of the first pages (without the Shell; a change of looks shows only in the preview). For a small change send edits, not the whole source. Others may have drafts too: cms.files.publish publishes only the paths you name.`
 
 const siteCheckedPages = 20
 
@@ -40,31 +40,39 @@ const siteDiffedPages = 3
 
 func siteFileTools() []mcpTool {
 	return []mcpTool{
-		{name: "cms_list_files", run: (*apiCall).siteList,
+		{path: "cms.files.list", run: (*apiCall).siteList,
 			description: "The site's front files (drafts): path, lock_version, state against the published release (same, changed, new), the page a pages/ file belongs to; deleted lists published files a draft removes."},
-		{name: "cms_read_files", run: (*apiCall).siteRead, required: []string{"paths"},
+		{path: "cms.files.read", run: (*apiCall).siteRead, required: []string{"paths"},
 			properties: map[string]any{"paths": toolPaths(""),
 				"types": map[string]any{"type": "boolean", "description": "Instead of the sources, only the declarations: the props each component, template or layout takes. Enough to use a component you do not change."}},
 			description: "Draft sources of the site's front files, with lock_version."},
-		{name: "cms_write_files", writes: true, run: (*apiCall).siteWrite, required: []string{"files"},
+		{path: "cms.files.write", writes: true, run: (*apiCall).siteWrite, required: []string{"files"},
 			properties: map[string]any{"files": map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{
 				"path": toolStr("layout/Shell.tsx, components/Faq.tsx, pages/17.tsx, theme.css"), "source": map[string]any{"type": []any{"string", "null"}, "description": "The whole file; null deletes it."},
 				"edits": map[string]any{"type": "array", "description": "Instead of source, for a file that exists: replacements made in order. old is copied exactly and is in the file once.",
 					"items": map[string]any{"type": "object", "properties": map[string]any{"old": toolStr(""), "new": toolStr("")}, "required": []string{"old", "new"}}},
 				"lock_version": toolInt("The one you read; leave out for a new file.")}, "required": []string{"path"}}}},
 			description: "Save drafts of one or several files.\n\n" + siteFilesGuide},
-		{name: "cms_ui_docs", run: (*apiCall).uiDocs,
+		{path: "cms.files.uiDocs", run: (*apiCall).uiDocs,
 			properties: map[string]any{"page": toolStr("dialog, select, menu … or a guide: styling-and-animation, parts-and-composition, forms. Leave out for the list."),
 				"section": toolStr("A heading of the page, for the sections the answer lists under more.")},
 			description: "Docs of @ui-sdk/react, the library of behaviours (focus, keyboard, ARIA) site files import for a dialog, select, menu, tabs, calendar and the like. Read a component's page before you use it."},
-		{name: "cms_publish_files", writes: true, run: (*apiCall).sitePublish, required: []string{"paths"},
+		{path: "cms.files.publish", writes: true, run: (*apiCall).sitePublish, required: []string{"paths"},
 			properties:  map[string]any{"paths": toolPaths("The drafts to publish, a deleted file too."), "note": toolStr("What changed, for the release list.")},
 			description: "Publish the drafts you name as one release; the others stay drafts (drafts_left). Refused when what you name does not work without another draft."},
-		{name: "cms_list_file_releases", run: (*apiCall).siteReleases, description: "The last 20 releases of the site's front files."},
-		{name: "cms_rollback_files", writes: true, run: (*apiCall).siteRollback, required: []string{"release"},
+		{path: "cms.files.releases", run: (*apiCall).siteReleases, description: "The last 20 releases of the site's front files."},
+		{path: "cms.files.rollback", writes: true, run: (*apiCall).siteRollback, required: []string{"release"},
 			properties:  map[string]any{"release": toolInt("A release id."), "discard_drafts": map[string]any{"type": "boolean", "description": "Drop the unpublished drafts."}},
 			description: "Put every file back as a release had it, as a new release. Page rows (texts, slugs, SEO) stay as they are."},
 	}
+}
+
+// sameVersion: the lock_version an agent sent, as JSON or a script's number
+// gives it, is the row's.
+func sameVersion(sent any, version int64) bool {
+	n, ok := asInteger(sent)
+
+	return ok && n == version
 }
 
 func toolPaths(description string) map[string]any {
@@ -207,7 +215,7 @@ func (a *apiCall) siteChanges(rows map[string]SiteFileRow) ([]siteChange, []stri
 			errs = append(errs, path+": source is text, or null to delete")
 		case !exists && !isText:
 			errs = append(errs, path+": no such file")
-		case exists && f["lock_version"] != float64(row.LockVersion):
+		case exists && !sameVersion(f["lock_version"], row.LockVersion):
 			errs = append(errs, path+": lock_version is missing or stale, read the file first")
 		case hasEdits:
 			edited, bad := siteEdits(path, row.Source, edits)
@@ -293,7 +301,7 @@ func (a *apiCall) siteWrite() (apiAnswer, error) {
 	check["saved"] = saved
 	changed, added, deleted := siteDiff(files, published)
 	check["other_drafts"] = orEmpty(slices.DeleteFunc(slices.Concat(changed, added, deleted), func(p string) bool { return paths[p] }))
-	check["next"] = "Look at the previews (they show every draft, other_drafts too), then cms_publish_files with your paths."
+	check["next"] = "Look at the previews (they show every draft, other_drafts too), then cms.files.publish with your paths."
 
 	return apiJSON(200, check), nil
 }
@@ -602,13 +610,13 @@ func (a *apiCall) siteReleases() (apiAnswer, error) {
 }
 
 func (a *apiCall) siteRollback() (apiAnswer, error) {
-	id, _ := a.input["release"].(float64)
-	row, err := firstRow[SiteReleaseRow](a, db.Table(tableSiteReleases).WhereEq("id", int64(id)))
+	id, _ := asInteger(a.input["release"])
+	row, err := firstRow[SiteReleaseRow](a, db.Table(tableSiteReleases).WhereEq("id", id))
 	if err != nil {
 		return apiAnswer{}, err
 	}
 	if row == nil {
-		return siteRefused(404, "No such release: list them with cms_list_file_releases."), nil
+		return siteRefused(404, "No such release: list them with cms.files.releases."), nil
 	}
 	rows, published, err := a.siteTree(a)
 	if err != nil {

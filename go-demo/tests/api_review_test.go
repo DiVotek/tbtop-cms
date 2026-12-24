@@ -119,3 +119,33 @@ func TestPublishingWithoutANameReportsOnlyTheName(t *testing.T) {
 		t.Errorf("errors = %v, want only translations.uk.name", errs)
 	}
 }
+
+// A write sets the page's schedule as the editor does: published_at and
+// unpublish_at take a date, null clears one, and an unpublish time not after
+// the publish time is refused.
+func TestAPIWritesTheSchedule(t *testing.T) {
+	client := blogClient(t)
+	as := client.WithToken(goldenToken)
+
+	status(t, as.PatchJSON(api+"/pages/13", map[string]any{"published_at": "2030-01-01 10:00:00", "unpublish_at": "2030-02-01"}), 200)
+	if got := column(t, client, "tbtop_pages", "unpublish_at", "id", 13); got == nil {
+		t.Errorf("unpublish_at = nil, want 2030-02-01")
+	}
+	got := status(t, as.PatchJSON(api+"/pages/13", map[string]any{"unpublish_at": "2029-12-31"}), 422)
+	if _, ok := got["errors"].(map[string]any)["unpublish_at"]; !ok {
+		t.Errorf("errors = %v, want unpublish_at", got["errors"])
+	}
+	status(t, as.PatchJSON(api+"/pages/13", map[string]any{"unpublish_at": nil}), 200)
+	if got := column(t, client, "tbtop_pages", "unpublish_at", "id", 13); got != nil {
+		t.Errorf("unpublish_at = %v, want cleared", got)
+	}
+	status(t, as.PatchJSON(api+"/pages/13", map[string]any{"published_at": "soon"}), 422)
+
+	created := status(t, as.PostJSON(api+"/pages", map[string]any{
+		"type": "article", "parent_id": 10, "unpublish_at": "2031-01-01",
+		"translations": map[string]any{"en": map[string]any{"name": "Later"}, "uk": map[string]any{"name": "Пізніше"}},
+	}), 201)
+	if got := column(t, client, "tbtop_pages", "unpublish_at", "id", created["id"]); got == nil {
+		t.Errorf("created page's unpublish_at = nil, want 2031-01-01")
+	}
+}

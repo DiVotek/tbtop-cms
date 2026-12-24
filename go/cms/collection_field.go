@@ -304,8 +304,9 @@ func (CollectionField) Editor(f admin.Field, ec *EditorContext) admin.Field {
 		"limitLabel":        tr(ec.ui, "collections.field.limit"),
 		"searchPlaceholder": tr(ec.ui, "collections.field.search"),
 		"emptyText":         tr(ec.ui, "collections.field.empty"),
-		"addLabel":          tr(ec.ui, "collections.field.add"),
+		"addLabel":          tr(ec.ui, "common.add"),
 		"removeLabel":       tr(ec.ui, "collections.field.remove"),
+		"deletedLabel":      tr(ec.ui, "collections.field.deleted"),
 	} {
 		setOption(f, k, v)
 	}
@@ -336,7 +337,8 @@ func callFluent(field admin.Field, name string, args ...string) {
 
 // collectionValueCheck is the collection_value rule: a known mode the field
 // allows, a limit within the cap, ids of entries of the collection (drafts
-// may be picked: an editor lines up entries before publishing them).
+// may be picked: an editor lines up entries before publishing them; a picked
+// one that went to the trash stays picked).
 func (c *CMS) collectionValueCheck(ctx *admin.Ctx, value any, params []string, _ string) (bool, string, error) {
 	invalid := tr(ctx, "collections.field.invalid")
 	if value == nil {

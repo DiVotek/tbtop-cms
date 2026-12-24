@@ -292,7 +292,8 @@ one, else the site's default. The URL (`/_cms/og/{locale}/{page}/{hash}.png`)
 carries a hash of what the image shows: its first request renders it (resvg in
 wasm, pure Go, ~1 s for the first image of a process, then 40–600 ms) and stores
 it on the media disk under `tbtop-cms/og/`; a new title is a new URL, which
-social networks fetch again. The look is the host's:
+social networks fetch again. The image sets no cookie, so a CDN keeps it; a
+draft's preview gets a signed URL. The look is the host's:
 
 ```go
 cms.Config{OGImage: cms.OGImage{
@@ -450,7 +451,10 @@ A form block embeds `cms.Accepts[R]`, R being a laravel-go form (json tags,
 (10 a minute) validates the submit into an R and saves it to the inbox
 (Form submissions in the admin), or hands it to the block's
 `Handle(sc *cms.SubmitContext, in cms.Input, r *R) error`; `Check` adds the
-block's own checks, `FieldLabels` names the fields, a request field tagged
+block's own checks, `FieldLabels(ctx, in, locale)` names the fields in the
+inbox and the notifications (a validation message names them as laravel-go
+does: `"phone": "телефон"` in the host's `lang/uk.json`, or
+`rule.Field(&f.Phone, rule.Required).Label("phone number")`), a request field tagged
 `inbox:"-"` is checked but not stored (a consent box), and `cms.Payload` is the R
 of a form built at runtime. These methods are checked against R when the cms
 starts: a `Handle` that takes `R` instead of `*R`, or a `Handle` on a block
@@ -537,12 +541,12 @@ the `telegram` and `bell` channels to the mail one. A host's notification is
 a `notification.Notification[cms.Recipient]`; `cms.Messages` builds its mail
 and its short form (a Telegram message and the bell entry) on the channels
 an admin enabled. A host lists the type in `Config.NotificationTypes` (`Key`,
-`Label`, optional `Group` and `DefaultChannels`) so that Settings →
+`Label(ctx, locale)`, optional `Group` and `DefaultChannels`) so that Settings →
 Notifications offers its channels, and its own laravel-go channels in
 `Config.Channels` (`{Key, Label}`, registered with `app.NotificationChannels`):
 
 ```go
-func (n OrderShipped) Messages(to cms.Recipient) (notification.Messages, error) {
+func (n OrderShipped) Messages(ctx context.Context, to cms.Recipient) (notification.Messages, error) {
 	return cms.Messages(n.Channels,
 		mail.Message{Subject: "Order shipped", View: "shop::notifications.shipped.mail", Data: n.Order},
 		cms.Short{Title: "Order shipped", View: "shop::notifications.shipped.short", Data: n.Order}), nil
@@ -581,7 +585,7 @@ the inbox's retry included:
 ```go
 cms.Config{Notifications: cms.Notifications{
 	FormSubmission: func(n cms.FormSubmissionNotification) notification.Notification[cms.Recipient] {
-		return LeadArrived{n} // its own Messages(to cms.Recipient); an empty Messages skips a recipient
+		return LeadArrived{n} // its own Messages(ctx context.Context, to cms.Recipient); an empty Messages skips a recipient
 	},
 }}
 ```
@@ -601,31 +605,27 @@ copy reads the view's documented data; give it more through `ViewFuncs`:
 `FormSubmissionPayload` carries `SubmissionID`, `PageID` (0 without a page),
 the lead, the page name, `Fields` (key, label, value), the date and the
 admin link, its text in `ReaderLocale`. Every view also gets
-`{{cmsT .ReaderLocale "key" "name" value…}}`, a cms or `Config.Lang` string
+`{{cmsT .ReaderLocale "key" "name" value…}}`, a cms or host (lang files) string
 in a locale, and `{{cmsBreaks .Value}}`, text with its new lines as `<br />`.
 A host's own notification renders views the same way (`mail.Message.View`,
 `cms.Short.View`), registered with `app.Views("shop", files)`. Subjects stay
 the notification's text.
 
-**Your own strings.** laravel-go has no translator, so a host keeps its texts
-in Go maps, one per language, and writes keys where a text goes. A text that
-equals a key is shown translated; any other text is shown as written:
+**Your own strings.** The texts the cms shows for a host (block labels,
+field labels, `rc.T`) are laravel-go translations: write the English text
+where it goes and word it per language in the application's
+`lang/{locale}.json` (`laravel.Options.Translations`), beside its `tbtop-cms::`
+lines. A text no file has is shown as written:
 
 ```go
-package lang // the host's
+func (CaseGrid) Label() string { return "Case grid" }
+s.Text("title").Label("Title")             // in Form and Fields
+rc.T("from :sum", "sum", price)            // in Resolve: "від 100"
+site.T(ctx, locale, "New order :number", "number", n) // outside a page (a notification's Messages)
+```
 
-const CaseGridLabel = "blocks.case_grid.label"
-const PriceFrom = "site.price_from"
-
-var UK = cms.Lang{CaseGridLabel: "Сітка кейсів", PriceFrom: "від :sum"}
-var EN = cms.Lang{CaseGridLabel: "Case grid", PriceFrom: "from :sum"}
-
-cms.Config{Lang: map[string]cms.Lang{"uk": lang.UK, "en": lang.EN}}
-
-func (CaseGrid) Label() string { return lang.CaseGridLabel }
-s.Text("title").Label(lang.CaseGridTitle)  // in Form and Fields
-rc.T(lang.PriceFrom, "sum", price)         // in Resolve: "від 100"
-site.T(locale, lang.NewOrder)              // outside a request (a notification's Messages)
+```json
+{"Case grid": "Сітка кейсів", "Title": "Заголовок", "from :sum": "від :sum"}
 ```
 
 The admin translates as it serializes a page, in the editor's language, else
@@ -634,33 +634,57 @@ types, layouts, collections, settings groups and schema types; a field's
 label, helper text and placeholder; section, tab and column titles; the
 labels of options written in code; field names in validation errors; the
 MCP and Pages API descriptions (the API in the panel's `Locale`). Blocks group
-by the `Category()` key, only its title is translated; the common keys
+by the `Category()` text, only its title is translated; the common
 `content`, `forms`, `media`, `shop`, `navigation` and `layout` get the cms's
 own titles, and the stock `Hero` and `ContactForm` their names and lines in
 the editor's language. A page type's own
 `Label()` wins over the cms's names for the stock types. Block props, field
 values and stored strings (page names, options from a query) are never
-translated, even when they equal a key. `rc.T` reads the page's language,
-else the site's default one. The start fails when the dictionaries' keys
-differ (it names the key and the language), a key is one of the cms's own or a text is itself a key;
-a language added in the admin without a dictionary falls back. Plain
-tbtop/admin gets the same through `admin.Panel.Strings` and `ctx.Text`.
+translated, even when they equal a line. `rc.T` reads the page's language;
+one without the line reads `APP_FALLBACK_LOCALE`'s. A key of your own
+(`"blocks.case_grid.label"`) works too, then every language, en included,
+needs its line. Plain tbtop/admin translates the same way (`ctx.Text`).
 
-**The cms's own strings in another language.** The cms bundles en and uk.
-`Config.Messages` changes any of its strings by language and dotted key, the
-way `admin.Panel.Messages` does the admin's, and a language it does not
-bundle is added that way, its missing keys reading en:
+**The cms's own strings in another language.** The cms bundles en and uk
+and registers them with laravel-go's translations (`app.Translations`), each
+key under `tbtop-cms::`. A host changes any of them, or adds a language, in its own
+`lang/{locale}.json` (`laravel.Options.Translations`), next to its other
+lines; a key it leaves out reads the cms's, then `APP_FALLBACK_LOCALE`'s, then
+en's:
 
-```go
-cms.Config{Messages: lang.Messages{ // lang is github.com/DiVotek/tbtop-cms/go/cms/lang
-	"pl": {"forms.submit_failed": "Nie udało się wysłać formularza.", "errors.4xx.heading": "Nie znaleziono strony"},
-}}
+```json
+{
+    "tbtop-cms::forms.submit_failed": "Nie udało się wysłać formularza.",
+    "tbtop-cms::errors.4xx.heading": "Nie znaleziono strony"
+}
 ```
 
-The keys are the ones in `cms/lang/en.json`; one that
-is no cms string is a start error. Like Laravel's `Lang::addLines`, they join
-the process's strings. Plural lines (`a|b|c`) pick their form by Laravel's
-rule for the language (Polish, Czech, Lithuanian… included).
+The actions and states every admin page shows (Save, Delete, Cancel,
+Restore, Delete permanently, Saved, All) are the admin's own words: the cms
+shows `tbtop-admin::action.save` and the like, so a host words them once,
+under `tbtop-admin::`, for the admin and the cms alike.
+
+The keys are the ones in `cms/lang/en.json`, dotted. laravel-go does not know
+them, so a typo is only the cms's own text on the site: catch it in a test
+with `cmslang.Check(lang.Files)` (`cmslang` is
+`github.com/DiVotek/tbtop-cms/go/cms/lang`), which names each `tbtop-cms::` line
+that is no cms string. Plural lines (`a|b|c`) pick their form by Laravel's
+rule for the language (Polish, Czech, Lithuanian… included). Code that reads
+a cms string passes the context (`lang.T(ctx, locale, key)`): a host's
+`NotificationType.Label(ctx, locale)` and `FieldLabels(ctx, in, locale)` get
+it for that.
+
+**Validation errors on the site.** A form submit runs in the page's language
+(`lang.WithLocale` of laravel-go's `go.laravel.com/lang`), so a form's
+`Rules()` answer in it. The admin package registers uk translations of
+laravel-go's own messages (validation, pagination, login throttling,
+password mails) with `app.Translations`; a host's `lang/{locale}.json` (`laravel.Options.Translations`)
+wins over them and adds its field labels and `.Message(...)` texts by their
+English text, the way laravel-go's localization guide shows:
+
+```json
+{"phone": "телефон", "The :attribute field is required.": "Вкажіть :attribute."}
+```
 
 Collections are kinds of entries that are not pages (reviews, team members):
 a `cms.Collection` (`Key`, `Label`, `Fields`; optional `SingularLabel`,
@@ -672,7 +696,9 @@ lists entries with `cms.CollectionPick(s, "reviews", "reviews")` (`.Single()`,
 `.Max(n)`, `.Modes(...)`, chained with `.Label` and the other field setters in
 any order): the editor picks all, the latest N, those related
 to the page or by hand, and the site gets `[{id, ...fields}]` of the published
-ones. Code reads them with `rc.Collection("reviews")`.
+ones. Code reads them with `rc.Collection("reviews")`. A deleted entry goes to
+the trash (`deleted_at`): the Deleted tab restores it or deletes it for good,
+and a block that picked it by hand shows it again once restored.
 
 Page types are only what the host lists in `Config.PageTypes`: the cms
 registers none itself. The stock ones are a recipe, `cms.DefaultPageTypes()`
@@ -737,6 +763,12 @@ pages through that `cms.Pages` field (a topic through services' `topics`).
 While no live page picks one, it is noindex and left out of the sitemap, so
 empty tag pages do not dilute the site. The picks live in `tbtop_page_refs`,
 written on every page save; `cms:page-refs:rebuild` recomputes it.
+
+The sitemap `lastmod` and the schema `dateModified` are the page's last change
+in that language: a write that changes one locale's texts moves that locale
+only. A `category` also moves when what its list shows of a child changes
+(name, summary, image, fields, order, a publish or a removal), not when only
+the child's body does. `/sitemap.xml` gives each file the latest date in it.
 
 `cms.PagesOf(cms.Field[cms.Pages](s, "topics"), "category/topic")` limits a
 pages field's search to pages of those types (`"type"` takes any subtype).
@@ -856,15 +888,23 @@ Setup and upkeep commands: `cms:install` (runs `migrate --force` unless
 `--skip-migrations`, seeds `Config.Languages`, creates the home and error
 pages; a configured default goes in as non-default, with a warning, when the
 database already has another default), `cms:system-pages` (the missing system pages), `cms:doctor` (health
-checks, exit 1 on an error), `cms:page-refs:rebuild` and `cms:not-found:prune` (it
-keeps `seo.not_found.retention_days`, 90 by default). The cms puts the prune
-on the host's scheduler daily (`Config.NoNotFoundPrune` leaves it off) and a
+checks, exit 1 on an error), `cms:page-refs:rebuild`, `cms:not-found:prune` (it
+keeps `seo.not_found.retention_days`, 90 by default) and `cms:audit:prune` (it
+keeps `Config.AuditRetentionDays` of the audit log, 365 by default). The cms
+puts both prunes on the host's scheduler daily (`Config.NoNotFoundPrune` and
+`Config.NoAuditPrune` leave them off) and a
 heartbeat every minute, which `cms:doctor` reads: run `schedule:run` from
-cron every minute. Doctor also probes the media disk, the enabled
-notification channels' settings, APP_URL in production and Shell block lists
+cron every minute. With `CACHE_STORE=memory`, laravel-go's default, the beat
+stays in the process that ran the schedule and doctor says it cannot check. Doctor also probes the media disk, the backups with
+`Config.Backup` (spatie's backup:monitor checks, read without notifying: a
+warning before the first archive, an error for an unreachable disk or a stale
+archive), the enabled notification channels' settings, APP_URL in production and Shell block lists
 the Shell no longer declares. The site counts every
 404 past the redirects in the 404 log (Content → 404 log), except scanner
 noise (`Config.NotFoundIgnore`) and while `seo.not_found.enabled` is off.
+Redirects and the log keep a path decoded (`старий-плуг`, not `%D1%81…`):
+save redirects through `SaveRedirect`, which takes either spelling, rather than
+inserting encoded paths into the table.
 
 **Backups.** `Config.Backup` registers
 [spatie/laravel-backup-go](https://github.com/spatie/laravel-backup-go)
@@ -919,7 +959,17 @@ ad click ids such as gclid and fbclid, the referring site, the landing
 path) in an encrypted `cms_sources` cookie and stores it with every form
 submission; the submission page shows it under "Where they came from".
 Without marketing consent nothing is kept and a cookie already there is
-removed. A host or package keeps the same arrivals with its own records
+removed. A site with a consent banner of its own turns on "ask for consent"
+in Settings → Analytics and has the banner write the choice to the
+`cms_consent` cookie: `analytics.marketing`, `analytics`, `marketing` or
+`none`. A site that wants no such cookie at all takes the middleware out:
+
+```go
+laravel.Options{Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+	m.Remove(sources.Track(nil, nil))
+}}
+```
+ A host or package keeps the same arrivals with its own records
 through `go/sources` (`sources.Keep(ctx, kind, id)`, `sources.Of`) and
 shows them with `cms.SourcesView(kind, param)` on its admin page.
 
@@ -965,7 +1015,8 @@ On MySQL or Postgres the user needs `CREATE DATABASE`: laraveltest makes its
 so a host hears `model.Created`, `model.Updated` and `model.Deleted` of them
 with `laravel.Listen` (after the commit), as a Laravel host hears eloquent
 events. A publish is an `Updated[cms.PageRow]` whose `Changed("status")` moves
-to `published`; a trash or a restore is one whose `Changed("deleted_at")`.
+to `published`; a trash or a restore is one whose `Changed("deleted_at")`, of
+a page or a collection entry alike (`Deleted` is a delete for good).
 Models: `cms.PageRow`, `cms.SubmissionRow`, `cms.EntryRow`, `cms.LayoutRow`,
 `cms.SharedBlockRow`, `cms.RedirectRow`, `cms.LanguageRow`, `cms.ProfileRow`
 (admin access granted = created, revoked = deleted), and `cms.SettingRow` (one row
@@ -1054,12 +1105,12 @@ lazy part is missing from the first render of every runtime, without an error.
   and 32 MB, and at most four run at once. A save past them is refused; a
   published page past them renders in the browser, for the next 30 s without a
   try on the server.
-- **A save** (`cms_write_files`) takes several files or none, each as its whole
+- **A save** (`cms.files.write`) takes several files or none, each as its whole
   `source` or as `edits` (`[{old, new}]`): it compiles them, refuses new type
   errors, renders the pages they change and answers what changed in their text
   and schema.org markup. Drafts show under a signed preview link;
-  `cms_publish_files` makes a release of the drafts it is given, so two people
-  can work at once, and `cms_rollback_files` brings a release back. The admin has the same under Content →
+  `cms.files.publish` makes a release of the drafts it is given, so two people
+  can work at once, and `cms.files.rollback` brings a release back. The admin has the same under Content →
   Site code.
 - **Text.** `/path.md` is the page's HTML without the Shell, as markdown. A
   component file may `export const markdown = (props) => …` (text, JSX, or
@@ -1100,8 +1151,12 @@ heading, `updated_since`; create takes any registered `type` where the tree
 allows it), `GET/PATCH/DELETE pages/{id}` (PATCH also takes `subtype`,
 `parent_id` and `is_indexable`: a move is checked as the editor checks it, re-paths
 the page and its subtree, and the leaf rule turns a page moved under a category
-into an article), `POST pages/{id}/publish`,
-`POST pages/{id}/unpublish`, `POST media` (a file imported from a public URL
+into an article; create and PATCH take `published_at` and `unpublish_at`, a
+date or date-time or null to clear, the unpublish time after the publish time
+as in the editor; a new page goes after its siblings), `POST pages/{id}/publish`,
+`POST pages/{id}/unpublish`, `GET media` (the library, the last added first,
+`q` on the name or alt text, `page`, `per_page`; MCP `cms.media.list`) and
+`GET media/{id}`, `POST media` (a file imported from a public URL
 into the admin's media library, `admin.Panel.ImportMedia`),
 `GET types/{type}/fields` (a pages field is kind `ref`: page ids or
 `{"external_id": …}`, checked against live and draft pages, the field's
@@ -1120,8 +1175,8 @@ one that only reads (every non-GET route answers 403). Form submissions (visitor
 personal data) need a token issued with `--submissions` (`cms.TokenSubmissions`;
 no token has it otherwise, Sanctum's `*` included): `GET forms/{form}/submissions`
 (the form block's kind; `lead_status`, `page`, `per_page`), and with a write
-token `DELETE submissions/{id}`; MCP `cms_list_submissions`,
-`cms_delete_submission`. Its writes go to the
+token `DELETE submissions/{id}`; MCP `cms.submissions.list`,
+`cms.submissions.delete`. Its writes go to the
 audit log as the user, with `via: "api"` in the entry's properties.
 
 A page answer's `schema` is the JSON-LD type it publishes (`type`) and, for a
@@ -1136,16 +1191,21 @@ admin), and carries `lock_version`, the ETag
 `{"blocks": [...]}` replaces the list: an item with the id of a block the page
 holds keeps it and lays `data` over its values, an item with only `kind` adds
 one (active unless `"active": false`); a required field needs a value while
-the block is active. `GET blocks` describes every kind and its fields. A write
+the block is active. `PATCH pages/{id}/blocks/{block}` with `{data, active}`
+changes one block (a translatable value locale by locale, the others stay)
+and adds `changes` to the answer: each value it moved, `{path, was, now}`.
+`POST pages` takes `blocks` as PUT does, in place of the type's starter
+blocks. `GET blocks` describes every kind and its fields. A write
 sent with `If-Match` is refused with 412 when the page moved on since (PATCH,
-PUT blocks, publish, unpublish, DELETE). `POST pages` with an `external_id`
+PUT blocks, PATCH a block, publish, unpublish, DELETE). `POST pages` with an `external_id`
 that a page holds answers 200 with that page instead of making another one,
 and `GET pages?external_id=` finds it. Any media value (`image`, `og_image`, a
 media field of the type or a block) also takes `{"url", "alt", "name"}`: the
 file is imported into the library first, as `POST media` does.
 
 For an agent working on the site alone: `GET describe` (locales, page types
-with their fields and allowed children, block kinds, page counts in one call),
+with their fields and allowed children, block kinds, page counts in one call;
+`?blocks=Hero,faq` lists only those kinds, with their fields),
 `GET pages/{id}/check` (missing names, addresses or SEO texts in a shown
 locale, blocks without required values or of a kind the site lacks; `ok` is
 false on any error) and `GET pages/{id}/markdown?locale=` (the page as its
@@ -1181,9 +1241,11 @@ skips the forms, the content cache and the audit log:
 `site.Layouts().Update(ctx, "shell", values)` and `SetBlocks(ctx, layout,
 area, blocks)` (Design → Layouts), `site.SaveSettings(ctx, group, values)`
 (only the keys sent change), `site.Entries()` with `List`, `Create(ctx,
-collection, {data, status})`, `Update` and `Delete`. Values and refusals are
+collection, {data, status})`, `Update`, `Delete` (to the trash) and `Restore`. Values and refusals are
 the API's (`PATCH /layouts/{layout}`, `PATCH /settings/{group}`,
-`/collections/{collection}/entries`). A seeder is a laravel `Seeder` that calls
+`/collections/{collection}/entries`: its GET answers 50 a page with `meta`,
+takes `page`, `per_page`, `status` and `updated_since`, and gives each
+entry's `created_at` and `updated_at`; `List` reads every page). A seeder is a laravel `Seeder` that calls
 them:
 
 ```go
@@ -1202,22 +1264,95 @@ if err == nil {
 
 `site.MCP(userByID, mcp.Config{...})` is the panel's MCP config (tbtop
 `admin/mcp`) for the site owner's own agent, such as Claude Desktop. The agent
-signs in with a cms API token and acts as its user. It gets the cms task
-tools, which run the handlers above: pages (`cms_describe`, `cms_list_pages`,
-`cms_get_page`, `cms_check_page`, `cms_page_markdown`, `cms_create_page`,
-`cms_update_page`, `cms_set_blocks`, `cms_publish_page`, `cms_unpublish_page`,
-`cms_trash_page`, `cms_restore_page`), settings groups (`cms_get_settings`,
-`cms_set_settings`: site, seo, identity, notifications, the host's),
-collections, layouts, shared blocks, redirects (`cms_list_redirects`,
-`cms_save_redirect`, `cms_delete_redirect`) and `cms_import_media`; with
-[site code](#site-code) also its files (`cms_list_files`, `cms_read_files`,
-`cms_write_files`, `cms_publish_files`, `cms_list_file_releases`,
-`cms_rollback_files`, `cms_ui_docs`). `cms_list_pages` answers
-short rows, whole ones with `details: true`. The
-panel's generic tools (`search`, `query`, `execute`) only with
-`Config.API.PanelTools`.
-A write tool takes `lock_version` as the HTTP API takes If-Match. A `--read`
-token sees only the tools that read. Audit entries carry `via: "mcp"`.
+signs in with a cms API token and acts as its user. It gets one tool, `run`:
+a JavaScript body that calls the cms's operations by path and runs the
+handlers above, many calls in one round trip:
+
+```js
+const page = cms.pages.create({ parent_id: 10, translations: { en: { name: "Spring" } },
+  blocks: [{ kind: "Hero", data: { title: { en: "Spring" } } }] });
+return cms.pages.check({ id: page.id });
+```
+
+The operations: `cms.site.describe` (what the site is made of), pages
+(`cms.pages.list`, `get`, `check`, `markdown`, `create`, `update`,
+`setBlocks`, `updateBlock`, `publish`, `unpublish`, `trash`, `restore`), settings groups
+(`cms.settings.list`, `get`, `set`: site, seo, identity, notifications, the
+host's), collections (`cms.entries.*`), layouts (`cms.layouts.*`), shared
+blocks (`cms.sharedBlocks.*`), redirects (`cms.redirects.*`), media
+(`cms.media.list`, `import`) and form submissions (`cms.submissions.*`); with [site code](#site-code) also its files
+(`cms.files.list`, `read`, `write`, `publish`, `releases`, `rollback`,
+`uiDocs`).
+`describe(path)` in the script prints one level as TypeScript:
+`describe("cms")` the namespaces, `describe("cms.pages")` a line per
+operation, `describe(["cms.pages.get", "cms.pages.updateBlock"])` those
+operations with their argument and answer types; a wrong name throws with
+the nearest ones. `cms.site.describe({blocks: ["Hero"]})` lists only the
+block kinds asked for, with their fields.
+An argument naming a row is `id`, one naming what the site declares is `key`
+(`cms.settings.get({key: "seo"})`, `cms.layouts.get({key: "shell"})`). The
+lists take the registry's `where`, `sort`, `fields`, `limit` and `offset`
+and answer `{items, more}`. `cms.pages.list` gives each page in brief (names,
+URLs, block kinds, the SEO texts it lacks); `cms.pages.get` reads one whole,
+in the same script:
+
+```js
+const faqs = cms.pages.list({ where: { field: "blocks", op: "contains", value: "faq" } }).items;
+return faqs.filter(p => p.seo_missing.length).map(p => cms.pages.get({ id: p.id }));
+```
+
+`cms.pages.setBlocks` writes the whole block list. `cms.pages.updateBlock`
+changes one block: its data is laid over the block's values, a translatable
+one locale by locale, and the answer's `changes` lists each value it moved
+(`{path: "data.title.uk", was, now}`). A repeater's list of rows (a FAQ's
+questions) is written whole: change the row in the rows the script read and
+send them all, which keeps the other rows and locales:
+
+```js
+const p = cms.pages.get({ id: 11 });
+const items = p.blocks[0].data.items;
+items[2].answer.uk = "…";
+return cms.pages.updateBlock({ id: p.id, block: p.blocks[0].id, lock_version: p.lock_version, data: { items } }).changes;
+```
+
+A redirect leads to a published page: a migration publishes its pages
+first, then saves their redirects (one to a draft is refused with the page's
+id).
+
+Each operation also answers at `POST /api/{path with slashes}` with the same token
+(`POST /api/cms/pages/get`, body `{"id": 11}`): with `Config.API.Enabled`
+the cms mounts that API itself (`mcp.NewAPI` with the cms's tokens), apart
+from the MCP server, so a host with a second MCP server (another panel, a
+public one with fewer operations) gives it its own `mcp.NewAPI` only if it
+wants one, under its own `Prefix`.
+
+Operations in `Config.API.Ops` (a package's, such as a shop's, or the
+host's) are in both the API and `site.MCP`'s server; the ones in the
+`mcp.Config` the host passes to `site.MCP` are that MCP server's alone, and
+see the user its `WithUser` sets (an API call is signed in by the token, with
+no user in the context). Operations are grouped as routes are; types of the
+arguments and the answer come from the function, a middleware wraps each
+call (in a script and on the route alike):
+
+```go
+mcp.New(panel, site.MCP(models.UserByID, mcp.Config{
+	WithUser: func(ctx context.Context, u any) context.Context { return auth.WithUser(ctx, u.(*models.User)) },
+	Ops: func(o *mcp.Ops) {
+		o.Prefix("blog").Describe("The blog's series.").Middleware(auditLog).Group(func(o *mcp.Ops) {
+			o.Prefix("series").Group(func(o *mcp.Ops) {
+				o.Read("list", "List series.", listSeries)
+				o.Write("publish", "Publish a series' articles in order.", publishSeries)
+			})
+		})
+	},
+}))
+```
+
+The panel's generic tools
+(`search`, `query`, `execute`) only with `Config.API.PanelTools`. A write
+takes `lock_version` as the HTTP API takes If-Match. A `--read` token sees and
+calls only the operations that read. Audit entries carry `via: "mcp"`.
+`Config.API.CodeTimeout` bounds one script (20 s).
 
 ```go
 mcp.New(panel, site.MCP(models.UserByID, mcp.Config{

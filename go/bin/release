@@ -89,4 +89,6 @@ cat <<MSG
 release: committed $version (since ${last:-the start}). Now bin/verify, push
 to main, and run the Release workflow from main: it tags $tag on that commit,
 asks the Go proxy for it and publishes @tbtop/cms-client ${version#v} to npm.
+Read the section of go/CHANGELOG.md first (amend to fix it): it becomes the
+GitHub Release too.
 MSG

@@ -85,45 +85,39 @@ func (legalServiceType) ResolveFields(*ResolveContext, Input) (legalServiceField
 	return legalServiceFields{}, nil
 }
 
-// withoutHeader drops the first line, which names each port's command.
-func withoutHeader(s string) string {
-	_, rest, _ := strings.Cut(s, "\n")
-
-	return rest
-}
-
-// goOnly undoes what the Go generator adds over PHP's: page.layout typed by
-// the generated layouts (cms.generated.ts) instead of a loose record.
-var goOnly = strings.NewReplacer(
+// npmLayout is the one place the package's pages.generated.ts (shipped in
+// @tbtop/cms-client) differs from a host's: the package cannot import a
+// host's cms.generated.ts, so page.layout stays a loose record there.
+var npmLayout = strings.NewReplacer(
 	"import { cmsLayout } from \"./cms.generated\";\n", "",
 	"layout: cmsLayout.nullable(),", "layout: z.object({ key: z.string(), data: z.record(z.string(), z.unknown()) }).nullable(),",
 )
 
-func samePHP(t *testing.T, got, phpFile string) {
+func samePackageFile(t *testing.T, got, file string) {
 	t.Helper()
-	got = goOnly.Replace(got)
-	want, err := os.ReadFile(phpFile)
+	got = npmLayout.Replace(got)
+	want, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if withoutHeader(got) != withoutHeader(string(want)) {
-		t.Errorf("pages.generated.ts differs from PHP's %s:\n%s", phpFile, got)
+	if got != string(want) {
+		t.Errorf("pages.generated.ts differs from %s:\n%s", file, got)
 	}
 }
 
-func TestThePageTypesFileIsPHPs(t *testing.T) {
+func TestThePackagePageTypesFilesAreGenerated(t *testing.T) {
 	site, err := build(Config{PageTypes: DefaultPageTypes(), SchemaTypes: DefaultSchemaTypes()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	samePHP(t, (&zodGen{c: site}).pagesFile(), "../../resources/js/cms/pages.generated.ts")
+	samePackageFile(t, (&zodGen{c: site}).pagesFile(), "../../resources/js/cms/pages.generated.ts")
 
 	site, err = build(Config{PageTypes: append(DefaultPageTypes(), eventType{}, concertType{}, festivalType{}, gigType{}, specialistType{}, legalServiceType{}), SchemaTypes: DefaultSchemaTypes()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	g := &zodGen{c: site}
-	samePHP(t, g.pagesFile(), "../../resources/js/cms/testing/pages.generated.ts")
+	samePackageFile(t, g.pagesFile(), "../../resources/js/cms/testing/pages.generated.ts")
 	if len(g.warnings) != 1 || !strings.Contains(g.warnings[0], "Page type [concert]: ResolveFields returns map[string]interface {}") {
 		t.Errorf("warnings = %v", g.warnings)
 	}

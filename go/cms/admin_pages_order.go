@@ -5,42 +5,33 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/db"
 )
 
-/* The pages list's tree order: every row sorts by the (created_at, id) pairs of
-its ancestors, root first, then its own, so siblings read oldest first at every
-level and a child comes right after its parent. The key walks four ancestors up;
-a deeper page sorts as if its tree began there. */
-
-// sortKeyDepth is how many ancestors the key walks.
-const sortKeyDepth = 4
+/* The pages list's tree order: every row sorts by the (sort_order, id) pairs
+of its ancestors, root first, then its own, so siblings read in the order the
+site lists them (menus, child lists, archives: sort_order first) and a child
+comes right after its parent, at any depth. */
 
 // pageSortKeyColumn is the list's hidden default sort.
 const pageSortKeyColumn = "sort_key"
 
 type treeNode struct {
-	id       int64
+	id, sort int64
 	parentID *int64
-	created  string
 }
 
 // treeOrderedIDs are every page, trashed ones too, in tree order.
 func treeOrderedIDs(ctx context.Context) ([]int64, error) {
-	rows, err := db.Table(tablePages).Select("id", "parent_id", "created_at").Get[PageRow](ctx)
+	rows, err := db.Table(tablePages).Select("id", "parent_id", "sort_order").Get[PageRow](ctx)
 	if err != nil {
 		return nil, err
 	}
 	nodes := make(map[int64]treeNode, len(rows))
 	for _, r := range rows {
-		created := ""
-		if r.CreatedAt != nil {
-			created = r.CreatedAt.UTC().Format(time.DateTime)
-		}
-		nodes[r.ID] = treeNode{id: r.ID, parentID: r.ParentID, created: created}
+		nodes[r.ID] = treeNode{id: r.ID, sort: r.SortOrder, parentID: r.ParentID}
 	}
 	keys := make(map[int64]string, len(nodes))
 	ids := make([]int64, 0, len(nodes))
@@ -53,19 +44,17 @@ func treeOrderedIDs(ctx context.Context) ([]int64, error) {
 	return ids, nil
 }
 
-// sortKey is the concatenated key: each level's created_at and zero-padded
-// id, root to row; a missing level adds nothing.
+// sortKey is the concatenated key: each level's sort order and id, root to
+// row; a missing parent ends the walk, and so does a cycle.
 func sortKey(n treeNode, nodes map[int64]treeNode) string {
 	levels := []string{level(n)}
-	at := n
-	for range sortKeyDepth {
-		if at.parentID == nil {
-			break
-		}
+	seen := map[int64]bool{n.id: true}
+	for at := n; at.parentID != nil && !seen[*at.parentID]; {
 		parent, ok := nodes[*at.parentID]
 		if !ok {
 			break
 		}
+		seen[parent.id] = true
 		levels = append(levels, level(parent))
 		at = parent
 	}
@@ -74,7 +63,11 @@ func sortKey(n treeNode, nodes map[int64]treeNode) string {
 	return strings.Join(levels, "")
 }
 
-func level(n treeNode) string { return n.created + fmt.Sprintf("%010d", n.id) }
+// level is a fixed-width key of one level: the sort order shifted to be
+// unsigned (a negative one sorts first), then the id.
+func level(n treeNode) string {
+	return fmt.Sprintf("%020d%020d", uint64(n.sort)^(1<<63), n.id)
+}
 
 // treeSort orders the list query by the tree, ids inlined (they are ints).
 func treeSort(ctx *admin.Ctx, query any, _ string) (any, error) {

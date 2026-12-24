@@ -12,7 +12,7 @@ import (
 version and repository, an Event's dates. The values sit in the page's seo
 column under the type's SeoKey, edited in the SEO tab while the type is the
 page's schema, written through the API and MCP as schema.fields, and listed by
-cms_describe. */
+cms.site.describe. */
 
 // SchemaTypeFields is a schema type with fields an editor fills in per page.
 // Optional on a [SchemaType]. The values sit in the page's seo under SeoKey

@@ -166,10 +166,12 @@ type blockEditor struct {
 
 // blockChange is a change to the block list on top of the submitted values.
 type blockChange struct {
-	op     string // add, addShared, remove, detach, share
+	op     string // add, addShared, remove, move, detach, share
 	kind   string
 	shared int64
 	id     string
+	// by is a move's step: -1 up, 1 down.
+	by int
 }
 
 func (e *blockEditor) targetName(ctx *admin.Ctx) string {
@@ -257,6 +259,22 @@ func (e *blockEditor) change(ctx *admin.ActionCtx, content []any, ch *blockChang
 		content = slices.DeleteFunc(content, func(raw any) bool { return rowID(asMap(raw)) == ch.id })
 
 		return content, tr(ctx.Ctx, "pages.port.block_removed"), nil, nil
+	case "move":
+		// The rows in display order trade places; the list is saved in that
+		// order, each row's sort its index.
+		rows := blockRows(content)
+		i := slices.IndexFunc(rows, func(row map[string]any) bool { return rowID(row) == ch.id })
+		if i < 0 || i+ch.by < 0 || i+ch.by >= len(rows) {
+			return nil, "", reload, nil
+		}
+		rows[i], rows[i+ch.by] = rows[i+ch.by], rows[i]
+		moved := make([]any, len(rows))
+		for n, row := range rows {
+			row["sort"] = int64(n)
+			moved[n] = row
+		}
+
+		return moved, tr(ctx.Ctx, "pages.port.block_moved"), nil, nil
 	case "addShared":
 		shared, err := e.c.store.sharedBlock(ctx, ch.shared)
 		if err != nil || shared == nil {
@@ -333,14 +351,15 @@ func (e *blockEditor) tabs(s *admin.S, ctx *admin.PageCtx, ec *EditorContext) ([
 	for _, b := range shared {
 		e.shared[b.ID] = b
 	}
-	var tabs []*admin.TabSpec
+	var shown []map[string]any
 	for _, row := range blockRows(e.target.content) {
-		if e.c.blockProblem(row, e.shared) != "" {
-			continue
+		if _, ok := e.c.blocks[rowKind(row)]; ok && e.c.blockProblem(row, e.shared) == "" {
+			shown = append(shown, row)
 		}
-		if tab := e.tab(s, ctx, ec, row); tab != nil {
-			tabs = append(tabs, tab)
-		}
+	}
+	var tabs []*admin.TabSpec
+	for i, row := range shown {
+		tabs = append(tabs, e.tab(s, ctx, ec, row, i > 0, i < len(shown)-1))
 	}
 	add := []admin.Node{e.c.blockPicker(s, ctx.Ctx, e.addAction(s))}
 	if len(shared) > 0 {
@@ -366,7 +385,8 @@ func (e *blockEditor) addAction(s *admin.S) func(kind string) *admin.ActionBuild
 // tab is one stored row's tab: its fields (renamed, then as their field type
 // shows them) or, for a shared one, where it comes from; active and sort, and
 // the row's actions. A row the site skips has none: Problem blocks lists it.
-func (e *blockEditor) tab(s *admin.S, ctx *admin.PageCtx, ec *EditorContext, row map[string]any) *admin.TabSpec {
+// up and down say whether the row has a neighbour to trade places with.
+func (e *blockEditor) tab(s *admin.S, ctx *admin.PageCtx, ec *EditorContext, row map[string]any, up, down bool) *admin.TabSpec {
 	entry, ok := e.c.blocks[rowKind(row)]
 	if !ok {
 		return nil
@@ -402,7 +422,7 @@ func (e *blockEditor) tab(s *admin.S, ctx *admin.PageCtx, ec *EditorContext, row
 			s.Boolean(blockKey(id, "active")).Label(tr(ctx.Ctx, "pages.blocks.active")),
 			s.Number(blockKey(id, "sort")).Label(tr(ctx.Ctx, "pages.port.sort")),
 		),
-		s.ActionsRow(e.removeAction(s, ctx.Ctx, id)),
+		s.ActionsRow(e.rowActions(s, ctx.Ctx, id, up, down)...),
 	)
 	if row["active"] == false {
 		tab = tab.Badge("·")
@@ -453,6 +473,33 @@ func (e *blockEditor) shareAction(s *admin.S, ctx *admin.Ctx, id string) *admin.
 		Confirm(tr(ctx, "shared-blocks.share.title"), tr(ctx, "pages.port.its_content_moves_to_a")).
 		WithoutValidation(e.skipsGate()).
 		Handle(e.handler(&blockChange{op: "share", id: id}), admin.NeedForm)
+}
+
+// rowActions are a block's move up and down (where it has a neighbour) and
+// remove.
+func (e *blockEditor) rowActions(s *admin.S, ctx *admin.Ctx, id string, up, down bool) []*admin.ActionBuilder {
+	var actions []*admin.ActionBuilder
+	if up {
+		actions = append(actions, e.moveAction(s, ctx, id, -1))
+	}
+	if down {
+		actions = append(actions, e.moveAction(s, ctx, id, 1))
+	}
+
+	return append(actions, e.removeAction(s, ctx, id))
+}
+
+// moveAction trades the block's place with its neighbour; like the other
+// structural actions it saves the form's edits too.
+func (e *blockEditor) moveAction(s *admin.S, ctx *admin.Ctx, id string, by int) *admin.ActionBuilder {
+	name, label, icon := "moveBlockUp_", "pages.starter_blocks.move_up", "arrow-up"
+	if by > 0 {
+		name, label, icon = "moveBlockDown_", "pages.starter_blocks.move_down", "arrow-down"
+	}
+
+	return s.Action(name+id).Label(tr(ctx, label)).Icon(icon).Outlined().
+		WithoutValidation(e.skipsGate()).
+		Handle(e.handler(&blockChange{op: "move", id: id, by: by}), admin.NeedForm)
 }
 
 func (e *blockEditor) removeAction(s *admin.S, ctx *admin.Ctx, id string) *admin.ActionBuilder {

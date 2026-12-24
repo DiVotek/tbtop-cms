@@ -59,7 +59,7 @@ The block embeds `cms.Accepts[R]`, R a laravel-go request. Submits go to `POST /
 
 ### How do I change the cms's own strings or add the host's?
 
-The cms's: `Config.Messages` by language and dotted key (keys in `go/cms/lang/en.json`). The host's own dictionaries: `Config.Lang`, as `go-demo/lang/lang.go` does.
+The cms's: in the host's `lang/{locale}.json`, each key under `tbtop-cms::` (`"tbtop-cms::forms.submit_failed": "…"`, keys in `go/cms/lang/en.json`); `cmslang.Check(lang.Files)` in a test catches a typo. The host's own texts: English where they go, worded in the same `lang/{locale}.json`, as `go-demo/lang/uk.json` does.
 
 ## Content from code and agents
 
@@ -69,7 +69,7 @@ The cms's: `Config.Messages` by language and dotted key (keys in `go/cms/lang/en
 
 ### How do I keep old URLs working after a migration?
 
-Redirects: the admin's Redirects page, `POST redirects` in the API, or the MCP tool `cms_save_redirect`.
+Redirects: the admin's Redirects page, `POST redirects` in the API, or `cms.redirects.save` in the MCP run tool.
 
 ### How do I react when a page is published or a form submitted?
 

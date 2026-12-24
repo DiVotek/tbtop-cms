@@ -138,7 +138,7 @@ func languageInput(form map[string]any) LanguageInput {
 func (c *CMS) saveLanguageForm(ctx *admin.ActionCtx, id int64) (*admin.Effects, error) {
 	_, err := c.SaveLanguage(ctx, languageInput(ctx.Form), id)
 	if refused, ok := isLanguageRefusal(err); ok {
-		return admin.NewEffects().HaltModal(refused.Message(ctx.Locale)), nil
+		return admin.NewEffects().HaltModal(refused.Message(ctx, ctx.Locale)), nil
 	}
 	if errors.Is(err, ErrNotFound) {
 		return nil, notFoundError(tr(ctx.Ctx, "languages.port.no_language"))
@@ -198,7 +198,7 @@ func languageHandler(run func(ctx context.Context, id int64) error, done string)
 		}
 		err := run(actx, id)
 		if refused, ok := isLanguageRefusal(err); ok {
-			return admin.NewEffects().Notify(refused.Message(actx.Locale), "error"), nil
+			return admin.NewEffects().Notify(refused.Message(actx, actx.Locale), "error"), nil
 		}
 		if errors.Is(err, ErrNotFound) {
 			return nil, notFoundError(tr(actx.Ctx, "languages.port.no_language"))

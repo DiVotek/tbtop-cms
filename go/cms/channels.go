@@ -110,7 +110,7 @@ func sendBell(ctx context.Context, user string, m BellMessage) error {
 	if url != "" {
 		label := m.Action.Label
 		if label == "" {
-			label = lang.T(From(ctx).uiDefault(), "notifications.bell.open")
+			label = lang.T(ctx, From(ctx).uiDefault(), "common.open")
 		}
 		data.Actions = []admin.NotificationLink{{Label: label, URL: url}}
 	}

@@ -58,13 +58,6 @@ func (c *CMS) createPage(ctx context.Context, t translate, in newPage, userID st
 	if err := c.recordRevision(ctx, id, "create", userID); err != nil {
 		return 0, "", err
 	}
-	sort, err := c.store.nextSortOrder(ctx, in.ParentID)
-	if err != nil {
-		return 0, "", err
-	}
-	if _, err := c.store.updatePageRow(ctx, id, db.Values{"sort_order": sort}); err != nil {
-		return 0, "", err
-	}
 	page, err := c.store.page(ctx, id)
 	if err != nil || page == nil {
 		return id, "", err
@@ -108,7 +101,7 @@ func (c *CMS) duplicatePage(ctx context.Context, t translate, id int64, userID s
 	names := src.Translations("name")
 	for locale, v := range names {
 		if s, _ := v.(string); s != "" {
-			names[locale] = s + " " + lang.T(locale, "pages.duplicate.name_suffix")
+			names[locale] = s + " " + lang.T(ctx, locale, "pages.duplicate.name_suffix")
 		}
 	}
 	sort, err := c.store.nextSortOrder(ctx, src.ParentID)

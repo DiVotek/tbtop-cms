@@ -24,8 +24,11 @@ resources/js/cms/     # the site client and the admin plugin (resources/js/cms/a
 bin/                  # verify, check-commits, git hooks
 ```
 
-`resources/js/cms/*.generated.ts` and the `*.fixture.json` next to them were
-written by the PHP package; Go tests compare its generators with them.
+`resources/js/cms/*.generated.ts` are what Go's `cms:blocks:types` writes
+(recorded from PHP first): Go tests compare its generators with them, and
+`pages.generated.ts` keeps `page.layout` a loose record because the npm
+package cannot import a host's `cms.generated.ts`. The `*.fixture.json` next
+to them and `testing/formBlocks.generated.ts` are PHP's.
 
 ## Commands
 
@@ -106,5 +109,5 @@ the host's upgrade steps in a `BREAKING CHANGE:` footer.
 
 `go/vX.Y.Z` ships the Go module and npm `@tbtop/cms-client` at the same
 version. Run `go/bin/release vX.Y.Z`, `bin/verify`, push, then run the
-Release workflow from `main`: it pushes the tag, starts `cms-client.yml` (npm)
+Release workflow from `main`: it pushes the tag, creates the GitHub Release, starts `cms-client.yml` (npm)
 and asks the Go proxy for the version.

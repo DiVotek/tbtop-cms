@@ -5,6 +5,9 @@ import (
 	"testing"
 
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
+
+	demolang "demo/lang"
+	cmslang "github.com/DiVotek/tbtop-cms/go/cms/lang"
 )
 
 // The FAQ block writes keys of the demo's dictionaries (demo/lang): the
@@ -28,7 +31,7 @@ func TestHostStringsFollowTheAdminLanguage(t *testing.T) {
 
 	panel.Page("profile").Form("preferences").Fill(admintest.Bag{"locale": "uk", "theme": "light"}).Submit().AssertHasNoErrors()
 	body = edit().Response().Body
-	for _, want := range []string{`"Питання та відповіді"`, `"Заголовок"`, `"Відповідь"`, `"Вміст"`, `"Список питань і відповідей; публікує вузол schema.org FAQPage."`} {
+	for _, want := range []string{`"Питання та відповіді"`, `"Заголовок"`, `"Відповідь"`, `"Довідка"`, `"Список питань і відповідей; публікує вузол schema.org FAQPage."`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("uk: the editor lacks %s", want)
 		}
@@ -89,5 +92,13 @@ func TestASettingsGroupFollowsTheAdminLanguage(t *testing.T) {
 	body = panel.Page("cms/settings/shop").AssertOK().Response().Body
 	if strings.Count(body, `"Магазин"`) < 2 || !strings.Contains(body, `"Валюта"`) || strings.Contains(body, "shop.settings.") {
 		t.Errorf("uk: want the title and nav entry Магазин and the field Валюта")
+	}
+}
+
+// The demo's lang files word only strings the cms has: a typo in a tbtop-cms::
+// key fails here, not on the site.
+func TestTheDemoTranslationsNameCmsStrings(t *testing.T) {
+	if err := cmslang.Check(demolang.Files); err != nil {
+		t.Fatal(err)
 	}
 }

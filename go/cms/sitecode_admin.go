@@ -75,7 +75,7 @@ func (c *CMS) siteCodeCall(r *web.Request) *web.Response {
 	return web.JSON(map[string]any{"status": answer.status, "body": answer.body})
 }
 
-// siteCodeFiles is cms_list_files with the sources, and the pages a new
+// siteCodeFiles is cms.files.list with the sources, and the pages a new
 // pages/ file may be for.
 func (a *apiCall) siteCodeFiles() (apiAnswer, error) {
 	answer, err := a.siteList()

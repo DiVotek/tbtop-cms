@@ -5,7 +5,8 @@
 # run this workflow. It checks CI is green on the commit, the CHANGELOG section
 # and that no DiVotek module is pinned to a commit, pushes the tag go/vX.Y.Z,
 # starts cms-client.yml for it (a tag pushed with the workflow token starts no
-# workflow by itself) and asks the Go proxy for the version. A version already
+# workflow by itself), creates the GitHub Release with that CHANGELOG section and
+# asks the Go proxy for the version. A version already
 # tagged on another commit fails the run: run go/bin/release first.
 #
 # The PHP package tbtop/cms (vX.Y.Z tags) moved to DiVotek/tbtop-cms-php and
@@ -103,14 +104,7 @@ jobs:
         env:
           VERSION: v${{ steps.plan.outputs.go_version }}
         run: |
-          awk -v v="$VERSION" '
-            $0 ~ "^## " { if (found) exit; if ($2 == v) { found = 1; next } }
-            found { print }
-            END { if (!found) exit 1 }
-          ' go/CHANGELOG.md > /dev/null || {
-            echo "::error::go/CHANGELOG.md has no '## $VERSION' section: release with go/bin/release"
-            exit 1
-          }
+          go/bin/release-notes "$VERSION" > /dev/null
           # go/bin/release checked the whole build list; this re-checks go.mod.
           if grep -qE '^[[:space:]]*replace[[:space:](]' go/go.mod; then
             echo "::error::go/go.mod has a replace"
@@ -128,7 +122,7 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     permissions:
-      contents: write # push the tag
+      contents: write # push the tag, create the Release
       actions: write # start cms-client.yml for the tag
     steps:
       - uses: actions/checkout@v4
@@ -169,6 +163,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.check.outputs.go_tag }}
         run: gh workflow run cms-client.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+
+      # The version's go/CHANGELOG.md section as its page under GitHub Releases;
+      # a re-run creates only what is missing.
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.go_tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "$TAG has its Release"
+            exit 0
+          fi
+          go/bin/release-notes "${TAG#go/}" > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" --verify-tag --title "${TAG#go/}" --notes-file "$RUNNER_TEMP/notes.md"
 
       # pkg.go.dev lists a version once the proxy has fetched it.
       - name: Ask the Go proxy for the version

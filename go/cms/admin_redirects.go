@@ -53,7 +53,7 @@ func (c *CMS) redirectsView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) 
 
 					return v
 				}),
-			admin.Col("locale").Label(tr(ctx.Ctx, "redirects.columns.locale")).
+			admin.Col("locale").Label(tr(ctx.Ctx, "redirects.fields.locale")).
 				FormatUsing(func(v any, _ admin.Row) any {
 					if v == nil || v == "" {
 						return tr(ctx.Ctx, "redirects.locale_all")
@@ -95,7 +95,7 @@ func redirectFields(s *admin.S, ctx *admin.Ctx, locales []admin.Choice) admin.No
 	return s.Stack(
 		s.Text("from_path").Label(tr(ctx, "redirects.fields.from_path")).Required().HelperText(tr(ctx, "redirects.helpers.from_path")),
 		s.Text("to_path").Label(tr(ctx, "redirects.fields.to_path")).Required().HelperText(tr(ctx, "redirects.helpers.to_path")),
-		s.Select("locale").Label(tr(ctx, "redirects.columns.locale")).Options(locales...).Default(allLocales),
+		s.Select("locale").Label(tr(ctx, "redirects.fields.locale")).Options(locales...).Default(allLocales),
 		s.Select("status_code").Label(tr(ctx, "redirects.columns.status")).Required().Default("301").Options(
 			admin.Opt("301", tr(ctx, "redirects.statuses.301")),
 			admin.Opt("302", tr(ctx, "redirects.statuses.302")),
@@ -124,7 +124,7 @@ func (c *CMS) saveRedirectForm(ctx *admin.ActionCtx, id int64, done string) (adm
 	_, err := c.SaveRedirect(ctx, redirectInput(ctx.Form), id)
 	var invalid *RedirectError
 	if errors.As(err, &invalid) {
-		return admin.NewEffects().HaltModal(invalid.Message(ctx.Locale)), nil
+		return admin.NewEffects().HaltModal(invalid.Message(ctx, ctx.Locale)), nil
 	}
 	// A redirect deleted meanwhile is not "saved".
 	if errors.Is(err, ErrNotFound) {
@@ -138,7 +138,7 @@ func (c *CMS) saveRedirectForm(ctx *admin.ActionCtx, id int64, done string) (adm
 }
 
 func (c *CMS) redirectCreateAction(s *admin.S, ctx *admin.Ctx, locales []admin.Choice) *admin.ActionBuilder {
-	create := s.Action("redirectCreateSave").Label(tr(ctx, "redirects.actions.create")).Color(admin.ColorPrimary).
+	create := s.Action("redirectCreateSave").Label(tr(ctx, "tbtop-admin::action.create")).Color(admin.ColorPrimary).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			return c.saveRedirectForm(actx, 0, "redirects.actions.created")
 		}, admin.NeedForm)
@@ -155,7 +155,7 @@ func clickedID(ctx *admin.ActionCtx) (int64, bool) {
 
 // redirectEditAction opens on a row click; no button of its own.
 func (c *CMS) redirectEditAction(s *admin.S, ctx *admin.Ctx, locales []admin.Choice) *admin.ActionBuilder {
-	save := s.Action("redirectEditSave").Label(tr(ctx, "redirects.actions.save")).Color(admin.ColorPrimary).
+	save := s.Action("redirectEditSave").Label(tr(ctx, "tbtop-admin::action.save")).Color(admin.ColorPrimary).
 		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			id, ok := clickedID(actx)
 			if !ok {
@@ -166,7 +166,7 @@ func (c *CMS) redirectEditAction(s *admin.S, ctx *admin.Ctx, locales []admin.Cho
 		}, admin.NeedRow, admin.NeedForm)
 	body := s.Form("redirectEdit", redirectFields(s, ctx, locales), ModalFooter(s, ctx, "redirectEditCancel", save))
 
-	return s.Action("redirectEdit").Label(tr(ctx, "redirects.actions.edit")).
+	return s.Action("redirectEdit").Label(tr(ctx, "tbtop-admin::action.edit")).
 		Modal(tr(ctx, "redirects.actions.edit_title"), body).
 		Query(func(actx *admin.ActionCtx) (map[string]any, error) {
 			id, _ := clickedID(actx)
@@ -191,7 +191,7 @@ func (c *CMS) redirectEditAction(s *admin.S, ctx *admin.Ctx, locales []admin.Cho
 }
 
 func (c *CMS) redirectDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
-	return RowDelete(s, ctx, "redirectDelete", tr(ctx, "redirects.actions.delete"), tr(ctx, "redirects.actions.delete_title"), tr(ctx, "redirects.actions.delete_confirm"),
+	return RowDelete(s, ctx, "redirectDelete", tr(ctx, "tbtop-admin::action.delete"), tr(ctx, "redirects.actions.delete_title"), tr(ctx, "redirects.actions.delete_confirm"),
 		func(actx *admin.ActionCtx) (admin.Outcome, error) {
 			id, ok := clickedID(actx)
 			if !ok {

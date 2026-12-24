@@ -1,6 +1,7 @@
 package cms
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -39,11 +40,12 @@ type FormChecker[R any] interface {
 	Check(sc *SubmitContext, in Input, r *R) (validation.Errors, error)
 }
 
-// FieldLabeler names a form's fields in locale for the inbox and the
-// notifications, in the order they are shown. A field without a label shows
+// FieldLabeler names a form's fields in locale (ctx carries the
+// translations) for the inbox and the notifications, in the order they are
+// shown. A field without a label shows
 // its name. A [Payload] form keeps only the fields labeled here.
 type FieldLabeler interface {
-	FieldLabels(in Input, locale string) []FieldLabel
+	FieldLabels(ctx context.Context, in Input, locale string) []FieldLabel
 }
 
 // FieldLabel is a submitted field's name and label.
@@ -110,7 +112,7 @@ func bindForm[R any](r *web.Request, block Block, in Input, locale string) (*R, 
 	}
 	*payload = Payload{}
 	if labeler, ok := block.(FieldLabeler); ok {
-		for _, f := range labeler.FieldLabels(in, locale) {
+		for _, f := range labeler.FieldLabels(r, in, locale) {
 			if v, ok := all[f.Name]; ok {
 				(*payload)[f.Name] = v
 			}

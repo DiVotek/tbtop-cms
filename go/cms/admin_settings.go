@@ -40,7 +40,7 @@ func (f settingsForm) view(s *admin.S, ctx *admin.PageCtx, name string, fields a
 	// strips it before the record reaches the browser.
 	record := f.record(stored)
 	// Cancel opens the page again, as saved.
-	buttons := EditButtons{Save: tr(ctx.Ctx, "settings.common.save"), Cancel: ctx.Request.URL.Path}
+	buttons := EditButtons{Save: tr(ctx.Ctx, "tbtop-admin::action.save"), Cancel: ctx.Request.URL.Path}
 
 	return EditForm(s, ctx.Ctx, name, buttons, fields).Record(record).
 		OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
@@ -406,6 +406,14 @@ func (c *CMS) notificationSettingsSpec(s *admin.S, ctx *admin.Ctx) settingsSpec 
 		if _, saved := stored["notifications.mail.recipients"]; saved {
 			record["mail_recipients"] = rows
 		}
+		// Chats saved as one string show as tags.
+		if chats, ok := stored["notifications.telegram.chat_ids"].(string); ok {
+			tags := []any{}
+			for _, chat := range listSetting(chats) {
+				tags = append(tags, chat)
+			}
+			record["telegram_chat_ids"] = tags
+		}
 	}}
 	var typeFields []admin.Node
 	for _, key := range c.typeKeys {
@@ -424,18 +432,18 @@ func (c *CMS) notificationSettingsSpec(s *admin.S, ctx *admin.Ctx) settingsSpec 
 				typeOptions = append(typeOptions, o)
 			}
 		}
-		typeFields = append(typeFields, s.CheckboxList(field).Label(t.Label(ui(ctx))).Options(typeOptions...))
+		typeFields = append(typeFields, s.CheckboxList(field).Label(t.Label(ctx, ui(ctx))).Options(typeOptions...))
 	}
 	typeFields = append([]admin.Node{s.DisplayText(tr(ctx, "settings.notifications.channels_helper"))}, typeFields...)
 	types := s.Section(typeFields...).Title(tr(ctx, "settings.notifications.fields.channels")).Variant("card")
 	var staffTypes []admin.Choice
 	for _, key := range c.staffTypeKeys() {
-		staffTypes = append(staffTypes, admin.Opt(key, c.notificationTypes[key].Label(ui(ctx))))
+		staffTypes = append(staffTypes, admin.Opt(key, c.notificationTypes[key].Label(ctx, ui(ctx))))
 	}
 	mail := s.Section(
 		s.Repeater("mail_recipients").Label(tr(ctx, "settings.notifications.extra.label")).
 			HelperText(tr(ctx, "settings.notifications.extra.helper")).Fields(
-			s.Text("email").Label(tr(ctx, "settings.notifications.extra.email")).Required().Rules("email", "max:255"),
+			s.Text("email").InputMode("email").Label(tr(ctx, "settings.notifications.extra.email")).Required().Rules("email", "max:255"),
 			s.CheckboxList("types").Label(tr(ctx, "settings.notifications.extra.types")).Options(staffTypes...),
 		),
 	).Title(tr(ctx, "settings.port.mail")).Variant("card")
