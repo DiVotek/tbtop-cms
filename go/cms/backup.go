@@ -241,6 +241,10 @@ func (BackupFailedType) Label(ctx context.Context, locale string) string {
 // DefaultChannels implements [DefaultChannels].
 func (BackupFailedType) DefaultChannels() []string { return []string{"mail", "bell"} }
 
+// Ability implements [NotificationAbility]: Site health's, where a failed
+// backup shows too.
+func (BackupFailedType) Ability() string { return AbilitySettings }
+
 // BackupFailedNotification is backup.failed as laravel-go sends it.
 type BackupFailedNotification struct {
 	// Event is spatie's event: BackupHasFailed, CleanupHasFailed or

@@ -61,7 +61,8 @@ func probeDisk(ctx context.Context, disk *storage.Disk, probe string) (written, 
 	return true, !left, err
 }
 
-// checkNotifications names what each enabled form-submission channel lacks.
+// checkNotifications names what each enabled form-submission channel lacks,
+// and the user lookup Config.Roles needs to notify only who may see a section.
 func (c *CMS) checkNotifications(ctx context.Context, locale string) (HealthResult, error) {
 	const id = "notifications_configured"
 	settings, err := c.store.settingsMap(ctx)
@@ -79,6 +80,9 @@ func (c *CMS) checkNotifications(ctx context.Context, locale string) (HealthResu
 	enabled := enabledChannels(FormSubmission, typeDefaultChannels(c.notificationTypes[FormSubmission]), settings)
 	hint := func(key string) string { return lang.T(ctx, locale, "health.checks."+id+".hints."+key) }
 	var problems []string
+	if c.cfg.Roles && c.userByID() == nil {
+		problems = append(problems, hint("roles_no_user"))
+	}
 	if slices.Contains(enabled, "mail") {
 		if !slices.ContainsFunc(routed, func(r Recipient) bool { return r.Email != "" }) {
 			problems = append(problems, hint("mail_no_recipients"))

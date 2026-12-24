@@ -5,10 +5,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DiVotek/tbtop/packages/go/admin"
+	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 
 	"demo/bootstrap"
+	"demo/models"
 
 	"github.com/DiVotek/tbtop-cms/go/cms"
 )
@@ -58,4 +61,24 @@ func TestDoctorNamesOrphanedShellBlocks(t *testing.T) {
 		t.Fatal(err)
 	}
 	client.Command("cms:doctor").AssertOutputContains("[WARN] Shell blocks: These shell block lists hold blocks the Shell no longer renders: sidebar.")
+}
+
+// With Config.Roles on the cms needs to load an admin to know their
+// sections: with no lookup, Config.UserByID's or MCP's, every admin is
+// notified and doctor says so.
+func TestDoctorWantsAUserLookupForRoles(t *testing.T) {
+	for _, lookup := range []bool{false, true} {
+		cfg := bootstrap.Config()
+		cfg.Roles = true
+		if lookup {
+			cfg.UserByID = models.UserByID
+		}
+		site := cms.New(cfg)
+		options := bootstrap.Options()
+		options.Packages = []laravel.Package{site, admin.New(bootstrap.Panel(site))}
+		client := newTestClient(t, options, testEnv(t), laraveltest.RefreshDatabase)
+		if warns := strings.Contains(client.Command("cms:doctor").Stdout, "set Config.UserByID"); warns == lookup {
+			t.Errorf("with a lookup %v, doctor asks for one: %v", lookup, warns)
+		}
+	}
 }

@@ -109,6 +109,13 @@ type Config struct {
 	// The token API and the cms MCP tools don't ask them yet: a token acts
 	// with every section of its user (see IssueAPIToken).
 	Roles bool
+	// UserByID is the host user with id as the panel's Abilities (or Can) get
+	// it, nil when there is none. With Roles on, a notification about a
+	// section goes only to the admins who may open it, and a queued job has no
+	// signed-in user to ask about: this gives it each admin's. Nil: the
+	// function given to MCP; with neither, every admin is notified and Site
+	// health says so. See NotificationAbility.
+	UserByID func(ctx context.Context, id string) any
 	// UserKey is the shape of the host users' primary key, which the
 	// migrations give created_by, updated_by and user_id: UserKeyInt (the
 	// default), UserKeyUUID or UserKeyULID.
@@ -337,7 +344,9 @@ type CMS struct {
 	// panel is the admin panel the cms extended; the API's POST media
 	// imports through its media library.
 	panel *admin.Panel
-	store store
+	// mcpUser is the user lookup given to MCP, Config.UserByID's fallback.
+	mcpUser func(ctx context.Context, id string) any
+	store   store
 }
 
 // New returns the package for laravel.Options.Packages. It panics on a

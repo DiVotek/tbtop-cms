@@ -88,7 +88,7 @@ The code and its doc comments are the reference: open the file, or
 
 - **Admin users**: Who may use the admin, from the terminal or the Users page. `CMS.IsAdmin()`, `cms/access.go`.
 - **Access decided by the host** (off until `Config.IsAdmin`): An app with roles of its own says who is an admin. `cms/access.go`.
-- **Section abilities** (off until `Config.Roles`): An editor sees Pages but not Settings or Users. `cms/abilities.go`. The panel's `Abilities` must define every one of `cms.Abilities`: a missing one closes its section to all, the owner included. The token API and MCP do not ask them.
+- **Section abilities** (off until `Config.Roles`): An editor sees Pages but not Settings or Users. `Config.UserByID`, `cms/abilities.go`. The panel's `Abilities` must define every one of `cms.Abilities`: a missing one closes its section to all, the owner included. The token API and MCP do not ask them. Notifications ask them too, once the cms can load a user: `Config.UserByID`, or the function given to `CMS.MCP`.
 - **Sign-in and profile**: The admin's sign-in page and each admin's own name, language, password and notifications. `SignIn()`, `cms/signin.go`.
 - **Audit log**: Who changed what and when, in the admin and through the API; the host's records can join. `Audit()`, `cms/audit_host.go`.
 

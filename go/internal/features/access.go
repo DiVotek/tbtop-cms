@@ -14,8 +14,8 @@ var access = Area{Title: "Admin access and audit", Features: []Feature{
 	{
 		Name: "Section abilities", Why: "An editor sees Pages but not Settings or Users.", Switch: "Config.Roles",
 		File:    "abilities.go",
-		Note:    "The panel's `Abilities` must define every one of `cms.Abilities`: a missing one closes its section to all, the owner included. The token API and MCP do not ask them.",
-		Handles: []string{"Config.Roles"},
+		Note:    "The panel's `Abilities` must define every one of `cms.Abilities`: a missing one closes its section to all, the owner included. The token API and MCP do not ask them. Notifications ask them too, once the cms can load a user: `Config.UserByID`, or the function given to `CMS.MCP`.",
+		Handles: []string{"Config.Roles", "Config.UserByID"},
 	},
 	{
 		Name: "Sign-in and profile", Why: "The admin's sign-in page and each admin's own name, language, password and notifications.",

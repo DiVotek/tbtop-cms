@@ -13,11 +13,15 @@ import (
 // notificationsTab is the profile's Notifications tab: for each staff type,
 // the channels that reach the admin (their bell, their account's mail, their
 // own Telegram chat). The record shows the site's defaults for a type they
-// never saved.
+// never saved; a type about a section they may not open is left out.
 func (c *CMS) notificationsTab(s *admin.S, ctx *admin.PageCtx) (*admin.TabSpec, error) {
 	t := func(key string) string { return tr(ctx.Ctx, key) }
 	tab := s.Tab(t("profile.sections.notifications")).Name("notifications")
-	keys := c.staffTypeKeys()
+	keys := slices.DeleteFunc(c.staffTypeKeys(), func(key string) bool {
+		ability := c.typeAbility(key)
+
+		return c.cfg.Roles && ability != "" && !allows(ctx.Ctx, ability)
+	})
 	if len(keys) == 0 {
 		return nil, nil
 	}

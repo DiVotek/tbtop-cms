@@ -77,6 +77,9 @@ func (FormSubmissionType) Label(ctx context.Context, locale string) string {
 // DefaultChannels implements [DefaultChannels].
 func (FormSubmissionType) DefaultChannels() []string { return []string{"bell"} }
 
+// Ability implements [NotificationAbility]: the inbox's.
+func (FormSubmissionType) Ability() string { return AbilitySubmissions }
+
 // FormSubmissionNotification is form.submission as laravel-go sends it: a
 // payload per reader locale, on the channels the setting enables.
 type FormSubmissionNotification struct {

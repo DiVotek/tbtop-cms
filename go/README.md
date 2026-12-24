@@ -417,6 +417,16 @@ editors' media fields) and changes or deletes them only with `AbilityMedia`,
 as PHP `AuthorizeMediaApi`. An ability the panel does not define is
 denied. Off (the default), every cms admin sees every section.
 
+With `Config.Roles` on, a notification about a section reaches only the
+admins who may open it, on their bell, mail and Telegram: a form submission
+needs `AbilitySubmissions`, a failed backup `AbilitySettings`, and a host's
+type names its own by implementing `cms.NotificationAbility`
+(`Ability() string`). The extra addresses and the Telegram groups belong to no
+admin and still get it. A queued job has no signed-in user, so the cms loads
+each admin with `Config.UserByID` (`models.UserByID`, the function `site.MCP`
+takes; a site that calls `site.MCP` need not set it). With neither, every
+admin is notified and Site health warns.
+
 Every date shown to a person is in the app timezone: `APP_TIMEZONE` (an IANA
 name, as Laravel's `config('app.timezone')`, default UTC); a panel has no zone
 of its own. Admin tables and pages, the submission mail and notifications, the
@@ -558,8 +568,8 @@ err = site.Notify(ctx, "shop.order_shipped", OrderShipped{Order: p, Channels: ch
 ```
 
 `EnabledChannels` names every channel the type reaches anyone on, and
-`site.Notify` keeps each recipient's own routes: an admin's picks, an extra
-address's types, the site's ticks for a buyer or a group. Sending the staff
+`site.Notify` keeps each recipient's own routes: an admin's picks (nothing
+about a section they may not open), an extra address's types, the site's ticks for a buyer or a group. Sending the staff
 with `notification.Send` directly skips that filter.
 
 A type that mails the buyer too implements `cms.CustomerMail`

@@ -10,7 +10,7 @@ var notifications = Area{Title: "Notifications", Features: []Feature{
 	{
 		Name: "The host's own notification types", Why: "A new order or booking uses the same settings, channels and recipients.",
 		File:    "notifications.go",
-		Handles: []string{"Config.NotificationTypes", "NotificationType", "DefaultChannels", "CustomerMail", "CMS.Notify()", "Messages()", "CMS.EnabledChannels()", "CMS.StaffRecipients()", "CMS.AdminURL()"},
+		Handles: []string{"Config.NotificationTypes", "NotificationType", "DefaultChannels", "CustomerMail", "NotificationAbility", "CMS.Notify()", "Messages()", "CMS.EnabledChannels()", "CMS.StaffRecipients()", "CMS.AdminURL()"},
 	},
 	{
 		Name: "The host's own channels", Why: "Slack, SMS or another channel on the same settings page.",

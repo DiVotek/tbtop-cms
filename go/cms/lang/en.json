@@ -604,7 +604,8 @@
                     "mail_no_recipients": "Mail notifications are enabled but no recipients are set — add at least one on the Notifications settings page.",
                     "mail_no_from": "Mail notifications are enabled but no from-address is configured (MAIL_FROM_ADDRESS).",
                     "telegram_no_token": "Telegram notifications are enabled but no bot token is set — add one on the Notifications settings page.",
-                    "telegram_no_chat_ids": "Telegram notifications are enabled but no chat is set — add a group's chat ID on the Notifications settings page or link a personal Telegram in the profile."
+                    "telegram_no_chat_ids": "Telegram notifications are enabled but no chat is set — add a group's chat ID on the Notifications settings page or link a personal Telegram in the profile.",
+                    "roles_no_user": "Section access (Config.Roles) is on, but the cms cannot ask who may open a section outside a request, so every admin gets every notification: set Config.UserByID."
                 }
             },
             "scheduler_heartbeat": {

@@ -70,7 +70,7 @@ func (c *CMS) addNotifications(cfg Config) error {
 
 // NotificationType names a kind of notification on Settings → Notifications:
 // its key (notifications.{key}.channels) and its name. Optional:
-// [DefaultChannels].
+// [DefaultChannels], [CustomerMail], [NotificationAbility].
 type NotificationType interface {
 	Key() string
 	// Label is the type's name in locale, through ctx's translations.
@@ -96,6 +96,22 @@ func (c *CMS) mailsCustomer(typeKey string) bool {
 	m, ok := c.notificationTypes[typeKey].(CustomerMail)
 
 	return ok && m.MailsCustomer()
+}
+
+// NotificationAbility is a type about one admin section, such as a form
+// submission: while Config.Roles is on, only the admins who hold the ability
+// get it (bell, mail and their own Telegram) and see it in their profile. The
+// extra addresses and the Telegram groups belong to no admin and still get
+// it. A type without it goes to every admin.
+type NotificationAbility interface{ Ability() string }
+
+// typeAbility is the ability an admin needs to get typeKey, "" for none.
+func (c *CMS) typeAbility(typeKey string) string {
+	if t, ok := c.notificationTypes[typeKey].(NotificationAbility); ok {
+		return t.Ability()
+	}
+
+	return ""
 }
 
 // NotificationChannel is a host's laravel-go notification channel
@@ -231,8 +247,9 @@ func (e *SendError) Unwrap() error { return e.Err }
 
 // Notify sends notification key, n, to each recipient on its own with
 // laravel-go's notification.Send: a failing one never stops the others. Each
-// recipient keeps only the routes key goes to: an admin's own channels, an
-// extra address's types, the site's ticks for anyone else. The error joins a
+// recipient keeps only the routes key goes to: an admin's own channels (none
+// for a section they may not open, see [NotificationAbility]), an extra
+// address's types, the site's ticks for anyone else. The error joins a
 // *SendError per recipient that failed.
 //
 //	err := site.Notify(ctx, "shop.order_shipped", OrderShipped{…}, staff...)

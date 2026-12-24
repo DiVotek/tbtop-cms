@@ -51,6 +51,7 @@ var cmsNamespaces = []mcp.Namespace{
 // cms's HTTP API (POST /api/cms/pages/get), which the cms mounts itself with
 // Config.API.Enabled; base.Ops are this MCP server's alone.
 func (c *CMS) MCP(user func(ctx context.Context, id string) any, base mcp.Config) mcp.Config {
+	c.mcpUser = user
 	cfg := base
 	cfg.Authenticate = func(r *web.Request) any {
 		token, err := c.lookupToken(r.Context(), r.BearerToken(), true)

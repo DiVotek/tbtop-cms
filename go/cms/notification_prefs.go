@@ -164,8 +164,8 @@ func (e extraAddress) mailsType(c *CMS, typeKey string, settings map[string]any)
 
 // routeRecipients keeps each recipient's routes that typeKey goes to: a
 // customer by the site's ticks (its own mail tick for a [CustomerMail] type),
-// an admin's (User, else Bell) by their own channels, an extra address by its
-// types, any other (a group chat) by the site's ticks. A recipient
+// an admin's (User, else Bell) by their own channels, none for a section they
+// may not open, an extra address by its types, any other (a group chat) by the site's ticks. A recipient
 // left with no route is dropped.
 func (c *CMS) routeRecipients(ctx context.Context, typeKey string, to []Recipient) ([]Recipient, error) {
 	settings, err := c.store.settingsMap(ctx)
@@ -181,12 +181,16 @@ func (c *CMS) routeRecipients(ctx context.Context, typeKey string, to []Recipien
 			customer = []string{"mail"}
 		}
 	}
+	mayOpen := c.sectionAccess(ctx, c.typeAbility(typeKey))
 	out := make([]Recipient, 0, len(to))
 	for _, r := range to {
 		channels := site
 		if r.Audience == AudienceCustomer {
 			channels = customer
 		} else if user := r.adminID(); user != "" {
+			if !mayOpen(user) {
+				continue
+			}
 			if picks == nil {
 				if picks, err = c.adminPicks(ctx); err != nil {
 					return nil, err
