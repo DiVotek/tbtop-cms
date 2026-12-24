@@ -443,7 +443,7 @@ func (c *CMS) notificationSettingsSpec(s *admin.S, ctx *admin.Ctx) settingsSpec 
 	mail := s.Section(
 		s.Repeater("mail_recipients").Label(tr(ctx, "settings.notifications.extra.label")).
 			HelperText(tr(ctx, "settings.notifications.extra.helper")).Fields(
-			s.Text("email").Label(tr(ctx, "settings.notifications.extra.email")).Required().Rules("email", "max:255"),
+			s.Text("email").InputMode("email").Label(tr(ctx, "settings.notifications.extra.email")).Required().Rules("email", "max:255"),
 			s.CheckboxList("types").Label(tr(ctx, "settings.notifications.extra.types")).Options(staffTypes...),
 		),
 	).Title(tr(ctx, "settings.port.mail")).Variant("card")

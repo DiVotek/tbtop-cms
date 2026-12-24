@@ -291,7 +291,7 @@ func (c *CMS) loadUser(ctx context.Context, id string) (*userRow, error) {
 
 func userFields(s *admin.S, ctx *admin.Ctx, create bool) []admin.Node {
 	t := func(key string) string { return tr(ctx, inSection("users", key)) }
-	email := s.Text("email").Label(t("fields.email")).Required().Rules("email")
+	email := s.Text("email").InputMode("email").Label(t("fields.email")).Required().Rules("email")
 	if create {
 		return []admin.Node{
 			email,
@@ -326,7 +326,7 @@ func (c *CMS) userEditAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
 		}, admin.NeedRow, admin.NeedForm)
 	body := s.Form("userEdit", append(userFields(s, ctx, false), ModalFooter(s, ctx, "userEditCancel", save))...)
 
-	return s.Action("userEdit").Label(t("tbtop-admin::action.edit")).Modal(t("actions.edit_title"), body).
+	return RowButton(s.Action("userEdit"), "pencil", t("tbtop-admin::action.edit")).Modal(t("actions.edit_title"), body).
 		Query(func(actx *admin.ActionCtx) (map[string]any, error) {
 			id, err := c.rowUserID(actx)
 			if err != nil {

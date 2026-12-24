@@ -88,7 +88,7 @@ func (c *CMS) seoTab(s *admin.S, ctx *admin.Ctx, page *PageRow) (*admin.TabSpec,
 			list[locale] = asString(seo[key])
 		}
 	}
-	canonical := s.Text("seo_canonical").Label(tr(ctx, "pages.fields.seo_canonical")).Translatable().
+	canonical := s.Text("seo_canonical").InputMode("url").Label(tr(ctx, "pages.fields.seo_canonical")).Translatable().
 		Rules("nullable", "url:http,https").HelperText(tr(ctx, "pages.fields.seo_canonical_hint"))
 	for _, locale := range locales[1:] {
 		canonical.RulesForLocale(locale, "nullable", "url:http,https")

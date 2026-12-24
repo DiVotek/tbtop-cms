@@ -57,7 +57,7 @@ func (c *CMS) loginView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	t := func(key string) string { return tr(ctx.Ctx, key) }
 
 	form := s.FormFor[loginInput]("login",
-		s.Text("email").Label(t("login.fields.email")).Required().Rules("email"),
+		s.Text("email").InputMode("email").Label(t("login.fields.email")).Required().Rules("email"),
 		s.Password("password").Label(t("login.fields.password")).Required(),
 		s.Checkbox("remember").Label(t("login.fields.remember")),
 		// A stack, not ActionsRow: its stretched child makes the button full width.

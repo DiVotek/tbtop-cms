@@ -420,7 +420,7 @@ func (Phones) SingularLabel() string { return "phone" }
 
 // Fields implements [Collection].
 func (Phones) Fields(s *admin.S) []admin.Node {
-	return []admin.Node{s.Text("number").Label("Number").Placeholder("+380 44 000 00 00").Required().Rules("max:40")}
+	return []admin.Node{s.Text("number").InputMode("tel").Label("Number").Placeholder("+380 44 000 00 00").Required().Rules("max:40")}
 }
 
 // Emails are the site's email addresses.
@@ -437,7 +437,7 @@ func (Emails) SingularLabel() string { return "email" }
 
 // Fields implements [Collection].
 func (Emails) Fields(s *admin.S) []admin.Node {
-	return []admin.Node{s.Text("address").Label("Address").Placeholder("hello@example.com").Required().Rules("email", "max:190")}
+	return []admin.Node{s.Text("address").InputMode("email").Label("Address").Placeholder("hello@example.com").Required().Rules("email", "max:190")}
 }
 
 // Socials are the site's social links (TG → a Telegram channel).
@@ -460,7 +460,7 @@ func (Socials) Fields(s *admin.S) []admin.Node {
 	return []admin.Node{
 		s.Text("name").Label("Name").Placeholder("Telegram").Rules("max:40"),
 		s.Text("label").Label("Short label").Placeholder("TG").Required().Rules("max:8"),
-		s.Text("href").Label("Link").Required().Rules("url", "max:255"),
+		s.Text("href").InputMode("url").Label("Link").Required().Rules("url", "max:255"),
 	}
 }
 
