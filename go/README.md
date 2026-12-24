@@ -758,6 +758,12 @@ While no live page picks one, it is noindex and left out of the sitemap, so
 empty tag pages do not dilute the site. The picks live in `tbtop_page_refs`,
 written on every page save; `cms:page-refs:rebuild` recomputes it.
 
+The sitemap `lastmod` and the schema `dateModified` are the page's last change
+in that language: a write that changes one locale's texts moves that locale
+only. A `category` also moves when what its list shows of a child changes
+(name, summary, image, fields, order, a publish or a removal), not when only
+the child's body does. `/sitemap.xml` gives each file the latest date in it.
+
 `cms.PagesOf(cms.Field[cms.Pages](s, "topics"), "category/topic")` limits a
 pages field's search to pages of those types (`"type"` takes any subtype).
 The filter narrows the search only: a page picked before it was retyped

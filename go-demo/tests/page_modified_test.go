@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 	"testing"
@@ -120,4 +121,63 @@ func TestASharedBlockEditMovesThePagesItIsOn(t *testing.T) {
 	if got := column(t, client, "tbtop_pages", "updated_at", "id", 1); asJSON(got) != asJSON(other) {
 		t.Errorf("a page without the block moved: %v, was %v", got, other)
 	}
+}
+
+// assertLastmods checks the first post and the blog listing it, in both
+// languages, and the sitemap index, which carries the latest date of its pages.
+func assertLastmods(t *testing.T, client *laraveltest.Client, step string, want map[string]time.Time) {
+	t.Helper()
+	lastmod := func(file, loc string) string {
+		m := regexp.MustCompile(`<loc>http://localhost` + regexp.QuoteMeta(loc) + `</loc><lastmod>([^<]+)`).FindStringSubmatch(client.Get(file).AssertOK().Body)
+		if m == nil {
+			return "none"
+		}
+
+		return m[1]
+	}
+	var last time.Time
+	for path, at := range want {
+		if got := lastmod("/sitemap-1.xml", path); got != at.UTC().Format("2006-01-02T15:04:05+00:00") {
+			t.Errorf("%s: lastmod of %s = %s, want %s", step, path, got, at.UTC())
+		}
+		if at.After(last) {
+			last = at
+		}
+	}
+	if got := lastmod("/sitemap.xml", "/sitemap-1.xml"); got != last.UTC().Format("2006-01-02T15:04:05+00:00") {
+		t.Errorf("%s: the index says %s, want %s", step, got, last.UTC())
+	}
+}
+
+// A page's date moves only in the language an edit changes, and its category's
+// only when the edit changes what the list shows of it.
+func TestAnEditMovesOnlyTheLanguageAndTheListItChanges(t *testing.T) {
+	const post, postUk, list, listUk = "/blog/first-post", "/uk/bloh/pershyy-dopys", "/blog", "/uk/bloh"
+	client := blogClient(t)
+	bearer := issue(t, client, "agent@example.test", "")
+	edit := func(id int, locale string, values map[string]any) {
+		t.Helper()
+		client.Travel(time.Hour)
+		status(t, client.WithToken(bearer).PatchJSON(fmt.Sprintf("%s/pages/%d", api, id), map[string]any{"translations": map[string]any{locale: values}}), 200)
+	}
+	start := client.Now()
+	want := map[string]time.Time{post: start, postUk: start, list: start, listUk: start}
+	client.Travel(time.Hour)
+	assertLastmods(t, client, "time alone", want)
+
+	edit(11, "uk", map[string]any{"seo": map[string]any{"description": "Опис"}})
+	want[postUk] = client.Now()
+	assertLastmods(t, client, "uk SEO, not on the list", want)
+
+	edit(11, "en", map[string]any{"summary": "A new summary"})
+	want[post], want[list] = client.Now(), client.Now()
+	assertLastmods(t, client, "en summary, on the list", want)
+
+	edit(13, "uk", map[string]any{"name": "Чернетка"})
+	assertLastmods(t, client, "a draft no list shows", want)
+
+	client.Travel(time.Hour)
+	status(t, client.WithToken(bearer).PostJSON(api+"/pages/13/publish", map[string]any{}), 200)
+	want[list], want[listUk] = client.Now(), client.Now()
+	assertLastmods(t, client, "a child published", want)
 }

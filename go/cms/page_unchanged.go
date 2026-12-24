@@ -3,6 +3,7 @@ package cms
 import (
 	"context"
 	"reflect"
+	"sync"
 	"time"
 
 	"go.laravel.com/db"
@@ -31,19 +32,34 @@ func pageWriteChanges(p *PageRow, values db.Values) bool {
 	if err != nil {
 		return true
 	}
-	fields := map[string][]int{}
-	for _, f := range db.Fields(reflect.TypeFor[PageRow]()) {
-		fields[f.Column] = f.Index
-	}
-	was, will := reflect.ValueOf(p).Elem(), reflect.ValueOf(&next).Elem()
 	for column := range probe {
-		index, ok := fields[column]
-		if !ok || !sameColumn(column, was.FieldByIndex(index).Interface(), will.FieldByIndex(index).Interface()) {
+		if !sameColumn(column, pageColumn(p, column), pageColumn(&next, column)) {
 			return true
 		}
 	}
 
 	return false
+}
+
+// pageFields are the PageRow fields by column.
+var pageFields = sync.OnceValue(func() map[string][]int {
+	fields := map[string][]int{}
+	for _, f := range db.Fields(reflect.TypeFor[PageRow]()) {
+		fields[f.Column] = f.Index
+	}
+
+	return fields
+})
+
+// pageColumn is p's value of column, one of pageFields.
+func pageColumn(p *PageRow, column string) any {
+	return reflect.ValueOf(p).Elem().FieldByIndex(pageFields()[column]).Interface()
+}
+
+// setPageColumn copies column, one of pageFields, from one row to another.
+func setPageColumn(to, from *PageRow, column string) {
+	index := pageFields()[column]
+	reflect.ValueOf(to).Elem().FieldByIndex(index).Set(reflect.ValueOf(from).Elem().FieldByIndex(index))
 }
 
 // sameColumn compares a stored page column with the one a write would store:

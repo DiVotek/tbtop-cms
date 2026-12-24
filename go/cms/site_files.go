@@ -209,11 +209,31 @@ func (c *CMS) sitemapIndex(ctx context.Context, at time.Time) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	lastmod := atom(&at)
+	languages, err := c.store.languages(ctx)
+	if err != nil {
+		return "", err
+	}
+	lists, err := c.store.listsChangedAt(ctx, pages, at)
+	if err != nil {
+		return "", err
+	}
 	var b strings.Builder
 	b.WriteString("<?xml version=\"1.0\"?>\n<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">")
 	for n := 1; n <= chunkCount(len(pages), perChunk); n++ {
-		fmt.Fprintf(&b, "<sitemap><loc>%s</loc><lastmod>%s</lastmod></sitemap>", xmlEscape(c.absolute(fmt.Sprintf("/sitemap-%d.xml", n))), lastmod)
+		fmt.Fprintf(&b, "<sitemap><loc>%s</loc>", xmlEscape(c.absolute(fmt.Sprintf("/sitemap-%d.xml", n))))
+		// The chunk changed when the last of its pages did.
+		var changed *time.Time
+		for i := (n - 1) * perChunk; i < min(n*perChunk, len(pages)); i++ {
+			for _, l := range languages {
+				if l.IsFrontendActive {
+					changed = latest(changed, latest(pages[i].modifiedAt(l.Locale, at), lists[pages[i].ID]))
+				}
+			}
+		}
+		if changed != nil {
+			fmt.Fprintf(&b, "<lastmod>%s</lastmod>", atomString(*changed))
+		}
+		b.WriteString("</sitemap>")
 	}
 	b.WriteString("</sitemapindex>\n")
 
@@ -275,6 +295,10 @@ func (c *CMS) sitemapEntries(ctx context.Context, pages []PageRow, locales Local
 		}
 		all = append(all, localePaths{l.Locale, paths})
 	}
+	lists, err := c.store.listsChangedAt(ctx, pages, at)
+	if err != nil {
+		return nil, err
+	}
 	rc := c.newResolveContext(ctx, locales, at)
 	var entries []sitemapEntry
 	for i := range pages {
@@ -304,7 +328,7 @@ func (c *CMS) sitemapEntries(ctx context.Context, pages []PageRow, locales Local
 		}
 		priority := sitemapPriority(defaultPath, hasPath)
 		for _, a := range alternates {
-			entries = append(entries, sitemapEntry{loc: a.url, lastmod: atom(page.modifiedAt(at)), priority: priority, alternates: alternates, image: image})
+			entries = append(entries, sitemapEntry{loc: a.url, lastmod: atom(latest(page.modifiedAt(a.locale, at), lists[page.ID])), priority: priority, alternates: alternates, image: image})
 		}
 	}
 

@@ -74,7 +74,11 @@ func (c *CMS) resolveSeo(rc *ResolveContext, page *PageRow, in seoInput) (map[st
 		Source:      rc.source,
 		rc:          rc,
 	}
-	if t := page.modifiedAt(rc.now); t != nil {
+	lists, err := c.store.listsChangedAt(rc, []PageRow{*page}, rc.now)
+	if err != nil {
+		return nil, err
+	}
+	if t := latest(page.modifiedAt(locales.Locale, rc.now), lists[page.ID]); t != nil {
 		sc.Modified = atomString(*t)
 	}
 	if hasImage {

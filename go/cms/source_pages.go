@@ -560,7 +560,7 @@ func (sp SourcePages) Touch(ctx context.Context, typ string, sourceIDs []string)
 	}
 	_, err := db.Table(tablePages).WhereEq("type", typ).
 		WhereIn("source_id", slices.Compact(slices.Sorted(slices.Values(sourceIDs)))).
-		Update(ctx, db.Values{"updated_at": now(ctx)})
+		Update(ctx, db.Values{"updated_at": now(ctx), "unchanged_since": nil})
 
 	return sp.c.store.bumped(ctx, err)
 }
