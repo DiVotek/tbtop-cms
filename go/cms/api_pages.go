@@ -29,18 +29,7 @@ func apiNoPage() apiAnswer { return apiMessage(404, "No such page.") }
 
 // s builds in the panel's default UI locale: a token request has no admin
 // user's language.
-func (a *apiCall) s() *admin.S {
-	ctx := admin.NewCtx(a)
-	ctx.Locale = a.c.defaultUILocale()
-	// A form's translatable rules (required in the default language) follow
-	// the site's languages, not admin.NewCtx's en.
-	if len(a.locales.writable) > 0 {
-		ctx.ContentLocales = a.locales.writable
-		ctx.DefaultContentLocale = a.locales.def
-	}
-
-	return admin.NewS(ctx)
-}
+func (a *apiCall) s() *admin.S { return a.gate().s() }
 
 func (a *apiCall) pageJSON(t blockTarget) (*Object, error) {
 	slugs, err := a.c.store.slugs(a, []int64{t.live.ID})
@@ -483,11 +472,7 @@ func (a *apiCall) parentRefusal(parentID int64, typ string) (string, error) {
 }
 
 // translate looks the cms's strings up in the panel's default UI locale.
-func (a *apiCall) translate() translate {
-	ctx := a.s().Ctx()
-
-	return func(key string, pairs ...string) string { return tr(ctx, key, pairs...) }
-}
+func (a *apiCall) translate() translate { return a.gate().translate() }
 
 // saved writes the slugs of page id and answers with it.
 func (a *apiCall) saved(id int64, slugs map[string]string, status int) (apiAnswer, error) {
@@ -614,9 +599,9 @@ func (a *apiCall) publish() (apiAnswer, error) {
 		return *refusal, nil
 	}
 	var errs apiErrors
-	problems := a.nameProblems(p)
+	problems := a.gate().names(p)
 	if t.draft != nil {
-		if problems, err = a.draftProblems(t.live, p); err != nil {
+		if problems, err = a.gate().draft(t.live, p); err != nil {
 			return apiAnswer{}, err
 		}
 	}
@@ -650,14 +635,12 @@ func (a *apiCall) publish() (apiAnswer, error) {
 }
 
 // switchStatus writes a publish or unpublish at version expected.
-func (a *apiCall) switchStatus(p *PageRow, event string, values db.Values, expected int64) (apiAnswer, error) {
-	err := audited(a, auditPage, p.ID, event, nil, func() error {
-		written, err := a.c.store.updatePageIf(a, p.ID, values, a.token.userID, expected)
+func (a *apiCall) switchStatus(p *PageRow, status string, values db.Values, expected int64) (apiAnswer, error) {
+	values["status"] = status
+	err := a.c.moveStatus(a, p, status, func(ctx context.Context) error {
+		written, err := a.c.store.updatePageIf(ctx, p.ID, values, a.token.userID, expected)
 		if err == nil && !written {
 			err = errAPIStale
-		}
-		if err == nil && event == "unpublished" {
-			err = a.c.unscheduleDraft(a, p.ID)
 		}
 
 		return err
@@ -691,7 +674,7 @@ func (a *apiCall) unpublish() (apiAnswer, error) {
 		return *refusal, nil
 	}
 
-	return a.switchStatus(p, "unpublished", db.Values{"status": "draft"}, expected)
+	return a.switchStatus(p, "draft", db.Values{}, expected)
 }
 
 // destroy is DELETE /pages/{id}: drafts only; a published page is taken down in the admin.

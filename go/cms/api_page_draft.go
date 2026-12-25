@@ -112,7 +112,7 @@ func (a *apiCall) writeTarget(t blockTarget, values db.Values, expected int64, s
 		return apiAnswer{}, err
 	}
 	var errs apiErrors
-	problems, err := a.draftProblems(t.live, next)
+	problems, err := a.gate().draft(t.live, next)
 	if err != nil {
 		return apiAnswer{}, err
 	}
@@ -232,7 +232,7 @@ func (a *apiCall) schedule(t blockTarget) (apiAnswer, error) {
 			errs.add("publish_at", "publish_at must be in the future: leave it out to publish now.")
 		}
 		at = &parsed
-		problems, err := a.draftProblems(t.live, t.page)
+		problems, err := a.gate().draft(t.live, t.page)
 		if err != nil {
 			return apiAnswer{}, err
 		}

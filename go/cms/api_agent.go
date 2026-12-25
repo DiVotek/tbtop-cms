@@ -143,7 +143,7 @@ func (a *apiCall) checkPage() (apiAnswer, error) {
 			add("warning", "translations."+gap.locale+".seo.description", `No SEO description in "%s".`, gap.locale)
 		}
 	}
-	issues = append(issues, a.checkBlocks(p)...)
+	issues = append(issues, a.gate().blocks(p)...)
 	if t.draft != nil && p != t.live {
 		add("warning", "draft", "The page has edits that are not published yet: visitors see the version before them.")
 	}
@@ -160,73 +160,6 @@ func (a *apiCall) checkPage() (apiAnswer, error) {
 	}
 
 	return apiJSON(200, Obj("id", p.ID, "ok", errors == 0, "issues", list)), nil
-}
-
-// checkBlocks are the findings on a page's blocks: a kind the site no
-// longer has, a missing shared block, an active block without a required
-// value, a page with nothing to show.
-func (a *apiCall) checkBlocks(p *PageRow) []checkIssue {
-	var out []checkIssue
-	s := a.s()
-	rows := blockRows(p.Content())
-	active := 0
-	for i, row := range rows {
-		key := fmt.Sprintf("blocks.%d", i)
-		kind := rowKind(row)
-		fields, registered := a.c.apiBlockFields(s, kind)
-		switch {
-		case !registered:
-			out = append(out, checkIssue{"error", key, fmt.Sprintf("Block kind [%s] is not registered: the site skips this block.", kind),
-				draftProblem{Key: "block_kind", Pairs: []string{"kind", kind}}})
-
-			continue
-		case row["active"] == false:
-			out = append(out, checkIssue{level: "warning", field: key, message: fmt.Sprintf("The %s block is off.", kind)})
-
-			continue
-		}
-		active++
-		if ref, shared := sharedRef(row); shared {
-			if source, err := a.c.store.sharedBlock(a, ref); err != nil || source == nil || source.Kind != kind {
-				out = append(out, checkIssue{"error", key, fmt.Sprintf("Shared block [%d] is gone: the site skips this block.", ref),
-					draftProblem{Key: "shared_gone", Pairs: []string{"kind", kind}}})
-			}
-
-			continue
-		}
-		data := asMap(row["data"])
-		for _, f := range fields {
-			if !f.required {
-				continue
-			}
-			for _, locale := range a.requiredLocales(f) {
-				value := data[f.key]
-				if f.translatable {
-					value = asMap(value)[locale]
-				}
-				if a.blankValue(apiField{kind: f.kind}, value) {
-					out = append(out, checkIssue{"error", key + ".data." + f.key + suffix(f.translatable, locale),
-						fmt.Sprintf("The %s block has no %s%s.", kind, f.label, inLocale(f.translatable, locale)),
-						draftProblem{Key: "block_field", Pairs: []string{"kind", kind, "field", f.label, "locale", locale}}})
-				}
-			}
-		}
-	}
-	if active == 0 && noText(p.Translations("body")[a.locales.def]) {
-		out = append(out, checkIssue{level: "warning", field: "blocks", message: "The page has no active block and no body: it shows only its heading."})
-	}
-
-	return out
-}
-
-// requiredLocales are the locales a required field must hold a value in:
-// every shown one for a translatable field.
-func (a *apiCall) requiredLocales(f apiField) []string {
-	if f.translatable && len(a.locales.active) > 0 {
-		return a.locales.active
-	}
-
-	return []string{a.locales.def}
 }
 
 func suffix(translatable bool, locale string) string {

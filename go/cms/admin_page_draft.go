@@ -171,15 +171,12 @@ func (c *CMS) draftActions(s *admin.S, ctx *admin.Ctx, target blockTarget) []adm
 
 // unpublishPage takes page off the site; its draft stays, without a date.
 func (c *CMS) unpublishPage(ctx context.Context, page *PageRow, userID string) error {
-	return audited(ctx, auditPage, page.ID, "unpublished", nil, func() error {
+	return c.moveStatus(ctx, page, "draft", func(ctx context.Context) error {
 		written, err := c.store.updatePageIf(ctx, page.ID, db.Values{"status": "draft"}, userID, page.LockVersion)
 		if err == nil && !written {
 			err = errPageConflict
 		}
-		if err != nil {
-			return err
-		}
 
-		return c.unscheduleDraft(ctx, page.ID)
+		return err
 	})
 }

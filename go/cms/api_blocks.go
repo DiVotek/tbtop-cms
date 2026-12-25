@@ -764,29 +764,11 @@ func (a *apiCall) inlineBlock(item map[string]any, key string, row map[string]an
 		} else {
 			value = stored[f.key]
 		}
-		if f.required && row["active"] != false && a.blankValue(f, value) {
+		if f.required && row["active"] != false && a.gate().blankValue(f, value) {
 			errs.add(fieldKey, msgRequired(fieldKey))
 		}
 	}
 	return &blockItem{row: row, fields: fields, key: key, stored: stored, values: values}
-}
-
-// blankValue: a required field without a value (a translatable one without
-// one in the default locale).
-func (a *apiCall) blankValue(f apiField, value any) bool {
-	if locales, ok := value.(map[string]any); f.translatable && ok {
-		value = locales[a.locales.def]
-	}
-	switch v := value.(type) {
-	case nil:
-		return true
-	case string:
-		return strings.TrimSpace(v) == ""
-	case []any:
-		return len(v) == 0
-	}
-
-	return false
 }
 
 // isMediaURL is a media value given as {url, alt, name}.

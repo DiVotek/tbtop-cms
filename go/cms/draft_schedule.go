@@ -51,58 +51,6 @@ func (d *pageDraft) problems() []draftProblem {
 	return out
 }
 
-// nameProblems are the locales the site shows that p has no name in.
-func (a *apiCall) nameProblems(p *PageRow) []draftProblem {
-	var out []draftProblem
-	names := p.Translations(requiredText)
-	for _, locale := range a.locales.active {
-		if name, _ := names[locale].(string); strings.TrimSpace(name) == "" {
-			out = append(out, draftProblem{"name", []string{"locale", locale}, "translations." + locale + "." + requiredText})
-		}
-	}
-
-	return out
-}
-
-// draftProblems are what keeps next, live with its draft over it, off the
-// site: a missing name, a block that would not show whole, a place the tree
-// no longer allows.
-func (a *apiCall) draftProblems(live, next *PageRow) ([]draftProblem, error) {
-	out := a.nameProblems(next)
-	for _, issue := range a.checkBlocks(next) {
-		if issue.level == "error" {
-			issue.problem.field = issue.field
-			out = append(out, issue.problem)
-		}
-	}
-	p := placement{
-		id: next.ID, typ: next.Type, parentID: next.ParentID,
-		typeChanged: next.Type != live.Type, parentChanged: !sameID(next.ParentID, live.ParentID),
-	}
-	if p.typeChanged || p.parentChanged {
-		msg, err := a.c.checkPlacement(a, a.translate(), p)
-		if err != nil {
-			return nil, err
-		}
-		if msg != "" {
-			out = append(out, draftProblem{"other", []string{"message", msg}, "parent_id"})
-		}
-	}
-
-	return out, nil
-}
-
-// draftProblemsOf is draftProblems outside an API call.
-func (c *CMS) draftProblemsOf(ctx context.Context, live, next *PageRow) ([]draftProblem, error) {
-	languages, err := c.store.languages(ctx)
-	if err != nil {
-		return nil, err
-	}
-	call := &apiCall{Context: ctx, c: c, token: &apiToken{}, input: map[string]any{}, locales: newAPILocales(languages), params: map[string]string{}, host: true}
-
-	return call.draftProblems(live, next)
-}
-
 // scheduleDraft sets when page's draft publishes itself, nil for never.
 func (c *CMS) scheduleDraft(ctx context.Context, page *PageRow, at *time.Time) error {
 	return c.lockedPage(ctx, page, func(ctx context.Context, live *PageRow) error {

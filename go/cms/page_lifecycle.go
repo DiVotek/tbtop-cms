@@ -174,6 +174,21 @@ func (c *CMS) trashPageChecked(ctx context.Context, t translate, page *PageRow, 
 	return "", audited(ctx, auditPage, page.ID, "deleted", nil, func() error { return c.store.trashPage(ctx, page.ID, userID) })
 }
 
+// moveStatus is a publish or an unpublish of page, logged as one: write moves
+// the row to status. A page taken off the site does not come back by itself:
+// its draft stays, without a date.
+func (c *CMS) moveStatus(ctx context.Context, page *PageRow, status string, write func(ctx context.Context) error) error {
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		return audited(ctx, auditPage, page.ID, statusEvent(page.Status, status), nil, func() error {
+			if err := write(ctx); err != nil || status == "published" {
+				return err
+			}
+
+			return c.unscheduleDraft(ctx, page.ID)
+		})
+	})
+}
+
 // trashedPage is a page in the trash, nil when there is none.
 func (store) trashedPage(ctx context.Context, id int64) (*PageRow, error) {
 	return firstRow[PageRow](ctx, db.Table(tablePages).Select(pageColumns...).WhereEq("id", id).WhereNotNull("deleted_at"))
