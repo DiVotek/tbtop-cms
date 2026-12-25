@@ -236,18 +236,19 @@ func TestAFailedResolveIsNotCached(t *testing.T) {
 		}
 	}
 	lost := func(*cms.ResolveContext) error { return errors.New("one lost connection") }
-	left, leave := context.WithCancel(context.Background())
-	defer leave()
-	for name, fail := range map[string]func(rc *cms.ResolveContext) error{
-		"an error": lost,
-		"a visitor who left": func(rc *cms.ResolveContext) error {
-			leave()
-			<-rc.Done()
-
-			return nil
-		},
-	} {
+	for _, name := range []string{"an error", "a visitor who left"} {
 		t.Run(name, func(t *testing.T) {
+			left, leave := context.WithCancel(context.Background())
+			defer leave()
+			fail := lost
+			if name == "a visitor who left" {
+				fail = func(rc *cms.ResolveContext) error {
+					leave()
+					<-rc.Done()
+
+					return nil
+				}
+			}
 			client := newClientOn(t, "storage/testing.sqlite", func(c *cms.Config) { c.Layouts = append(c.Layouts, shellLayout{before: once(fail)}) })
 			seedScenario(t, client, "landing")
 			first := client.WithContext(func(parent context.Context) context.Context {
