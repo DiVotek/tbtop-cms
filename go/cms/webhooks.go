@@ -302,7 +302,7 @@ func (j DeliverWebhook) Handle(ctx context.Context) error {
 	res, err := httpclient.Body(body, "application/json").Headers(map[string]string{
 		"webhook-id": delivery.MessageID, "webhook-timestamp": strconv.FormatInt(ts, 10), "webhook-signature": signature,
 		"User-Agent": "tbtop-cms-webhooks",
-	}).Transport(webhookTransport).Timeout(10*time.Second).Post(ctx, hook.URL)
+	}).Transport(publicTransport).Timeout(10*time.Second).Post(ctx, hook.URL)
 	if err != nil {
 		return j.attempt(ctx, nil, err)
 	}

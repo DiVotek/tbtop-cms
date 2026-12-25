@@ -37,9 +37,9 @@ func publicAddr(ip netip.Addr) bool {
 	return true
 }
 
-// webhookTransport dials public addresses only, checked at dial time so a
+// publicTransport dials public addresses only, checked at dial time so a
 // redirect or a DNS answer that changes after cms:webhook:add is covered.
-var webhookTransport = &http.Transport{
+var publicTransport = &http.Transport{
 	Proxy: nil,
 	DialContext: (&net.Dialer{
 		Timeout: 10 * time.Second,

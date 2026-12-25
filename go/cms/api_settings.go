@@ -172,12 +172,3 @@ func (a *apiCall) checkSettings(spec *settingsSpec, values map[string]any, errs 
 
 	return a.checkForm([]any{spec.body}, merged, "values", errs)
 }
-
-// settingsGroupOrList is the MCP read: the groups, or one when it names one.
-func (a *apiCall) settingsGroupOrList() (apiAnswer, error) {
-	if a.param("group") == "" {
-		return a.settingsGroups()
-	}
-
-	return a.settings()
-}

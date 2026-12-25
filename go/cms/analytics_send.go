@@ -103,7 +103,7 @@ func postAnalytics(ctx context.Context, url string, body any, guarded bool) erro
 		Timeout(10 * time.Second)
 	if guarded {
 		// The editor typed the address: public ones only, as for webhooks.
-		req = req.Transport(webhookTransport)
+		req = req.Transport(publicTransport)
 	}
 	res, err := req.Post(ctx, url)
 	if err != nil {

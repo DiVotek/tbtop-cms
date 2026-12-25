@@ -15,7 +15,7 @@ import (
 	"go.laravel.com/mail"
 )
 
-/* laravel-go v0.2.0 ships the log, resend, ses and failover mailers but no
+/* laravel-go ships the log, resend, ses and failover mailers but no
 smtp one, so MAIL_MAILER=smtp stops the app at start. Until it has one, the
 cms registers an "smtp" mailer read from Laravel's own env keys:
 

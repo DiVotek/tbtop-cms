@@ -67,19 +67,11 @@ func (c *CMS) dashboardView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) 
 // dashboardStats are the stat cards; the submissions card only with inbox.
 func (c *CMS) dashboardStats(s *admin.S, ctx *admin.Ctx, inbox bool) ([]admin.Node, error) {
 	t := func(key string, pairs ...string) string { return tr(ctx, key, pairs...) }
-	statuses, err := db.Table(tablePages).WhereNull("deleted_at").Pluck[string](ctx, "status")
+	statuses, err := countBy(ctx, db.Table(tablePages).WhereNull("deleted_at"), "status")
 	if err != nil {
 		return nil, err
 	}
-	published, draft := 0, 0
-	for _, st := range statuses {
-		switch st {
-		case "published":
-			published++
-		case "draft":
-			draft++
-		}
-	}
+	published, draft := statuses["published"], statuses["draft"]
 	pageTrend, err := dailyCounts(ctx, db.Table(tablePages).WhereNull("deleted_at"))
 	if err != nil {
 		return nil, err
@@ -136,18 +128,17 @@ func (c *CMS) leadsStat(s *admin.S, ctx *admin.Ctx) (admin.Node, error) {
 
 // mediaStat counts the media library; zero when the host has no media table.
 func (c *CMS) mediaStat(s *admin.S, ctx *admin.Ctx) (admin.Node, error) {
-	var count, size int64
+	var count int
+	var size int64
 	trend := make([]float64, trendDays)
 	if ok, err := hasTable(ctx, tableMedia); err != nil {
 		return nil, err
 	} else if ok {
-		sizes, err := db.Table(tableMedia).Pluck[int64](ctx, "size")
-		if err != nil {
+		if count, err = db.Table(tableMedia).Count(ctx); err != nil {
 			return nil, err
 		}
-		count = int64(len(sizes))
-		for _, n := range sizes {
-			size += n
+		if size, err = db.Table(tableMedia).Sum[int64](ctx, "size"); err != nil {
+			return nil, err
 		}
 		if trend, err = dailyCounts(ctx, db.Table(tableMedia)); err != nil {
 			return nil, err
@@ -156,6 +147,21 @@ func (c *CMS) mediaStat(s *admin.S, ctx *admin.Ctx) (admin.Node, error) {
 
 	return s.Stat(tr(ctx, "dashboard.stats.media")).Value(count).Icon("image").Sparkline(trend, "bottom").
 		Description(tr(ctx, "dashboard.stats.media_description", "size", fileSize(size))), nil
+}
+
+// countBy counts q's rows by their value of column.
+func countBy(ctx context.Context, q *db.Query, column string) (map[string]int, error) {
+	type count struct {
+		Value string `db:"value"`
+		N     int    `db:"n"`
+	}
+	rows, err := q.Select(column + " as value").SelectRaw("count(*) as n").GroupBy(column).Get[count](ctx)
+	out := make(map[string]int, len(rows))
+	for _, r := range rows {
+		out[r.Value] = r.N
+	}
+
+	return out, err
 }
 
 // dailyCounts are q's rows created on each of the last trendDays days, oldest first.
@@ -201,13 +207,9 @@ func (c *CMS) leadsChart(s *admin.S, ctx *admin.Ctx) admin.Node {
 	return s.Chart("leads-by-status", "donut").Set("title", tr(ctx, "dashboard.charts.leads_by_status")).
 		NameKey("label").Series(map[string]any{"dataKey": "value"}).
 		Query(func(actx *admin.Ctx, _ map[string]any) ([]map[string]any, error) {
-			statuses, err := db.Table(tableSubmissions).Pluck[string](actx, "lead_status")
+			counts, err := countBy(actx, db.Table(tableSubmissions), "lead_status")
 			if err != nil {
 				return nil, err
-			}
-			counts := map[string]int{}
-			for _, st := range statuses {
-				counts[st]++
 			}
 			out := make([]map[string]any, 0, len(LeadStatuses))
 			for _, st := range LeadStatuses {
