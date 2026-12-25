@@ -1,6 +1,8 @@
 package tests
 
 import (
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/DiVotek/tbtop-cms/go/cms"
@@ -58,4 +60,76 @@ func TestTheMigrationDecodesStoredRedirectPaths(t *testing.T) {
 	}
 	client.Get(cyrLower).AssertRedirect("/live")
 	client.Get("/plain").AssertRedirect("/x")
+}
+
+// A redirect whose from has parameters answers the addresses that have them
+// all, in any order and among others, before the page there; the ones it names
+// stay behind. A language's prefix in from or to is that language.
+func TestARedirectFromAnAddressWithParameters(t *testing.T) {
+	client, _ := blogAdmin(t)
+	ctx := client.Context()
+	site := cms.From(ctx)
+	save := func(locale, from, to string) error {
+		_, err := site.SaveRedirect(ctx, cms.RedirectInput{Locale: locale, From: from, To: to, Status: 301}, 0)
+
+		return err
+	}
+	for _, r := range [][3]string{
+		{"", "/index.php?route=product/product&product_id=5", "/blog/first-post"},
+		{"", "/index.php?route=product/product&product_id=5&lang=uk", "/uk/bloh"},
+		{"", "/index.php?route=product%2Fproduct&product_id=50", "/blog?from=shop"},
+		{"", "/blog?id=7", "/blog/second-post"},
+		{"", "/?p=12", "/blog"},
+		{"", "/old", "/index.php?route=product/product&product_id=5"},
+		{"", "/uk/stara?id=1", "/bloh"},
+		{"uk", "/staryi", "/uk/bloh"},
+		{"", "/uk/davnii", "/bloh"},
+	} {
+		if err := save(r[0], r[1], r[2]); err != nil {
+			t.Fatalf("%v: %v", r, err)
+		}
+	}
+	guest := client.NewBrowser().WithoutRedirects()
+	for path, want := range map[string]string{
+		"/index.php?route=product/product&product_id=5":                "/blog/first-post",
+		"/index.php?product_id=5&utm_source=x&route=product%2Fproduct": "/blog/first-post?utm_source=x",
+		"/index.php?route=product/product&product_id=5&lang=uk":        "/uk/bloh",
+		"/index.php?route=product/product&product_id=50&utm_source=x":  "/blog?from=shop",
+		"/index.php?route=product/product&product_id=6":                "/?route=product/product&product_id=6",
+		"/index.php/blog": "/blog",
+		"/blog?id=7":      "/blog/second-post",
+		"/?p=12":          "/blog",
+		"/old?gclid=1":    "/blog/first-post",
+		"/uk/stara?id=1":  "/uk/bloh",
+		"/uk/staryi?a=1":  "/uk/bloh?a=1",
+		"/uk/davnii":      "/uk/bloh",
+		"/index.php?route=product/product&product_id=5&a=1&b=2&c=3&d=4&e=5&f=6&utm_source=1&utm_medium=2&utm_campaign=3&gclid=4": "/blog/first-post?a=1&b=2&c=3&d=4&e=5&f=6&utm_source=1&utm_medium=2&utm_campaign=3&gclid=4",
+	} {
+		if res := guest.Get(path); res.Status != 301 || strings.TrimPrefix(res.Header.Get("Location"), "http://localhost") != want {
+			t.Errorf("%s: %d %q, want %q", path, res.Status, res.Header.Get("Location"), want)
+		}
+	}
+	guest.Get("/blog?id=8").AssertOK()
+	guest.Get("/davnii").AssertStatus(404)
+	guest.Get("/stara?id=1").AssertStatus(404)
+
+	for _, r := range []struct{ locale, from, to, key string }{
+		{"", "/index.php?product_id=5&route=product/product", "/blog", "from_taken"},
+		{"", "/index.php?a=1", "/index.php?a=1&b=2", "loop"},
+		{"", "/first?a=1", "/first?a=1", "loop"},
+		{"en", "/uk/x", "/blog", "from_other_locale"},
+		{"", "/x#top", "/blog", "from_fragment"},
+	} {
+		var refused *cms.RedirectError
+		if err := save(r.locale, r.from, r.to); !errors.As(err, &refused) || refused.Key != r.key {
+			t.Errorf("%s → %s: %v, want %s", r.from, r.to, err, r.key)
+		}
+	}
+	// Two that lead to each other through their parameters, past the check.
+	for from, to := range map[string]string{"ring?a=1": "ring?b=1", "ring?b=1": "ring?a=1"} {
+		if err := db.Table("tbtop_redirects").Insert(ctx, db.Values{"locale": nil, "from_path": from, "to_path": to, "status_code": 301, "is_auto": false}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	guest.Get("/ring?a=1").AssertStatus(404)
 }

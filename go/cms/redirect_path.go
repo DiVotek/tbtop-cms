@@ -89,7 +89,8 @@ func unhex(c byte) byte {
 	return c - 'A' + 10
 }
 
-// decodeRedirectPaths rewrites the stored redirects to redirectPath. Two of a
+// decodeRedirectPaths rewrites the stored redirects to redirectFrom and
+// redirectPath. Two of a
 // locale that turn out to be one path become one: the row spelled as browsers
 // send it (upper-case %XX) stays, being the one that answered until now. The
 // others are deleted and logged.
@@ -107,7 +108,7 @@ func decodeRedirectPaths(ctx context.Context) error {
 	groups := map[key][]RedirectRow{}
 	var order []key
 	for _, r := range rows {
-		k := key{from: redirectPath(r.FromPath)}
+		k := key{from: redirectFrom(r.FromPath)}
 		if r.Locale != nil {
 			k.locale = *r.Locale
 		}

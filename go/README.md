@@ -944,7 +944,11 @@ the Shell no longer declares. The site counts every
 noise (`Config.NotFoundIgnore`) and while `seo.not_found.enabled` is off.
 Redirects and the log keep a path decoded (`старий-плуг`, not `%D1%81…`):
 save redirects through `SaveRedirect`, which takes either spelling, rather than
-inserting encoded paths into the table.
+inserting encoded paths into the table. A redirect from an address with
+parameters (`/index.php?route=product/product&product_id=5`) answers every
+address on that path that has them all, whatever others it has (`utm_source`
+goes on to the new address, the named ones do not), and goes before the page
+there; of two that fit, the one with more parameters wins.
 
 **Backups.** `Config.Backup` registers
 [spatie/laravel-backup-go](https://github.com/spatie/laravel-backup-go)

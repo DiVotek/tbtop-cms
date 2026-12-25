@@ -1597,7 +1597,7 @@
             "status_code": "Status"
         },
         "helpers": {
-            "from_path": "Path without locale prefix, e.g. old-page.",
+            "from_path": "Old path, e.g. old-page. With parameters (index.php?route=product&product_id=5) it answers only addresses that have all of them.",
             "to_path": "Local path or full external URL."
         },
         "actions": {
@@ -1617,6 +1617,8 @@
         "validation": {
             "paths_required": "From and to paths are required.",
             "from_not_external": "From path must be a local path, not an external URL.",
+            "from_fragment": "From path cannot have a # part: browsers do not send it.",
+            "from_other_locale": "From path starts with another language's prefix than the one selected.",
             "to_invalid_url": "External redirect target must be a valid http(s) URL with a host.",
             "to_host_not_allowlisted": "External redirect host is not allowlisted. Add it to tbtop-cms.redirects.allowed_external_hosts to allow it.",
             "status_invalid": "Status code must be 301 or 302.",

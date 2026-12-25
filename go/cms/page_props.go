@@ -295,53 +295,88 @@ func asErrorPage(props map[string]any) {
 
 const maxRedirectHops = 10
 
-// redirect is the redirect for a path no page answers, following chains; nil
-// for no match or a loop.
-func (c *CMS) redirect(ctx context.Context, path string, locales Locales, query string, at time.Time) (*answer, error) {
-	from := redirectPath(path)
-	first, err := c.matchRedirect(ctx, from, locales.Locale)
-	if err != nil || first == nil {
+// redirect is the redirect for a path no page answers; nil for no match or a
+// loop.
+func (c *CMS) redirect(ctx context.Context, path, query string, locales Locales, languages []LanguageRow, at time.Time) (*answer, error) {
+	row, err := c.matchRedirect(ctx, redirectPath(path), locales.Locale)
+	if err != nil || row == nil {
 		return nil, err
 	}
-	seen := []string{from}
-	current := first
-	target := ""
-	for hop := 0; ; hop++ {
-		if hop == maxRedirectHops {
-			return nil, nil
-		}
-		if isExternal(current.ToPath) {
-			target = current.ToPath
 
-			break
-		}
-		to := redirectPath(current.ToPath)
-		if slices.Contains(seen, to) {
+	return c.followRedirects(ctx, &redirectHop{*row, query}, locales, languages, at)
+}
+
+// redirectByQuery is the redirect whose from names parameters the address has.
+// Asked before anything rewrites the address: /index.php?route=… is an old
+// shop's page, not a spelling of the home page.
+func (c *CMS) redirectByQuery(ctx context.Context, uri string, languages []LanguageRow, at time.Time) (*answer, error) {
+	_, query, _ := strings.Cut(uri, "?")
+	if query == "" {
+		return nil, nil
+	}
+	def := defaultLocale(languages)
+	locale, path := splitLocale(uri, languages, def)
+	hop, err := c.queryRedirect(ctx, redirectPath(path), query, answersIn(locale))
+	if err != nil || hop == nil {
+		return nil, err
+	}
+
+	return c.followRedirects(ctx, hop, Locales{Locale: locale, Fallback: def}, languages, at)
+}
+
+// followRedirects is the answer of first and the chain after it, in one hop
+// for the visitor. The parameters a redirect names stay behind, the rest of the
+// query goes on; a target with its own query keeps that.
+func (c *CMS) followRedirects(ctx context.Context, first *redirectHop, locales Locales, languages []LanguageRow, at time.Time) (*answer, error) {
+	locale, current := locales.Locale, first
+	seen := map[int64]bool{}
+	for range maxRedirectHops {
+		if seen[current.row.ID] {
 			return nil, nil
 		}
-		next, err := c.matchRedirect(ctx, to, locales.Locale)
+		seen[current.row.ID] = true
+		found := func(target string) (*answer, error) {
+			return &answer{kind: answerRedirect, location: asciiURL(withQuery(target, current.rest)), status: first.row.StatusCode}, nil
+		}
+		if isExternal(current.row.ToPath) {
+			return found(current.row.ToPath)
+		}
+		to, query, fragment := cutURL(redirectPath(current.row.ToPath))
+		if prefix, rest := localePrefix(to, languages); prefix != "" {
+			locale, to = prefix, rest
+		}
+		target := c.absolute(c.urlPath(to, locale, locales.Fallback))
+		if query != "" {
+			current.rest = query
+		}
+		next, err := c.nextRedirect(ctx, to, current.rest, locale, at)
 		if err != nil {
 			return nil, err
 		}
-		if next != nil {
-			// A page that went live by its date keeps the row it covers.
-			base, _, _ := strings.Cut(to, "?")
-			if page, err := c.sitePage(ctx, locales.Locale, base, at, false); err != nil {
-				return nil, err
-			} else if page != nil {
-				next = nil
-			}
-		}
 		if next == nil {
-			target = c.absolute(c.urlPath(to, locales.Locale, locales.Fallback))
-
-			break
+			return found(target + fragment)
 		}
-		seen = append(seen, to)
 		current = next
 	}
 
-	return &answer{kind: answerRedirect, location: asciiURL(withQuery(target, query)), status: first.StatusCode}, nil
+	return nil, nil
+}
+
+// nextRedirect is the redirect a visitor sent to path?query would get there.
+func (c *CMS) nextRedirect(ctx context.Context, path, query, locale string, at time.Time) (*redirectHop, error) {
+	if hop, err := c.queryRedirect(ctx, path, query, answersIn(locale)); hop != nil || err != nil {
+		return hop, err
+	}
+	row, err := c.matchRedirect(ctx, path, locale)
+	if err != nil || row == nil {
+		return nil, err
+	}
+	// A page that went live by its date keeps the row it covers.
+	if page, err := c.sitePage(ctx, locale, path, at, false); err != nil || page != nil {
+		return nil, err
+	}
+
+	return &redirectHop{*row, query}, nil
 }
 
 // matchRedirect: the locale's own row wins over an any-locale one; both

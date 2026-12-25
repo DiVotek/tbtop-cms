@@ -285,6 +285,11 @@ func (store) redirectsFrom(ctx context.Context, from string) ([]RedirectRow, err
 	return db.Table(tableRedirects).WhereEq("from_path", from).OrderBy("id").Get[RedirectRow](ctx)
 }
 
+// redirectsFromAny are the redirects from any of froms, in any locale.
+func (store) redirectsFromAny(ctx context.Context, froms []any) ([]RedirectRow, error) {
+	return db.Table(tableRedirects).WhereIn("from_path", froms).OrderBy("id").Get[RedirectRow](ctx)
+}
+
 // saveRedirect inserts row (ID 0) or updates it; an editor's save clears is_auto.
 func (store) saveRedirect(ctx context.Context, row RedirectRow) (int64, error) {
 	at := now(ctx)

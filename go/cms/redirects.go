@@ -10,7 +10,11 @@ import (
 )
 
 // RedirectInput is what an editor submits for a redirect. Locale "" applies
-// to every locale.
+// to every locale; a From with a language's prefix ("/uk/stara") is that
+// language's. A From with a query ("/index.php?route=product&product_id=5")
+// answers the addresses on its path that have all of these parameters, whatever
+// others they have, and before a page there does; those it names are not
+// carried to To.
 type RedirectInput struct {
 	Locale, From, To string
 	Status           int
@@ -61,7 +65,8 @@ var ErrNotFound = errors.New("cms: record not found")
 
 // SaveRedirect validates in and stores it as a new redirect (id 0) or over id;
 // an id no redirect has is ErrNotFound, checked first. The checks run in this
-// order: paths present, from local, to a local path or an allow-listed http(s)
+// order: paths present, from local, with no fragment and in Locale's language,
+// to a local path or an allow-listed http(s)
 // URL, status 301/302, from unused in its locale and not a page's path, no loop
 // through the other redirects.
 func (c *CMS) SaveRedirect(ctx context.Context, in RedirectInput, id int64) (int64, error) {
@@ -84,13 +89,26 @@ func (c *CMS) SaveRedirect(ctx context.Context, in RedirectInput, id int64) (int
 }
 
 func (c *CMS) checkRedirect(ctx context.Context, in RedirectInput, id int64) (RedirectRow, error) {
-	from := redirectPath(in.From)
+	from := redirectFrom(in.From)
 	rawTo := strings.TrimSpace(in.To)
 	if from == "" || rawTo == "" {
 		return RedirectRow{}, invalidRedirect("from_path", "paths_required")
 	}
 	if isExternal(from) {
 		return RedirectRow{}, invalidRedirect("from_path", "from_not_external")
+	}
+	if strings.Contains(in.From, "#") {
+		return RedirectRow{}, invalidRedirect("from_path", "from_fragment")
+	}
+	languages, err := c.store.languages(ctx)
+	if err != nil {
+		return RedirectRow{}, err
+	}
+	if prefix, rest := localePrefix(from, languages); prefix != "" {
+		if in.Locale != "" && in.Locale != prefix {
+			return RedirectRow{}, invalidRedirect("from_path", "from_other_locale")
+		}
+		from, in.Locale = rest, prefix
 	}
 	to := rawTo
 	if !isExternal(rawTo) {
@@ -189,7 +207,7 @@ func (c *CMS) checkAcyclic(ctx context.Context, row RedirectRow, id int64) error
 		}
 	}
 	for _, locale := range locales {
-		if err := c.checkChain(ctx, row.FromPath, row.ToPath, locale, id); err != nil {
+		if err := c.checkChain(ctx, row.FromPath, row.ToPath, row.Locale, locale, id); err != nil {
 			return err
 		}
 	}
@@ -197,40 +215,63 @@ func (c *CMS) checkAcyclic(ctx context.Context, row RedirectRow, id int64) error
 	return nil
 }
 
-func (c *CMS) checkChain(ctx context.Context, from, to string, locale *string, id int64) error {
-	seen := []string{from}
-	current := redirectPath(to)
+// checkChain follows to as a visitor in locale would, the new row (from) in
+// place and id left out.
+func (c *CMS) checkChain(ctx context.Context, from, to string, own, locale *string, id int64) error {
+	languages, err := c.store.languages(ctx)
+	if err != nil {
+		return err
+	}
+	seen := map[int64]bool{}
 	for range maxRedirectHops {
-		if slices.Contains(seen, current) {
+		path, query, _ := cutURL(redirectPath(to))
+		if prefix, rest := localePrefix(path, languages); prefix != "" {
+			path, locale = rest, &prefix
+		}
+		if (own == nil || sameLocale(own, locale)) && answers(from, path, query) {
 			return invalidRedirect("to_path", "loop")
 		}
-		others, err := c.otherRedirects(ctx, current, id)
+		next, err := c.chainNext(ctx, path, query, locale, id)
 		if err != nil {
 			return err
-		}
-		var next *RedirectRow
-		for i := range others {
-			if sameLocale(others[i].Locale, locale) {
-				next = &others[i]
-
-				break
-			}
-		}
-		if next == nil {
-			for i := range others {
-				if others[i].Locale == nil {
-					next = &others[i]
-
-					break
-				}
-			}
 		}
 		if next == nil || isExternal(next.ToPath) {
 			return nil
 		}
-		seen = append(seen, current)
-		current = redirectPath(next.ToPath)
+		if seen[next.ID] {
+			return invalidRedirect("to_path", "loop")
+		}
+		seen[next.ID] = true
+		to = next.ToPath
 	}
 
 	return invalidRedirect("to_path", "chain_too_long")
+}
+
+// answers is whether a redirect from from answers path?query.
+func answers(from, path, query string) bool {
+	return from == path || slices.ContainsFunc(redirectCandidates(path, query), func(r redirectCandidate) bool { return r.from == from })
+}
+
+func (c *CMS) chainNext(ctx context.Context, path, query string, locale *string, id int64) (*RedirectRow, error) {
+	hop, err := c.queryRedirect(ctx, path, query, func(r RedirectRow) bool {
+		return r.ID != id && (r.Locale == nil || sameLocale(r.Locale, locale))
+	})
+	if err != nil {
+		return nil, err
+	}
+	if hop != nil {
+		return &hop.row, nil
+	}
+	others, err := c.otherRedirects(ctx, path, id)
+	if err != nil {
+		return nil, err
+	}
+	for _, want := range []*string{locale, nil} {
+		if i := slices.IndexFunc(others, func(r RedirectRow) bool { return sameLocale(r.Locale, want) }); i >= 0 {
+			return &others[i], nil
+		}
+	}
+
+	return nil, nil
 }

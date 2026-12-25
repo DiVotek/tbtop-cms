@@ -154,12 +154,15 @@ func (c *CMS) show(r *web.Request) *web.Response {
 
 // answer is GET uri at now, for a visitor or, with req.preview, an editor.
 func (c *CMS) answer(ctx context.Context, req siteRequest, at time.Time) (*answer, error) {
-	if location, ok := canonicalURI(req.sent); ok {
-		return &answer{kind: answerRedirect, location: location, status: 301}, nil
-	}
 	languages, err := c.store.languages(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if redirect, err := c.redirectByQuery(ctx, req.sent, languages, at); redirect != nil || err != nil {
+		return redirect, err
+	}
+	if location, ok := canonicalURI(req.sent); ok {
+		return &answer{kind: answerRedirect, location: location, status: 301}, nil
 	}
 	def := defaultLocale(languages)
 	if location, ok := withoutDefaultLocale(req.path(), req.query(), def); ok {
@@ -220,7 +223,7 @@ func (c *CMS) answer(ctx context.Context, req siteRequest, at time.Time) (*answe
 		defer span.End()
 	}
 	if page == nil {
-		if redirect, err := c.redirect(ctx, path, locales, req.query(), at); redirect != nil || err != nil {
+		if redirect, err := c.redirect(ctx, path, req.query(), locales, languages, at); redirect != nil || err != nil {
 			return redirect, err
 		}
 		a, err := c.notFound(rc, req, languages)

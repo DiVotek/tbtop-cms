@@ -122,7 +122,7 @@ func cmsTools() []mcpTool {
 		{path: "cms.redirects.save", writes: true, run: (*apiCall).saveRedirect, params: map[string]string{"id": "redirect"}, returns: returns[redirectView],
 			description: "Create a redirect from an old path to a published page of this site in that locale (no id), or change one this token made. A page still a draft refuses it: publish the page first, then save its redirects. Checked as the admin checks one: the old path is free and no page's path, no loop through other redirects.",
 			properties: map[string]any{"id": toolInt("Its id; leave out to create."),
-				"from_path": toolStr("The old path, e.g. /how-we-work."), "to_path": toolStr("The path of a published page, e.g. /about."),
+				"from_path": toolStr("The old path, e.g. /how-we-work. With a query it answers only addresses that have all of its parameters."), "to_path": toolStr("The path of a published page, e.g. /about."),
 				"locale": toolStr("The site locale both paths are in."), "status_code": map[string]any{"type": "integer", "enum": []int{301, 302}, "description": "301 (default) or 302."}},
 			required: []string{"from_path", "to_path", "locale"}},
 		{path: "cms.redirects.delete", writes: true, run: (*apiCall).deleteRedirect, params: map[string]string{"id": "redirect"}, returns: returns[opDone],
