@@ -54,17 +54,17 @@ func (c *CMS) MCP(user func(ctx context.Context, id string) any, base mcp.Config
 	c.mcpUser = user
 	cfg := base
 	cfg.Authenticate = func(r *web.Request) any {
-		token, err := c.lookupToken(r.Context(), r.BearerToken(), true)
-		if err != nil || token == nil {
+		session, err := c.apiSession(r)
+		if err != nil || session == nil {
 			return nil
 		}
 
-		return user(r.Context(), token.userID)
+		return user(r.Context(), session.userID)
 	}
 	cfg.ReadOnly = func(r *web.Request, _ any) bool {
-		token, err := c.lookupToken(r.Context(), r.BearerToken(), false)
+		session, err := c.apiSession(r)
 
-		return err != nil || token == nil || !token.access.writes()
+		return err != nil || session == nil || !session.access.writes()
 	}
 	cfg.NoPanelTools = cfg.NoPanelTools || !c.cfg.API.PanelTools
 	if cfg.Instructions == "" && cfg.NoPanelTools {
@@ -97,18 +97,14 @@ func (c *CMS) apiOps(o *mcp.Ops) {
 // cmsAccess refuses a call whose token's user has lost cms access, as the
 // cms's own operations do (apiStart): a token outlives a revoked user.
 func (c *CMS) cmsAccess(call *mcp.Call, next mcp.Next) (any, error) {
-	token, err := c.lookupToken(call.Request.Context(), call.Request.BearerToken(), false)
+	session, err := c.apiSession(call.Request)
 	if err != nil {
 		return nil, err
 	}
-	if token == nil {
+	if session == nil {
 		return nil, &admin.HTTPError{Status: http.StatusUnauthorized, Message: "Unauthenticated."}
 	}
-	if ok, err := c.IsAdmin(call.Request.Context(), token.userID); err != nil || !ok {
-		if err != nil {
-			return nil, err
-		}
-
+	if !session.admin {
 		return nil, &admin.HTTPError{Status: http.StatusForbidden, Message: "The token's user has no access to the CMS."}
 	}
 
@@ -120,14 +116,14 @@ func (c *CMS) cmsAccess(call *mcp.Call, next mcp.Next) (any, error) {
 func (c *CMS) opsAPI() *mcp.API {
 	return mcp.NewAPI(mcp.APIConfig{
 		Authenticate: func(r *web.Request) any {
-			token, err := c.lookupToken(r.Context(), r.BearerToken(), true)
-			if err != nil || token == nil {
+			session, err := c.apiSession(r)
+			if err != nil || session == nil {
 				return nil
 			}
 
-			return token
+			return session
 		},
-		ReadOnly: func(_ *web.Request, token any) bool { return !token.(*apiToken).access.writes() },
+		ReadOnly: func(_ *web.Request, session any) bool { return !session.(*apiSession).access.writes() },
 		Ops:      c.apiOps,
 	})
 }

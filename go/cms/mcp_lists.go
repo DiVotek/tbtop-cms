@@ -111,14 +111,14 @@ func (c *CMS) listOps(o *mcp.Ops) {
 // opCall is an API call of the request's token for an operation: the
 // token's checks run first, and a refusal is the operation's error.
 func (c *CMS) opCall(r *web.Request, writes bool, input map[string]any) (*apiCall, error) {
-	token, err := c.lookupToken(r.Context(), r.BearerToken(), false)
+	session, err := c.apiSession(r)
 	if err != nil {
 		return nil, err
 	}
-	if token == nil {
+	if session == nil {
 		return nil, &admin.HTTPError{Status: 401, Message: "Unauthenticated."}
 	}
-	call, refused, err := c.apiStart(r, token, input, writes, "mcp")
+	call, refused, err := c.apiStart(r, session, input, writes, "mcp")
 	if err != nil {
 		return nil, err
 	}

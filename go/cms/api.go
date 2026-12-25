@@ -158,15 +158,15 @@ func (c *CMS) apiHandler(work func(*apiCall) (apiAnswer, error)) web.Handler {
 }
 
 func (c *CMS) apiServe(r *web.Request, work func(*apiCall) (apiAnswer, error)) (apiAnswer, error) {
-	token, err := c.apiToken(r.Context(), r.BearerToken())
-	if err != nil || token == nil {
+	session, err := c.apiSession(r)
+	if err != nil || session == nil {
 		return apiMessage(401, "Unauthenticated."), err
 	}
 	input, bad := apiInput(r)
 	if bad != nil {
 		return *bad, nil
 	}
-	call, refused, err := c.apiStart(r, token, input, r.Method != http.MethodGet, "api")
+	call, refused, err := c.apiStart(r, session, input, r.Method != http.MethodGet, "api")
 	if refused != nil || err != nil {
 		return deref(refused), err
 	}
@@ -174,37 +174,33 @@ func (c *CMS) apiServe(r *web.Request, work func(*apiCall) (apiAnswer, error)) (
 	return work(call)
 }
 
-// apiStart opens a call of token: its user must be a CMS admin, within the
+// apiStart opens a call of session: its user must be a CMS admin, within the
 // limit, and a write needs a token that writes. via marks the audit entries.
-func (c *CMS) apiStart(r *web.Request, token *apiToken, input map[string]any, writes bool, via string) (*apiCall, *apiAnswer, error) {
+func (c *CMS) apiStart(r *web.Request, session *apiSession, input map[string]any, writes bool, via string) (*apiCall, *apiAnswer, error) {
 	ctx := r.Context()
 	refuse := func(status int, message string) (*apiCall, *apiAnswer, error) {
 		answer := apiMessage(status, message)
 
 		return nil, &answer, nil
 	}
-	if ok, err := c.IsAdmin(ctx, token.userID); err != nil || !ok {
-		if err != nil {
-			return nil, nil, err
-		}
-
+	if !session.admin {
 		return refuse(403, "The token's user has no access to the CMS.")
 	}
 	if c.cfg.API.PerMinute > 0 {
-		if _, err := rate.Attempt(ctx, "tbtop-cms.api:"+token.userID, rate.PerMinute(c.cfg.API.PerMinute)); err != nil {
+		if _, err := rate.Attempt(ctx, "tbtop-cms.api:"+session.userID, rate.PerMinute(c.cfg.API.PerMinute)); err != nil {
 			return nil, nil, err
 		}
 	}
-	if writes && !token.access.writes() {
+	if writes && !session.access.writes() {
 		return refuse(403, "This token is read-only.")
 	}
 	languages, err := c.store.languages(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	ctx = actingAs(ctx, token.userID, via)
+	ctx = actingAs(ctx, session.userID, via)
 
-	return &apiCall{Context: ctx, c: c, r: r, token: token, input: input, locales: newAPILocales(languages)}, nil, nil
+	return &apiCall{Context: ctx, c: c, r: r, token: session.apiToken, input: input, locales: newAPILocales(languages)}, nil, nil
 }
 
 // apiInput is the query and the JSON body together, as Laravel's

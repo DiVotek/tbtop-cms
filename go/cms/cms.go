@@ -614,6 +614,7 @@ func (c *CMS) Register(app *laravel.Registrar) error {
 	// The admin client reads and writes its theme cookie in JS.
 	app.Middleware(func(m *laravel.Middleware) {
 		m.Web.Append(c.trackSources())
+		m.API.Append(keepAPISession{})
 		for _, mw := range m.Web {
 			if enc, ok := mw.(middleware.EncryptCookies); ok && !slices.Contains(enc.Except, themeCookie) {
 				enc.Except = append(slices.Clone(enc.Except), themeCookie)
