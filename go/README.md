@@ -962,8 +962,10 @@ copied with SQLite's online backup and needs no binary; PostgreSQL and MySQL
 need `pg_dump`/`psql` and `mysqldump`/`mysql` on the server.
 `cms:restore [archive] --force` loads the newest archive (or the one named)
 back over the database and the media folders; without `--force` it only
-says what it would replace. Stop the site or put it in maintenance mode
-first. Tables created and files uploaded after the backup stay.
+says what it would replace. Stop the site first, then run `migrate` (the backup
+may be older than the code) and start it again. Tables created and files uploaded
+after the backup stay. A PostgreSQL dump that fails half way changes nothing;
+MySQL cannot take back what it has loaded, so make a `backup:run` before.
 
 **Analytics.** The editor enters the IDs under Settings → Analytics (GA4
 Measurement ID and Measurement Protocol secret, Meta Pixel ID and

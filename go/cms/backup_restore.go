@@ -28,8 +28,8 @@ import (
 /* cms:restore puts a backup:run archive back: its database dump over the
 connection's database, and its media files over the media disks' folders.
 Files uploaded after the backup stay where they are, and tables created after
-it stay too. It runs on the server, with the site in maintenance mode or
-stopped: requests that write during a restore are lost. */
+it stay too. It runs on the server with the site stopped: requests that write
+during a restore are lost. */
 
 // restoreCommand is cms:restore.
 type restoreCommand struct {
@@ -108,6 +108,11 @@ func (cmd *restoreCommand) Run(ctx context.Context, out *console.Console) error 
 		}
 		out.Successf("%d media files restored.", n)
 	}
+	// A cache outside the database still holds the content of before.
+	From(ctx).store.content.bump(ctx)
+	if !cmd.onlyFiles {
+		out.Info("Next: run migrate, as the backup may be older than the code, then start the site.")
+	}
 
 	return nil
 }
@@ -172,6 +177,26 @@ func downloadArchive(ctx context.Context, diskName, archive string) (string, fun
 	return local, cleanup, nil
 }
 
+// replaceFile writes name whole or not at all, readable by a web server that
+// runs as another user, as an upload is.
+func replaceFile(name string, in io.Reader) error {
+	f, err := os.CreateTemp(filepath.Dir(name), ".cms-restore-*")
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(f, in)
+	err = errors.Join(err, f.Chmod(0o644), f.Close())
+	if err == nil {
+		err = os.Rename(f.Name(), name)
+	}
+	if err != nil {
+		_ = os.Remove(f.Name())
+	}
+
+	return err
+}
+
+// writeFile writes a file only this user reads.
 func writeFile(name string, in io.Reader) error {
 	f, err := os.OpenFile(name, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {
@@ -243,11 +268,6 @@ func loadDump(ctx context.Context, kind dbdumper.Database, target, file, tmp str
 	if err := d.SetDatabaseURL(target); err != nil {
 		return err
 	}
-	in, err := os.Open(file)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
 	var cmd *exec.Cmd
 	credentials := filepath.Join(tmp, "credentials")
 	if kind == dbdumper.PostgreSQL {
@@ -256,7 +276,9 @@ func loadDump(ctx context.Context, kind dbdumper.Database, target, file, tmp str
 		if err := os.WriteFile(credentials, []byte(line+"\n"), 0o600); err != nil {
 			return err
 		}
-		cmd = exec.CommandContext(ctx, "psql", "-X", "-q", "-w", "-v", "ON_ERROR_STOP=1", "-h", d.Host, "-p", strconv.Itoa(d.Port), "-U", d.UserName, "-d", d.DBName)
+		cmd = exec.CommandContext(ctx, "psql", "-X", "-q", "-w", "-v", "ON_ERROR_STOP=1", "-h", d.Host, "-p", strconv.Itoa(d.Port), "-U", d.UserName, "-d", d.DBName,
+			// A dump that fails half way leaves the database as it was.
+			"--single-transaction", "-f", file)
 		cmd.Env = append(os.Environ(), "PGPASSFILE="+credentials)
 	} else {
 		quote := func(s string) string { return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"` }
@@ -264,9 +286,14 @@ func loadDump(ctx context.Context, kind dbdumper.Database, target, file, tmp str
 		if err := os.WriteFile(credentials, []byte(ini), 0o600); err != nil {
 			return err
 		}
+		in, err := os.Open(file)
+		if err != nil {
+			return err
+		}
+		defer in.Close()
 		cmd = exec.CommandContext(ctx, "mysql", "--defaults-extra-file="+credentials, d.DBName)
+		cmd.Stdin = in
 	}
-	cmd.Stdin = in
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
@@ -296,7 +323,7 @@ func restoreFiles(files []*zip.File, password, base string, roots []string) (int
 		if err != nil {
 			return n, err
 		}
-		err = writeFile(dest, in)
+		err = replaceFile(dest, in)
 		_ = in.Close()
 		if err != nil {
 			return n, err

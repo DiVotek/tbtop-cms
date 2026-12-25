@@ -33,8 +33,12 @@ func TestRestoreWritesOnlyMediaFiles(t *testing.T) {
 	if err != nil || n != 1 {
 		t.Fatalf("restored %d, %v; want the one media file", n, err)
 	}
-	if _, err := os.Stat(filepath.Join(base, "storage/app/public/media/a.txt")); err != nil {
-		t.Error(err)
+	// Readable by a web server that runs as another user.
+	if info, err := os.Stat(filepath.Join(base, "storage/app/public/media/a.txt")); err != nil || info.Mode().Perm() != 0o644 {
+		t.Errorf("the media file: %v, %v; want mode 0644", info, err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(base, "storage/app/public/media/.cms-restore-*")); len(left) > 0 {
+		t.Errorf("left behind: %v", left)
 	}
 	for _, name := range []string{"storage/app/private/secret.txt", "evil.txt", "../evil.txt"} {
 		if _, err := os.Stat(filepath.Join(base, name)); err == nil {
