@@ -65,7 +65,8 @@ func TestDuplicateMakesADraftCopy(t *testing.T) {
 }
 
 // A trashed page keeps its path: it 404s, no other page takes it, a
-// redirect may; a restore brings the same URL back and drops that redirect.
+// redirect may; a restore brings the same URL back, and that redirect goes once
+// the page is live.
 // Only a force delete frees the path.
 func TestATrashedPageKeepsItsPathAndComesBack(t *testing.T) {
 	client, panel := blogAdmin(t)
@@ -97,8 +98,11 @@ func TestATrashedPageKeepsItsPathAndComesBack(t *testing.T) {
 	if got := slugPath(t, client, 13, "en"); got != "blog/draft-post" {
 		t.Errorf("restored path = %v", got)
 	}
+	guest := client.NewBrowser().WithoutRedirects()
+	guest.Get("/blog/draft-post").AssertStatus(301)
+	pageEditor(panel, 13).Fill(admintest.Bag{"status": "published"}).Submit().AssertHasNoErrors()
 	if n, _ := db.Table("tbtop_redirects").WhereEq("from_path", "blog/draft-post").Count(client.Context()); n != 0 {
-		t.Errorf("the restored page's path keeps %d redirects", n)
+		t.Errorf("the live page's path keeps %d redirects", n)
 	}
 
 	pageEditor(panel, 13).CallAction("pageEditDelete")
@@ -114,6 +118,48 @@ func TestATrashedPageKeepsItsPathAndComesBack(t *testing.T) {
 	if got := slugPath(t, client, 16, "en"); got != "blog/draft-post" {
 		t.Errorf("a force delete frees the path, got %v", got)
 	}
+}
+
+// Visitors keep the redirect at a draft's path until the page is live, and a
+// page they could never open leaves none behind when its slug changes.
+func TestADraftLeavesTheRedirectsAlone(t *testing.T) {
+	client, panel := blogAdmin(t)
+	guest := client.NewBrowser().WithoutRedirects()
+	edit := func(id int, form admintest.Bag) { // a save with nothing refused
+		t.Helper()
+		pageEditor(panel, id).Fill(form).Submit().AssertHasNoErrors()
+	}
+	slug := func(en string) admintest.Bag { return admintest.Bag{"slug": map[string]any{"en": en}} }
+	leads := func(path, to string) {
+		t.Helper()
+		if res := guest.Get(path); res.Status != 301 || res.Header.Get("Location") != "http://localhost"+to {
+			t.Errorf("%s: %d %q, want a 301 to %s", path, res.Status, res.Header.Get("Location"), to)
+		}
+	}
+
+	panel.Page("cms/pages").OpenAction("pageCreate").Fill(admintest.Bag{
+		"name": map[string]any{"en": "Old blog"}, "slug": map[string]any{"en": "old-blog"}, "type": "page",
+	}).CallAction("pageCreateSave").AssertNotified("Page created")
+	leads("/old-blog", "/blog")
+	edit(15, slug("older-blog"))
+	leads("/old-blog", "/blog")
+	guest.Get("/older-blog").AssertStatus(404)
+
+	// Its first publish, with a new slug in the same save.
+	edit(15, admintest.Bag{"slug": map[string]any{"en": "old-blog"}, "status": "published"})
+	guest.Get("/old-blog").AssertOK()
+	guest.Get("/older-blog").AssertStatus(404)
+	edit(15, slug("archive"))
+	leads("/old-blog", "/archive")
+
+	// Taken off the site, it still leads visitors on, and back is no loop.
+	edit(15, admintest.Bag{"status": "draft"})
+	edit(15, slug("old-blog"))
+	leads("/archive", "/old-blog")
+	guest.Get("/old-blog").AssertStatus(404)
+	edit(15, admintest.Bag{"status": "published"})
+	leads("/archive", "/old-blog")
+	guest.Get("/old-blog").AssertOK()
 }
 
 // A child trashed under a parent that moves comes back under the parent's

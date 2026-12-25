@@ -519,7 +519,7 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, target blockTarget, form map[st
 				return err
 			}
 
-			return c.syncSlugs(ctx, fresh, slugs)
+			return c.syncSlugs(ctx, page, fresh, slugs)
 		})
 	}))
 }

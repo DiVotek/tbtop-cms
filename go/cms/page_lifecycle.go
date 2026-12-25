@@ -10,15 +10,15 @@ import (
 /* A page's life in the admin: create, duplicate, trash, restore and delete for
 good. */
 
-// syncSlugs writes page's slugs in every frontend locale.
-func (c *CMS) syncSlugs(ctx context.Context, page *PageRow, overrides map[string]string) error {
+// syncSlugs writes page's slugs in every frontend locale (see slugWriter.sync).
+func (c *CMS) syncSlugs(ctx context.Context, before, page *PageRow, overrides map[string]string) error {
 	languages, err := c.store.languages(ctx)
 	if err != nil {
 		return err
 	}
 	l := newAPILocales(languages)
 
-	return slugWriter{c: c, frontend: l.active, def: l.def}.sync(ctx, page, overrides)
+	return slugWriter{c: c, frontend: l.active, def: l.def}.sync(ctx, before, page, overrides)
 }
 
 // newPage is the create form: a draft of typ under parentID.
@@ -73,7 +73,7 @@ func (c *CMS) insertNewPage(ctx context.Context, t translate, in newPage, userID
 	if err != nil || page == nil {
 		return id, "", err
 	}
-	if err := c.syncSlugs(ctx, page, in.Slugs); err != nil {
+	if err := c.syncSlugs(ctx, nil, page, in.Slugs); err != nil {
 		return id, "", err
 	}
 
@@ -152,7 +152,7 @@ func (c *CMS) insertCopy(ctx context.Context, t translate, id int64, userID stri
 	if err != nil || page == nil {
 		return copyID, "", err
 	}
-	if err := c.syncSlugs(ctx, page, nil); err != nil {
+	if err := c.syncSlugs(ctx, nil, page, nil); err != nil {
 		return copyID, "", err
 	}
 
@@ -218,7 +218,7 @@ func (store) trashedPage(ctx context.Context, id int64) (*PageRow, error) {
 // restorePage takes a page out of the trash: refused while its parent is
 // there, and checked against the tree as it is now. It kept its slugs: sync
 // puts them under the parent's current path and adds locales opened since,
-// and a redirect someone saved on its paths meanwhile goes.
+// and a redirect someone saved on its paths meanwhile goes once it is live.
 func (c *CMS) restorePage(ctx context.Context, t translate, page *PageRow) (msg string, err error) {
 	trashed := page.DeletedAt
 	err = db.Transaction(ctx, func(ctx context.Context) error {
@@ -256,15 +256,12 @@ func (c *CMS) untrashPage(ctx context.Context, t translate, page *PageRow) (stri
 		return "", err
 	}
 	page.DeletedAt = nil
-	if err := c.syncSlugs(ctx, page, nil); err != nil {
-		return "", err
-	}
 
-	return "", c.clearRedirectsAtPage(ctx, page.ID)
+	return "", c.syncSlugs(ctx, page, page, nil)
 }
 
-// clearRedirectsAtPage drops the redirects from the page's paths: sync clears
-// only the rows it writes, and a restore leaves the kept ones as they are.
+// clearRedirectsAtPage drops the redirects from the paths of a page that went
+// live with its slugs as they were.
 func (c *CMS) clearRedirectsAtPage(ctx context.Context, id int64) error {
 	rows, err := c.store.slugs(ctx, []int64{id})
 	if err != nil {

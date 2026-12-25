@@ -146,8 +146,10 @@ type slugWriter struct {
 }
 
 // sync writes page's slug in every frontend locale; overrides are
-// author-chosen slugs by locale. The children's paths follow a change.
-func (w slugWriter) sync(ctx context.Context, page *PageRow, overrides map[string]string) error {
+// author-chosen slugs by locale. The children's paths follow a change. before
+// is the page as it was until this save (nil for a new one): a path nobody
+// could open leaves no redirect. A live page's paths lose theirs.
+func (w slugWriter) sync(ctx context.Context, before, page *PageRow, overrides map[string]string) error {
 	// An error page is found by its key, never by a path.
 	if page.isErrorPage() {
 		return nil
@@ -177,7 +179,7 @@ func (w slugWriter) sync(ctx context.Context, page *PageRow, overrides map[strin
 		if p := findSlug(parents, locale); p != nil {
 			parent = p.Path
 		}
-		did, err := w.write(ctx, page.ID, locale, base, parent, existing)
+		did, err := w.write(ctx, before, page, locale, base, parent, existing)
 		if err != nil {
 			return err
 		}
@@ -262,7 +264,7 @@ func (w slugWriter) moveChildren(ctx context.Context, parentID int64) error {
 				if p := findSlug(parentSlugs, locale); p != nil {
 					path = p.Path
 				}
-				did, err := w.write(ctx, child.ID, locale, base, path, existing)
+				did, err := w.write(ctx, child, child, locale, base, path, existing)
 				if err != nil {
 					return err
 				}
@@ -280,34 +282,44 @@ func (w slugWriter) moveChildren(ctx context.Context, parentID int64) error {
 
 // write stores base under parent, numbered (-2, -3, …) when another page
 // holds the path; false when the row already says so.
-func (w slugWriter) write(ctx context.Context, pageID int64, locale, base, parent string, existing *SlugRow) (bool, error) {
-	slug := base
+func (w slugWriter) write(ctx context.Context, before, page *PageRow, locale, base, parent string, existing *SlugRow) (bool, error) {
+	slug, at := base, now(ctx)
+	// A draft leaves the redirect at its path to the visitors until it is live.
+	clearAt := func(path string) error {
+		if !page.IsLive(at) {
+			return nil
+		}
+
+		return w.c.store.clearRedirectAt(ctx, locale, path)
+	}
 	for suffix := 2; ; suffix++ {
 		path := joinPath(parent, slug)
 		holder, found, err := w.c.store.pageIDByPath(ctx, locale, path)
 		if err != nil {
 			return false, err
 		}
-		if !found || holder == pageID {
+		if !found || holder == page.ID {
 			if existing != nil && existing.Slug == slug && existing.Path == path {
-				return false, nil
+				return false, clearAt(path)
 			}
 
-			if err := w.c.store.saveSlug(ctx, SlugRow{PageID: pageID, Locale: locale, Slug: slug, Path: path}); err != nil {
+			if err := w.c.store.saveSlug(ctx, SlugRow{PageID: page.ID, Locale: locale, Slug: slug, Path: path}); err != nil {
 				return false, err
 			}
 			oldPath := ""
 			if existing != nil && existing.Path != path {
-				if err := w.c.store.recordMove(ctx, locale, existing.Path, path); err != nil {
-					return false, err
+				if before != nil && before.wasOnSite(at) {
+					if err := w.c.store.recordMove(ctx, locale, existing.Path, path); err != nil {
+						return false, err
+					}
 				}
 				oldPath = existing.Path
 			}
-			if err := w.c.indexNowPathChanged(ctx, pageID, locale, oldPath); err != nil {
+			if err := w.c.indexNowPathChanged(ctx, page.ID, locale, oldPath); err != nil {
 				return false, err
 			}
 
-			return true, w.c.store.clearRedirectAt(ctx, locale, path)
+			return true, clearAt(path)
 		}
 		slug = fmt.Sprintf("%s-%d", base, suffix)
 	}
@@ -374,16 +386,16 @@ func (store) recordMove(ctx context.Context, locale, from, to string) error {
 			}
 		}
 	}
-	// One that now leads from to to itself with a query ("b" → "b?variant=x")
-	// would loop: to answers, so it goes.
+	// One that now leads from to to itself ("b" → "b", "b" → "b?variant=x"), or
+	// back to from, would loop: it goes.
 	if base, _, _ := strings.Cut(to, "?"); base != "" {
-		loops, err := db.Table(tableRedirects).Select("id", "to_path").WhereEq("locale", locale).WhereEq("is_auto", true).
+		loops, err := db.Table(tableRedirects).Select("id", "to_path").WhereEq("locale", locale).
 			WhereEq("from_path", base).Get[RedirectRow](ctx)
 		if err != nil {
 			return err
 		}
 		for _, r := range loops {
-			if !strings.HasPrefix(r.ToPath, base+"?") {
+			if leads, _, _ := strings.Cut(r.ToPath, "?"); leads != base && leads != from {
 				continue
 			}
 			if _, err := db.Table(tableRedirects).WhereEq("id", r.ID).Delete(ctx); err != nil {

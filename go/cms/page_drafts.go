@@ -395,7 +395,7 @@ func (c *CMS) publishDraft(ctx context.Context, page *PageRow, values db.Values,
 			if fresh == nil {
 				return errPageConflict
 			}
-			if err := c.syncSlugs(ctx, fresh, slugs); err != nil {
+			if err := c.syncSlugs(ctx, page, fresh, slugs); err != nil {
 				return err
 			}
 

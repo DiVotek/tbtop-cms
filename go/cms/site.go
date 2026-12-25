@@ -218,7 +218,7 @@ func (c *CMS) answer(ctx context.Context, req siteRequest, at time.Time) (*answe
 		defer span.End()
 	}
 	if page == nil {
-		if redirect, err := c.redirect(ctx, path, locales, req.query()); redirect != nil || err != nil {
+		if redirect, err := c.redirect(ctx, path, locales, req.query(), at); redirect != nil || err != nil {
 			return redirect, err
 		}
 		a, err := c.notFound(rc, req, languages)

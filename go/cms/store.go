@@ -93,6 +93,12 @@ func (p *PageRow) IsLive(now time.Time) bool {
 		(p.UnpublishAt == nil || p.UnpublishAt.After(now))
 }
 
+// wasOnSite reports a page visitors can open, or could before it was taken
+// off: an unpublish keeps the publish date.
+func (p *PageRow) wasOnSite(now time.Time) bool {
+	return p.PublishedAt != nil && !p.PublishedAt.After(now)
+}
+
 // IsHome reports the site root at /, whose slug is always empty.
 func (p *PageRow) IsHome() bool { return p.SystemKey != nil && *p.SystemKey == "home" }
 

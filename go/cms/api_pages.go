@@ -427,7 +427,7 @@ func (a *apiCall) create() (apiAnswer, error) {
 		if err != nil {
 			return apiAnswer{}, err
 		}
-		answer, err := a.saved(id, slugs, 201)
+		answer, err := a.saved(nil, id, slugs, 201)
 		if err == nil && answer.status == 201 {
 			err = auditCreated(a, auditPage, id, "created", nil)
 		}
@@ -489,12 +489,12 @@ func (a *apiCall) parentRefusal(parentID int64, typ string) (string, error) {
 func (a *apiCall) translate() translate { return a.gate().translate() }
 
 // saved writes the slugs of page id and answers with it.
-func (a *apiCall) saved(id int64, slugs map[string]string, status int) (apiAnswer, error) {
+func (a *apiCall) saved(before *PageRow, id int64, slugs map[string]string, status int) (apiAnswer, error) {
 	p, err := a.c.store.page(a, id)
 	if err != nil || p == nil {
 		return apiNoPage(), err
 	}
-	if err := (slugWriter{c: a.c, frontend: a.locales.active, def: a.locales.def}).sync(a, p, slugs); err != nil {
+	if err := (slugWriter{c: a.c, frontend: a.locales.active, def: a.locales.def}).sync(a, before, p, slugs); err != nil {
 		return apiAnswer{}, err
 	}
 
@@ -666,7 +666,7 @@ func (a *apiCall) switchStatus(p *PageRow, status string, values db.Values, expe
 		return apiAnswer{}, err
 	}
 
-	return a.saved(p.ID, nil, 200)
+	return a.saved(p, p.ID, nil, 200)
 }
 
 // unpublish is POST /pages/{id}/unpublish: the page goes back to draft and

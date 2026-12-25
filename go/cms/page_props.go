@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
 	"github.com/DiVotek/tbtop-cms/go/cms/richtext"
@@ -296,7 +297,7 @@ const maxRedirectHops = 10
 
 // redirect is the redirect for a path no page answers, following chains; nil
 // for no match or a loop.
-func (c *CMS) redirect(ctx context.Context, path string, locales Locales, query string) (*answer, error) {
+func (c *CMS) redirect(ctx context.Context, path string, locales Locales, query string, at time.Time) (*answer, error) {
 	from := redirectPath(path)
 	first, err := c.matchRedirect(ctx, from, locales.Locale)
 	if err != nil || first == nil {
@@ -321,6 +322,15 @@ func (c *CMS) redirect(ctx context.Context, path string, locales Locales, query 
 		next, err := c.matchRedirect(ctx, to, locales.Locale)
 		if err != nil {
 			return nil, err
+		}
+		if next != nil {
+			// A page that went live by its date keeps the row it covers.
+			base, _, _ := strings.Cut(to, "?")
+			if page, err := c.sitePage(ctx, locales.Locale, base, at, false); err != nil {
+				return nil, err
+			} else if page != nil {
+				next = nil
+			}
 		}
 		if next == nil {
 			target = c.absolute(c.urlPath(to, locales.Locale, locales.Fallback))

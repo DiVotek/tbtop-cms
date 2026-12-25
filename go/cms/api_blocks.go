@@ -515,7 +515,7 @@ func (a *apiCall) writePage(p *PageRow, values db.Values, expected int64, slugs 
 			if err := a.c.recordSave(a, p, a.token.userID); err != nil {
 				return err
 			}
-			answer, err = a.saved(p.ID, slugs, 200)
+			answer, err = a.saved(p, p.ID, slugs, 200)
 
 			return err
 		})

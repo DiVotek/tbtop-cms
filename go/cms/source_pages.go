@@ -344,7 +344,7 @@ func (sp SourcePages) insert(ctx context.Context, in EnsureSourcePage) (EnsuredS
 			slugs[locale] = in.Slug
 		}
 	}
-	if err := c.syncSlugs(ctx, page, slugs); err != nil {
+	if err := c.syncSlugs(ctx, nil, page, slugs); err != nil {
 		return EnsuredSourcePage{}, err
 	}
 
@@ -360,9 +360,11 @@ func (sp SourcePages) setStatus(ctx context.Context, page *PageRow, status strin
 	}
 
 	return sp.c.store.bumped(ctx, sp.c.moveStatus(ctx, page, status, func(ctx context.Context) error {
-		_, err := sp.c.store.updatePageRow(ctx, page.ID, values)
+		if _, err := sp.c.store.updatePageRow(ctx, page.ID, values); err != nil || status != "published" {
+			return err
+		}
 
-		return err
+		return sp.c.clearRedirectsAtPage(ctx, page.ID)
 	}))
 }
 
@@ -427,7 +429,7 @@ func (sp SourcePages) SetSlug(ctx context.Context, page *PageRow, slug string) e
 	for _, row := range rows {
 		if row.Locale == def && row.Slug != slug {
 			return db.Transaction(ctx, func(ctx context.Context) error {
-				return sp.c.syncSlugs(ctx, page, map[string]string{def: slug})
+				return sp.c.syncSlugs(ctx, page, page, map[string]string{def: slug})
 			})
 		}
 	}
@@ -508,7 +510,7 @@ func (sp SourcePages) Move(ctx context.Context, page *PageRow, parentID *int64) 
 			return err
 		}
 
-		return c.syncSlugs(ctx, moved, nil)
+		return c.syncSlugs(ctx, page, moved, nil)
 	})
 	if errors.Is(err, errPageCycle) {
 		return &SourcePageError{page.Type, source, sp.t("pages.validation.parent_cycle")}

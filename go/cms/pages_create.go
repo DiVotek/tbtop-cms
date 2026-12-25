@@ -101,6 +101,9 @@ func (c *CMS) quickCreatePage(ctx *admin.Ctx, pair, name, locale string) (admin.
 		if err := c.store.updatePage(tx, id, db.Values{"status": "published", "published_at": now(ctx)}, auth.ID(ctx)); err != nil {
 			return admin.Choice{}, err
 		}
+		if err := c.clearRedirectsAtPage(tx, id); err != nil {
+			return admin.Choice{}, err
+		}
 
 		return admin.Opt(strconv.FormatInt(id, 10), name), nil
 	})

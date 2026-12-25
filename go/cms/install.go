@@ -200,7 +200,7 @@ func (c *CMS) createSystemPage(ctx context.Context, p systemPage, locale string,
 		slugs = map[string]string{locale: p.Slug}
 	}
 
-	return slugWriter{c: c, frontend: frontend, def: locale}.sync(ctx, page, slugs)
+	return slugWriter{c: c, frontend: frontend, def: locale}.sync(ctx, nil, page, slugs)
 }
 
 // tr0 is a cms string in locale (the bundled one nearest it).
