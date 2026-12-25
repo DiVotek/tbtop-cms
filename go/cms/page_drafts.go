@@ -107,6 +107,16 @@ func draftValues(raw *string) db.Values {
 	return out
 }
 
+// base is what the page held in the draft's columns when they were edited, as
+// stored; none for nil.
+func (d *pageDraft) base() map[string]any {
+	if d == nil {
+		return nil
+	}
+
+	return asMap(decodeJSON(d.RawBase))
+}
+
 // slugs are the draft's slugs by locale.
 func (d *pageDraft) slugs() map[string]string {
 	if d == nil {
@@ -224,10 +234,23 @@ func (c *CMS) saveDraft(ctx context.Context, page *PageRow, in draftSave) error 
 		if err != nil {
 			return err
 		}
+		before, err := draft.over(live)
+		if err != nil {
+			return err
+		}
 		payload, base := map[string]any{}, map[string]any{}
+		held := draft.base()
 		for _, column := range draftColumns {
-			if !sameColumn(column, pageColumn(live, column), pageColumn(next, column)) {
-				payload[column], base[column] = draftJSON(next, column), draftJSON(live, column)
+			if sameColumn(column, pageColumn(live, column), pageColumn(next, column)) {
+				continue
+			}
+			payload[column], base[column] = draftJSON(next, column), draftJSON(live, column)
+			// A column this save leaves as the draft had it keeps what it was
+			// based on, or the save would hide that the page changed since.
+			// A new time takes the page as it is (scheduleDraft).
+			if was, ok := held[column]; ok && !(in.reschedule && in.publishAt != nil) &&
+				sameColumn(column, pageColumn(before, column), pageColumn(next, column)) {
+				base[column] = was
 			}
 		}
 		kept, err := c.draftSlugs(ctx, live, draft, in.slugs)

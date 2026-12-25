@@ -1333,6 +1333,8 @@
                 "block_kind": "The site has no block kind [:kind].",
                 "shared_gone": "The shared block placed as :kind is gone.",
                 "block_field": "The :kind block has no :field (:locale).",
+                "expired": "The page goes off the site before the edits go live. Change its unpublish date or the time.",
+                "moved_under": "The page on the site changed after this draft was saved, and the edits would replace that change. Check them, then press Publish or set another time.",
                 "other": ":message"
             },
             "failed": {

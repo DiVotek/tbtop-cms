@@ -112,7 +112,7 @@ func (a *apiCall) writeTarget(t blockTarget, values db.Values, expected int64, s
 		return apiAnswer{}, err
 	}
 	var errs apiErrors
-	problems, err := a.gate().draft(t.live, next)
+	problems, err := a.gate().problems(goingLive{draft: t.draft, live: t.live, next: next, at: now(a)})
 	if err != nil {
 		return apiAnswer{}, err
 	}
@@ -199,9 +199,24 @@ func (a *apiCall) writeDraft(t blockTarget, values db.Values, expected int64, sl
 	return answer, err
 }
 
+// unlessOverwrite is d for the publish check, nil when the call sends
+// "overwrite": true: it knows that the page changed under its draft.
+func (a *apiCall) unlessOverwrite(d *pageDraft) *pageDraft {
+	if a.input["overwrite"] == true {
+		return nil
+	}
+
+	return d
+}
+
 // refuseProblems puts problems into errs.
 func (a *apiCall) refuseProblems(problems []draftProblem, errs *apiErrors) {
 	for _, p := range problems {
+		if p.Key == "moved_under" {
+			errs.add(p.field, `The page on the site changed after its draft was saved, and publishing would write over that change. Read the page with live=1, then publish it with "overwrite": true.`)
+
+			continue
+		}
 		errs.add(p.field, p.text(a, "en"))
 	}
 }
@@ -232,7 +247,7 @@ func (a *apiCall) schedule(t blockTarget) (apiAnswer, error) {
 			errs.add("publish_at", "publish_at must be in the future: leave it out to publish now.")
 		}
 		at = &parsed
-		problems, err := a.gate().draft(t.live, t.page)
+		problems, err := a.gate().problems(goingLive{draft: a.unlessOverwrite(t.draft), live: t.live, next: t.page, at: parsed})
 		if err != nil {
 			return apiAnswer{}, err
 		}

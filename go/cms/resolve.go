@@ -40,6 +40,8 @@ type ResolveContext struct {
 	paging *paging
 	// source is the rendered page's source object (SourceBacked); nil off it.
 	source any
+	// draft: the page has its draft over it (a preview with ?draft=1).
+	draft bool
 }
 
 // byID points at each of rows by its id.

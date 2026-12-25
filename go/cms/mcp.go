@@ -210,6 +210,8 @@ func (t mcpTool) drafts(properties map[string]any) {
 	case "cms.pages.publish":
 		properties["publish_at"] = map[string]any{"type": []string{"string", "null"},
 			"description": "A date or date-time to come: the page's edits go live by themselves then, the site keeps its version until that; null takes the date away. For a page not published yet use published_at."}
+		properties["overwrite"] = map[string]any{"type": "boolean",
+			"description": "true: publish the edits over a change made on the page itself after they were saved; without it such a publish is refused."}
 	case "cms.pages.update", "cms.pages.setBlocks", "cms.pages.updateBlock":
 		properties["publish"] = map[string]any{"type": "boolean",
 			"description": "On a published page the write waits in its draft until cms.pages.publish; true puts it, and the rest of the draft, on the site at once."}

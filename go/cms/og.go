@@ -293,11 +293,15 @@ func (c *CMS) generatedOGImage(rc *ResolveContext, page *PageRow, settings map[s
 	}
 
 	link := c.absolute(ogImagePath(rc.Locales.Locale, page.ID, p.hash))
-	if !page.IsLive(rc.now) {
+	if rc.draft || !page.IsLive(rc.now) {
 		// Only a preview shows a draft's head; the image route has no session
 		// to ask, so its URL carries the access. The same all day.
+		var query url.Values
+		if rc.draft {
+			query = url.Values{draftParam: {"1"}}
+		}
 		until := rc.now.UTC().Truncate(24 * time.Hour).Add(48 * time.Hour)
-		if link, err = urls.TemporarySignedURLUntil(rc, ogImagePath(rc.Locales.Locale, page.ID, p.hash), until, nil); err != nil {
+		if link, err = urls.TemporarySignedURLUntil(rc, ogImagePath(rc.Locales.Locale, page.ID, p.hash), until, query); err != nil {
 			report(rc, err, "signing a draft's OG image", "cms.page.id", page.ID)
 
 			return ogImageInfo{}, false

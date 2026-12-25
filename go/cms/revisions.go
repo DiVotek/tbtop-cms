@@ -11,7 +11,7 @@ import (
 
 /* Page revisions: an immutable snapshot of a page's editorial fields on every
 create ("create"), on a save that changes one of them ("save"), on a restore
-("restore") and of a draft someone discards ("discard"), the newest
+("restore") and of a draft someone discards or restores over ("discard"), the newest
 Revisions.Keep kept per page. A restore writes the editorial fields back, into
 the page's draft where the site keeps one; status, type, subtype, parent, sort
 order and slugs are never touched. */
@@ -198,7 +198,16 @@ func (c *CMS) restoreRevision(ctx context.Context, pageID, id int64, userID stri
 			return false, err
 		}
 
-		return true, c.saveDraft(ctx, page, draftSave{next: next, userID: userID})
+		return true, db.Transaction(ctx, func(ctx context.Context) error {
+			// The edits it replaces were never published: this is their only copy.
+			if draft != nil && pageWriteChanges(shown, values) {
+				if err := c.insertRevision(ctx, shown, revisionDiscarded, userID); err != nil {
+					return err
+				}
+			}
+
+			return c.saveDraft(ctx, page, draftSave{next: next, userID: userID})
+		})
 	}
 	values["updated_at"] = now(ctx)
 	values["lock_version"] = db.Raw("lock_version + 1")

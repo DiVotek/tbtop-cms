@@ -15,7 +15,7 @@ const ogDir = "tbtop-cms/og"
 
 // ogImageRoute answers /_cms/og/{locale}/{page}/{hash}.png: the stored PNG,
 // else the page's image as it is now, rendered once and stored. A live page
-// only, unless the URL is signed (a draft's preview); 404 while generation is off.
+// only, unless the URL is signed (a preview, with draft=1 of the page's draft); 404 while generation is off.
 func (c *CMS) ogImageRoute(r *web.Request) *web.Response {
 	hash, ok := strings.CutSuffix(r.PathValue("file"), ".png")
 	pageID, err := strconv.ParseInt(r.PathValue("page"), 10, 64)
@@ -99,9 +99,17 @@ func (c *CMS) ogPageContext(r *web.Request, locale string, pageID int64) (*Resol
 	if err != nil || !found || page == nil {
 		return nil, nil, nil, err
 	}
-	if !page.IsLive(rc.now) {
-		if urls.Verify(r, r.URL) != nil {
-			return nil, nil, nil, nil
+	asksDraft := r.URL.Query().Get(draftParam) == "1"
+	if (asksDraft || !page.IsLive(rc.now)) && urls.Verify(r, r.URL) != nil {
+		return nil, nil, nil, nil
+	}
+	if asksDraft {
+		draft, err := c.draftOf(r, page.ID)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		if page, err = draft.over(page); err != nil {
+			return nil, nil, nil, err
 		}
 	}
 	source, ok, err := c.pageSource(rc, page)

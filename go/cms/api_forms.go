@@ -56,14 +56,7 @@ func (a *apiCall) formValues(fs apiTypeFields, sent map[string]any, prefix strin
 // (the database's unique and exists, the host's rules); failures go to errs
 // under prefix.
 func (a *apiCall) checkForm(nodes []any, data map[string]any, prefix string, errs *apiErrors) error {
-	ctx := a.adminCtx()
-	hostRules := admin.DatabaseHostRules()
-	if a.c.panel != nil {
-		maps.Copy(hostRules, a.c.panel.HostRules)
-	}
-	_, failed, err := admin.Validate(ctx, data, admin.CollectRules(ctx, nodes), admin.ValidateOptions{
-		HostRules: hostRules, Attributes: admin.CollectAttributes(ctx, nodes),
-	})
+	failed, err := a.c.formErrors(a.adminCtx(), nodes, data)
 	if err != nil {
 		return err
 	}
@@ -74,4 +67,17 @@ func (a *apiCall) checkForm(nodes []any, data map[string]any, prefix string, err
 	}
 
 	return nil
+}
+
+// formErrors are what the rules of nodes refuse in data, by field.
+func (c *CMS) formErrors(ctx *admin.Ctx, nodes []any, data map[string]any) (admin.ValidationErrors, error) {
+	hostRules := admin.DatabaseHostRules()
+	if c.panel != nil {
+		maps.Copy(hostRules, c.panel.HostRules)
+	}
+	_, failed, err := admin.Validate(ctx, data, admin.CollectRules(ctx, nodes), admin.ValidateOptions{
+		HostRules: hostRules, Attributes: admin.CollectAttributes(ctx, nodes),
+	})
+
+	return failed, err
 }

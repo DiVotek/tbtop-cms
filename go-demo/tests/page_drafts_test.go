@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DiVotek/tbtop/packages/go/admin"
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
@@ -107,6 +108,15 @@ func TestADiscardedDraftCanBeRestored(t *testing.T) {
 	pageEditor(panel, 11).CallAction(fmt.Sprintf("pageRevisionRestore_%v", id)).AssertNotified("Page restored to the selected revision")
 	shows(t, guest, "/blog/first-post", "Dropped heading", false)
 	shows(t, client, "/blog/first-post?draft=1", "Dropped heading", true)
+
+	// Restoring over a draft keeps the edits it replaces.
+	saveDraft(panel, 11, heading("A day of work")).AssertHasNoErrors()
+	pageEditor(panel, 11).CallAction(fmt.Sprintf("pageRevisionRestore_%v", id))
+	shows(t, client, "/blog/first-post?draft=1", "Dropped heading", true)
+	kept, err := db.Table("tbtop_page_revisions").WhereEq("page_id", 11).WhereEq("kind", "discard").Pluck[string](client.Context(), "payload")
+	if err != nil || !strings.Contains(strings.Join(kept, ""), "A day of work") {
+		t.Errorf("the replaced draft is in no revision: %v, %v", kept, err)
+	}
 }
 
 // Two editors of one draft: the later save is refused, as on the page itself.
@@ -321,6 +331,163 @@ func TestAScheduledDraftThatCannotGoLiveRingsTheStaff(t *testing.T) {
 	if data["title"] != "Page edits did not go live" || !strings.Contains(asJSON(data["body"]), "uk") {
 		t.Errorf("the bell entry = %v", data)
 	}
+}
+
+// vacancy is a page type whose form has a required field and one with a rule.
+type vacancy struct{}
+
+func (vacancy) Key() string { return "vacancy" }
+func (vacancy) Fields(s *admin.S) []admin.Node {
+	return []admin.Node{s.Text("salary").Label("Salary").Required(), s.Text("apply").Label("Apply").Rules("url")}
+}
+
+// A date and the API's publish refuse what Publish in the editor would, and
+// an old gap of the live page does not hold an unrelated edit back.
+func TestWhatKeepsADraftOffTheSite(t *testing.T) {
+	options := bootstrap.OptionsWith(func(c *cms.Config) {
+		c.Drafts = true
+		c.PageTypes = append(c.PageTypes, vacancy{})
+	}, nil)
+	good := `{"salary":"100","apply":"https://a.example"}`
+	for _, tc := range []struct {
+		name string
+		page db.Values
+		edit admintest.Bag
+		want []string
+	}{
+		{"a required field emptied", nil, admintest.Bag{"field_salary": ""}, []string{"Salary"}},
+		{"a rule broken", nil, admintest.Bag{"field_apply": "not a url"}, []string{"Apply"}},
+		{"a name removed", nil, admintest.Bag{"name": map[string]any{"en": "Post", "uk": ""}}, []string{"uk"}},
+		{"a good edit", nil, heading("Edited"), nil},
+		{"an old empty field", db.Values{"fields": `{"apply":"https://a.example"}`}, heading("Edited"), nil},
+		{"a second gap", db.Values{"fields": `{}`}, admintest.Bag{"field_apply": "not a url"}, []string{"Apply"}},
+		{"an old missing name", db.Values{"name": `{"en":"First post"}`}, heading("Edited"), nil},
+		{"an old unknown block", db.Values{"content": `[{"id":"old1","kind":"gone_kind","active":true,"sort":0,"data":{}}]`}, heading("Edited"), nil},
+		{"off the site by then", nil, admintest.Bag{"unpublish_at": "2030-01-01 00:00:00", "draft_publish_at": "2030-01-02 00:00:00"}, []string{"unpublish date"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			guest := newTestClient(t, options, testEnv(t), laraveltest.RefreshDatabase)
+			seedScenario(t, guest, "blog")
+			client := guest.ActingAs(adminUser(t, guest, "admin@example.com"))
+			panel := admintest.New(t, client.Client, "/admin")
+			values := db.Values{"type": "vacancy", "subtype": nil, "parent_id": nil, "fields": good}
+			for column, v := range tc.page {
+				values[column] = v
+			}
+			if _, err := db.Table("tbtop_pages").WhereEq("id", 11).Update(client.Context(), values); err != nil {
+				t.Fatal(err)
+			}
+			at, own := tc.edit["draft_publish_at"]
+			delete(tc.edit, "draft_publish_at")
+			saveDraft(panel, 11, tc.edit).AssertHasNoErrors()
+			if !own {
+				at = inMinutes(client, 10)
+			}
+			dated := saveDraft(panel, 11, admintest.Bag{"draft_publish_at": at})
+			res := guest.WithToken(goldenToken).PostJSON(api+"/pages/11/publish", map[string]any{"publish_at": strings.Replace(at.(string), " ", "T", 1) + "Z"})
+			if tc.want == nil {
+				dated.AssertHasNoErrors()
+				status(t, res, 200)
+				client.TravelTo(client.Now().Add(time.Hour))
+				client.Command("schedule:run").AssertSuccessful()
+				if n, _ := db.Table("tbtop_page_drafts").Count(client.Context()); n != 0 {
+					t.Error("the draft did not go live at its time")
+				}
+
+				return
+			}
+			dated.AssertHasErrors("draft_publish_at")
+			status(t, res, 422)
+			for _, want := range tc.want {
+				if !strings.Contains(dated.Response().Body, want) || !strings.Contains(res.Body, want) {
+					t.Errorf("no %q in the reasons: editor %s, API %s", want, truncate(dated.Response().Body), truncate(res.Body))
+				}
+			}
+			if !own {
+				status(t, guest.WithToken(goldenToken).PostJSON(api+"/pages/11/publish", nil), 422)
+			}
+		})
+	}
+}
+
+// A change made on the page itself under a draft is not written over unseen:
+// the schedule and the API's publish refuse until someone takes it as known.
+func TestADraftDoesNotSilentlyReplaceANewerChange(t *testing.T) {
+	setup := func(t *testing.T) (guest, client *laraveltest.Client, panel *admintest.Panel, correct func(string)) {
+		options := bootstrap.OptionsWith(func(c *cms.Config) { c.Drafts = true }, nil)
+		guest = newTestClient(t, options, testEnv(t), laraveltest.RefreshDatabase)
+		seedScenario(t, guest, "blog")
+		client = guest.ActingAs(adminUser(t, guest, "admin@example.com"))
+		site := options.Packages[0].(*cms.CMS)
+
+		return guest, client, admintest.New(t, client.Client, "/admin"), func(text string) {
+			t.Helper()
+			if _, err := site.Pages().Update(client.Context(), 11, enHeading(text)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	dated := func(client *laraveltest.Client, minutes int) admintest.Bag {
+		bag := heading("Draft heading")
+		bag["draft_publish_at"] = inMinutes(client, minutes)
+
+		return bag
+	}
+	t.Run("the schedule", func(t *testing.T) {
+		guest, client, panel, correct := setup(t)
+		saveDraft(panel, 11, dated(client, 10)).AssertHasNoErrors()
+		correct("Host correction")
+		client.TravelTo(client.Now().Add(time.Hour))
+		client.Command("schedule:run").AssertSuccessful()
+		shows(t, guest, "/blog/first-post", "Host correction", true)
+		if n, _ := db.Table("notifications").Count(client.Context()); n == 0 {
+			t.Error("nobody was told that the edits did not go live")
+		}
+		// The editor has shown the change: a new date takes it as known.
+		saveDraft(panel, 11, dated(client, 10)).AssertHasNoErrors()
+		client.TravelTo(client.Now().Add(time.Hour))
+		client.Command("schedule:run").AssertSuccessful()
+		shows(t, guest, "/blog/first-post", "Draft heading", true)
+	})
+	t.Run("the API", func(t *testing.T) {
+		guest, _, panel, correct := setup(t)
+		as := guest.WithToken(goldenToken)
+		saveDraft(panel, 11, heading("Draft heading")).AssertHasNoErrors()
+		correct("Host correction")
+		// A save of another field does not hide the change.
+		status(t, as.PatchJSON(api+"/pages/11", map[string]any{"translations": map[string]any{"en": map[string]any{"summary": "x"}}}), 200)
+		if !strings.Contains(pageEditor(panel, 11).Response().Body, "changed after this draft was saved") {
+			t.Error("the editor does not warn after another save")
+		}
+		status(t, as.PostJSON(api+"/pages/11/publish", nil), 422)
+		shows(t, guest, "/blog/first-post", "Host correction", true)
+		if _, refused := toolCall(t, guest, goldenToken, "cms.pages.publish", map[string]any{"id": 11}); !refused {
+			t.Error("the MCP publish went through")
+		}
+		if got, refused := toolCall(t, guest, goldenToken, "cms.pages.publish", map[string]any{"id": 11, "overwrite": true}); refused {
+			t.Errorf("overwrite: true is refused: %v", got)
+		}
+		shows(t, guest, "/blog/first-post", "Draft heading", true)
+	})
+}
+
+// A source-backed page its host takes down does not come back by a draft's date.
+func TestASourcePageTakenDownStaysDown(t *testing.T) {
+	options := bootstrap.OptionsWith(func(c *cms.Config) {
+		c.Drafts = true
+		c.PageTypes = append(c.PageTypes, item{})
+		c.Blocks = append(c.Blocks, itemCard{})
+	}, nil)
+	guest, site := itemsClientWith(t, options)
+	client := guest.ActingAs(adminUser(t, guest, "admin@example.com"))
+	id := int(ensure(t, client, site, phoneA("published")).Page.ID)
+	bag := heading("Sale")
+	bag["draft_publish_at"] = inMinutes(client, 10)
+	saveDraft(admintest.New(t, client.Client, "/admin"), id, bag).AssertHasNoErrors()
+	ensure(t, client, site, phoneA("draft"))
+	client.TravelTo(client.Now().Add(time.Hour))
+	client.Command("schedule:run").AssertSuccessful()
+	guest.Get("/phone-a").AssertNotFound()
 }
 
 // Unpublish takes the date of a scheduled draft away: the page does not come

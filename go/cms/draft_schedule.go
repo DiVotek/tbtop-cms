@@ -35,6 +35,9 @@ type draftProblem struct {
 	Pairs []string `json:"pairs,omitempty"`
 	// field is the API input the problem sits under.
 	field string
+	// where names the spot in the page (a block by its id), so that a gap the
+	// live page has too is told from a new one.
+	where string
 }
 
 func (p draftProblem) text(ctx context.Context, locale string) string {
@@ -51,16 +54,28 @@ func (d *pageDraft) problems() []draftProblem {
 	return out
 }
 
-// scheduleDraft sets when page's draft publishes itself, nil for never.
+// scheduleDraft sets when page's draft publishes itself, nil for never. A time
+// takes the page as it is now: a change made on it since the draft was saved is
+// known and goes.
 func (c *CMS) scheduleDraft(ctx context.Context, page *PageRow, at *time.Time) error {
 	return c.lockedPage(ctx, page, func(ctx context.Context, live *PageRow) error {
-		n, err := db.Table(tablePageDrafts).WhereEq("page_id", live.ID).
-			Update(ctx, db.Values{"publish_at": at, "publish_error": nil, "updated_at": now(ctx)})
+		draft, err := c.draftOf(ctx, live.ID)
 		if err != nil {
 			return err
 		}
-		if n == 0 {
+		if draft == nil {
 			return errPageConflict
+		}
+		values := db.Values{"publish_at": at, "publish_error": nil, "updated_at": now(ctx)}
+		if at != nil {
+			base := map[string]any{}
+			for column := range draft.values() {
+				base[column] = draftJSON(live, column)
+			}
+			values["base"] = jsonColumn(base)
+		}
+		if _, err := db.Table(tablePageDrafts).WhereEq("id", draft.ID).Update(ctx, values); err != nil {
+			return err
 		}
 
 		return bumpPageLock(ctx, live.ID)
@@ -111,7 +126,7 @@ func (c *CMS) publishDue(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	problems, err := c.draftProblemsOf(ctx, live, next)
+	problems, err := c.draftProblems(ctx, c.defaultUILocale(), goingLive{draft: draft, live: live, next: next, at: now(ctx)})
 	if err != nil {
 		return err
 	}

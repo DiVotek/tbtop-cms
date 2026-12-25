@@ -533,7 +533,9 @@ func (c *CMS) saveDraftForm(ctx *admin.ActionCtx, target blockTarget, ch pageCha
 		return refusal{}, err
 	}
 	if moved && at != nil {
-		problems, err := c.draftProblemsOf(ctx, target.live, next)
+		// The editor showed that the page changed under its draft: a new time
+		// takes that change as known.
+		problems, err := c.draftProblems(ctx, ui(ctx.Ctx), goingLive{live: target.live, next: next, at: *at})
 		if err != nil {
 			return refusal{}, err
 		}

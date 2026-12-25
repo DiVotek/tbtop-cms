@@ -296,9 +296,13 @@ nothing until the publish. A page that is not published yet saves as before.
 "Publish the edits at" on a draft has them go live by themselves: the cms's
 schedule publishes due drafts every minute (so `schedule:run` must be on cron),
 late ones too, and the page's own `published_at` stays. Edits that cannot go
-live then (a missing name, an empty required field) leave the site as it is:
-the draft loses its date, the editor shows why and the staff get
-`page.publish_failed` (Settings → Notifications).
+live then leave the site as it is: the draft loses its date, the editor shows
+why and the staff get `page.publish_failed` (Settings → Notifications). They
+are held back by a missing name, a value the editor's form refuses, a page
+that is off the site by then, or a change made on the page itself since the
+draft was saved (a new date takes that change as known). A gap the live page
+already has holds nothing back. Restoring a revision over a draft keeps the
+draft in Revisions.
 The API and MCP write the draft too (see [Pages API](#pages-api)); host code
 (`site.Pages()`, `site.SourcePages()`) writes the page itself. Shared blocks
 and layouts have no drafts; a shared block placed only in a draft counts as
@@ -1172,8 +1176,10 @@ file is imported into the library first, as `POST media` does.
 With `Config.Drafts` on, a write of a published page (PATCH, PUT blocks, PATCH
 a block) goes to its draft: the answer has `"draft": true`, the edits, and a
 `preview_url` that shows them. `POST pages/{id}/publish` puts the draft on the
-site, checked as `check` does (names, required block values); `"publish":
-true` in the write itself does both at once, and `publish` with `"publish_at"`
+site, checked as `check` does (names, required block values) and by the rules
+of the editor's form, but only for what the draft adds; when the page itself
+changed after the draft was saved, it is refused until sent with `"overwrite":
+true`. `"publish": true` in the write itself does both at once, and `publish` with `"publish_at"`
 (a time to come, null to cancel) has the edits go live by themselves. Reads answer with the edits laid
 over the page, `?live=1` (MCP `live: true`) with what the site shows.
 `external_id` is written at once, and the page and its draft share one

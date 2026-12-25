@@ -568,8 +568,8 @@ func (a *apiCall) externalIDTaken(id int64, errs *apiErrors) error {
 
 // publish is POST /pages/{id}/publish: now, or at published_at. Refuses a
 // page already published (with no draft over it) and one missing a name in a
-// locale the site shows. A draft goes to the site with it; publish_at sets
-// when it does so by itself.
+// locale the site shows. A draft goes to the site with it, unless something
+// keeps it off (publishGate.problems); publish_at sets when it does so by itself.
 func (a *apiCall) publish() (apiAnswer, error) {
 	var at *time.Time
 	if v, ok := a.input["published_at"]; ok && !isNullish(v) {
@@ -601,7 +601,7 @@ func (a *apiCall) publish() (apiAnswer, error) {
 	var errs apiErrors
 	problems := a.gate().names(p)
 	if t.draft != nil {
-		if problems, err = a.gate().draft(t.live, p); err != nil {
+		if problems, err = a.gate().problems(goingLive{draft: a.unlessOverwrite(t.draft), live: t.live, next: p, at: now(a)}); err != nil {
 			return apiAnswer{}, err
 		}
 	}

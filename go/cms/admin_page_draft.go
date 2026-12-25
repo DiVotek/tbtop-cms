@@ -70,14 +70,16 @@ func (c *CMS) draftWarning(s *admin.S, ctx *admin.Ctx, target blockTarget) ([]ad
 	if err != nil {
 		return nil, err
 	}
+	scheduled := target.draft != nil && target.draft.PublishAt != nil
 	var out []admin.Node
-	if moved {
+	if moved && !scheduled {
 		out = append(out, s.DisplayAlert(tr(ctx, "pages.drafts.moved_under")).Color(admin.ColorWarning))
 	}
 	key, problems := "failed", target.draft.problems()
-	if target.draft != nil && target.draft.PublishAt != nil {
+	if scheduled {
 		key = "will_fail"
-		if problems, err = c.draftProblemsOf(ctx, target.live, target.page); err != nil {
+		d := goingLive{draft: target.draft, live: target.live, next: target.page, at: *target.draft.PublishAt}
+		if problems, err = c.draftProblems(ctx, ui(ctx), d); err != nil {
 			return nil, err
 		}
 	}

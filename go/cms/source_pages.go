@@ -355,7 +355,7 @@ func (sp SourcePages) setStatus(ctx context.Context, page *PageRow, status strin
 		values["published_at"] = now(ctx)
 	}
 
-	return sp.c.store.bumped(ctx, audited(ctx, auditPage, page.ID, statusEvent(page.Status, status), nil, func() error {
+	return sp.c.store.bumped(ctx, sp.c.moveStatus(ctx, page, status, func(ctx context.Context) error {
 		_, err := sp.c.store.updatePageRow(ctx, page.ID, values)
 
 		return err

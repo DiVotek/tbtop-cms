@@ -198,6 +198,7 @@ func (c *CMS) answer(ctx context.Context, req siteRequest, at time.Time) (*answe
 			return nil, err
 		}
 		isDraft = draft != nil
+		rc.draft = isDraft
 	}
 	if page != nil {
 		// A source-backed page whose object is gone renders nothing: the same

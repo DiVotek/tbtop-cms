@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 
@@ -156,6 +157,31 @@ func TestAnUploadedImageWinsAndDraftsStayHidden(t *testing.T) {
 	}
 	client.NewBrowser().Get(path).AssertStatus(404)
 	client.NewBrowser().Get(signed).AssertOK()
+}
+
+// The preview of a draft over a published page signs the draft's own image;
+// its path without the signature does not show it.
+func TestTheDraftOfAPublishedPageHasItsOwnImage(t *testing.T) {
+	guest := ogClient(t, "blog", true, func(c *cms.Config) { c.Drafts = true })
+	client := guest.ActingAs(adminUser(t, guest, "admin@example.com"))
+	image := func(uri string) string {
+		return strings.TrimPrefix(asString(ogImageOf(t, client, uri)["ogImage"]), "http://localhost")
+	}
+	live := image("/blog/first-post")
+	saveDraft(admintest.New(t, client.Client, "/admin"), 11, admintest.Bag{"og_title": map[string]any{"en": "Not out yet"}}).AssertHasNoErrors()
+	if image("/blog/first-post") != live {
+		t.Error("a draft changed the live page's image")
+	}
+	draft := image("/blog/first-post?draft=1")
+	shown := guest.Get(live).AssertOK().Body
+	unsigned, _, _ := strings.Cut(draft, "?")
+	guest.Get(unsigned + "?draft=1").AssertStatus(404)
+	if guest.Get(unsigned).Body != shown {
+		t.Error("the bare path shows the draft")
+	}
+	if guest.Get(draft).AssertOK().Body == shown {
+		t.Error("the draft's preview shows the live page's image")
+	}
 }
 
 // The page's cover is drawn in, scaled from the media disk; the brand
