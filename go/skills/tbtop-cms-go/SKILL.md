@@ -45,7 +45,7 @@ Look here before building something for the site: much of it is off until someon
 Every day:
 
 - **Blocks and fields**: Blocks; Generated site types; Batched reads; Custom field types; Shared blocks; Layouts; Collections; Media library.
-- **Pages and page types**: Pages; Page types; Page pickers; Archive pages; Source-backed pages; System pages; Breadcrumbs through another page; Revisions; Scheduled publishing; Draft preview links.
+- **Pages and page types**: Pages; Page types; Page pickers; Archive pages; Source-backed pages; System pages; Breadcrumbs through another page; Revisions; Scheduled publishing; Drafts over a published page; Draft preview links.
 
 Set up once, often off until someone turns it on:
 

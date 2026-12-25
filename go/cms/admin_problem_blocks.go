@@ -86,7 +86,7 @@ func (e *blockEditor) problemRow(s *admin.S, ctx *admin.Ctx, prefix string, row 
 func (e *blockEditor) deleteProblemRow(ctx *admin.ActionCtx, id string) (admin.Outcome, error) {
 	content := withoutRow(e.c.applyBlocks(blockRows(e.target.content), ctx.Form), id)
 	if e.target.page != nil {
-		why, err := e.c.savePageForm(ctx, e.target.page, e.structuralForm(ctx.Form), content)
+		why, err := e.c.savePageForm(ctx, e.target, e.structuralForm(ctx.Form), content, false)
 		if errors.Is(err, errPageConflict) {
 			return admin.NewEffects().HaltModal(tr(ctx.Ctx, "pages.conflict.message")), nil
 		}

@@ -58,6 +58,7 @@ func (c *CMS) Migrations() []db.Migration {
 		{Name: "2026_12_24_000001_add_unchanged_since_to_tbtop_pages", Run: addPageUnchangedSince},
 		{Name: "2026_12_24_000002_decode_redirect_paths", Run: decodeRedirectPaths},
 		{Name: "2026_12_24_000003_add_deleted_at_to_tbtop_entries", Run: addEntryTrash},
+		{Name: "2026_12_25_000001_create_tbtop_page_drafts_table", Run: createPageDrafts(key)},
 	}
 	if c.cfg.Webhooks {
 		list = append(list, db.Migration{Name: "2026_12_07_000002_create_tbtop_webhook_tables", Run: createWebhookTables})

@@ -36,6 +36,9 @@ type pageChanges struct {
 	// the save is refused when someone saved in between.
 	ExpectedLock int64
 	UpdatedBy    string
+	// Draft are the columns of the draft a publish carries that the form has
+	// no field for.
+	Draft db.Values
 }
 
 // jsonColumn is a value as a JSON column stores it.
@@ -91,6 +94,11 @@ func (ch pageChanges) values(at time.Time) db.Values {
 	}
 	if ch.FirstPublish {
 		values["published_at"] = at
+	}
+	for column, value := range ch.Draft {
+		if _, ok := values[column]; !ok {
+			values[column] = value
+		}
 	}
 
 	return values

@@ -10,12 +10,17 @@ import (
 )
 
 /* Page revisions: an immutable snapshot of a page's editorial fields on every
-create ("create"), on a save that changes one of them ("save") and on a restore
-("restore"), the newest Revisions.Keep kept per page. A restore writes the
-editorial fields back; status, type, subtype, parent, sort order and slugs are
-never touched. */
+create ("create"), on a save that changes one of them ("save"), on a restore
+("restore") and of a draft someone discards ("discard"), the newest
+Revisions.Keep kept per page. A restore writes the editorial fields back, into
+the page's draft where the site keeps one; status, type, subtype, parent, sort
+order and slugs are never touched. */
 
 const tableRevisions = "tbtop_page_revisions"
+
+// revisionDiscarded is the kind of a discarded draft's snapshot: what the page
+// never showed.
+const revisionDiscarded = "discard"
 
 // revisionTranslatable are the translatable columns a snapshot carries.
 var revisionTranslatable = []string{"name", "title", "heading", "summary", "body"}
@@ -90,17 +95,22 @@ func (c *CMS) recordRevision(ctx context.Context, id int64, kind, userID string)
 	if err != nil || page == nil {
 		return err
 	}
-	var user any
-	if userID != "" {
-		user = userKeyValue(userID)
+
+	return c.insertRevision(ctx, page, kind, userID)
+}
+
+// insertRevision snapshots page as given.
+func (c *CMS) insertRevision(ctx context.Context, page *PageRow, kind, userID string) error {
+	if !c.revisionsOn() {
+		return nil
 	}
 	if err := db.Table(tableRevisions).Insert(ctx, db.Values{
-		"page_id": id, "user_id": user, "kind": kind, "payload": jsonColumn(snapshotPayload(page)), "created_at": now(ctx),
+		"page_id": page.ID, "user_id": userKeyValue(userID), "kind": kind, "payload": jsonColumn(snapshotPayload(page)), "created_at": now(ctx),
 	}); err != nil {
 		return err
 	}
 
-	return c.pruneRevisions(ctx, id)
+	return c.pruneRevisions(ctx, page.ID)
 }
 
 // recordSave snapshots a save of before's page when an editorial field changed.
@@ -141,8 +151,8 @@ func (c *CMS) revisions(ctx context.Context, pageID int64) ([]RevisionRow, error
 }
 
 // restoreRevision writes revision id's editorial fields back onto the page
-// and records the restore, even when nothing changed. false: no such
-// revision of this page.
+// and records the restore, even when nothing changed; a page whose edits go to
+// a draft gets them there. false: no such revision of this page.
 func (c *CMS) restoreRevision(ctx context.Context, pageID, id int64, userID string) (bool, error) {
 	row, err := firstRow[RevisionRow](ctx, db.Table(tableRevisions).WhereEq("page_id", pageID).WhereEq("id", id))
 	if err != nil || row == nil {
@@ -169,6 +179,26 @@ func (c *CMS) restoreRevision(ctx context.Context, pageID, id int64, userID stri
 	}
 	if v, ok := payload["is_indexable"]; ok {
 		values["is_indexable"] = truthy(v)
+	}
+	page, err := c.store.page(ctx, pageID)
+	if err != nil || page == nil {
+		return false, err
+	}
+	draft, err := c.draftOf(ctx, pageID)
+	if err != nil {
+		return false, err
+	}
+	if c.drafting(page, draft, now(ctx)) {
+		shown, err := draft.over(page)
+		if err != nil {
+			return false, err
+		}
+		next, _, err := pageAfter(shown, values)
+		if err != nil {
+			return false, err
+		}
+
+		return true, c.saveDraft(ctx, page, next, nil, userID)
 	}
 	values["updated_at"] = now(ctx)
 	values["lock_version"] = db.Raw("lock_version + 1")

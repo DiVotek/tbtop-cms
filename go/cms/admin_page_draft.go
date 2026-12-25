@@ -1,0 +1,122 @@
+package cms
+
+import (
+	"context"
+	"errors"
+
+	"github.com/DiVotek/tbtop/packages/go/admin"
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
+)
+
+/* The page editor over a draft (Config.Drafts): Save draft, Publish, Discard
+changes, Unpublish and View draft, and the warning when the page itself changed
+under the draft. */
+
+// pageTarget is page as its editor opens it: with its draft over it.
+func (c *CMS) pageTarget(ctx context.Context, page *PageRow) (blockTarget, error) {
+	draft, err := c.draftOf(ctx, page.ID)
+	if err != nil {
+		return blockTarget{}, err
+	}
+	shown, err := draft.over(page)
+	if err != nil {
+		return blockTarget{}, err
+	}
+
+	return blockTarget{
+		page: shown, live: page, draft: draft, drafting: c.drafting(page, draft, now(ctx)), content: shown.Content(),
+	}, nil
+}
+
+// overSlugs are rows with the draft's slugs in place of the stored ones, for
+// the editor's form.
+func (d *pageDraft) overSlugs(rows []SlugRow) []SlugRow {
+	out := append([]SlugRow(nil), rows...)
+	for locale, slug := range d.slugs() {
+		if row := findSlug(out, locale); row != nil {
+			row.Slug = slug
+		} else {
+			out = append(out, SlugRow{PageID: d.PageID, Locale: locale, Slug: slug})
+		}
+	}
+
+	return out
+}
+
+// draftAction saves the form as the page's draft. An unfinished draft is fine:
+// the form's rules run on Publish.
+func (e *blockEditor) draftAction(s *admin.S, ctx *admin.Ctx, name string) admin.Node {
+	a := s.Action(name).Label(tr(ctx, "pages.drafts.save")).Outlined().WithoutValidation().
+		Handle(e.handler(nil), admin.NeedForm)
+	if name == "save" {
+		a = a.Keybinding("mod+s")
+	}
+
+	return a
+}
+
+// draftWarning says that the page itself changed under its draft.
+func (c *CMS) draftWarning(s *admin.S, ctx *admin.Ctx, target blockTarget) ([]admin.Node, error) {
+	moved, err := target.draft.movedUnder(target.live)
+	if err != nil || !moved {
+		return nil, err
+	}
+
+	return []admin.Node{s.DisplayAlert(tr(ctx, "pages.drafts.moved_under")).Color(admin.ColorWarning)}, nil
+}
+
+// draftActions are the status bar's actions on a page whose edits go to a
+// draft; to is the page's address on the site.
+func (c *CMS) draftActions(s *admin.S, ctx *admin.Ctx, target blockTarget, to string) []admin.Node {
+	if !target.drafting {
+		return nil
+	}
+	var out []admin.Node
+	page := target.live
+	reload := func(actx *admin.ActionCtx, message string, err error) (admin.Outcome, error) {
+		effects := admin.NewEffects()
+		switch {
+		case errors.Is(err, errPageConflict):
+			effects = effects.Notify(tr(actx.Ctx, "pages.conflict.message"), "error")
+		case err != nil:
+			return nil, err
+		default:
+			effects = effects.Notify(tr(actx.Ctx, message))
+		}
+
+		return effects.Redirect(actx.URL("cms.pages.edit", page.ID)), nil
+	}
+	if target.draft != nil {
+		if !page.isErrorPage() {
+			out = append(out, s.Action("pageDraftView").Label(tr(ctx, "pages.drafts.view")).Icon("eye").
+				URL(to+"?"+draftParam+"=1").OpenURLInNewTab())
+		}
+		out = append(out, s.Action("pageDraftDiscard").Label(tr(ctx, "pages.drafts.discard")).Color(admin.ColorDanger).Outlined().
+			Confirm(tr(ctx, "pages.drafts.discard_title"), tr(ctx, "pages.drafts.discard_confirm")).
+			Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
+				return reload(actx, "pages.drafts.discarded", c.discardDraft(actx, page, auth.ID(actx)))
+			}))
+	}
+	if page.Status == "published" && !page.IsSystem {
+		out = append(out, s.Action("pageUnpublish").Label(tr(ctx, "pages.drafts.unpublish")).Outlined().
+			Confirm(tr(ctx, "pages.drafts.unpublish_title"), tr(ctx, "pages.drafts.unpublish_confirm")).
+			Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
+				return reload(actx, "pages.drafts.unpublished", c.unpublishPage(actx, page, auth.ID(actx)))
+			}))
+	}
+
+	return out
+}
+
+// unpublishPage takes page off the site; its draft stays.
+func (c *CMS) unpublishPage(ctx context.Context, page *PageRow, userID string) error {
+	return audited(ctx, auditPage, page.ID, "unpublished", nil, func() error {
+		written, err := c.store.updatePageIf(ctx, page.ID, db.Values{"status": "draft"}, userID, page.LockVersion)
+		if err == nil && !written {
+			err = errPageConflict
+		}
+
+		return err
+	})
+}

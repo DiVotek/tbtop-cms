@@ -148,10 +148,16 @@ func newBlockRow(kind string, rows []any) map[string]any {
 // blockTarget is what the block tabs edit: a page, or a layout's block list
 // field stored in the tbtop_layouts row slot.
 type blockTarget struct {
-	page    *PageRow
-	slot    string
-	label   string
-	content []any
+	// page is the page as the editor shows it: with its draft over it.
+	page *PageRow
+	// live is the page's stored row; draft its draft, nil for none; drafting
+	// that edits go to it.
+	live     *PageRow
+	draft    *pageDraft
+	drafting bool
+	slot     string
+	label    string
+	content  []any
 }
 
 // blockEditor is what the save, add and remove handlers share: they all
@@ -185,10 +191,27 @@ func (e *blockEditor) targetName(ctx *admin.Ctx) string {
 	return "page"
 }
 
-// save writes the submitted values and change, then reloads the editor.
+// save writes the submitted values and change (to the page's draft while its
+// edits go there), then reloads the editor.
 func (e *blockEditor) save(ctx *admin.ActionCtx, form map[string]any, change *blockChange) (admin.Outcome, error) {
+	return e.write(ctx, form, change, false)
+}
+
+// publish writes the submitted values to the page itself and drops its draft.
+func (e *blockEditor) publish(ctx *admin.ActionCtx, form map[string]any) (admin.Outcome, error) {
+	return e.write(ctx, form, nil, true)
+}
+
+func (e *blockEditor) write(ctx *admin.ActionCtx, form map[string]any, change *blockChange, publish bool) (admin.Outcome, error) {
 	content := e.c.applyBlocks(blockRows(e.target.content), form)
 	message := tr(ctx.Ctx, "common.port.saved")
+	switch {
+	case !e.target.drafting:
+	case publish:
+		message = tr(ctx.Ctx, "pages.drafts.published")
+	default:
+		message = tr(ctx.Ctx, "pages.drafts.saved")
+	}
 	if change != nil {
 		var halt admin.Outcome
 		var err error
@@ -201,7 +224,7 @@ func (e *blockEditor) save(ctx *admin.ActionCtx, form map[string]any, change *bl
 		if change != nil {
 			form = e.structuralForm(form)
 		}
-		why, err := e.c.savePageForm(ctx, e.target.page, form, content)
+		why, err := e.c.savePageForm(ctx, e.target, form, content, publish)
 		// A stale form reloads with the latest version: the
 		// message says the edits were dropped and Revisions has the rest.
 		if errors.Is(err, errPageConflict) {
@@ -227,7 +250,7 @@ func (e *blockEditor) save(ctx *admin.ActionCtx, form map[string]any, change *bl
 // run first; a draft cannot leak, so there they do not block. A layout always
 // runs them.
 func (e *blockEditor) skipsGate() bool {
-	return e.target.page != nil && e.target.page.Status != "published"
+	return e.target.page != nil && (e.target.drafting || e.target.page.Status != "published")
 }
 
 // structuralForm is the form a structural action saves: the stored status,

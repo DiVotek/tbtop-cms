@@ -98,6 +98,7 @@
             "unpublished": "Unpublished",
             "duplicated": "Duplicated",
             "revision_restored": "Revision restored",
+            "draft_discarded": "Draft discarded",
             "starter_blocks_applied": "Starter blocks applied",
             "default_changed": "Default changed",
             "status_changed": "Status changed",
@@ -1281,11 +1282,30 @@
             "kinds": {
                 "create": "Created",
                 "save": "Saved",
-                "restore": "Restored"
+                "restore": "Restored",
+                "discard": "Discarded draft"
             },
             "restore_title": "Restore this revision?",
             "restore_confirm": "Any unsaved changes in this form will be lost. The page will be reverted to this revision's content.",
             "restored": "Page restored to the selected revision"
+        },
+        "drafts": {
+            "column": "Edits",
+            "edited": "Unpublished edits",
+            "save": "Save draft",
+            "publish": "Publish",
+            "view": "View draft",
+            "saved": "Draft saved. The site keeps the published version.",
+            "published": "Published.",
+            "discard": "Discard edits",
+            "discard_title": "Discard the unpublished edits?",
+            "discard_confirm": "The page goes back to the version on the site. The edits stay in Revisions.",
+            "discarded": "Edits discarded",
+            "unpublish": "Unpublish",
+            "unpublish_title": "Take the page off the site?",
+            "unpublish_confirm": "Visitors will no longer see it. Saved edits stay; unsaved changes in this form will be lost.",
+            "unpublished": "Page unpublished",
+            "moved_under": "The page on the site changed after this draft was saved. Publishing replaces that change with what is in this form."
         },
         "conflict": {
             "message": "This page was changed by someone else while you were editing, so your unsaved edits were not applied — the form now shows the latest version. You can restore any earlier version from Revisions."

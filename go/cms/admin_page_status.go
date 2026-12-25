@@ -18,7 +18,9 @@ var stateColors = map[string]admin.Color{
 	"draft": admin.ColorWarning, "scheduled": admin.ColorGray, "published": admin.ColorSuccess, "expired": admin.ColorGray,
 }
 
-func (c *CMS) pageStatusBar(s *admin.S, ctx *admin.PageCtx, page *PageRow, path *string, problems *admin.ActionBuilder, save []admin.Node) (admin.Node, error) {
+func (c *CMS) pageStatusBar(s *admin.S, ctx *admin.PageCtx, target blockTarget, path *string, problems *admin.ActionBuilder, save []admin.Node) (admin.Node, error) {
+	// The state is what the site shows now, not what a draft would make it.
+	page := target.live
 	state := displayState(page, now(ctx))
 	label := tr(ctx.Ctx, "pages.status."+state)
 	nodes := []admin.Node{s.DisplayValue(label).Badge(admin.Badges{label: {Color: stateColors[state]}})}
@@ -34,6 +36,11 @@ func (c *CMS) pageStatusBar(s *admin.S, ctx *admin.PageCtx, page *PageRow, path 
 		nodes = append(nodes, muted(s, tr(ctx.Ctx, "pages.status_bar.scheduled_for", "datetime", short(page.PublishedAt))))
 	case "expired":
 		nodes = append(nodes, muted(s, tr(ctx.Ctx, "pages.status_bar.expired_at", "datetime", short(page.UnpublishAt))))
+	}
+	if target.draft != nil {
+		edited := tr(ctx.Ctx, "pages.drafts.edited")
+		nodes = append(nodes, s.DisplayValue(edited).Badge(admin.Badges{edited: {Color: admin.ColorWarning}}),
+			muted(s, short(target.draft.UpdatedAt)))
 	}
 	nodes = append(nodes, s.UnsavedIndicator(), s.Spacer())
 	stamps, err := c.pageTimestamps(s, ctx, page)
@@ -60,13 +67,14 @@ func (c *CMS) pageStatusBar(s *admin.S, ctx *admin.PageCtx, page *PageRow, path 
 	}
 	nodes = append(nodes, s.Action("pageEditView").Label(tr(ctx.Ctx, "pages.actions.view_on_site")).Icon("external-link").
 		URL(to).OpenURLInNewTab())
-	preview, err := c.previewLinkAction(s, ctx, page)
+	preview, err := c.previewLinkAction(s, ctx, page, target.draft != nil)
 	if err != nil {
 		return nil, err
 	}
 	if preview != nil {
 		nodes = append(nodes, preview)
 	}
+	nodes = append(nodes, c.draftActions(s, ctx.Ctx, target, to)...)
 	nodes = append(nodes, save...)
 
 	return s.Flex(nodes...).Align("center").Gap(3).Wrap().Card().Class("text-xs"), nil
@@ -129,8 +137,13 @@ func (c *CMS) revisionsAction(s *admin.S, ctx *admin.PageCtx, page *PageRow) (*a
 			return nil, err
 		}
 		items := make([]admin.Node, 0, len(rows))
-		for i, r := range rows {
-			items = append(items, c.revisionRow(s, ctx, page, r, authors, i == 0))
+		current := false
+		for _, r := range rows {
+			// The page is at its newest snapshot; a discarded draft's never was
+			// on it.
+			newest := !current && r.Kind != revisionDiscarded
+			current = current || newest
+			items = append(items, c.revisionRow(s, ctx, page, r, authors, newest))
 		}
 		body = s.Stack(items...)
 	}

@@ -110,7 +110,7 @@ func (c *CMS) apiPage(ctx context.Context, p *PageRow, slugs []SlugRow, fields a
 		urls.Set(locale, url)
 		var preview any
 		if slug != nil && canPreview {
-			link, err := c.previewLink(ctx, slug.Path, locale, locales.def)
+			link, err := c.previewLink(ctx, slug.Path, locale, locales.def, false)
 			if err != nil {
 				return nil, err
 			}

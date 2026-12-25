@@ -136,6 +136,11 @@ type Config struct {
 	Profile ProfileConfig
 	// Revisions configures the page editor's content snapshots.
 	Revisions RevisionsConfig
+	// Drafts keeps the edits of a page the site shows apart until they are
+	// published: Save in the page editor fills a draft, Publish puts it on the
+	// site, Discard changes drops it. Off, a save shows on the site at once.
+	// Turning it off again leaves the drafts stored and the site as it is.
+	Drafts bool
 	// Preview configures the signed draft preview links.
 	Preview PreviewConfig
 	// Cache configures the cross-request cache of the site's content reads.

@@ -79,12 +79,19 @@ func (c *CMS) pageEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	if err != nil {
 		return nil, err
 	}
+	target, err := c.pageTarget(ctx, page)
+	if err != nil {
+		return nil, err
+	}
+	// From here on page is what the editor shows, its draft included; what a
+	// publish would change is asked of target.live.
+	page = target.page
 	// A source-backed page's blocks are its type's template: no block tabs, no
 	// problems list, no leaf or subtype confirms.
 	sourceBacked := c.isSourceBacked(page.Type)
 	var confirms []saveConfirm
 	if !sourceBacked {
-		if confirms, err = c.saveConfirms(ctx.Ctx, page); err != nil {
+		if confirms, err = c.saveConfirms(ctx.Ctx, target.live); err != nil {
 			return nil, err
 		}
 	}
@@ -92,7 +99,7 @@ func (c *CMS) pageEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	editor := &blockEditor{c: c, target: blockTarget{page: page, content: page.Content()}, reload: ctx.URL("cms.pages.edit", id)}
+	editor := &blockEditor{c: c, target: target, reload: ctx.URL("cms.pages.edit", id)}
 	var blockTabs []*admin.TabSpec
 	var problems *admin.ActionBuilder
 	if !sourceBacked {
@@ -106,40 +113,67 @@ func (c *CMS) pageEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 		return nil, err
 	}
 	tabs := append([]*admin.TabSpec{c.generalTab(s, ctx.Ctx, page, ec), seo}, blockTabs...)
-	save := func(name string) []admin.Node { return c.saveActions(s, ctx.Ctx, name, confirms) }
+	save := func(suffix string) []admin.Node {
+		if target.drafting {
+			return append([]admin.Node{editor.draftAction(s, ctx.Ctx, "save"+suffix)},
+				c.saveActions(s, ctx.Ctx, "publish"+suffix, tr(ctx.Ctx, "pages.drafts.publish"), confirms)...)
+		}
+
+		return c.saveActions(s, ctx.Ctx, "save"+suffix, tr(ctx.Ctx, "tbtop-admin::action.save"), confirms)
+	}
 	var path *string
 	if row := findSlug(slugs, ctx.DefaultLocale()); row != nil {
 		path = &row.Path
 	}
-	footer := append([]admin.Node{s.Spacer(), s.Action("cancel").Label(tr(ctx.Ctx, "tbtop-admin::action.cancel")).URL(ctx.URL("cms.pages"))}, save("save")...)
+	footer := append([]admin.Node{s.Spacer(), s.Action("cancel").Label(tr(ctx.Ctx, "tbtop-admin::action.cancel")).URL(ctx.URL("cms.pages"))}, save("")...)
 	if !page.IsSystem && !hasChildren {
 		footer = append([]admin.Node{c.pageDeleteAction(s, ctx.Ctx, page)}, footer...)
 	}
-	statusBar, err := c.pageStatusBar(s, ctx, page, path, problems, save("saveTop"))
+	statusBar, err := c.pageStatusBar(s, ctx, target, path, problems, save("Top"))
 	if err != nil {
 		return nil, err
 	}
-	form := s.Form("pageEditor",
-		s.Number("lock_version").SetMeta("hidden", true),
-		statusBar,
+	warning, err := c.draftWarning(s, ctx.Ctx, target)
+	if err != nil {
+		return nil, err
+	}
+	head := append([]admin.Node{s.Number("lock_version").SetMeta("hidden", true), statusBar}, warning...)
+	form := s.Form("pageEditor", append(head,
 		s.Grid(admin.Breakpoints{SM: 1, LG: 3},
 			s.Stack(s.Tabs(tabs...)).ColSpan(admin.Breakpoints{SM: 1, LG: 2}),
-			c.pageSidebar(s, ctx, page),
+			c.pageSidebar(s, ctx, page, target.drafting),
 		).Gap(6),
 		s.Flex(footer...).Justify("end").Gap(2),
-	).
-		Record(c.pageRecord(page, slugs, ctx.Ctx.Timezone)).
+	)...).
+		Record(c.pageRecord(page, target.draft.overSlugs(slugs), ctx.Ctx.Timezone)).
 		OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
-			return editor.save(actx, in, nil)
+			return editor.publish(actx, in)
 		})
 
 	return s.Stack(form), nil
 }
 
-// pageSidebar: publication, structure, ordering and image cards.
-func (c *CMS) pageSidebar(s *admin.S, pctx *admin.PageCtx, page *PageRow) admin.Node {
+// pageSidebar: publication, structure, ordering and image cards. While its
+// edits go to a draft (drafting) the page has no status to pick: Publish and
+// Unpublish are buttons.
+func (c *CMS) pageSidebar(s *admin.S, pctx *admin.PageCtx, page *PageRow, drafting bool) admin.Node {
 	ctx := pctx.Ctx
-	unpublished := admin.CondNeq("status", "published")
+	publishedAt := s.Datetime("published_at").Label(tr(ctx, "pages.fields.published_at")).HelperText(tr(ctx, "pages.fields.published_at_hint"))
+	unpublishAt := s.Datetime("unpublish_at").Label(tr(ctx, "pages.fields.unpublish_at")).HelperText(tr(ctx, "pages.fields.unpublish_at_hint"))
+	publication := []admin.Node{s.Boolean("is_indexable").Label(tr(ctx, "pages.fields.is_indexable"))}
+	if drafting {
+		publication = append(publication, publishedAt, unpublishAt)
+	} else {
+		unpublished := admin.CondNeq("status", "published")
+		publication = append([]admin.Node{
+			// A system page (home, the error pages) keeps its status; the save
+			// ignores a submitted one.
+			s.Select("status").Label(tr(ctx, "pages.fields.status")).Required().Disabled(page.IsSystem).Options(
+				admin.Opt("draft", tr(ctx, "pages.status.draft")),
+				admin.Opt("published", tr(ctx, "pages.status.published")),
+			),
+		}, append(publication, publishedAt.HiddenIf(unpublished), unpublishAt.HiddenIf(unpublished))...)
+	}
 	card := func(title string, children ...admin.Node) admin.Node {
 		return s.Section(children...).Title(title).Variant("card")
 	}
@@ -155,19 +189,7 @@ func (c *CMS) pageSidebar(s *admin.S, pctx *admin.PageCtx, page *PageRow) admin.
 	}
 	structure = append(structure, c.parentPicker(s, ctx, page).Disabled(page.IsSystem))
 	cards := []admin.Node{
-		card(tr(ctx, "pages.sections.publication"),
-			// A system page (home, the error pages) keeps its status; the save
-			// ignores a submitted one.
-			s.Select("status").Label(tr(ctx, "pages.fields.status")).Required().Disabled(page.IsSystem).Options(
-				admin.Opt("draft", tr(ctx, "pages.status.draft")),
-				admin.Opt("published", tr(ctx, "pages.status.published")),
-			),
-			s.Boolean("is_indexable").Label(tr(ctx, "pages.fields.is_indexable")),
-			s.Datetime("published_at").Label(tr(ctx, "pages.fields.published_at")).
-				HelperText(tr(ctx, "pages.fields.published_at_hint")).HiddenIf(unpublished),
-			s.Datetime("unpublish_at").Label(tr(ctx, "pages.fields.unpublish_at")).
-				HelperText(tr(ctx, "pages.fields.unpublish_at_hint")).HiddenIf(unpublished),
-		),
+		card(tr(ctx, "pages.sections.publication"), publication...),
 		card(tr(ctx, "pages.sections.structure"), structure...),
 		card(tr(ctx, "pages.sections.ordering"), s.Number("sort_order").Label(tr(ctx, "pages.fields.sort_order"))),
 		card(tr(ctx, "pages.fields.image"), s.Media("image").Label(tr(ctx, "pages.fields.image")).Variant("preview")),
@@ -345,13 +367,24 @@ func (r refusal) invalid() error {
 	return admin.Invalid(admin.ValidationErrors{r.field: {r.message}})
 }
 
-// savePageForm writes the editor's form and content to page: the lock
-// version first, then where the page sits and its schedule. A refusal says
-// why the save is refused, under which field; its slugs follow.
-func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]any, content []any) (refusal, error) {
+// savePageForm writes the editor's form and content to target's page: the
+// lock version first, then where the page sits and its schedule. A refusal
+// says why the save is refused, under which field; its slugs follow. While the
+// page's edits go to a draft only publish writes the page itself, and drops
+// the draft.
+func (c *CMS) savePageForm(ctx *admin.ActionCtx, target blockTarget, form map[string]any, content []any, publish bool) (refusal, error) {
 	t := func(key string, pairs ...string) string { return tr(ctx.Ctx, key, pairs...) }
+	page, stored := target.page, target.live
+	if target.drafting {
+		form = cloneMap(form)
+		form["status"] = page.Status
+		if publish {
+			form["status"] = "published"
+		}
+	}
 	ch := pageFormChanges(form, page, content, c.foldTypeFields(form, page))
 	c.foldSchemaFields(form, page, ch.Seo)
+	ch.Draft = target.draft.values()
 	ch.KeepContent = c.isSourceBacked(page.Type)
 	ch.ExpectedLock = -1
 	if v, ok := form["lock_version"]; ok && v != nil {
@@ -404,7 +437,7 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]
 		// rules no longer allow does not block a text edit.
 		if p := (placement{
 			id: page.ID, typ: ch.Type, parentID: ch.ParentID,
-			typeChanged: ch.Type != page.Type, parentChanged: !sameID(ch.ParentID, page.ParentID),
+			typeChanged: ch.Type != stored.Type, parentChanged: !sameID(ch.ParentID, stored.ParentID),
 		}); p.typeChanged || p.parentChanged {
 			msg, err := c.checkPlacement(ctx, t, p)
 			if msg != "" || err != nil {
@@ -424,9 +457,20 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]
 		ch.FirstPublish = ch.Status == "published" && page.Status != "published" && ch.PublishedAt == nil
 	}
 	ch.UpdatedBy = auth.ID(ctx)
-	unchanged, err := c.editorSaveUnchanged(ctx, page, ch, form)
-	if unchanged || err != nil {
+	if target.drafting && !publish {
+		return refusal{}, c.saveDraftForm(ctx, target, ch, form)
+	}
+	page = stored
+	unchanged, err := c.editorSaveUnchanged(ctx, target, ch, form)
+	if err != nil {
 		return refusal{}, err
+	}
+	if unchanged {
+		if target.draft == nil {
+			return refusal{}, nil
+		}
+
+		return refusal{}, c.lockedPage(ctx, page, func(ctx context.Context, _ *PageRow) error { return c.dropDraft(ctx, page.ID) })
 	}
 
 	return refusal{}, audited(ctx, auditPage, page.ID, statusEvent(page.Status, ch.Status), nil, func() error {
@@ -448,18 +492,37 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, page *PageRow, form map[string]
 			return err
 		}
 
-		slugs, err := c.editorSlugs(ctx, fresh.Type, form)
+		slugs, err := c.editorSlugs(ctx, fresh.Type, target.draft, form)
 		if err != nil {
 			return err
 		}
+		if err := c.syncSlugs(ctx, fresh, slugs); err != nil || target.draft == nil {
+			return err
+		}
 
-		return c.syncSlugs(ctx, fresh, slugs)
+		return c.dropDraft(ctx, page.ID)
 	})
 }
 
-// editorSlugs are the slugs the editor's form sets for a page of typ.
-func (c *CMS) editorSlugs(ctx context.Context, typ string, form map[string]any) (map[string]string, error) {
-	slugs := translatedSlugs(form["slug"])
+// saveDraftForm keeps the editor's changes as the page's draft.
+func (c *CMS) saveDraftForm(ctx *admin.ActionCtx, target blockTarget, ch pageChanges, form map[string]any) error {
+	next, _, err := pageAfter(target.page, ch.values(now(ctx)))
+	if err != nil {
+		return err
+	}
+	slugs, err := c.editorSlugs(ctx, next.Type, target.draft, form)
+	if err != nil {
+		return err
+	}
+
+	return c.saveDraft(ctx, target.live, next, slugs, ch.UpdatedBy)
+}
+
+// editorSlugs are the slugs the editor's form sets for a page of typ, over
+// those its draft holds.
+func (c *CMS) editorSlugs(ctx context.Context, typ string, draft *pageDraft, form map[string]any) (map[string]string, error) {
+	slugs := draft.slugs()
+	maps.Copy(slugs, translatedSlugs(form["slug"]))
 	// The object owns its page's slug in the default language.
 	if c.slugFromSource(typ) {
 		def, err := c.DefaultLocale(ctx)
@@ -475,11 +538,12 @@ func (c *CMS) editorSlugs(ctx context.Context, typ string, form map[string]any) 
 // editorSaveUnchanged reports a save that would leave the page and its
 // slugs as they are: it writes nothing, no revision or audit entry, and
 // updated_at stays.
-func (c *CMS) editorSaveUnchanged(ctx context.Context, page *PageRow, ch pageChanges, form map[string]any) (bool, error) {
+func (c *CMS) editorSaveUnchanged(ctx context.Context, target blockTarget, ch pageChanges, form map[string]any) (bool, error) {
+	page := target.live
 	if pageWriteChanges(page, ch.values(now(ctx))) {
 		return false, nil
 	}
-	slugs, err := c.editorSlugs(ctx, page.Type, form)
+	slugs, err := c.editorSlugs(ctx, page.Type, target.draft, form)
 	if err != nil {
 		return false, err
 	}
@@ -604,13 +668,13 @@ func (c *CMS) saveConfirms(ctx *admin.Ctx, page *PageRow) ([]saveConfirm, error)
 	return out, nil
 }
 
-// saveActions are the save button: the plain one while nothing needs
+// saveActions are the button name that submits the editor, labelled label: the plain one while nothing needs
 // confirming, else exactly one confirming twin, swapped by form conditions
 // (the admin's confirm text is fixed per action). The footer's twins all
 // carry mod+s: the client binds a shortcut only while its action is shown.
-func (c *CMS) saveActions(s *admin.S, ctx *admin.Ctx, name string, confirms []saveConfirm) []admin.Node {
+func (c *CMS) saveActions(s *admin.S, ctx *admin.Ctx, name, label string, confirms []saveConfirm) []admin.Node {
 	action := func(name string) *admin.ActionBuilder {
-		a := s.Action(name).Label(tr(ctx, "tbtop-admin::action.save")).Color(admin.ColorPrimary).Submit("pageEditor")
+		a := s.Action(name).Label(label).Color(admin.ColorPrimary).Submit("pageEditor")
 		if strings.HasPrefix(name, "save") && !strings.HasPrefix(name, "saveTop") {
 			a = a.Keybinding("mod+s")
 		}

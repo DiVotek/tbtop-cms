@@ -243,7 +243,7 @@ func (c *CMS) forceDeletePage(ctx context.Context, t translate, page *PageRow) (
 		return t("pages.validation.delete_has_children"), nil
 	}
 	return "", c.store.bumped(ctx, audited(ctx, auditPage, page.ID, "force_deleted", nil, func() error {
-		for _, table := range []string{tableSlugs, tablePageRefs} {
+		for _, table := range []string{tableSlugs, tablePageRefs, tablePageDrafts} {
 			if _, err := db.Table(table).WhereEq("page_id", page.ID).Delete(ctx); err != nil {
 				return err
 			}

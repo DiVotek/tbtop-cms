@@ -25,7 +25,7 @@ var auditTypes = []string{"page", "redirect", "language", "layout", "shared_bloc
 // auditEvents are the events the log names, in the filter's order.
 var auditEvents = []string{
 	"created", "updated", "deleted", "restored", "force_deleted", "published", "unpublished", "duplicated",
-	"revision_restored", "starter_blocks_applied", "default_changed", "status_changed", "delivery_retried",
+	"revision_restored", "draft_discarded", "starter_blocks_applied", "default_changed", "status_changed", "delivery_retried",
 	"comment_added", "password_changed", "access_granted", "access_revoked", "profile_updated", "ignored", "unignored",
 }
 

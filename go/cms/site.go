@@ -188,6 +188,17 @@ func (c *CMS) answer(ctx context.Context, req siteRequest, at time.Time) (*answe
 	if err != nil {
 		return nil, err
 	}
+	isDraft := false
+	if page != nil && req.preview && !wantsMarkdown && req.asksDraft() {
+		draft, err := c.draftOf(ctx, page.ID)
+		if err != nil {
+			return nil, err
+		}
+		if page, err = draft.over(page); err != nil {
+			return nil, err
+		}
+		isDraft = draft != nil
+	}
 	if page != nil {
 		// A source-backed page whose object is gone renders nothing: the same
 		// answer as an unpublished page, for the gap until host code retires it.
@@ -238,8 +249,9 @@ func (c *CMS) answer(ctx context.Context, req siteRequest, at time.Time) (*answe
 		return nil, err
 	}
 	headers := c.advertise(props, path, locales, disc)
-	if !page.IsLive(at) {
-		// Reaching a page that is not live means preview access.
+	if isDraft || !page.IsLive(at) {
+		// A draft, or a page that is not live, is reached with preview access
+		// only.
 		props["isPreview"] = true
 		asMap(props["seo"])["noindex"] = true
 		headers = previewHeaders(disc)

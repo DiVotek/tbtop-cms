@@ -44,6 +44,8 @@ type pageListData struct {
 	paths map[int64]string
 	// authors are the names of the users who last updated a page, by user id.
 	authors map[string]string
+	// drafts are the pages with edits not published yet.
+	drafts map[int64]bool
 }
 
 func (c *CMS) loadPageListData(ctx context.Context, def string) (pageListData, error) {
@@ -59,6 +61,14 @@ func (c *CMS) loadPageListData(ctx context.Context, def string) (pageListData, e
 	}
 	if d.authors, err = c.authorNames(ctx, editors); err != nil {
 		return d, err
+	}
+	edited, err := c.draftIDs(ctx)
+	if err != nil {
+		return d, err
+	}
+	d.drafts = map[int64]bool{}
+	for _, id := range edited {
+		d.drafts[id] = true
 	}
 	slugs, err := db.Table(tableSlugs).WhereEq("locale", def).Get[SlugRow](ctx)
 	for _, s := range slugs {
@@ -84,6 +94,27 @@ func (c *CMS) pagesList(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 		return nil, err
 	}
 	at := now(ctx)
+	filters := []admin.Field{
+		s.Select("parent_id").Label(t("pages.fields.parent")).Options(filterParents...).
+			FilterUsing(func(_ *admin.Ctx, q any, v any) (any, error) {
+				return q.(*db.Query).WhereEq("parent_id", asString(v)), nil
+			}),
+		s.Select("display_state").Label(t("pages.fields.status")).Options(
+			admin.Opt("draft", t("pages.status.draft")), admin.Opt("scheduled", t("pages.status.scheduled")),
+			admin.Opt("published", t("pages.status.published")), admin.Opt("expired", t("pages.status.expired")),
+		).FilterUsing(c.pageStateFilter(func(p *PageRow) string { return displayState(p, now(ctx)) })),
+		s.Select("seo_state").Label(t("pages.columns.seo")).Options(
+			admin.Opt("fail", t("pages.seo_state.fail")), admin.Opt("warn", t("pages.seo_state.warn")),
+			admin.Opt("pass", t("pages.seo_state.pass")),
+		).FilterUsing(c.pageStateFilter(c.seoState)),
+	}
+	edited := t("pages.drafts.edited")
+	if c.cfg.Drafts {
+		filters = append(filters, s.Select("draft_state").Label(t("pages.drafts.column")).Options(admin.Opt("edited", edited)).
+			FilterUsing(func(_ *admin.Ctx, q any, _ any) (any, error) {
+				return q.(*db.Query).WhereIn("id", db.Table(tablePageDrafts).Select("page_id")), nil
+			}))
+	}
 	table := s.Table(pagesTable).
 		Source(admin.TableSource{Table: tablePages}).
 		Query(func(*admin.Ctx) (any, error) { return db.Table(tablePages), nil }).
@@ -112,6 +143,16 @@ func (c *CMS) pagesList(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 					t("pages.status.scheduled"): {Color: admin.ColorGray},
 					t("pages.status.expired"):   {Color: admin.ColorGray},
 				}),
+			admin.Col("draft_state").Label(t("pages.drafts.column")).Computed().
+				FormatUsing(func(_ any, row admin.Row) any {
+					if id, ok := positiveID(row["id"]); ok && data.drafts[id] {
+						return edited
+					}
+
+					return nil
+				}).
+				Badge(admin.Badges{edited: {Color: admin.ColorWarning}}).
+				Visible(func(*admin.Ctx) bool { return c.cfg.Drafts }),
 			admin.Col("seo_state").Label(t("pages.columns.seo")).Computed().Toggleable(true).
 				FormatUsing(func(_ any, row admin.Row) any {
 					if state := c.seoState(rowPage(row)); state != "" {
@@ -152,20 +193,7 @@ func (c *CMS) pagesList(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			admin.Col(pageSortKeyColumn).Computed().Hidden().SortUsing(treeSort),
 		).
 		Tabs(tabs...).
-		Filters(
-			s.Select("parent_id").Label(t("pages.fields.parent")).Options(filterParents...).
-				FilterUsing(func(_ *admin.Ctx, q any, v any) (any, error) {
-					return q.(*db.Query).WhereEq("parent_id", asString(v)), nil
-				}),
-			s.Select("display_state").Label(t("pages.fields.status")).Options(
-				admin.Opt("draft", t("pages.status.draft")), admin.Opt("scheduled", t("pages.status.scheduled")),
-				admin.Opt("published", t("pages.status.published")), admin.Opt("expired", t("pages.status.expired")),
-			).FilterUsing(c.pageStateFilter(func(p *PageRow) string { return displayState(p, now(ctx)) })),
-			s.Select("seo_state").Label(t("pages.columns.seo")).Options(
-				admin.Opt("fail", t("pages.seo_state.fail")), admin.Opt("warn", t("pages.seo_state.warn")),
-				admin.Opt("pass", t("pages.seo_state.pass")),
-			).FilterUsing(c.pageStateFilter(c.seoState)),
-		).
+		Filters(filters...).
 		Searchable("name").
 		DefaultSort(pageSortKeyColumn, admin.Asc).
 		Paginate(25).

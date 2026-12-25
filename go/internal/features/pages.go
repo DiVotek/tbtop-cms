@@ -68,6 +68,12 @@ var pages = Area{Title: "Pages and page types", Everyday: true, Features: []Feat
 		File: "admin_page_status.go",
 	},
 	{
+		Name: "Drafts over a published page", Why: "Edits of a page the site shows wait in a draft until someone publishes them.", Switch: "Config.Drafts",
+		File:    "page_drafts.go",
+		Handles: []string{"Config.Drafts"},
+		Note:    "Host code (`site.Pages()`) still writes the page itself; shared blocks and layouts have no drafts.",
+	},
+	{
 		Name: "Draft preview links", Why: "A signed link shows a page that is not live, without an admin session.",
 		File:    "admin_page_preview.go",
 		Handles: []string{"Config.Preview.LinkTTL"},

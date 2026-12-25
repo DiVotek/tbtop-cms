@@ -284,6 +284,18 @@ cms.From(ctx).IndexNow(ctx, "/shop/plaid") // a path or an absolute URL; nothing
 
 `SEOConfig.IndexNowEndpoint` replaces `https://api.indexnow.org/indexnow`.
 
+**Drafts over a published page.** `cms.Config{Drafts: true}` (off by default)
+keeps the edits of a page the site shows apart until they are published. In
+the editor "Save draft" fills the draft and leaves the site as it is,
+"Publish" puts every language of it live at once, "Discard edits" drops it
+(it stays in Revisions) and "Unpublish" takes the page down and keeps it. An
+admin sees the draft at `?draft=1`, a guest through the editor's signed
+preview link. A draft is one row per page in `tbtop_page_drafts`; the page's
+own row does not change, so the cache, IndexNow and model listeners hear
+nothing until the publish. A page that is not published yet saves as before.
+Shared blocks and layouts have no drafts, and host code (`site.Pages()`)
+and the API write the page itself.
+
 **Generated OG images.** Settings → SEO → Social → "Generate social images"
 (off by default) gives every page without a social image of its own a PNG
 drawn from an SVG template: the title, the site's name, logo and brand colour,

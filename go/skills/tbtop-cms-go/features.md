@@ -33,6 +33,7 @@ The code and its doc comments are the reference: open the file, or
 - **Breadcrumbs through another page**: A page at the root for a short URL shows the trail of its category. `BreadcrumbParented`, `cms/pagetype.go`.
 - **Revisions** (on; `Config.Revisions.Off` turns it off): Snapshots of a page's content the editor can go back to. `cms/revisions.go`.
 - **Scheduled publishing**: A page goes live and comes down at the times the editor set (Publish at, Unpublish at), with no job to write. `cms/admin_page_status.go`.
+- **Drafts over a published page** (off until `Config.Drafts`): Edits of a page the site shows wait in a draft until someone publishes them. `cms/page_drafts.go`. Host code (`site.Pages()`) still writes the page itself; shared blocks and layouts have no drafts.
 - **Draft preview links**: A signed link shows a page that is not live, without an admin session. `Config.Preview.LinkTTL`, `cms/admin_page_preview.go`.
 
 ## SEO
