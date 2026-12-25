@@ -1,7 +1,9 @@
 package cms
 
 import (
+	"context"
 	"fmt"
+	"path"
 	"strconv"
 	"strings"
 
@@ -10,7 +12,8 @@ import (
 	"go.laravel.com/web"
 )
 
-// ogDir is where generated OG images are kept on the media disk.
+// ogDir is where generated OG images are kept on the media disk, a folder per
+// page.
 const ogDir = "tbtop-cms/og"
 
 // ogImageRoute answers /_cms/og/{locale}/{page}/{hash}.png: the stored PNG,
@@ -54,18 +57,18 @@ func isOGHash(s string) bool {
 // ogImageFile is the PNG for hash, and whether hash is the page's current
 // one; nil when there is no such image to show.
 func (c *CMS) ogImageFile(r *web.Request, locale string, pageID int64, hash string) ([]byte, bool, error) {
-	disk := storage.Use(c.mediaDisk())
-	file := func(h string) string { return fmt.Sprintf("%s/%d-%s-%s.png", ogDir, pageID, locale, h) }
+	disk, dir := storage.Use(c.mediaDisk()), ogPageDir(pageID)
+	file := func(h string) string { return fmt.Sprintf("%s/%s-%s.png", dir, locale, h) }
 	settings, err := c.frontendSettings(r)
 	if err != nil || !ogGenerates(settings) {
 		return nil, false, err
 	}
-	if png, err := disk.Get(r, file(hash)); err == nil {
-		return png, true, nil
-	}
 	rc, page, languages, err := c.ogPageContext(r, locale, pageID)
 	if err != nil || page == nil {
 		return nil, false, err
+	}
+	if png, err := disk.Get(r, file(hash)); err == nil {
+		return png, true, nil
 	}
 	p, err := c.ogPageOf(rc, page, settings, c.ogTextOf(rc, page, settings, languages), nil)
 	if err != nil {
@@ -79,11 +82,49 @@ func (c *CMS) ogImageFile(r *web.Request, locale string, pageID int64, hash stri
 	if err != nil {
 		return nil, false, err
 	}
+	if rc.draft || !page.IsLive(rc.now) {
+		// A preview's: the next edit makes another.
+		return png, current, nil
+	}
 	if err := disk.Put(r, file(p.hash), png); err != nil {
 		report(r, err, "storing an OG image", "cms.page.id", page.ID)
+
+		return png, current, nil
+	}
+	if err := dropOldOG(r, disk, pageID, locale, file(p.hash)); err != nil {
+		report(r, err, "deleting old OG images", "cms.page.id", page.ID)
 	}
 
 	return png, current, nil
+}
+
+func ogPageDir(pageID int64) string { return ogDir + "/" + strconv.FormatInt(pageID, 10) }
+
+// dropOldOG deletes the page's images in locale but keep, an old URL gets
+// today's image, and what is left from before each page had a folder
+// ("11-en-{hash}.png" in ogDir, never deleted then).
+func dropOldOG(ctx context.Context, disk *storage.Disk, pageID int64, locale, keep string) error {
+	var old []string
+	for _, in := range []struct{ dir, prefix string }{
+		{ogPageDir(pageID), locale + "-"}, {ogDir, strconv.FormatInt(pageID, 10) + "-" + locale + "-"},
+	} {
+		for file, err := range disk.Files(ctx, in.dir) {
+			if err != nil {
+				return err
+			}
+			hash, ok := strings.CutPrefix(strings.TrimSuffix(path.Base(file), ".png"), in.prefix)
+			if ok && isOGHash(hash) && file != keep {
+				old = append(old, file)
+			}
+		}
+	}
+	for _, file := range old {
+		if err := disk.Delete(ctx, file); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // ogPageContext is the page and a resolve context in locale, as the site
@@ -111,6 +152,7 @@ func (c *CMS) ogPageContext(r *web.Request, locale string, pageID int64) (*Resol
 		if page, err = draft.over(page); err != nil {
 			return nil, nil, nil, err
 		}
+		rc.draft = true
 	}
 	source, ok, err := c.pageSource(rc, page)
 	if err != nil || !ok {

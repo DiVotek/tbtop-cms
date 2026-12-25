@@ -5,6 +5,7 @@ import (
 
 	"github.com/DiVotek/tbtop-cms/go/cms/lang"
 	"go.laravel.com/db"
+	"go.laravel.com/storage"
 )
 
 /* A page's life in the admin: create, duplicate, trash, restore and delete for
@@ -289,12 +290,23 @@ func (c *CMS) forceDeletePage(ctx context.Context, t translate, page *PageRow) (
 	if has {
 		return t("pages.validation.delete_has_children"), nil
 	}
+
 	return "", c.store.bumped(ctx, audited(ctx, auditPage, page.ID, "force_deleted", nil, func() error {
 		for _, table := range []string{tableSlugs, tablePageRefs, tablePageDrafts} {
 			if _, err := db.Table(table).WhereEq("page_id", page.ID).Delete(ctx); err != nil {
 				return err
 			}
 		}
-		return c.store.deletePageRow(ctx, page.ID)
+		if err := c.store.deletePageRow(ctx, page.ID); err != nil {
+			return err
+		}
+
+		return db.AfterCommit(ctx, func(ctx context.Context) error {
+			if err := storage.Use(c.mediaDisk()).DeleteDirectory(ctx, ogPageDir(page.ID)); err != nil {
+				report(ctx, err, "deleting a page's OG images", "cms.page.id", page.ID)
+			}
+
+			return nil
+		})
 	}))
 }

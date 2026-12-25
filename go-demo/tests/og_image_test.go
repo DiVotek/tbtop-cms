@@ -94,7 +94,7 @@ func TestAPageWithoutAnImageGetsAGeneratedOne(t *testing.T) {
 		t.Errorf("the image sets cookies: %v", cookies)
 	}
 	decodePNG(t, res.Body, 1200, 630)
-	client.Disk("public").AssertExists("tbtop-cms/og/11-en-" + m[2] + ".png")
+	client.Disk("public").AssertExists("tbtop-cms/og/11/en-" + m[2] + ".png")
 	if again := client.Get(path).AssertOK(); again.Body != res.Body {
 		t.Error("the second request drew another image")
 	}
@@ -112,12 +112,39 @@ func TestAPageWithoutAnImageGetsAGeneratedOne(t *testing.T) {
 	if old := client.Get(path).AssertOK(); old.Body != res.Body {
 		t.Error("the old URL lost the image it named")
 	}
+	disk := client.Disk("public")
+	flat := "tbtop-cms/og/11-en-" + m[2] + ".png" // where images were kept before
+	if err := disk.Put(client.Context(), flat, []byte("old")); err != nil {
+		t.Fatal(err)
+	}
 	// A hash never drawn gets today's image, briefly cached.
 	unknown := client.Get("/_cms/og/en/11/0123456789abcdef0123.png").AssertOK()
 	if !strings.Contains(unknown.Header.Get("Cache-Control"), "max-age=3600") {
 		t.Errorf("an unknown hash is cached as %q", unknown.Header.Get("Cache-Control"))
 	}
-	decodePNG(t, client.Get(strings.Replace(path, m[2], renamed[2], 1)).AssertOK().Body, 1200, 630)
+	now := strings.Replace(path, m[2], renamed[2], 1)
+	decodePNG(t, client.Get(now).AssertOK().Body, 1200, 630)
+
+	// One image a language is kept, and the old URL shows it.
+	client.Get(strings.Replace(now, "/og/en/", "/og/uk/", 1)).AssertOK()
+	disk.AssertMissing(flat)
+	disk.AssertMissing("tbtop-cms/og/11/en-" + m[2] + ".png")
+	disk.AssertExists("tbtop-cms/og/11/en-" + renamed[2] + ".png")
+	if old := client.Get(path).AssertOK(); old.Body != client.Get(now).Body {
+		t.Error("the old URL does not show today's image")
+	}
+
+	exec(t, client, func() error {
+		_, err := db.Table("tbtop_pages").WhereEq("id", 11).Update(client.Context(), db.Values{"status": "draft"})
+
+		return err
+	})
+	client.Get(now).AssertStatus(404)
+	panel := admintest.New(t, client.ActingAs(adminUser(t, client, "admin@example.com")).Client, "/admin")
+	pageEditor(panel, 11).CallAction("pageEditDelete")
+	panel.Page("cms/pages").Table("cms_pages").Tab("deleted").OpenRowAction("pageForceDelete", 11).CallAction("pageForceDeleteConfirm").
+		AssertNotified("Page deleted permanently")
+	disk.AssertMissing("tbtop-cms/og/11/en-" + renamed[2] + ".png")
 }
 
 // The page's own social image wins over the generated one; a draft's image
