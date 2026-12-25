@@ -58,6 +58,33 @@ func TestSourcesWaitForMarketingConsent(t *testing.T) {
 	client.AssertDatabaseEmpty(sources.Table)
 }
 
+// A visitor who agrees on the page an ad led to keeps that arrival: the page
+// sends what it held in memory. Before that nothing is stored, and a click on
+// the site itself is no direct visit.
+func TestAnArrivalIsKeptOnceTheVisitorAgrees(t *testing.T) {
+	client := analyticsClient(t, admintest.Bag{"consent": true}, nil)
+	arrive(client).AssertOK().AssertCookieMissing(sources.Cookie)
+	record := func(c *laraveltest.Client, url, referrer string) *webtest.Response {
+		return c.PostJSON("/_cms/sources", map[string]any{"url": url, "referrer": referrer}).AssertStatus(204)
+	}
+	const ad = "http://localhost/blog/first-post?utm_source=newsletter&utm_medium=email"
+	record(client, ad, "").AssertCookieMissing(sources.Cookie)
+	record(client.WithCookie(cms.ConsentCookie, "analytics"), ad, "").AssertCookieMissing(sources.Cookie)
+
+	agreed := client.WithCookie(cms.ConsentCookie, "analytics.marketing")
+	agreed.WithHeader("Accept", "text/html").WithHeader("Referer", "http://localhost/blog").Get("/blog/first-post").AssertCookieMissing(sources.Cookie)
+	record(agreed, "http://localhost/admin/profile", "").AssertCookieMissing(sources.Cookie)
+	record(agreed, "http://localhost/blog", "http://localhost/").AssertCookieMissing(sources.Cookie)
+	record(agreed, ad, "https://mail.google.com/").AssertCookiePresent(sources.Cookie)
+	post(agreed, "cb1", url.Values{"phone": {"1"}})
+	got := asJSON(column(t, client, sources.Table, "arrivals", "kind", "submission"))
+	for _, want := range []string{"newsletter", "mail.google.com", "/blog/first-post"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the submission's arrivals lack %q: %s", want, got)
+		}
+	}
+}
+
 // A site that wants no sources cookie removes the middleware, and the other
 // function middleware of its stacks stays.
 func TestAHostTakesTheSourcesOut(t *testing.T) {
@@ -73,6 +100,7 @@ func TestAHostTakesTheSourcesOut(t *testing.T) {
 	client := newTestClient(t, o, testEnv(t), laraveltest.RefreshDatabase)
 	seedScenario(t, client, "blog")
 	res := arrive(client).AssertOK().AssertCookieMissing(sources.Cookie)
+	client.PostJSON("/_cms/sources", map[string]any{"url": "http://localhost/?utm_source=x"}).AssertStatus(204).AssertCookieMissing(sources.Cookie)
 	if res.Header.Get("X-Host") != "kept" {
 		t.Error("the host's own middleware went with it")
 	}

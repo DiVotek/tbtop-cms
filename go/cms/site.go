@@ -84,6 +84,8 @@ func (c *CMS) routes(route *routing.Router) {
 	route.Middleware(web.MiddlewareFunc(c.localizeForm), middleware.Throttle{Limit: rate.PerMinute(10), Bucket: "tbtop-cms.forms"}).
 		Post("/_cms/forms/{locale}/{page}/{block}", c.Submit).Name("tbtop-cms.forms.submit").
 		Limits(c.cfg.Forms.Limits)
+	route.Middleware(middleware.Throttle{Limit: rate.PerMinute(10), Bucket: "tbtop-cms.sources"}).
+		Post("/_cms/sources", c.recordArrival).Name("tbtop-cms.sources")
 	route.Post(c.cfg.AdminPath+"/entry-search", c.entrySearch).Name("tbtop-cms.entry-search")
 	route.Post(c.cfg.AdminPath+linkPageSearchPath, c.linkPageSearch).Name("tbtop-cms.link.page-search")
 	route.Fallback(c.Show).Name("tbtop-cms.page")

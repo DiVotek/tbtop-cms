@@ -25,6 +25,25 @@ func (c *CMS) trackSources() web.Middleware {
 	})
 }
 
+// recordArrival is POST /_cms/sources: a visitor who has just agreed to
+// marketing sends the page they came to and its referrer, which consent.update
+// of analytics.ts held in the page until then.
+func (c *CMS) recordArrival(r *web.Request) *web.Response {
+	in, err := r.Bind[struct {
+		URL      string `json:"url"`
+		Referrer string `json:"referrer"`
+	}]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	res := web.NoContent()
+	if c.ConsentOf(r).Allows(ConsentMarketing) {
+		sources.Record(r, res, c.cfg.AdminPath, in.URL, in.Referrer)
+	}
+
+	return res
+}
+
 // sourcesListeners keep the arrivals with each stored submission.
 func sourcesListeners() []laravel.Listener {
 	return []laravel.Listener{

@@ -38,7 +38,7 @@ if (consent.required && !consent.state.decided) {
 }
 ```
 
-`consent.update` writes the `cms_consent` cookie the server reads (server events go only to what the visitor agreed to), updates Consent Mode and the Pixel, and pushes `cms_consent_update` to the dataLayer. Offer a "cookie settings" link that shows the banner again.
+`consent.update` writes the `cms_consent` cookie the server reads (server events go only to what the visitor agreed to), updates Consent Mode and the Pixel, and pushes `cms_consent_update` to the dataLayer. When the visitor agrees to marketing it also sends the cms the address and referrer of the page they came to (`POST /_cms/sources`), held in memory until then, so a first visit from an ad keeps its source. Offer a "cookie settings" link that shows the banner again.
 
 Taking a category back also removes its tags' cookies (`_ga*`, `_fbp`, `_fbc`); the server drops `cms_sources` on the next request.
 

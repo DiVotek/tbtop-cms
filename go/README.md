@@ -1008,10 +1008,12 @@ ad click ids such as gclid and fbclid, the referring site, the landing
 path) in an encrypted `cms_sources` cookie and stores it with every form
 submission; the submission page shows it under "Where they came from".
 Without marketing consent nothing is kept and a cookie already there is
-removed. A site with a consent banner of its own turns on "ask for consent"
+removed; a visitor who agrees keeps the page they came to, which
+`consent.update` of `analytics.ts` holds in the page's memory until then and
+sends to `POST /_cms/sources`. A site with a consent banner of its own turns on "ask for consent"
 in Settings → Analytics and has the banner write the choice to the
 `cms_consent` cookie: `analytics.marketing`, `analytics`, `marketing` or
-`none`. A site that wants no such cookie at all takes the middleware out:
+`none`, then send `{url, referrer}` of the first page there itself. A site that wants no such cookie at all takes the middleware out:
 
 ```go
 laravel.Options{Middleware: func(m *laravel.Middleware, cfg *config.Config) {

@@ -3,7 +3,9 @@
 // brought them.
 import { beforeAll, expect, test } from "bun:test";
 import { http, router } from "@inertiajs/react";
-import { initAnalytics, track, trackSearch, type ServerEvent } from "../../../go/skills/tbtop-cms-analytics/assets/analytics";
+import { consent, initAnalytics, track, trackSearch, type ServerEvent } from "../../../go/skills/tbtop-cms-analytics/assets/analytics";
+
+const firstPage = window.location.href;
 
 type Pushed = Record<string, unknown>;
 
@@ -106,4 +108,26 @@ test("an event's own params never replace the fields the tags fire on", () => {
         cms_server: "ga4",
         method: "email",
     });
+});
+
+test("the first page's address goes to the cms once the visitor agrees to marketing, and once only", () => {
+    const sent: { url: string; body: unknown }[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+        sent.push({ url, body: JSON.parse(String(init.body)) });
+
+        return new Response(null, { status: 204 });
+    }) as unknown as typeof fetch;
+    // The page the module loaded on is sent, not the one the visitor is on now.
+    window.history.replaceState(null, "", "/elsewhere");
+    try {
+        consent.update({ analytics: true, marketing: false });
+        expect(sent).toHaveLength(0);
+        consent.update({ analytics: true, marketing: true });
+        consent.update({ analytics: true, marketing: true });
+    } finally {
+        globalThis.fetch = original;
+    }
+
+    expect(sent).toEqual([{ url: "/_cms/sources", body: { url: firstPage, referrer: "" } }]);
 });

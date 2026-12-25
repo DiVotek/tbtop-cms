@@ -96,21 +96,46 @@ func Track(skip func() string, allowed func(*web.Request) bool) web.Middleware {
 	})
 }
 
+// Record keeps in res the arrival of a visitor who agreed to it only after the
+// page they came to: landing is that page's URL and referrer its
+// document.referrer, as the browser held them until then. The rules are
+// Track's; nothing on a site without Track. The caller checks the consent.
+func Record(r *web.Request, res *web.Response, skip, landing, referrer string) {
+	chain, tracked := r.Context().Value(contextKey{}).([]Arrival)
+	page, err := url.Parse(landing)
+	if !tracked || err != nil {
+		return
+	}
+	arrival, arrived := arrivalAt(r, page, referrer, skip, chain)
+	if packed := pack(append(chain, arrival)); arrived && packed != "" {
+		res.WithCookie(cookie.New(Cookie, packed, lifetime))
+	}
+}
+
 type contextKey struct{}
 
 // arrivalOf is the arrival the request is; false for any other request.
 func arrivalOf(r *web.Request, skip string, chain []Arrival) (Arrival, bool) {
-	h, path := r.Header, r.URL.Path
+	h := r.Header
 	if r.Method != http.MethodGet || r.IsPrefetch() || h.Get("X-Inertia") != "" || !strings.Contains(h.Get("Accept"), "text/html") {
 		return Arrival{}, false
 	}
+
+	return arrivalAt(r, r.URL, h.Get("Referer"), skip, chain)
+}
+
+// arrivalAt is the arrival at page from referer, a URL; false when it is none:
+// the admin, a reload, or a click on the site itself.
+func arrivalAt(r *web.Request, page *url.URL, referer, skip string, chain []Arrival) (Arrival, bool) {
+	path := page.Path
 	if skip != "" && (path == skip || strings.HasPrefix(path, skip+"/")) {
 		return Arrival{}, false
 	}
-	query := r.URL.Query()
+	query := page.Query()
+	host, inside := referrer(r, referer)
 	tag := func(name string) string { return short(query.Get("utm_" + name)) }
 	a := Arrival{
-		At: date.Now(r).Unix(), Referrer: short(referrer(r)), Landing: short(path),
+		At: date.Now(r).Unix(), Referrer: short(host), Landing: short(path),
 		Source: tag("source"), Medium: tag("medium"), Campaign: tag("campaign"), Term: tag("term"), Content: tag("content"),
 	}
 	for _, name := range clicks {
@@ -121,7 +146,9 @@ func arrivalOf(r *web.Request, skip string, chain []Arrival) (Arrival, bool) {
 		}
 	}
 	if len(chain) == 0 {
-		return a, true
+		// Without the first page's arrival (no consent yet), a click on the site
+		// says nothing about where the visitor came from.
+		return a, !(a.direct() && inside)
 	}
 	last := chain[len(chain)-1]
 	if a.direct() || a.same(last) && a.At-last.At < int64(again.Seconds()) {
@@ -131,21 +158,22 @@ func arrivalOf(r *web.Request, skip string, chain []Arrival) (Arrival, bool) {
 	return a, true
 }
 
-// referrer is the outside host the request came from, "" for none.
-func referrer(r *web.Request) string {
-	from, err := url.Parse(r.Header.Get("Referer"))
-	if err != nil {
-		return ""
+// referrer is the host of referer, "" for none, and whether it is the site.
+func referrer(r *web.Request, referer string) (host string, inside bool) {
+	from, err := url.Parse(referer)
+	if err != nil || from.Hostname() == "" {
+		return "", false
 	}
 	own := (&url.URL{Host: r.Host}).Hostname()
 	if app, err := url.Parse(config.From(r).App.URL); err == nil && bare(app.Hostname()) == bare(from.Hostname()) {
-		return ""
-	}
-	if bare(from.Hostname()) == bare(own) {
-		return ""
+		return "", true
 	}
 
-	return bare(from.Hostname())
+	if bare(from.Hostname()) == bare(own) {
+		return "", true
+	}
+
+	return bare(from.Hostname()), false
 }
 
 func bare(host string) string { return strings.TrimPrefix(strings.ToLower(host), "www.") }

@@ -69,6 +69,9 @@ const metaNames: Record<string, string> = {
 
 const setup = (): Setup | undefined => (typeof window === "undefined" ? undefined : window.cmsAnalytics);
 
+/** The page the visitor came to; in memory only, until they agree to marketing. */
+let arrival = typeof window === "undefined" ? undefined : { url: window.location.href, referrer: document.referrer };
+
 const randomId = (): string =>
     typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2);
 
@@ -273,8 +276,23 @@ export const consent = {
         window.fbq?.("consent", choice.marketing ? "grant" : "revoke");
         window.dataLayer?.push({ event: "cms_consent_update", analytics: choice.analytics, marketing: choice.marketing });
         forgetTagCookies(choice);
+        if (choice.marketing && arrival) {
+            sendArrival(arrival);
+            arrival = undefined;
+        }
     },
 };
+
+/** Gives the cms the first page's address and referrer, for "Where they came from". */
+function sendArrival(from: { url: string; referrer: string }): void {
+    const token = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1];
+    void fetch("/_cms/sources", {
+        method: "POST",
+        keepalive: true,
+        headers: { "Content-Type": "application/json", Accept: "application/json", ...(token && { "X-XSRF-TOKEN": decodeURIComponent(token) }) },
+        body: JSON.stringify(from),
+    }).catch(() => {});
+}
 
 /** Removes the cookies of the categories the visitor did not agree to. */
 function forgetTagCookies(choice: { analytics: boolean; marketing: boolean }): void {
