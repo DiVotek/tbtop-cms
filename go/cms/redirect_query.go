@@ -3,6 +3,7 @@ package cms
 import (
 	"cmp"
 	"context"
+	"errors"
 	"net/url"
 	"slices"
 	"strings"
@@ -134,44 +135,125 @@ type redirectHop struct {
 	rest string
 }
 
-// queryRedirect is the redirect with a query that answers path?query, of the
-// rows fits lets in; nil for none.
-func (c *CMS) queryRedirect(ctx context.Context, path, query string, fits func(RedirectRow) bool) (*redirectHop, error) {
+// queryRedirect is the redirect with a query that answers path?query in locale
+// (nil: the rows of any language alone), except left out; nil for none.
+func (c *CMS) queryRedirect(ctx context.Context, path, query string, locale *string, except int64) (*redirectHop, error) {
 	candidates := redirectCandidates(path, query)
 	if len(candidates) == 0 {
 		return nil, nil
 	}
 	froms := make([]any, len(candidates))
-	byFrom := make(map[string]redirectCandidate, len(candidates))
+	named := make(map[string][]queryPair, len(candidates))
 	for i, candidate := range candidates {
-		froms[i], byFrom[candidate.from] = candidate.from, candidate
+		froms[i], named[candidate.from] = candidate.from, candidate.named
 	}
-	rows, err := c.store.redirectsFromAny(ctx, froms)
+	rows, err := c.store.redirectsFrom(ctx, froms...)
 	if err != nil {
 		return nil, err
 	}
-	rows = slices.DeleteFunc(rows, func(r RedirectRow) bool { return !fits(r) })
+	rows = redirectsIn(rows, locale, except)
 	if len(rows) == 0 {
 		return nil, nil
 	}
-	best := slices.MaxFunc(rows, func(a, b RedirectRow) int {
-		own := func(r RedirectRow) int {
-			if r.Locale == nil {
-				return 0
-			}
+	// The locale's own rows come first, and the first of equals stays.
+	best := slices.MaxFunc(rows, func(a, b RedirectRow) int { return cmp.Compare(len(named[a.FromPath]), len(named[b.FromPath])) })
 
+	return &redirectHop{best, restOf(query, named[best.FromPath])}, nil
+}
+
+// plainRedirect is the redirect from path, whatever the query: the locale's own
+// row wins over an any-locale one.
+func (c *CMS) plainRedirect(ctx context.Context, path string, locale *string, except int64) (*RedirectRow, error) {
+	rows, err := c.store.redirectsFrom(ctx, path)
+	if rows = redirectsIn(rows, locale, except); err != nil || len(rows) == 0 {
+		return nil, err
+	}
+
+	return &rows[0], nil
+}
+
+// redirectsIn are the rows that answer in locale, its own first.
+func redirectsIn(rows []RedirectRow, locale *string, except int64) []RedirectRow {
+	rows = slices.DeleteFunc(rows, func(r RedirectRow) bool {
+		return except != 0 && r.ID == except || r.Locale != nil && !sameLocale(r.Locale, locale)
+	})
+	slices.SortStableFunc(rows, func(a, b RedirectRow) int {
+		switch {
+		case a.Locale != nil && b.Locale == nil:
+			return -1
+		case a.Locale == nil && b.Locale != nil:
 			return 1
 		}
 
-		return cmp.Or(cmp.Compare(len(byFrom[a.FromPath].named), len(byFrom[b.FromPath].named)), cmp.Compare(own(a), own(b)))
+		return 0
 	})
 
-	return &redirectHop{best, restOf(query, byFrom[best.FromPath].named)}, nil
+	return rows
 }
 
-// answersIn lets in the rows that answer in locale.
-func answersIn(locale string) func(RedirectRow) bool {
-	return func(r RedirectRow) bool { return r.Locale == nil || *r.Locale == locale }
+// redirectAt is the redirect a visitor sent to to gets there.
+func (c *CMS) redirectAt(ctx context.Context, to redirectTarget, except int64) (*redirectHop, error) {
+	if hop, err := c.queryRedirect(ctx, to.path, to.query, to.locale, except); hop != nil || err != nil {
+		return hop, err
+	}
+	row, err := c.plainRedirect(ctx, to.path, to.locale, except)
+	if err != nil || row == nil {
+		return nil, err
+	}
+
+	return &redirectHop{*row, to.query}, nil
+}
+
+// redirectTarget is where a redirect leads: a path of the site in locale, or
+// external, a URL elsewhere.
+type redirectTarget struct {
+	external, path, query, fragment string
+	locale                          *string
+}
+
+const maxRedirectHops = 10
+
+var (
+	errRedirectLoop  = errors.New("cms: the redirects lead back to where they began")
+	errRedirectChain = errors.New("cms: too many redirects in a row")
+)
+
+// followRedirects is where first and the redirects after it lead; next is the
+// one at a target, nil when the visitor stays. The parameters a redirect names
+// stay behind, the rest of the query goes on; a target with its own query keeps
+// that.
+func followRedirects(first *redirectHop, locale *string, languages []LanguageRow, next func(redirectTarget) (*redirectHop, error)) (redirectTarget, error) {
+	seen := map[int64]bool{first.row.ID: true}
+	hop := first
+	for range maxRedirectHops {
+		if isExternal(hop.row.ToPath) {
+			return redirectTarget{external: hop.row.ToPath, query: hop.rest}, nil
+		}
+		path, query, fragment := cutURL(redirectPath(hop.row.ToPath))
+		if prefix, rest := localePrefix(path, languages); prefix != "" {
+			path, locale = rest, &prefix
+		}
+		if query == "" {
+			query = hop.rest
+		}
+		to := redirectTarget{path: path, query: query, fragment: fragment, locale: locale}
+		after, err := next(to)
+		if err != nil || after == nil {
+			return to, err
+		}
+		if seen[after.row.ID] {
+			return redirectTarget{}, errRedirectLoop
+		}
+		seen[after.row.ID] = true
+		hop = after
+	}
+
+	return redirectTarget{}, errRedirectChain
+}
+
+// answers is whether a redirect from from answers path?query.
+func answers(from, path, query string) bool {
+	return from == path || slices.ContainsFunc(redirectCandidates(path, query), func(r redirectCandidate) bool { return r.from == from })
 }
 
 // localePrefix splits a path written with a language's prefix ("uk/pro-nas");

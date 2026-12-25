@@ -280,13 +280,8 @@ func (store) redirectByID(ctx context.Context, id int64) (*RedirectRow, error) {
 	return firstRow[RedirectRow](ctx, db.Table(tableRedirects).WhereEq("id", id))
 }
 
-// redirectsFrom are every redirect from from, in any locale.
-func (store) redirectsFrom(ctx context.Context, from string) ([]RedirectRow, error) {
-	return db.Table(tableRedirects).WhereEq("from_path", from).OrderBy("id").Get[RedirectRow](ctx)
-}
-
-// redirectsFromAny are the redirects from any of froms, in any locale.
-func (store) redirectsFromAny(ctx context.Context, froms []any) ([]RedirectRow, error) {
+// redirectsFrom are every redirect from any of froms, in any locale.
+func (store) redirectsFrom(ctx context.Context, froms ...any) ([]RedirectRow, error) {
 	return db.Table(tableRedirects).WhereIn("from_path", froms).OrderBy("id").Get[RedirectRow](ctx)
 }
 

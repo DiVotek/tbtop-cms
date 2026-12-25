@@ -436,14 +436,6 @@ func (store) slugs(ctx context.Context, ids []int64) ([]SlugRow, error) {
 	return db.Table(tableSlugs).WhereIn("page_id", ids).OrderBy("id").Get[SlugRow](ctx)
 }
 
-// redirects are the redirects from from in locale and in any locale (at
-// most one of each).
-func (store) redirects(ctx context.Context, from, locale string) ([]RedirectRow, error) {
-	return db.Table(tableRedirects).WhereEq("from_path", from).WhereGroup(func(q *db.Query) *db.Query {
-		return q.WhereEq("locale", locale).OrWhereRaw("locale is null")
-	}).Get[RedirectRow](ctx)
-}
-
 func (store) layouts(ctx context.Context) ([]LayoutRow, error) {
 	return db.Table(tableLayouts).OrderBy("id").Get[LayoutRow](ctx)
 }
