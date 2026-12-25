@@ -145,7 +145,7 @@ func (c *CMS) pageEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 		).Gap(6),
 		s.Flex(footer...).Justify("end").Gap(2),
 	)...).
-		Record(c.pageRecord(page, target.draft.overSlugs(slugs), ctx.Ctx.Timezone)).
+		Record(c.targetRecord(target, slugs, ctx.Ctx.Timezone)).
 		OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
 			return editor.publish(actx, in)
 		})
@@ -162,7 +162,8 @@ func (c *CMS) pageSidebar(s *admin.S, pctx *admin.PageCtx, page *PageRow, drafti
 	unpublishAt := s.Datetime("unpublish_at").Label(tr(ctx, "pages.fields.unpublish_at")).HelperText(tr(ctx, "pages.fields.unpublish_at_hint"))
 	publication := []admin.Node{s.Boolean("is_indexable").Label(tr(ctx, "pages.fields.is_indexable"))}
 	if drafting {
-		publication = append(publication, publishedAt, unpublishAt)
+		publication = append([]admin.Node{s.Datetime(draftScheduleField).Label(tr(ctx, "pages.drafts.schedule.field")).
+			HelperText(tr(ctx, "pages.drafts.schedule.hint"))}, append(publication, publishedAt, unpublishAt)...)
 	} else {
 		unpublished := admin.CondNeq("status", "published")
 		publication = append([]admin.Node{
@@ -266,6 +267,18 @@ var pageSeoMaps = map[string]string{
 }
 
 // pageRecord is the editor form's starting values.
+func (c *CMS) targetRecord(target blockTarget, slugs []SlugRow, tz *time.Location) map[string]any {
+	record := c.pageRecord(target.page, target.draft.overSlugs(slugs), tz)
+	if target.drafting {
+		record[draftScheduleField] = nil
+		if target.draft != nil && target.draft.PublishAt != nil {
+			record[draftScheduleField] = target.draft.PublishAt.In(zone(tz)).Format(editorTime)
+		}
+	}
+
+	return record
+}
+
 func (c *CMS) pageRecord(page *PageRow, slugs []SlugRow, tz *time.Location) map[string]any {
 	record := map[string]any{}
 	for _, column := range []string{"name", "heading", "summary", "body"} {
@@ -456,10 +469,14 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, target blockTarget, form map[st
 		ch.FirstPublish = ch.Status == "published" && page.Status != "published" && ch.PublishedAt == nil
 	}
 	ch.UpdatedBy = auth.ID(ctx)
-	if target.drafting && !publish {
-		return refusal{}, c.saveDraftForm(ctx, target, ch, form)
-	}
 	if target.drafting {
+		if !publish {
+			return c.saveDraftForm(ctx, target, ch, form)
+		}
+		// Publish is now: a date just typed asked for later.
+		if at, moved, why := c.draftDate(ctx, target, form); why.refused() || moved && at != nil {
+			return refuse(draftScheduleField, t("pages.drafts.schedule.publish_now")), nil
+		}
 		slugs, err := c.editorSlugs(ctx, ch.Type, target.draft, form)
 		if err != nil {
 			return refusal{}, err
@@ -502,18 +519,36 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, target blockTarget, form map[st
 	})
 }
 
-// saveDraftForm keeps the editor's changes as the page's draft.
-func (c *CMS) saveDraftForm(ctx *admin.ActionCtx, target blockTarget, ch pageChanges, form map[string]any) error {
+// saveDraftForm keeps the editor's changes as the page's draft, and when it
+// publishes itself. A new date is refused while the draft could not go live.
+func (c *CMS) saveDraftForm(ctx *admin.ActionCtx, target blockTarget, ch pageChanges, form map[string]any) (refusal, error) {
+	at, moved, why := c.draftDate(ctx, target, form)
+	if why.refused() {
+		return why, nil
+	}
 	next, _, err := pageAfter(target.page, ch.values(now(ctx)))
 	if err != nil {
-		return err
+		return refusal{}, err
+	}
+	if moved && at != nil {
+		problems, err := c.draftProblemsOf(ctx, target.live, next)
+		if err != nil {
+			return refusal{}, err
+		}
+		if len(problems) > 0 {
+			return refuse(draftScheduleField, draftProblemsText(ctx.Ctx, problems)), nil
+		}
 	}
 	slugs, err := c.editorSlugs(ctx, next.Type, target.draft, form)
 	if err != nil {
-		return err
+		return refusal{}, err
+	}
+	err = c.saveDraft(ctx, target.live, draftSave{next: next, slugs: slugs, userID: ch.UpdatedBy, reschedule: moved, publishAt: at})
+	if errors.Is(err, errNothingToSchedule) {
+		return refuse(draftScheduleField, tr(ctx.Ctx, "pages.drafts.schedule.nothing")), nil
 	}
 
-	return c.saveDraft(ctx, target.live, next, slugs, ch.UpdatedBy)
+	return refusal{}, err
 }
 
 // editorSlugs are the slugs the editor's form sets for a page of typ, over

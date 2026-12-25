@@ -43,6 +43,9 @@ func (c *CMS) addNotifications(cfg Config) error {
 	if cfg.Backup != nil {
 		builtIn = append(builtIn, BackupFailedType{})
 	}
+	if cfg.Drafts {
+		builtIn = append(builtIn, DraftPublishFailedType{})
+	}
 	for _, t := range append(builtIn, cfg.NotificationTypes...) {
 		key := t.Key()
 		if key == "" {

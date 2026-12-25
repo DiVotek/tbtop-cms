@@ -3,8 +3,7 @@ package cms
 import (
 	"context"
 	"errors"
-	"fmt"
-	"strings"
+	"time"
 
 	"go.laravel.com/db"
 )
@@ -113,8 +112,11 @@ func (a *apiCall) writeTarget(t blockTarget, values db.Values, expected int64, s
 		return apiAnswer{}, err
 	}
 	var errs apiErrors
-	a.publishable(next, true, &errs)
-	if !errs.empty() {
+	problems, err := a.draftProblems(t.live, next)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	if a.refuseProblems(problems, &errs); !errs.empty() {
 		return apiInvalid(&errs), nil
 	}
 
@@ -176,7 +178,7 @@ func (a *apiCall) writeDraft(t blockTarget, values db.Values, expected int64, sl
 				}
 			}
 		}
-		if err := a.c.saveDraft(ctx, live, next, slugs, a.token.userID); err != nil {
+		if err := a.c.saveDraft(ctx, live, draftSave{next: next, slugs: slugs, userID: a.token.userID}); err != nil {
 			return err
 		}
 		stored, err := a.c.store.page(ctx, live.ID)
@@ -197,23 +199,59 @@ func (a *apiCall) writeDraft(t blockTarget, values db.Values, expected int64, sl
 	return answer, err
 }
 
-// publishable is what keeps p from going live: a missing name in a locale the
-// site shows and, for a draft over a published page, a block that would not
-// show whole.
-func (a *apiCall) publishable(p *PageRow, blocks bool, errs *apiErrors) {
-	names := p.Translations(requiredText)
-	for _, locale := range a.locales.active {
-		if name, _ := names[locale].(string); strings.TrimSpace(name) == "" {
-			errs.add("translations."+locale+"."+requiredText,
-				fmt.Sprintf(`The page has no name in "%s", which the site shows.`, locale))
+// refuseProblems puts problems into errs.
+func (a *apiCall) refuseProblems(problems []draftProblem, errs *apiErrors) {
+	for _, p := range problems {
+		errs.add(p.field, p.text(a, "en"))
+	}
+}
+
+// schedule is POST /pages/{id}/publish with publish_at: when t's draft
+// publishes itself, null for never.
+func (a *apiCall) schedule(t blockTarget) (apiAnswer, error) {
+	var errs apiErrors
+	if !a.c.cfg.Drafts || a.host {
+		errs.add("publish_at", "The API does not accept publish_at: the site keeps no drafts.")
+
+		return apiInvalid(&errs), nil
+	}
+	if refusal, _ := a.guard(t.live); refusal != nil {
+		return *refusal, nil
+	}
+	if t.draft == nil {
+		return apiMessage(409, "The page has no edits to schedule. To schedule a page that is not published yet, send published_at."), nil
+	}
+	var at *time.Time
+	if v := a.input["publish_at"]; !isNullish(v) {
+		text, _ := v.(string)
+		parsed, ok := parseAPIDate(text, true)
+		switch {
+		case !ok:
+			errs.add("publish_at", msgNotDate("publish_at"))
+		case !parsed.After(now(a)):
+			errs.add("publish_at", "publish_at must be in the future: leave it out to publish now.")
 		}
-	}
-	if !blocks {
-		return
-	}
-	for _, issue := range a.checkBlocks(p) {
-		if issue.level == "error" {
-			errs.add(issue.field, issue.message)
+		at = &parsed
+		problems, err := a.draftProblems(t.live, t.page)
+		if err != nil {
+			return apiAnswer{}, err
 		}
+		a.refuseProblems(problems, &errs)
 	}
+	if !errs.empty() {
+		return apiInvalid(&errs), nil
+	}
+	err := a.c.scheduleDraft(a, t.live, at)
+	if errors.Is(err, errPageConflict) {
+		return a.staleNow(t.live.ID)
+	}
+	if err != nil {
+		return apiAnswer{}, err
+	}
+	p, err := a.c.store.page(a, t.live.ID)
+	if err != nil || p == nil {
+		return apiNoPage(), err
+	}
+
+	return a.pageAnswer(200, p)
 }

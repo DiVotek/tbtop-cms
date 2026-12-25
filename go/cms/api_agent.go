@@ -104,7 +104,11 @@ func (a *apiCall) pageCounts() ([]any, error) {
 }
 
 // checkIssue is one finding of a page check.
-type checkIssue struct{ level, field, message string }
+type checkIssue struct {
+	level, field, message string
+	// problem is an error on a block as the editor words it.
+	problem draftProblem
+}
 
 // checkPage is GET /pages/{id}/check: what keeps the page from being whole
 // in a locale the site shows: errors block a good publish, warnings are
@@ -121,7 +125,7 @@ func (a *apiCall) checkPage() (apiAnswer, error) {
 	}
 	var issues []checkIssue
 	add := func(level, field, format string, args ...any) {
-		issues = append(issues, checkIssue{level, field, fmt.Sprintf(format, args...)})
+		issues = append(issues, checkIssue{level: level, field: field, message: fmt.Sprintf(format, args...)})
 	}
 	names := p.Translations("name")
 	for _, locale := range a.locales.active {
@@ -172,18 +176,20 @@ func (a *apiCall) checkBlocks(p *PageRow) []checkIssue {
 		fields, registered := a.c.apiBlockFields(s, kind)
 		switch {
 		case !registered:
-			out = append(out, checkIssue{"error", key, fmt.Sprintf("Block kind [%s] is not registered: the site skips this block.", kind)})
+			out = append(out, checkIssue{"error", key, fmt.Sprintf("Block kind [%s] is not registered: the site skips this block.", kind),
+				draftProblem{Key: "block_kind", Pairs: []string{"kind", kind}}})
 
 			continue
 		case row["active"] == false:
-			out = append(out, checkIssue{"warning", key, fmt.Sprintf("The %s block is off.", kind)})
+			out = append(out, checkIssue{level: "warning", field: key, message: fmt.Sprintf("The %s block is off.", kind)})
 
 			continue
 		}
 		active++
 		if ref, shared := sharedRef(row); shared {
 			if source, err := a.c.store.sharedBlock(a, ref); err != nil || source == nil || source.Kind != kind {
-				out = append(out, checkIssue{"error", key, fmt.Sprintf("Shared block [%d] is gone: the site skips this block.", ref)})
+				out = append(out, checkIssue{"error", key, fmt.Sprintf("Shared block [%d] is gone: the site skips this block.", ref),
+					draftProblem{Key: "shared_gone", Pairs: []string{"kind", kind}}})
 			}
 
 			continue
@@ -200,13 +206,14 @@ func (a *apiCall) checkBlocks(p *PageRow) []checkIssue {
 				}
 				if a.blankValue(apiField{kind: f.kind}, value) {
 					out = append(out, checkIssue{"error", key + ".data." + f.key + suffix(f.translatable, locale),
-						fmt.Sprintf("The %s block has no %s%s.", kind, f.label, inLocale(f.translatable, locale))})
+						fmt.Sprintf("The %s block has no %s%s.", kind, f.label, inLocale(f.translatable, locale)),
+						draftProblem{Key: "block_field", Pairs: []string{"kind", kind, "field", f.label, "locale", locale}}})
 				}
 			}
 		}
 	}
 	if active == 0 && noText(p.Translations("body")[a.locales.def]) {
-		out = append(out, checkIssue{"warning", "blocks", "The page has no active block and no body: it shows only its heading."})
+		out = append(out, checkIssue{level: "warning", field: "blocks", message: "The page has no active block and no body: it shows only its heading."})
 	}
 
 	return out

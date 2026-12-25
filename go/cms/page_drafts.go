@@ -48,14 +48,18 @@ func createPageDrafts(key UserKey) func(ctx context.Context) error {
 
 // pageDraft is a tbtop_page_drafts row.
 type pageDraft struct {
-	ID         int64      `db:"id"`
-	PageID     int64      `db:"page_id"`
-	RawPayload *string    `db:"payload"`
-	RawBase    *string    `db:"base"`
-	RawSlugs   *string    `db:"slugs"`
-	UserID     *string    `db:"user_id"`
-	CreatedAt  *time.Time `db:"created_at"`
-	UpdatedAt  *time.Time `db:"updated_at"`
+	ID         int64   `db:"id"`
+	PageID     int64   `db:"page_id"`
+	RawPayload *string `db:"payload"`
+	RawBase    *string `db:"base"`
+	RawSlugs   *string `db:"slugs"`
+	UserID     *string `db:"user_id"`
+	// PublishAt is when the draft publishes itself, PublishError why it last
+	// could not (draftProblem list).
+	PublishAt    *time.Time `db:"publish_at"`
+	PublishError *string    `db:"publish_error"`
+	CreatedAt    *time.Time `db:"created_at"`
+	UpdatedAt    *time.Time `db:"updated_at"`
 }
 
 // draftOf is page id's draft, nil when it has none or the site keeps none.
@@ -194,12 +198,26 @@ func draftValue(column string, v any) any {
 	return asString(v)
 }
 
-// saveDraft keeps next as the draft of page, which the caller read at its
+// draftSave is what a save puts into a page's draft: the page as it should
+// read, slugs over the draft's own, and with reschedule when it publishes
+// itself (nil for never); without, the date stays.
+type draftSave struct {
+	next       *PageRow
+	slugs      map[string]string
+	userID     string
+	reschedule bool
+	publishAt  *time.Time
+}
+
+// saveDraft keeps in.next as the draft of page, which the caller read at its
 // lock_version: only the columns that differ from the page, and the slugs
 // (over the draft's own) that differ from its stored ones. A draft with
 // nothing left in it goes. errPageConflict when the page or its draft moved
-// on since page was read. A save that changes nothing writes nothing.
-func (c *CMS) saveDraft(ctx context.Context, page, next *PageRow, slugs map[string]string, userID string) error {
+// on since page was read, errNothingToSchedule for a new date on a page with
+// no edits. A save that changes nothing writes nothing.
+func (c *CMS) saveDraft(ctx context.Context, page *PageRow, in draftSave) error {
+	next := in.next
+
 	return c.lockedPage(ctx, page, func(ctx context.Context, live *PageRow) error {
 		draft, err := c.draftOf(ctx, live.ID)
 		if err != nil {
@@ -211,11 +229,22 @@ func (c *CMS) saveDraft(ctx context.Context, page, next *PageRow, slugs map[stri
 				payload[column], base[column] = draftJSON(next, column), draftJSON(live, column)
 			}
 		}
-		kept, err := c.draftSlugs(ctx, live, draft, slugs)
+		kept, err := c.draftSlugs(ctx, live, draft, in.slugs)
 		if err != nil {
 			return err
 		}
+		var publishAt *time.Time
+		if draft != nil {
+			publishAt = draft.PublishAt
+		}
+		moved := in.reschedule && !sameTime(publishAt, in.publishAt)
+		if moved {
+			publishAt = in.publishAt
+		}
 		if len(payload) == 0 && len(kept) == 0 {
+			if moved && publishAt != nil {
+				return errNothingToSchedule
+			}
 			if draft == nil {
 				return nil
 			}
@@ -225,13 +254,14 @@ func (c *CMS) saveDraft(ctx context.Context, page, next *PageRow, slugs map[stri
 		at := now(ctx)
 		values := db.Values{
 			"payload": jsonColumn(payload), "base": jsonColumn(base), "slugs": jsonColumn(kept),
-			"user_id": userKeyValue(userID), "updated_at": at,
+			"user_id": userKeyValue(in.userID), "updated_at": at,
+			"publish_at": publishAt, "publish_error": nil,
 		}
 		if draft == nil {
 			values["page_id"], values["created_at"] = live.ID, at
 			err = db.Table(tablePageDrafts).Insert(ctx, values)
 		} else {
-			same := jsonColumn(decodeJSON(draft.RawPayload)) == jsonColumn(decodeJSON(ptr(jsonColumn(payload)))) &&
+			same := !moved && jsonColumn(decodeJSON(draft.RawPayload)) == jsonColumn(decodeJSON(ptr(jsonColumn(payload)))) &&
 				jsonColumn(decodeJSON(draft.RawBase)) == jsonColumn(decodeJSON(ptr(jsonColumn(base)))) &&
 				jsonColumn(draft.slugs()) == jsonColumn(kept)
 			if same {
@@ -245,6 +275,14 @@ func (c *CMS) saveDraft(ctx context.Context, page, next *PageRow, slugs map[stri
 
 		return bumpPageLock(ctx, live.ID)
 	})
+}
+
+func sameTime(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+
+	return a.Equal(*b)
 }
 
 // draftSlugs are the draft's slugs with overrides laid over them, without

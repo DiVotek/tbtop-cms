@@ -207,6 +207,9 @@ func (t mcpTool) drafts(properties map[string]any) {
 	case "cms.pages.get", "cms.pages.check", "cms.pages.markdown":
 		properties["live"] = map[string]any{"type": "boolean",
 			"description": "true: the page as the site shows it, without its edits not published yet."}
+	case "cms.pages.publish":
+		properties["publish_at"] = map[string]any{"type": []string{"string", "null"},
+			"description": "A date or date-time to come: the page's edits go live by themselves then, the site keeps its version until that; null takes the date away. For a page not published yet use published_at."}
 	case "cms.pages.update", "cms.pages.setBlocks", "cms.pages.updateBlock":
 		properties["publish"] = map[string]any{"type": "boolean",
 			"description": "On a published page the write waits in its draft until cms.pages.publish; true puts it, and the rest of the draft, on the site at once."}
@@ -261,7 +264,7 @@ func compactPage(page *Object) *Object {
 		return page
 	}
 	out := &Object{}
-	for _, key := range []string{"id", "type", "subtype", "title", "status", "display_state", "lock_version", "url", "preview_url", "draft", "changes"} {
+	for _, key := range []string{"id", "type", "subtype", "title", "status", "display_state", "lock_version", "url", "preview_url", "draft", "publish_at", "changes"} {
 		if v, ok := page.Get(key); ok {
 			out.Set(key, v)
 		}

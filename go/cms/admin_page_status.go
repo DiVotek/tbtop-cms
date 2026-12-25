@@ -41,6 +41,9 @@ func (c *CMS) pageStatusBar(s *admin.S, ctx *admin.PageCtx, target blockTarget, 
 		edited := tr(ctx.Ctx, "pages.drafts.edited")
 		nodes = append(nodes, s.DisplayValue(edited).Badge(admin.Badges{edited: {Color: admin.ColorWarning}}),
 			muted(s, short(target.draft.UpdatedAt)))
+		if at := target.draft.PublishAt; at != nil {
+			nodes = append(nodes, muted(s, tr(ctx.Ctx, "pages.drafts.schedule.at", "at", short(at))))
+		}
 	}
 	nodes = append(nodes, s.UnsavedIndicator(), s.Spacer())
 	stamps, err := c.pageTimestamps(s, ctx, page)

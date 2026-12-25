@@ -30,6 +30,7 @@ type pageView struct {
 	Schema       map[string]any        `json:"schema" desc:"Its JSON-LD type and facts."`
 	Blocks       []blockView           `json:"blocks" desc:"In order; send them back to cms.pages.setBlocks as they are, changed."`
 	Draft        *bool                 `json:"draft,omitempty" desc:"On a site that keeps drafts: the page has edits not published yet, and this answer includes them."`
+	PublishAt    *string               `json:"publish_at,omitempty" desc:"When those edits go live by themselves."`
 	Starters     map[string][]blockRef `json:"starter_blocks,omitempty" desc:"A category's: by child type, the blocks a new child page starts with."`
 }
 
@@ -88,6 +89,7 @@ type pageWritten struct {
 	URL          map[string]*string `json:"url"`
 	PreviewURL   map[string]*string `json:"preview_url"`
 	Draft        *bool              `json:"draft,omitempty" desc:"On a site that keeps drafts: true while the page has edits visitors do not see yet."`
+	PublishAt    *string            `json:"publish_at,omitempty" desc:"When those edits go live by themselves."`
 	Blocks       []blockRef         `json:"blocks"`
 	Changes      []blockMoved       `json:"changes,omitempty" desc:"cms.pages.updateBlock: the values it moved."`
 }

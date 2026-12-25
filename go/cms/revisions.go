@@ -198,7 +198,7 @@ func (c *CMS) restoreRevision(ctx context.Context, pageID, id int64, userID stri
 			return false, err
 		}
 
-		return true, c.saveDraft(ctx, page, next, nil, userID)
+		return true, c.saveDraft(ctx, page, draftSave{next: next, userID: userID})
 	}
 	values["updated_at"] = now(ctx)
 	values["lock_version"] = db.Raw("lock_version + 1")

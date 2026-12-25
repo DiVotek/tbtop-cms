@@ -59,7 +59,11 @@ func (a *apiCall) pageJSON(t blockTarget) (*Object, error) {
 // on a site that keeps drafts.
 func (a *apiCall) markDraft(body *Object, t blockTarget) {
 	if a.c.cfg.Drafts && !a.host {
-		body.Set("draft", t.draft != nil)
+		var at any
+		if t.draft != nil {
+			at = isoTime(t.draft.PublishAt)
+		}
+		body.Set("draft", t.draft != nil).Set("publish_at", at)
 	}
 }
 
@@ -579,7 +583,8 @@ func (a *apiCall) externalIDTaken(id int64, errs *apiErrors) error {
 
 // publish is POST /pages/{id}/publish: now, or at published_at. Refuses a
 // page already published (with no draft over it) and one missing a name in a
-// locale the site shows. A draft goes to the site with it.
+// locale the site shows. A draft goes to the site with it; publish_at sets
+// when it does so by itself.
 func (a *apiCall) publish() (apiAnswer, error) {
 	var at *time.Time
 	if v, ok := a.input["published_at"]; ok && !isNullish(v) {
@@ -597,6 +602,9 @@ func (a *apiCall) publish() (apiAnswer, error) {
 	if refused != nil || err != nil {
 		return deref(refused), err
 	}
+	if _, sent := a.input["publish_at"]; sent {
+		return a.schedule(t)
+	}
 	p := t.page
 	if p.Status == "published" && t.draft == nil {
 		return apiMessage(409, "The page is already published."), nil
@@ -606,7 +614,13 @@ func (a *apiCall) publish() (apiAnswer, error) {
 		return *refusal, nil
 	}
 	var errs apiErrors
-	a.publishable(p, t.draft != nil, &errs)
+	problems := a.nameProblems(p)
+	if t.draft != nil {
+		if problems, err = a.draftProblems(t.live, p); err != nil {
+			return apiAnswer{}, err
+		}
+	}
+	a.refuseProblems(problems, &errs)
 	if p.Status == "published" && at != nil {
 		errs.add("published_at", "The page is already published: PATCH it to change its publish date.")
 	}
@@ -641,6 +655,9 @@ func (a *apiCall) switchStatus(p *PageRow, event string, values db.Values, expec
 		written, err := a.c.store.updatePageIf(a, p.ID, values, a.token.userID, expected)
 		if err == nil && !written {
 			err = errAPIStale
+		}
+		if err == nil && event == "unpublished" {
+			err = a.c.unscheduleDraft(a, p.ID)
 		}
 
 		return err

@@ -68,7 +68,7 @@ var pages = Area{Title: "Pages and page types", Everyday: true, Features: []Feat
 		File: "admin_page_status.go",
 	},
 	{
-		Name: "Drafts over a published page", Why: "Edits of a page the site shows wait in a draft until someone publishes them.", Switch: "Config.Drafts",
+		Name: "Drafts over a published page", Why: "Edits of a page the site shows wait in a draft until someone publishes them, or go live at a set time.", Switch: "Config.Drafts",
 		File:    "page_drafts.go",
 		Handles: []string{"Config.Drafts"},
 		Note:    "Host code (`site.Pages()`) still writes the page itself; shared blocks and layouts have no drafts.",

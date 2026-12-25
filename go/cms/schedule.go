@@ -11,8 +11,8 @@ import (
 /* The tasks the cms puts on the host's scheduler: the daily 404-log prune,
 unless Config.NoNotFoundPrune, the daily audit-log prune, unless
 Config.NoAuditPrune, the backups with Config.Backup (backup.go), the
-scheduler heartbeat cms:doctor reads, and IndexNow for the pages whose
-schedule went by. laravel-go's cache has no Forever, so the heartbeat is kept
+scheduler heartbeat cms:doctor reads, IndexNow for the pages whose
+schedule went by, and with Config.Drafts the drafts whose publish time came. laravel-go's cache has no Forever, so the heartbeat is kept
 a year: past five minutes doctor calls it stale long before it expires. */
 
 const (
@@ -34,5 +34,8 @@ func (c *CMS) schedule(_ context.Context, s *schedule.Schedule) {
 	s.Call("tbtop-cms:health:scheduler-heartbeat", func(ctx context.Context) error {
 		return cache.Put(ctx, heartbeatKey, now(ctx).UTC().Format(time.RFC3339), heartbeatKeep)
 	}).EveryMinute()
+	if c.cfg.Drafts {
+		s.Call("tbtop-cms:drafts:publish", c.publishDueDrafts).EveryMinute().WithoutOverlapping().OnOneRunner()
+	}
 	s.Call("tbtop-cms:indexnow:scheduled", c.indexNowScheduled).EveryMinute().WithoutOverlapping().OnOneRunner()
 }

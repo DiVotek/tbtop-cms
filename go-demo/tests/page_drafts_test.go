@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 
 	"demo/bootstrap"
@@ -259,4 +261,100 @@ func TestAnMCPWriteWaitsInTheDraft(t *testing.T) {
 		t.Errorf("publish = %v", got)
 	}
 	shows(t, guest, "/blog/first-post", "From an agent", true)
+}
+
+// inMinutes is a time n minutes from the client's now, as the editor's
+// datetime field sends it.
+func inMinutes(client *laraveltest.Client, n int) string {
+	return client.Now().Add(time.Duration(n) * time.Minute).UTC().Format("2006-01-02 15:04:05")
+}
+
+// A draft saved with a time goes live by itself at the next schedule run
+// after it, a late one too; the page's own publish date stays.
+func TestAScheduledDraftPublishesItself(t *testing.T) {
+	guest, client, panel := draftsAdmin(t)
+	published := column(t, client, "tbtop_pages", "published_at", "id", 11)
+	at := inMinutes(client, 60)
+	bag := heading("Scheduled heading")
+	bag["draft_publish_at"] = at
+	pageEditor(panel, 11).Form("pageEditor").Fill(bag).Submit().AssertHasErrors("draft_publish_at")
+	saveDraft(panel, 11, admintest.Bag{"draft_publish_at": at}).AssertHasErrors("draft_publish_at")
+	past := heading("Late")
+	past["draft_publish_at"] = inMinutes(client, -5)
+	saveDraft(panel, 11, past).AssertHasErrors("draft_publish_at")
+
+	saveDraft(panel, 11, bag).AssertHasNoErrors()
+	// A later edit keeps the date.
+	saveDraft(panel, 11, admintest.Bag{"summary": map[string]any{"en": "Edited since"}}).AssertHasNoErrors()
+	client.Command("schedule:run").AssertSuccessful()
+	shows(t, guest, "/blog/first-post", "Scheduled heading", false)
+
+	client.TravelTo(client.Now().Add(3 * time.Hour))
+	client.Command("schedule:run").AssertSuccessful()
+	shows(t, guest, "/blog/first-post", "Scheduled heading", true)
+	if got := column(t, client, "tbtop_pages", "published_at", "id", 11); fmt.Sprint(got) != fmt.Sprint(published) {
+		t.Errorf("published_at = %v, was %v", got, published)
+	}
+	pageEditor(panel, 11).AssertActionHidden("pageDraftDiscard")
+}
+
+// A scheduled draft that cannot go live leaves the site as it is, stays a
+// draft without a date and tells the staff why.
+func TestAScheduledDraftThatCannotGoLiveRingsTheStaff(t *testing.T) {
+	guest, client, panel := draftsAdmin(t)
+	bag := heading("Broken heading")
+	bag["draft_publish_at"] = inMinutes(client, 10)
+	saveDraft(panel, 11, bag).AssertHasNoErrors()
+	saveDraft(panel, 11, admintest.Bag{"name": map[string]any{"en": "Post", "uk": ""}}).AssertHasNoErrors()
+
+	client.TravelTo(client.Now().Add(time.Hour))
+	client.Command("schedule:run").AssertSuccessful()
+	client.Command("schedule:run").AssertSuccessful()
+	shows(t, guest, "/blog/first-post", "Broken heading", false)
+	shows(t, client, "/blog/first-post?draft=1", "Broken heading", true)
+	pageEditor(panel, 11).AssertFieldValue("draft_publish_at", nil)
+	if n, _ := db.Table("notifications").WhereEq("notifiable_id", user(t, client, "admin@example.com").ID).Count(client.Context()); n != 1 {
+		t.Fatalf("%d bell entries after two runs, want one", n)
+	}
+	data := column(t, client, "notifications", "data").(map[string]any)
+	if data["title"] != "Page edits did not go live" || !strings.Contains(asJSON(data["body"]), "uk") {
+		t.Errorf("the bell entry = %v", data)
+	}
+}
+
+// Unpublish takes the date of a scheduled draft away: the page does not come
+// back by itself.
+func TestUnpublishCancelsAScheduledDraft(t *testing.T) {
+	guest, client, panel := draftsAdmin(t)
+	bag := heading("Scheduled heading")
+	bag["draft_publish_at"] = inMinutes(client, 10)
+	saveDraft(panel, 11, bag).AssertHasNoErrors()
+	pageEditor(panel, 11).CallAction("pageUnpublish")
+	client.TravelTo(client.Now().Add(time.Hour))
+	client.Command("schedule:run").AssertSuccessful()
+	guest.Get("/blog/first-post").AssertNotFound()
+}
+
+// publish_at of the API's publish schedules the draft, null takes it away.
+func TestTheAPISchedulesADraft(t *testing.T) {
+	guest, as := draftsAPI(t)
+	publish := func(at any, want int) map[string]any {
+		t.Helper()
+
+		return status(t, as.PostJSON(api+"/pages/11/publish", map[string]any{"publish_at": at}), want)
+	}
+	at := guest.Now().Add(time.Hour).UTC().Truncate(time.Second).Format(time.RFC3339)
+	publish(at, 409)
+	status(t, as.PatchJSON(api+"/pages/11", enHeading("Scheduled heading")), 200)
+	publish("2001-01-01", 422)
+	if page := publish(at, 200); page["draft"] != true || page["publish_at"] == nil {
+		t.Errorf("scheduled: draft %v, publish_at %v", page["draft"], page["publish_at"])
+	}
+	if page := publish(nil, 200); page["publish_at"] != nil {
+		t.Errorf("publish_at = %v after null", page["publish_at"])
+	}
+	publish(at, 200)
+	guest.TravelTo(guest.Now().Add(2 * time.Hour))
+	guest.Command("schedule:run").AssertSuccessful()
+	shows(t, guest, "/blog/first-post", "Scheduled heading", true)
 }

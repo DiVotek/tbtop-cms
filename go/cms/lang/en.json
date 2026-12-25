@@ -1303,9 +1303,32 @@
             "discarded": "Edits discarded",
             "unpublish": "Unpublish",
             "unpublish_title": "Take the page off the site?",
-            "unpublish_confirm": "Visitors will no longer see it. Saved edits stay; unsaved changes in this form will be lost.",
+            "unpublish_confirm": "Visitors will no longer see it. Saved edits stay, without their publish time; unsaved changes in this form will be lost.",
             "unpublished": "Page unpublished",
-            "moved_under": "The page on the site changed after this draft was saved. Publishing replaces that change with what is in this form."
+            "moved_under": "The page on the site changed after this draft was saved. Publishing replaces that change with what is in this form.",
+            "schedule": {
+                "field": "Publish the edits at",
+                "hint": "Set a time and save the draft: the edits go live by themselves then, and the site keeps its version until that.",
+                "at": "goes live :at",
+                "past": "This time has passed. Pick one to come, or press Publish.",
+                "nothing": "There are no edits to schedule yet.",
+                "publish_now": "Publish puts the page live now. To publish at this time, press Save draft; to publish now, clear it.",
+                "failed": "The edits did not go live at their time",
+                "will_fail": "The edits cannot go live at their time yet"
+            },
+            "problems": {
+                "name": "The page has no name in \":locale\", which the site shows.",
+                "block_kind": "The site has no block kind [:kind].",
+                "shared_gone": "The shared block placed as :kind is gone.",
+                "block_field": "The :kind block has no :field (:locale).",
+                "other": ":message"
+            },
+            "failed": {
+                "label": "A scheduled publish failed",
+                "title": "Page edits did not go live",
+                "body": "The site keeps the published version, and the edits wait in the draft.",
+                "open": "Open the page"
+            }
         },
         "conflict": {
             "message": "This page was changed by someone else while you were editing, so your unsaved edits were not applied — the form now shows the latest version. You can restore any earlier version from Revisions."
