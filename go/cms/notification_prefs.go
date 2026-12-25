@@ -165,7 +165,7 @@ func (e extraAddress) mailsType(c *CMS, typeKey string, settings map[string]any)
 // routeRecipients keeps each recipient's routes that typeKey goes to: a
 // customer by the site's ticks (its own mail tick for a [CustomerMail] type),
 // an admin's (User, else Bell) by their own channels, none for a section they
-// may not open, an extra address by its types, any other (a group chat) by the site's ticks. A recipient
+// may not open, an extra address by its types (no second mail to a mailed admin), any other (a group chat) by the site's ticks. A recipient
 // left with no route is dropped.
 func (c *CMS) routeRecipients(ctx context.Context, typeKey string, to []Recipient) ([]Recipient, error) {
 	settings, err := c.store.settingsMap(ctx)
@@ -217,7 +217,22 @@ func (c *CMS) routeRecipients(ctx context.Context, typeKey string, to []Recipien
 		}
 	}
 
-	return out, nil
+	return withoutAdminAddresses(out), nil
+}
+
+// withoutAdminAddresses drops an additional address that is the account address
+// of an admin mailed the same notification: one person, one mail.
+func withoutAdminAddresses(routed []Recipient) []Recipient {
+	mailed := map[string]bool{}
+	for _, r := range routed {
+		if r.Email != "" && r.adminID() != "" {
+			mailed[strings.ToLower(r.Email)] = true
+		}
+	}
+
+	return slices.DeleteFunc(routed, func(r Recipient) bool {
+		return r.Audience == AudienceStaff && r.adminID() == "" && r.Email != "" && r.ChatID == "" && mailed[strings.ToLower(r.Email)]
+	})
 }
 
 // adminID is the admin whose own picks the recipient's routes follow.

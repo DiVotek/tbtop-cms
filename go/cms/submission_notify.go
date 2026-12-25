@@ -112,7 +112,8 @@ func (n FormSubmissionNotification) Messages(ctx context.Context, to Recipient) 
 // (notifications.telegram.chat_ids), in the panel's default one; a chat both
 // listed there and linked by an admin is the admin's. site.Notify
 // then keeps the routes the type goes to (an admin's own picks, an address's
-// types, the site's ticks for a group), and a type's Messages builds the
+// types, the site's ticks for a group; an extra address that is a mailed
+// admin's gets no second mail), and a type's Messages builds the
 // channels EnabledChannels names.
 //
 //	staff, err := site.StaffRecipients(ctx)

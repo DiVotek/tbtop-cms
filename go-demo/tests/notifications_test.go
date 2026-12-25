@@ -115,7 +115,8 @@ func TestASubmissionRingsTheBellOfEveryAdmin(t *testing.T) {
 
 // Mail ticked on Settings → Notifications reaches every admin at their
 // account's address, in their own language, and an extra address in the
-// panel's default one.
+// panel's default one. An admin's own address listed as an extra one gets no
+// second mail.
 func TestAMailReachesTheAdminsAndTheExtraAddresses(t *testing.T) {
 	client, panel := blogAdmin(t)
 	editor := adminUser(t, client, "editor@example.com")
@@ -125,7 +126,7 @@ func TestAMailReachesTheAdminsAndTheExtraAddresses(t *testing.T) {
 	mails := mailtest.New(client)
 	saveNotificationSettings(panel, admintest.Bag{
 		"channels_form_submission": []any{"mail"},
-		"mail_recipients":          []any{extraAddress("ops@example.test", "form.submission")},
+		"mail_recipients":          []any{extraAddress("ops@example.test", "form.submission"), extraAddress("Editor@example.com", "form.submission")},
 	})
 	client.Post(contactForm, ada)
 
