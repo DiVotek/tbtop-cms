@@ -66,6 +66,17 @@ func (c *CMS) MCP(user func(ctx context.Context, id string) any, base mcp.Config
 
 		return err != nil || session == nil || !session.access.writes()
 	}
+	cfg.WithUser = func(ctx context.Context, user any) context.Context {
+		// What the agent writes is logged as the token's user, via mcp.
+		if slot, _ := ctx.Value(apiSessionKey{}).(*sessionSlot); slot != nil && slot.session != nil {
+			ctx = actingAs(ctx, slot.session.userID, "mcp")
+		}
+		if base.WithUser != nil {
+			ctx = base.WithUser(ctx, user)
+		}
+
+		return ctx
+	}
 	cfg.NoPanelTools = cfg.NoPanelTools || !c.cfg.API.PanelTools
 	if cfg.Instructions == "" && cfg.NoPanelTools {
 		cfg.Instructions = mcpInstructions
@@ -122,6 +133,9 @@ func (c *CMS) opsAPI() *mcp.API {
 			}
 
 			return session
+		},
+		WithUser: func(ctx context.Context, session any) context.Context {
+			return actingAs(ctx, session.(*apiSession).userID, "api")
 		},
 		ReadOnly: func(_ *web.Request, session any) bool { return !session.(*apiSession).access.writes() },
 		Ops:      c.apiOps,

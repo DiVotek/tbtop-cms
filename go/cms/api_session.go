@@ -4,12 +4,13 @@ import (
 	"context"
 	"sync"
 
+	"go.laravel.com/rate"
 	"go.laravel.com/web"
 )
 
 /* One request, one sign-in: the operations a script calls, the read-only check
-and the access check all ask for the request's token, which is looked up once
-and kept beside the request. */
+and the access check all ask for the request's token, which is looked up and
+counted against Config.API.PerMinute once and kept beside the request. */
 
 // apiSession is the token a request came with and whether its user is a CMS
 // admin.
@@ -24,15 +25,27 @@ type apiSessionKey struct{}
 // sessionSlot holds the session once it is looked up.
 type sessionSlot struct {
 	mu      sync.Mutex
+	done    bool
 	session *apiSession
+	err     error
 }
 
 // keepAPISession gives a request to the API group (MCP, the operations) its
-// slot; nothing is looked up until something asks.
+// slot; nothing is looked up until something asks. A sign-in that failed (over
+// the limit: 429 with Retry-After) is the answer, where the operations' own
+// would be a 401.
 type keepAPISession struct{}
 
 func (keepAPISession) Handle(r *web.Request, next web.Next) *web.Response {
-	return next(r.WithContext(context.WithValue(r.Context(), apiSessionKey{}, &sessionSlot{})))
+	slot := &sessionSlot{}
+	res := next(r.WithContext(context.WithValue(r.Context(), apiSessionKey{}, slot)))
+	slot.mu.Lock()
+	defer slot.mu.Unlock()
+	if slot.err != nil {
+		return web.Fail(slot.err)
+	}
+
+	return res
 }
 
 // apiSession is the session of r's bearer; nil for a token that does not check
@@ -45,13 +58,12 @@ func (c *CMS) apiSession(r *web.Request) (*apiSession, error) {
 	}
 	slot.mu.Lock()
 	defer slot.mu.Unlock()
-	if slot.session != nil {
-		return slot.session, nil
+	if !slot.done {
+		slot.session, slot.err = c.openAPISession(ctx, r.BearerToken())
+		slot.done = true
 	}
-	session, err := c.openAPISession(ctx, r.BearerToken())
-	slot.session = session
 
-	return session, err
+	return slot.session, slot.err
 }
 
 func (c *CMS) openAPISession(ctx context.Context, bearer string) (*apiSession, error) {
@@ -62,6 +74,11 @@ func (c *CMS) openAPISession(ctx context.Context, bearer string) (*apiSession, e
 	ok, err := c.IsAdmin(ctx, token.userID)
 	if err != nil {
 		return nil, err
+	}
+	if ok && c.cfg.API.PerMinute > 0 {
+		if _, err := rate.Attempt(ctx, "tbtop-cms.api:"+token.userID, rate.PerMinute(c.cfg.API.PerMinute)); err != nil {
+			return nil, err
+		}
 	}
 
 	return &apiSession{apiToken: token, admin: ok}, nil

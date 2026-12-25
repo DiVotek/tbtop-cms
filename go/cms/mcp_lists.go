@@ -2,6 +2,7 @@ package cms
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 
@@ -118,7 +119,7 @@ func (c *CMS) opCall(r *web.Request, writes bool, input map[string]any) (*apiCal
 	if session == nil {
 		return nil, &admin.HTTPError{Status: 401, Message: "Unauthenticated."}
 	}
-	call, refused, err := c.apiStart(r, session, input, writes, "mcp")
+	call, refused, err := c.apiStart(r, session, input, writes, cmp.Or(auditVia(r.Context()), "mcp"))
 	if err != nil {
 		return nil, err
 	}

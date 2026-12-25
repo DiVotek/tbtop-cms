@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strings"
 
-	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 )
@@ -39,7 +38,7 @@ reaches everything that admin sees.
 A read token calls only the GET routes (see [TokenAccess]). The token's user
 must still be a CMS admin; created_by and updated_by name that user, and the
 audit log marks the change via "api". Config.API.Enabled mounts the routes,
-limited to Config.API.PerMinute calls a minute per user. cms:api-token issues
+limited to Config.API.PerMinute requests a minute per user. cms:api-token issues
 a token. */
 
 // APIPrefix is the path every API route sits under.
@@ -174,8 +173,8 @@ func (c *CMS) apiServe(r *web.Request, work func(*apiCall) (apiAnswer, error)) (
 	return work(call)
 }
 
-// apiStart opens a call of session: its user must be a CMS admin, within the
-// limit, and a write needs a token that writes. via marks the audit entries.
+// apiStart opens a call of session: its user must be a CMS admin, and
+// a write needs a token that writes. via marks the audit entries.
 func (c *CMS) apiStart(r *web.Request, session *apiSession, input map[string]any, writes bool, via string) (*apiCall, *apiAnswer, error) {
 	ctx := r.Context()
 	refuse := func(status int, message string) (*apiCall, *apiAnswer, error) {
@@ -185,11 +184,6 @@ func (c *CMS) apiStart(r *web.Request, session *apiSession, input map[string]any
 	}
 	if !session.admin {
 		return refuse(403, "The token's user has no access to the CMS.")
-	}
-	if c.cfg.API.PerMinute > 0 {
-		if _, err := rate.Attempt(ctx, "tbtop-cms.api:"+session.userID, rate.PerMinute(c.cfg.API.PerMinute)); err != nil {
-			return nil, nil, err
-		}
 	}
 	if writes && !session.access.writes() {
 		return refuse(403, "This token is read-only.")

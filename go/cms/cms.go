@@ -205,8 +205,10 @@ func userKeyValue(id string) any {
 type APIConfig struct {
 	// Enabled mounts the routes; off by default.
 	Enabled bool
-	// PerMinute is the requests a token's user may make a minute (60); a
-	// negative value turns the limit off.
+	// PerMinute is the HTTP requests a token's user may make a minute (60),
+	// over the API, the operations and MCP together; a script counts once
+	// however many operations it calls. Over it a request answers 429 with
+	// Retry-After. A negative value turns the limit off.
 	PerMinute int
 	// TokenableType is personal_access_tokens.tokenable_type of the host's
 	// users: cms:api-token writes it and only tokens of that type

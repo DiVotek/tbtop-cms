@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"github.com/DiVotek/tbtop/packages/go/admin/mcp"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/web"
+	"go.laravel.com/webtest"
 
 	"demo/bootstrap"
 
@@ -749,4 +751,61 @@ func answerKeys(v any) []string {
 	walk(v, 0)
 
 	return keys
+}
+
+// An operation of the host is signed in, logged and limited as the cms's own:
+// cms.Audit names the token's user and the channel, a script counts as one
+// request, and over the limit the answer is a 429.
+func TestAHostOperationIsLoggedAndLimited(t *testing.T) {
+	client := newClientOn(t, "storage/testing.sqlite", func(c *cms.Config) {
+		c.AuditTypes = []cms.AuditType{{Key: "invoice", Events: []string{"refunded"}}}
+		c.API.PerMinute = 5
+		c.API.Ops = append(c.API.Ops, func(o *mcp.Ops) {
+			o.Prefix("billing").Write("refund", "Refund.", func(r *web.Request, _ struct{}) (string, error) {
+				return "ok", cms.Audit(r.Context(), cms.AuditEntry{Type: "invoice", ID: "1", Event: "refunded", Label: "Invoice 1"})
+			})
+		})
+	})
+	seedScenario(t, client, "blog")
+	bearer := issue(t, client, "owner@example.com", "")
+	vias := func() string {
+		var out []string
+		for _, r := range auditRows(t, client) {
+			if r.event() == "refunded" {
+				out = append(out, asString(r.props()["via"]))
+			}
+		}
+
+		return strings.Join(out, " ")
+	}
+	client.WithToken(bearer).PostJSON("/api/billing/refund", map[string]any{}).AssertOK()
+	toolCall(t, client, bearer, "billing.refund", nil)
+	if got := vias(); got != "api mcp" {
+		t.Errorf("logged via %q, want api mcp", got)
+	}
+
+	client.Travel(2 * time.Minute)
+	script := `for (let i = 0; i < 20; i++) { cms.redirects.list({limit: 1}); billing.refund(); } return "done"`
+	if got, isErr := mcpCall(t, client, bearer, "run", map[string]any{"code": script}); isErr || got["result"] != "done" {
+		t.Errorf("one script of 40 calls: %v", got)
+	}
+	for _, path := range []string{"/api/billing/refund", "/api/cms/redirects/list", "/api/cms/v1/locales", mcpPath} {
+		client.Travel(2 * time.Minute)
+		as := client.WithToken(bearer)
+		send := func() *webtest.Response {
+			if strings.Contains(path, "/v1/") {
+				return as.GetJSON(path)
+			}
+
+			return as.PostJSON(path, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"})
+		}
+		for i := range 5 {
+			if res := send(); res.Status == 429 || res.Status >= 500 {
+				t.Fatalf("%s number %d = %d", path, i+1, res.Status)
+			}
+		}
+		if res := send(); res.Status != 429 || res.Header.Get("Retry-After") == "" {
+			t.Errorf("%s over the limit = %d, Retry-After %q, want 429", path, res.Status, res.Header.Get("Retry-After"))
+		}
+	}
 }

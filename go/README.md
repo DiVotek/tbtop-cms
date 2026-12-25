@@ -1317,7 +1317,9 @@ Operations in `Config.API.Ops` (a package's, such as a shop's, or the
 host's) are in both the API and `site.MCP`'s server; the ones in the
 `mcp.Config` the host passes to `site.MCP` are that MCP server's alone, and
 see the user its `WithUser` sets (an API call is signed in by the token, with
-no user in the context). Operations are grouped as routes are; types of the
+no `auth` user in the context). `cms.Audit` in an operation logs the token's
+user either way, marked `via` api or mcp. `Config.API.PerMinute` counts HTTP
+requests: a script counts once, and over the limit the answer is a 429. Operations are grouped as routes are; types of the
 arguments and the answer come from the function, a middleware wraps each
 call (in a script and on the route alike):
 
