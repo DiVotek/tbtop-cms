@@ -35,9 +35,27 @@ func (c *CMS) addMediaLibrary(p *admin.Panel) {
 		page.Nav = &admin.NavEntry{Label: "Media library", LabelFn: navFn("nav.items.media_library"), Group: "Content", Icon: "image", Order: 20}
 		p.Pages = append(p.Pages, c.section(page, AbilityMedia))
 	}
+	p.Middleware = append(p.Middleware, mediaWrites{prefix: c.cfg.AdminPath + "/api/media", content: c.store.content})
 	if c.cfg.Roles {
 		p.Middleware = append(p.Middleware, mediaGate{prefix: c.cfg.AdminPath + "/api/media", panel: p})
 	}
+}
+
+// mediaWrites moves the content version after a file was replaced, edited or
+// deleted: cached content holds its URL and alt text, and the library writes
+// without model events.
+type mediaWrites struct {
+	prefix  string
+	content contentCache
+}
+
+func (m mediaWrites) Handle(r *web.Request, next web.Next) *web.Response {
+	res := next(r)
+	if r.Method != http.MethodGet && r.Method != http.MethodHead && res.Status < 400 && strings.HasPrefix(r.URL.Path, m.prefix+"/") {
+		m.content.bump(r)
+	}
+
+	return res
 }
 
 // mediaGate guards the media API with Config.Roles on: reading and

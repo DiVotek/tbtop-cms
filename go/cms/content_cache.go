@@ -76,9 +76,22 @@ func (cc contentCache) bump(ctx context.Context) {
 	}
 }
 
-// rememberContent is fn's value cached under key and the content version. A
-// cache that fails is read past, as a miss.
+// rememberContent is fn's value cached under key and the content version.
 func rememberContent[T any](ctx context.Context, cc contentCache, key string, fn func(ctx context.Context) (T, error)) (T, error) {
+	return remember(ctx, cc, key, false, fn)
+}
+
+// rememberLive is rememberContent whose entry never outlives the next publish
+// or unpublish of a page: content that depends on which pages are live must not
+// read stale past that instant.
+func rememberLive[T any](ctx context.Context, cc contentCache, key string, fn func(ctx context.Context) (T, error)) (T, error) {
+	return remember(ctx, cc, key, true, fn)
+}
+
+// remember reads past a cache that fails, as a miss, and keeps only a whole
+// value: one computed in a request that reported a failure, or that its visitor
+// left, is served to that request alone.
+func remember[T any](ctx context.Context, cc contentCache, key string, live bool, fn func(ctx context.Context) (T, error)) (T, error) {
 	if cc.cfg.Off {
 		return fn(ctx)
 	}
@@ -88,8 +101,33 @@ func rememberContent[T any](ctx context.Context, cc contentCache, key string, fn
 
 		return fn(ctx)
 	}
+	store, versioned := cc.store(ctx), fmt.Sprintf("tbtop-cms:v%d:%s", v, key)
+	if value, ok, err := store.Get[T](ctx, versioned); err == nil && ok {
+		return value, nil
+	}
+	// Read before fn: a page that goes live while fn runs ends the entry.
+	var next *time.Time
+	if live {
+		if next, err = cc.nextTransition(ctx, v); err != nil {
+			report(ctx, err, "reading the next schedule transition")
+		}
+	}
+	value, err := fn(ctx)
+	if err != nil || ctx.Err() != nil {
+		return value, err
+	}
+	if rc := resolvingFrom(ctx); rc != nil && rc.failed.Load() {
+		return value, nil
+	}
+	ttl := cc.ttl()
+	if next != nil {
+		ttl = min(ttl, max(time.Second, next.Sub(now(ctx)).Truncate(time.Second)))
+	}
+	if err := store.Put(ctx, versioned, value, ttl); err != nil {
+		report(ctx, err, "caching a content read", "cms.cache_key", key)
+	}
 
-	return cc.store(ctx).Remember[T](ctx, fmt.Sprintf("tbtop-cms:v%d:%s", v, key), cc.ttl(), fn)
+	return value, nil
 }
 
 // bumped moves the content version after a write that succeeded, and
@@ -129,40 +167,6 @@ func bumpOnWrite[T any](cc contentCache) []laravel.Listener {
 		laravel.Listen(func(ctx context.Context, _ model.Updated[T]) error { return bump(ctx) }),
 		laravel.Listen(func(ctx context.Context, _ model.Deleted[T]) error { return bump(ctx) }),
 	}
-}
-
-// rememberLive is rememberContent whose entry never outlives the next publish
-// or unpublish of a page: content that depends on which pages are live must not
-// read stale past that instant.
-func rememberLive[T any](ctx context.Context, cc contentCache, key string, fn func(ctx context.Context) (T, error)) (T, error) {
-	if cc.cfg.Off {
-		return fn(ctx)
-	}
-	v, err := cc.version(ctx)
-	if err != nil {
-		report(ctx, err, "reading the content cache version")
-
-		return fn(ctx)
-	}
-	store, versioned := cc.store(ctx), fmt.Sprintf("tbtop-cms:v%d:%s", v, key)
-	if value, ok, err := store.Get[T](ctx, versioned); err == nil && ok {
-		return value, nil
-	}
-	value, err := fn(ctx)
-	if err != nil {
-		return value, err
-	}
-	ttl := cc.ttl()
-	if next, err := cc.nextTransition(ctx, v); err != nil {
-		report(ctx, err, "reading the next schedule transition")
-	} else if next != nil {
-		ttl = min(ttl, max(time.Second, next.Sub(now(ctx)).Truncate(time.Second)))
-	}
-	if err := store.Put(ctx, versioned, value, ttl); err != nil {
-		report(ctx, err, "caching a content read", "cms.cache_key", key)
-	}
-
-	return value, nil
 }
 
 // scheduleTransition is the next instant a published page goes live or

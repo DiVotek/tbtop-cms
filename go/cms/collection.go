@@ -384,7 +384,7 @@ func addEntryTrash(ctx context.Context) error {
 // Collection is the published entries of key, each {id, ...fields} in the
 // locale, in the editor's order. The list is cached whole per locale under
 // the content version (any page, entry, layout, settings or language write
-// moves it), and read once per request. An entry that
+// moves it) until a page goes live or off, and read once per request. An entry that
 // fails to resolve is logged and left out; an unknown key is none.
 func (rc *ResolveContext) Collection(key string) []map[string]any {
 	return rc.collections.get(rc, key, func() []map[string]any {
@@ -394,7 +394,7 @@ func (rc *ResolveContext) Collection(key string) []map[string]any {
 
 			return []map[string]any{}
 		}
-		out, err := rememberContent(rc, rc.site.store.content, "collection:"+key+":"+rc.Locale(), func(context.Context) ([]map[string]any, error) {
+		out, err := rememberLive(rc, rc.site.store.content, "collection:"+key+":"+rc.Locale(), func(context.Context) ([]map[string]any, error) {
 			// No page: the cached list is the same on every page.
 			return rc.forPage(nil).loadCollection(col)
 		})

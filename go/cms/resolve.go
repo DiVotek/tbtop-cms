@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
@@ -42,6 +43,9 @@ type ResolveContext struct {
 	source any
 	// draft: the page has its draft over it (a preview with ?draft=1).
 	draft bool
+	// failed: the request reported a failure, so what it resolved may lack
+	// something and is not kept for the next one (remember).
+	failed *atomic.Bool
 }
 
 // byID points at each of rows by its id.
@@ -107,6 +111,7 @@ func (c *CMS) newResolveContext(ctx context.Context, locales Locales, at time.Ti
 		identity:    &onceMap[Identity]{},
 		request:     requestOf(ctx),
 		paging:      &paging{},
+		failed:      &atomic.Bool{},
 	}
 }
 

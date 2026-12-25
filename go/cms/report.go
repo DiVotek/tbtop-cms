@@ -25,6 +25,9 @@ func report(ctx context.Context, err error, what string, attrs ...any) {
 	if len(attrs) > 0 {
 		ctx = log.With(ctx, attrs...)
 	}
+	if rc := resolvingFrom(ctx); rc != nil {
+		rc.failed.Store(true)
+	}
 	err = fmt.Errorf("tbtop-cms: %s: %w", what, err)
 	defer func() {
 		if p := recover(); p != nil {

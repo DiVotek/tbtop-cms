@@ -127,9 +127,9 @@ func groupValues(g SettingsGroup, fields []admin.Field, stored map[string]any) m
 }
 
 // publicGroups are the public groups resolved in the request's locale, by key,
-// cached per locale under the content version.
+// cached per locale until the content or the live set changes.
 func (c *CMS) publicGroups(rc *ResolveContext) (map[string]any, error) {
-	return rememberContent(rc, c.store.content, "settings-groups:"+rc.Locale(), func(context.Context) (map[string]any, error) {
+	return rememberLive(rc, c.store.content, "settings-groups:"+rc.Locale(), func(context.Context) (map[string]any, error) {
 		return c.resolvePublicGroups(rc.forPage(nil))
 	})
 }

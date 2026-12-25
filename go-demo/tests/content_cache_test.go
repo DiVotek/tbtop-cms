@@ -1,21 +1,28 @@
 package tests
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"image"
+	"image/png"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"demo/bootstrap"
+	"demo/host"
 
 	"github.com/DiVotek/tbtop-cms/go/cms"
 
+	"github.com/DiVotek/tbtop/packages/go/admin"
 	"github.com/DiVotek/tbtop/packages/go/admin/admintest"
 	"go.laravel.com/cache"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 )
 
 // staleContent moves the cms content version after a test wrote the
@@ -159,5 +166,191 @@ func TestAPageWrittenThroughTheModelFlushesTheContentCache(t *testing.T) {
 	}
 	if body := client.Get("/sitemap-1.xml").AssertOK().Body; strings.Contains(body, "/about-us<") {
 		t.Errorf("a draft written through the model must leave the sitemap at once: %s", truncate(body))
+	}
+}
+
+// shellLayout is a header that reads a page link and a logo; before runs first and
+// may fail it.
+type shellLayout struct {
+	before func(rc *cms.ResolveContext) error
+}
+
+func (shellLayout) Key() string   { return "shell" }
+func (shellLayout) Label() string { return "Shell" }
+func (shellLayout) Fields(s *admin.S) []admin.Node {
+	return []admin.Node{s.Media("logo"), cms.Field[cms.Pages](s, "menu")}
+}
+
+type shellFields struct {
+	Logo any `json:"logo"`
+	Menu any `json:"menu"`
+}
+
+type shellData struct {
+	Logo string   `json:"logo"`
+	Menu []string `json:"menu"`
+}
+
+func (l shellLayout) ResolveData(rc *cms.ResolveContext, in shellFields) (shellData, error) {
+	if l.before != nil {
+		if err := l.before(rc); err != nil {
+			return shellData{}, err
+		}
+	}
+	out := shellData{Menu: []string{}}
+	out.Logo, _ = rc.MediaURL(in.Logo)
+	if url, ok := rc.PageURL(1); ok {
+		out.Menu = append(out.Menu, url)
+	}
+
+	return out, nil
+}
+
+func shellOf(props map[string]any) string {
+	return asJSON(props["cms"].(map[string]any)["shell"])
+}
+
+// flakyReviews resolves an entry through fail.
+type flakyReviews struct {
+	host.Reviews
+	fail func() error
+}
+
+func (c flakyReviews) ResolveEntry(_ *cms.ResolveContext, in reviewFields) (map[string]any, error) {
+	return map[string]any{"author": in.Author}, c.fail()
+}
+
+// What failed to resolve, or was left by its visitor half way, is not kept for
+// the next visitor.
+func TestAFailedResolveIsNotCached(t *testing.T) {
+	once := func(fail func(rc *cms.ResolveContext) error) func(rc *cms.ResolveContext) error {
+		var done bool
+
+		return func(rc *cms.ResolveContext) error {
+			if done {
+				return nil
+			}
+			done = true
+
+			return fail(rc)
+		}
+	}
+	lost := func(*cms.ResolveContext) error { return errors.New("one lost connection") }
+	left, leave := context.WithCancel(context.Background())
+	defer leave()
+	for name, fail := range map[string]func(rc *cms.ResolveContext) error{
+		"an error": lost,
+		"a visitor who left": func(rc *cms.ResolveContext) error {
+			leave()
+			<-rc.Done()
+
+			return nil
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := newClientOn(t, "storage/testing.sqlite", func(c *cms.Config) { c.Layouts = append(c.Layouts, shellLayout{before: once(fail)}) })
+			seedScenario(t, client, "landing")
+			first := client.WithContext(func(parent context.Context) context.Context {
+				out, stop := context.WithCancel(parent)
+				context.AfterFunc(left, stop)
+
+				return out
+			})
+			func() {
+				// The answer to a visitor who left does not matter.
+				defer func() { _ = recover() }()
+				first.WithHeader("X-Inertia", "true").Get("/about-us")
+			}()
+			if got := shellOf(inertiaProps(t, client, "/about-us")); !strings.Contains(got, "/about-us") {
+				t.Errorf("the next visitor's shell lacks its menu: %s", got)
+			}
+		})
+	}
+	t.Run("a collection entry", func(t *testing.T) {
+		fail := once(lost)
+		client := newClientOn(t, "storage/testing.sqlite", func(c *cms.Config) {
+			c.Collections = []cms.Collection{flakyReviews{fail: func() error { return fail(nil) }}}
+		})
+		seedScenario(t, client, "landing")
+		insertEntry(t, client, "reviews", "published", 1, map[string]any{"author": "Ada"})
+		placeTestimonials(t, client, map[string]any{"mode": "all"})
+		pickedAuthors(t, client)
+		if got := strings.Join(pickedAuthors(t, client), ","); got != "Ada" {
+			t.Errorf("the second visit shows %q, want Ada", got)
+		}
+	})
+}
+
+// A cached collection never outlives the next scheduled publish: an entry's
+// link to a page resolves again once the page is live.
+func TestACachedCollectionFollowsAScheduledPublish(t *testing.T) {
+	client, _ := landingAdmin(t)
+	insertEntry(t, client, "reviews", "published", 1, map[string]any{"author": "Ada", "services": []any{"1"}})
+	placeTestimonials(t, client, map[string]any{"mode": "related"})
+	exec(t, client, func() error {
+		_, err := db.Table("tbtop_pages").WhereEq("id", 1).Update(client.Context(), db.Values{"published_at": client.Now().Add(20 * time.Minute)})
+
+		return err
+	})
+	staleContent(t, client)
+	// Another page reads the collection into the cache first.
+	exec(t, client, func() error {
+		return db.Table("tbtop_pages").Insert(client.Context(), db.Values{
+			"id": 500, "type": "page", "status": "published", "name": `{"en":"Other"}`, "is_indexable": true, "is_system": false,
+			"sort_order": 9, "lock_version": 0, "content": `[{"id":"x1","kind":"testimonials","active":true,"data":{"reviews":{"mode":"all"}}}]`,
+			"created_at": "2026-01-01 00:00:00", "updated_at": "2026-01-01 00:00:00",
+		})
+	})
+	exec(t, client, func() error {
+		return db.Table("tbtop_page_slugs").Insert(client.Context(), db.Values{"page_id": 500, "locale": "en", "slug": "other", "path": "other", "created_at": "2026-01-01 00:00:00", "updated_at": "2026-01-01 00:00:00"})
+	})
+	client.Get("/other").AssertOK()
+	client.Travel(30 * time.Minute)
+	if got := strings.Join(pickedAuthors(t, client), ","); got != "Ada" {
+		t.Errorf("the page went live 10 minutes ago, its related reviews are %q, want Ada", got)
+	}
+}
+
+// A replaced file's address changes everywhere at once, the cached layouts too.
+func TestAReplacedFileLeavesTheCachedLayout(t *testing.T) {
+	opts := bootstrap.OptionsWith(func(c *cms.Config) { c.Layouts = append(c.Layouts, shellLayout{}) }, nil)
+	client := newTestClient(t, opts, testEnv(t), laraveltest.RefreshDatabase, laraveltest.FakeDisk("public"))
+	seedScenario(t, client, "landing")
+	client = client.ActingAs(adminUser(t, client, "admin@example.com"))
+	panel := admintest.New(t, client.Client, "/admin")
+	shot := func(side int) webtest.File {
+		var b bytes.Buffer
+		_ = png.Encode(&b, image.NewRGBA(image.Rect(0, 0, side, side)))
+
+		return webtest.File{Field: "file", Name: "logo.png", Content: b.Bytes()}
+	}
+	up := status(t, client.WithHeader("Accept", "application/json").Upload("/admin/api/media/upload", nil, shot(20)), 201)
+	id := asJSON(up["id"])
+	panel.Page("cms/layouts/{layout}", admintest.Params{"layout": "shell"}).AssertOK().Form("layoutFields").
+		Fill(admintest.Bag{"logo": id}).Submit().AssertHasNoErrors()
+	inertiaProps(t, client, "/about-us")
+	status(t, client.WithHeader("Accept", "application/json").Upload("/admin/api/media/"+id+"/replace", nil, shot(30)), 200)
+	path := column(t, client, "tbtop_media", "path", "id", up["id"]).(string)
+	after := shellOf(inertiaProps(t, client, "/about-us"))
+	if !strings.Contains(after, path) {
+		t.Errorf("the shell shows the deleted file: %s", after)
+	}
+}
+
+// brokenPut is a cache store that reads but cannot write (full, read-only).
+type brokenPut struct{ *cache.MemoryStore }
+
+func (brokenPut) Put(context.Context, string, []byte, time.Duration) error {
+	return errors.New("OOM command not allowed")
+}
+
+// A cache that cannot write is read past, as a miss.
+func TestACacheThatCannotWriteLeavesTheSiteUp(t *testing.T) {
+	opts := bootstrap.OptionsWith(func(c *cms.Config) { c.Cache.Store = "full" }, nil)
+	opts.CacheStores = map[string]cache.Store{"full": brokenPut{cache.NewMemoryStore()}}
+	client := newTestClient(t, opts, testEnv(t), laraveltest.RefreshDatabase)
+	seedScenario(t, client, "landing")
+	if res := client.Get("/about-us"); res.Status != 200 {
+		t.Errorf("GET /about-us = %d, want 200 from the database", res.Status)
 	}
 }
