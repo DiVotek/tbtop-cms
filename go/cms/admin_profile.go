@@ -100,7 +100,8 @@ func (c *CMS) profileView(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 			save("update_password", t("profile.actions.update_password")),
 		).OnSubmit(func(actx *admin.ActionCtx, in map[string]any) (admin.Outcome, error) {
 			plain, _ := in["password"].(string)
-			if err := c.setPassword(actx, auth.ID(actx), plain); err != nil {
+			// This session goes on, the others end.
+			if err := auth.UpdatePassword(actx.Request, plain); err != nil {
 				return nil, err
 			}
 			if err := c.auditPasswordChange(actx); err != nil {
@@ -214,18 +215,6 @@ func applyPreferences(ctx context.Context, locale, theme string) {
 			Name: themeCookie, Value: theme, Path: "/", MaxAge: int((365 * 24 * time.Hour).Seconds()), SameSite: http.SameSiteLaxMode,
 		})
 	}
-}
-
-// setPassword hashes plain into the host user's password column.
-func (c *CMS) setPassword(ctx context.Context, userID, plain string) error {
-	hashed, err := hash.Make(ctx, plain)
-	if err != nil {
-		return err
-	}
-	_, err = db.Table(c.cfg.UsersTable).WhereEq("id", userKeyValue(userID)).
-		Update(ctx, db.Values{"password": hashed, "updated_at": now(ctx)})
-
-	return err
 }
 
 // checkCurrentPassword is the cms_current_password rule: the value is the

@@ -482,7 +482,12 @@ func (c *CMS) updateUser(ctx *admin.ActionCtx, id string, form map[string]any) e
 		if len(password) < minPasswordBytes {
 			return userRefusal("validation.password_too_short")
 		}
-		if values["password"], err = hash.Make(ctx, password); err != nil {
+		// Their own: this session goes on, the others end.
+		if id == auth.ID(ctx) {
+			if err := auth.UpdatePassword(ctx.Request, password); err != nil {
+				return err
+			}
+		} else if values["password"], err = hash.Make(ctx, password); err != nil {
 			return err
 		}
 	}
