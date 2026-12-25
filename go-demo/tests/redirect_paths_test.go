@@ -84,6 +84,7 @@ func TestARedirectFromAnAddressWithParameters(t *testing.T) {
 		{"", "/uk/stara?id=1", "/bloh"},
 		{"uk", "/staryi", "/uk/bloh"},
 		{"", "/uk/davnii", "/bloh"},
+		{"", "/mid", "/far"},
 	} {
 		if err := save(r[0], r[1], r[2]); err != nil {
 			t.Fatalf("%v: %v", r, err)
@@ -117,6 +118,7 @@ func TestARedirectFromAnAddressWithParameters(t *testing.T) {
 		{"", "/index.php?product_id=5&route=product/product", "/blog", "from_taken"},
 		{"", "/index.php?a=1", "/index.php?a=1&b=2", "loop"},
 		{"", "/first?a=1", "/first?a=1", "loop"},
+		{"", "/far?a=1", "/mid?a=1", "loop"},
 		{"en", "/uk/x", "/blog", "from_other_locale"},
 		{"", "/x#top", "/blog", "from_fragment"},
 	} {

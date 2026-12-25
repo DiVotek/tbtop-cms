@@ -227,12 +227,7 @@ func (c *CMS) checkChain(ctx context.Context, row RedirectRow, locale *string, i
 			return &redirectHop{row: row}, nil
 		}
 
-		hop, err := c.redirectAt(ctx, to, id)
-		if hop != nil {
-			hop.rest = "" // Only the query a target names is checked.
-		}
-
-		return hop, err
+		return c.redirectAt(ctx, to, id)
 	})
 	switch {
 	case errors.Is(err, errRedirectLoop):
