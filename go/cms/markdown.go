@@ -111,7 +111,7 @@ func (mc *MarkdownContext) Children(limit int) []PageRow {
 	listed := children[:0]
 	ids := []int64{}
 	for _, p := range children {
-		if p.IsLive(mc.rc.now) && p.IsIndexable && !p.isErrorPage() {
+		if p.inSearch(mc.rc.now) {
 			listed = append(listed, p)
 			ids = append(ids, p.ID)
 		}

@@ -192,12 +192,6 @@ func (c *CMS) queueIndexNow(ctx context.Context, rows []db.Values) error {
 	return nil
 }
 
-// indexNowPublic reports a page the engines should list: live at at,
-// indexable, not trashed, not an error page.
-func indexNowPublic(p *PageRow, at time.Time) bool {
-	return p.DeletedAt == nil && p.IsIndexable && p.IsLive(at) && !p.isErrorPage()
-}
-
 // indexNowBefore is the page as it was before e: the changed columns put back.
 func indexNowBefore(e model.Updated[PageRow]) PageRow {
 	before := e.Model
@@ -227,7 +221,7 @@ func indexNowBefore(e model.Updated[PageRow]) PageRow {
 func (c *CMS) indexNowListeners() []laravel.Listener {
 	return []laravel.Listener{
 		laravel.Listen(func(ctx context.Context, e model.Created[PageRow]) error {
-			if !indexNowPublic(&e.Model, now(ctx)) {
+			if !e.Model.inSearch(now(ctx)) {
 				return nil
 			}
 
@@ -245,7 +239,7 @@ func (c *CMS) indexNowListeners() []laravel.Listener {
 		laravel.Listen(func(ctx context.Context, e model.Updated[PageRow]) error {
 			at := now(ctx)
 			before := indexNowBefore(e)
-			if !indexNowPublic(&e.Model, at) && !indexNowPublic(&before, at) {
+			if !e.Model.inSearch(at) && !before.inSearch(at) {
 				return nil
 			}
 
@@ -263,7 +257,7 @@ func (c *CMS) indexNowPathChanged(ctx context.Context, pageID int64, locale, old
 		return err
 	}
 	page, err := c.store.page(ctx, pageID)
-	if err != nil || page == nil || !indexNowPublic(page, now(ctx)) {
+	if err != nil || page == nil || !page.inSearch(now(ctx)) {
 		return err
 	}
 	if oldPath != "" {

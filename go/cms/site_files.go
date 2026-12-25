@@ -190,11 +190,10 @@ func (c *CMS) sitemapPages(ctx context.Context, at time.Time) ([]PageRow, int, e
 			frontend++
 		}
 	}
-	pages, err := c.store.indexablePages(ctx, at)
+	pages, err := c.store.searchPages(ctx, at)
 	if err != nil {
 		return nil, 0, err
 	}
-	pages = slices.DeleteFunc(pages, func(p PageRow) bool { return p.isErrorPage() })
 	if pages, err = c.withoutEmptyArchives(ctx, pages, at); err != nil {
 		return nil, 0, err
 	}
@@ -424,7 +423,7 @@ func (c *CMS) llmsTxt(ctx context.Context, locales Locales, languages []Language
 			chosen = append(chosen, s)
 		}
 	}
-	pages, err := c.store.indexablePages(ctx, at)
+	pages, err := c.store.searchPages(ctx, at)
 	if err != nil {
 		return "", err
 	}
@@ -438,7 +437,7 @@ func (c *CMS) llmsTxt(ctx context.Context, locales Locales, languages []Language
 	}
 	listed := llmsListed{paths: paths}
 	for _, p := range pages {
-		if _, ok := paths[p.ID]; ok && !p.isErrorPage() {
+		if _, ok := paths[p.ID]; ok {
 			listed.pages = append(listed.pages, p)
 		}
 	}

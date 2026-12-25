@@ -291,7 +291,7 @@ func (c *CMS) collectionParts(rc *ResolveContext, page *PageRow) []any {
 	count := 0
 	for i := range children {
 		child := &children[i]
-		if !child.IsLive(rc.now) || !child.IsIndexable || child.DeletedAt != nil {
+		if !child.inSearch(rc.now) {
 			continue
 		}
 		if count++; count > 100 {

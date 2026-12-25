@@ -93,6 +93,14 @@ func (p *PageRow) IsLive(now time.Time) bool {
 		(p.UnpublishAt == nil || p.UnpublishAt.After(now))
 }
 
+// inSearch reports a page search engines are shown: live at now, indexable, not
+// in the trash and not an error page. The one rule behind the sitemap (which
+// also leaves out empty archives), llms.txt, the lists of a page's children
+// (JSON-LD, markdown) and IndexNow.
+func (p *PageRow) inSearch(now time.Time) bool {
+	return p.DeletedAt == nil && p.IsIndexable && p.IsLive(now) && !p.isErrorPage()
+}
+
 // wasOnSite reports a page visitors can open, or could before it was taken
 // off: an unpublish keeps the publish date.
 func (p *PageRow) wasOnSite(now time.Time) bool {
@@ -403,15 +411,14 @@ type systemKeyRow struct {
 	Key string `db:"system_key"`
 }
 
-// indexablePages are live, indexable pages at now, by id: what the sitemap
-// and llms.txt list.
-func (s store) indexablePages(ctx context.Context, at time.Time) ([]PageRow, error) {
+// searchPages are the pages inSearch at at, by id.
+func (s store) searchPages(ctx context.Context, at time.Time) ([]PageRow, error) {
 	rows, err := pagesQuery().WhereEq("status", "published").WhereEq("is_indexable", true).OrderBy("id").Get[PageRow](ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	return slices.DeleteFunc(rows, func(p PageRow) bool { return !p.IsLive(at) }), nil
+	return slices.DeleteFunc(rows, func(p PageRow) bool { return !p.inSearch(at) }), nil
 }
 
 // paths are page_id → path in one locale.
