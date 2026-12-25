@@ -78,7 +78,7 @@ The code and its doc comments are the reference: open the file, or
 
 ## Analytics
 
-- **Site analytics** (on; `Config.Analytics.Off` turns it off): Page views and leads in GA4 and Meta, from the browser and the server, counted once. `CMS.Track()`, `cms/analytics.go`. Read the `tbtop-cms-analytics` skill first.
+- **Site analytics** (on; `Config.Analytics.Off` turns it off): Page views and leads in GA4 and Meta, from the browser and the server, counted once. `CMS.Track()`, `cms/analytics.go`. Read the `tbtop-cms-analytics` skill first. A page opened by a secret in its address (`?token=…`) names the parameter in `Config.Analytics.PrivateParams`.
   - **Google Analytics 4** (off until `analytics.ga4_id`): Page views and events in GA4. `cms/analytics_settings.go`.
   - **Meta Pixel and Conversions API** (off until `analytics.meta_pixel_id`): Leads reach Meta ads even when the browser blocks the Pixel. `cms/analytics_settings.go`.
   - **Google Tag Manager** (off until `analytics.gtm_id`): A marketer manages the tags; the server-side container is optional. `cms/analytics_settings.go`.

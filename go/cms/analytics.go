@@ -35,6 +35,10 @@ type AnalyticsConfig struct {
 	// Edit sees every event before it goes out, and may change it (add a
 	// param, drop the email); false drops it.
 	Edit func(ctx context.Context, e *AnalyticsEvent) bool
+	// PrivateParams are query parameters whose value nobody else may see (the
+	// token of a "your booking" link): the page address and the referrer reach
+	// Google and Meta without them. A package appends its own.
+	PrivateParams []string
 }
 
 // AnalyticsEvent is one measured event, named and shaped as GA4 recommends
@@ -109,6 +113,7 @@ func (c *CMS) Track(ctx context.Context, e AnalyticsEvent) error {
 		e.Time = time.Now().UTC()
 	}
 	e.Params = maps.Clone(e.Params)
+	e.Visitor.PageURL = a.withoutPrivateParams(e.Visitor.PageURL)
 	if a.Edit != nil && !a.Edit(ctx, &e) {
 		return nil
 	}

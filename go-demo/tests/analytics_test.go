@@ -240,6 +240,29 @@ func TestDirectModeTagsTheSite(t *testing.T) {
 	}
 }
 
+// A private query parameter reaches no platform: the server's events name the
+// page without it, and the browser's guard runs before the tags.
+func TestPrivateParamsStayOnTheSite(t *testing.T) {
+	client := analyticsClient(t, directKeys, func(c *cms.Config) { c.Analytics.PrivateParams = []string{"token"} })
+	h := head(client.Get("/blog/first-post?token=SECRET").AssertOK().Body)
+	guard := strings.Index(h, "a.private.map")
+	if guard < 0 || guard > strings.Index(h, "gtag/js") || !strings.Contains(h, `"private":["token"]`) || !strings.Contains(h, "holdPixel();") {
+		t.Error("the head lacks the guard before the tags")
+	}
+	fake := httpclienttest.New(client).PreventStrayRequests().
+		Respond("https://www.google-analytics.com/*", httpclienttest.JSON(map[string]any{})).
+		Respond("https://graph.facebook.com/*", httpclienttest.JSON(map[string]any{}))
+	client.WithoutRedirects().From("http://example.com/blog?token=SECRET&page=2").Post("/_cms/forms/en/1/cb1", url.Values{"phone": {"1"}})
+	if len(fake.Sent()) != 2 {
+		t.Fatalf("sent %d, want GA4 and Meta", len(fake.Sent()))
+	}
+	for _, r := range fake.Sent() {
+		if !strings.Contains(string(r.Body), `"http://example.com/blog?page=2"`) {
+			t.Errorf("%s does not name the page without its token: %s", r.URL, r.Body)
+		}
+	}
+}
+
 // Config.Analytics: Off removes the page, the tags and the sends; Skip drops
 // an event; Edit changes one or drops it.
 func TestTheDeveloperSwitchesAnalytics(t *testing.T) {

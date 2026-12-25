@@ -4,7 +4,7 @@ var analytics = Area{Title: "Analytics", Features: []Feature{
 	{
 		Name: "Site analytics", Why: "Page views and leads in GA4 and Meta, from the browser and the server, counted once.",
 		File:    "analytics.go",
-		Note:    "Read the `tbtop-cms-analytics` skill first.",
+		Note:    "Read the `tbtop-cms-analytics` skill first. A page opened by a secret in its address (`?token=…`) names the parameter in `Config.Analytics.PrivateParams`.",
 		Switch:  "Config.Analytics.Off",
 		Handles: []string{"Config.Analytics.*", "analytics.mode", "page:cms.analytics-settings", "CMS.Track()", "Track()", "VisitorOf()"},
 		Parts: []Feature{

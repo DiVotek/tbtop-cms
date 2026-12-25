@@ -62,4 +62,4 @@ The cms keeps traffic sources (UTM tags, gclid/fbclid…, referrer, landing path
 
 ## 5. The developer's switches
 
-`cms.Config.Analytics`: `Off` (no settings page, no tags, Track drops all), `Skip: []string{"generate_lead"}`, `Edit: func(ctx, e *cms.AnalyticsEvent) bool` to add params, drop user data, or drop the event (false).
+`cms.Config.Analytics`: `Off` (no settings page, no tags, Track drops all), `Skip: []string{"generate_lead"}`, `Edit: func(ctx, e *cms.AnalyticsEvent) bool` to add params, drop user data, or drop the event (false), `PrivateParams: []string{"token"}` for a page opened by a secret in its address: Google and Meta get the address without it. In GTM mode have the marketer's tags read `page_location` from the dataLayer, not the built-in Page URL, which still holds it.

@@ -2,10 +2,12 @@ package cms
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"html"
 	"html/template"
 	neturl "net/url"
+	"slices"
 	"strings"
 
 	"go.laravel.com/vite"
@@ -16,6 +18,13 @@ defaults are set before any tag loads, from the consent cookie, so a visitor
 who has not agreed is never measured with cookies; then gtag.js and the Pixel
 (direct) or the GTM container (gtm). window.cmsAnalytics hands the setup to
 the site's TS helper. */
+
+// analyticsPrivateJS keeps Config.Analytics.PrivateParams out of what the tags
+// send; it runs before them. Checked against the real gtag.js and
+// fbevents.js, both on a full load and on Inertia's visits.
+//
+//go:embed analytics_private.js
+var analyticsPrivateJS string
 
 // analyticsHead is the root view's analytics tags; "" when analytics is off
 // or nothing is set up.
@@ -33,7 +42,7 @@ func (c *CMS) analyticsHead(ctx context.Context) template.HTML {
 		return ""
 	}
 
-	return template.HTML(renderAnalyticsHead(set, vite.CSPNonce(ctx), c.cfg.Analytics.Skip))
+	return template.HTML(renderAnalyticsHead(set, vite.CSPNonce(ctx), c.cfg.Analytics))
 }
 
 // analyticsSetup is window.cmsAnalytics: what the TS helper reads.
@@ -43,6 +52,7 @@ type analyticsSetup struct {
 	Pixel   string                       `json:"pixel,omitempty"`
 	GTM     string                       `json:"gtm,omitempty"`
 	Skip    []string                     `json:"skip"`
+	Private []string                     `json:"private,omitempty"`
 	Consent analyticsConsentSetup        `json:"consent"`
 	Texts   map[string]map[string]string `json:"texts"`
 }
@@ -52,9 +62,9 @@ type analyticsConsentSetup struct {
 	Cookie   string `json:"cookie"`
 }
 
-func renderAnalyticsHead(set analyticsSettings, nonce string, skip []string) string {
+func renderAnalyticsHead(set analyticsSettings, nonce string, cfg AnalyticsConfig) string {
 	setup := analyticsSetup{
-		Mode: set.mode, Skip: nonNil(skip), Texts: set.consentTexts,
+		Mode: set.mode, Skip: nonNil(cfg.Skip), Private: cfg.PrivateParams, Texts: set.consentTexts,
 		Consent: analyticsConsentSetup{Required: set.consentRequired, Cookie: ConsentCookie},
 	}
 	if set.mode == AnalyticsGTM {
@@ -78,6 +88,10 @@ func renderAnalyticsHead(set analyticsSettings, nonce string, skip []string) str
 		`an=!a.consent.required||p.indexOf("analytics")>=0,mk=!a.consent.required||p.indexOf("marketing")>=0,g=function(x){return x?"granted":"denied"};` +
 		`a.state={decided:!a.consent.required||v!=="",analytics:an,marketing:mk};` +
 		`gtag("consent","default",{analytics_storage:g(an),ad_storage:g(mk),ad_user_data:g(mk),ad_personalization:g(mk),wait_for_update:500});})(window.cmsAnalytics);`)
+	private := len(cfg.PrivateParams) > 0
+	if private {
+		b.WriteString("\n" + analyticsPrivateJS)
+	}
 	b.WriteString("</script>")
 	js := func(s string) string { q, _ := json.Marshal(s); return string(q) }
 	switch {
@@ -94,13 +108,39 @@ func renderAnalyticsHead(set analyticsSettings, nonce string, skip []string) str
 		}
 		if set.pixelID != "" {
 			b.WriteString(open)
-			b.WriteString(`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};` +
+			b.WriteString(`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){if(window.cmsAnalytics.heldPixel&&window.cmsAnalytics.heldPixel(arguments))return;n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};` +
 				`if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];` +
 				`s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");`)
-			b.WriteString(`if(!window.cmsAnalytics.state.marketing)fbq("consent","revoke");fbq("init",` + js(set.pixelID) + `);fbq("track","PageView");`)
+			b.WriteString(`if(!window.cmsAnalytics.state.marketing)fbq("consent","revoke");`)
+			if private {
+				b.WriteString("window.cmsAnalytics.holdPixel();")
+			}
+			b.WriteString(`fbq("init",` + js(set.pixelID) + `);fbq("track","PageView");`)
 			b.WriteString("</script>")
 		}
 	}
 
 	return b.String()
+}
+
+// withoutPrivateParams is the address raw without PrivateParams.
+func (a AnalyticsConfig) withoutPrivateParams(raw string) string {
+	base, rest, found := strings.Cut(raw, "?")
+	if !found || len(a.PrivateParams) == 0 {
+		return raw
+	}
+	query, fragment, _ := strings.Cut(rest, "#")
+	kept := slices.DeleteFunc(strings.Split(query, "&"), func(pair string) bool {
+		name, _, _ := strings.Cut(pair, "=")
+
+		return slices.Contains(a.PrivateParams, name)
+	})
+	if len(kept) > 0 {
+		base += "?" + strings.Join(kept, "&")
+	}
+	if fragment != "" {
+		base += "#" + fragment
+	}
+
+	return base
 }

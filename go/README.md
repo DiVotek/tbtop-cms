@@ -978,7 +978,14 @@ and the browser leaves GA4 to the server. `site.Track(r, cms.AnalyticsEvent{…}
 sends the host's own events the same way; `cms.VisitorOf(r)` is what to
 store with an order to track a later webhook as the same visitor. A site
 that asks for consent sends nothing until the `cms_consent` cookie allows
-it. `Config.Analytics` turns it `Off`, `Skip`s events or `Edit`s them. The
+it. `Config.Analytics` turns it `Off`, `Skip`s events or `Edit`s them.
+A page opened by a secret in its address (`/booking?token=…`) names it in
+`PrivateParams: []string{"token"}`: GA4 and the Pixel then get the address
+and the referrer without it, from the browser and the server; a package adds
+its own to the list it is given. The Pixel cannot be told another address, so on such a
+page it is paused and only the site's own events reach Meta. In GTM mode
+Google tags and history events get the clean address too, but a container tag
+that reads the built-in Page URL variable still sees the full one. The
 browser half (page views on Inertia visits, the flashed events, the
 consent banner's `consent.update`) ships as `analytics.ts` in the
 `tbtop-cms-analytics` skill.
