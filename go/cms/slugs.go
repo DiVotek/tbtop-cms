@@ -2,6 +2,7 @@ package cms
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -182,8 +183,34 @@ func (w slugWriter) sync(ctx context.Context, page *PageRow, overrides map[strin
 		}
 		changed = changed || did
 	}
-	if changed {
-		return w.moveChildren(ctx, page.ID)
+	if !changed {
+		return nil
+	}
+	if err := w.c.store.refuseCycle(ctx, page); err != nil {
+		return err
+	}
+
+	return w.moveChildren(ctx, page.ID)
+}
+
+// errPageCycle: the page stands under itself.
+var errPageCycle = errors.New("cms: the page sits under one of its own subpages")
+
+// refuseCycle is errPageCycle when page's parents lead back to it: two moves
+// at once can each be fine alone. The rows are read locked, so that the later
+// of the two sees the other's.
+func (store) refuseCycle(ctx context.Context, page *PageRow) error {
+	seen := map[int64]bool{}
+	for next := page.ParentID; next != nil && !seen[*next]; {
+		if *next == page.ID {
+			return errPageCycle
+		}
+		seen[*next] = true
+		rows, err := db.Table(tablePages).WhereEq("id", *next).LockForUpdate().Pluck[*int64](ctx, "parent_id")
+		if err != nil || len(rows) == 0 {
+			return err
+		}
+		next = rows[0]
 	}
 
 	return nil
@@ -202,6 +229,8 @@ func findSlug(rows []SlugRow, locale string) *SlugRow {
 // moveChildren re-paths the pages under parentID (their slugs kept), level by level.
 func (w slugWriter) moveChildren(ctx context.Context, parentID int64) error {
 	parents := []int64{parentID}
+	// A loop in the stored tree ends the walk instead of growing its paths.
+	seen := map[int64]bool{parentID: true}
 	for len(parents) > 0 {
 		parent := parents[len(parents)-1]
 		parents = parents[:len(parents)-1]
@@ -215,7 +244,7 @@ func (w slugWriter) moveChildren(ctx context.Context, parentID int64) error {
 		}
 		for i := range children {
 			child := &children[i]
-			if child.isErrorPage() {
+			if child.isErrorPage() || seen[child.ID] {
 				continue
 			}
 			stored, err := w.c.store.slugs(ctx, []int64{child.ID})
@@ -240,6 +269,7 @@ func (w slugWriter) moveChildren(ctx context.Context, parentID int64) error {
 				changed = changed || did
 			}
 			if changed {
+				seen[child.ID] = true
 				parents = append(parents, child.ID)
 			}
 		}

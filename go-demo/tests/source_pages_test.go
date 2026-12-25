@@ -322,7 +322,7 @@ func TestAnObjectHasOnePage(t *testing.T) {
 	errs := make([]error, racers)
 	var wg sync.WaitGroup
 	for i := range racers {
-		wg.Go(func() { results[i], errs[i] = site.SourcePages().Ensure(ctx, phoneA("published")) })
+		wg.Go(func() { results[i], errs[i] = site.SourcePages().Ensure(db.Concurrent(ctx), phoneA("published")) })
 	}
 	wg.Wait()
 	created := 0

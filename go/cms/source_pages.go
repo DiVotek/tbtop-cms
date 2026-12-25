@@ -269,6 +269,10 @@ func (SourcePages) t(key string, pairs ...string) string {
 var errSourcePageTaken = errors.New("cms: the source object already has a page")
 
 func (sp SourcePages) create(ctx context.Context, in EnsureSourcePage) (EnsuredSourcePage, error) {
+	return db.TransactionValue(ctx, func(ctx context.Context) (EnsuredSourcePage, error) { return sp.insert(ctx, in) })
+}
+
+func (sp SourcePages) insert(ctx context.Context, in EnsureSourcePage) (EnsuredSourcePage, error) {
 	c := sp.c
 	if msg, err := c.checkPlacement(ctx, sp.t, placement{typ: in.Type, parentID: in.ParentID}); msg != "" || err != nil {
 		if err != nil {
@@ -422,7 +426,9 @@ func (sp SourcePages) SetSlug(ctx context.Context, page *PageRow, slug string) e
 	}
 	for _, row := range rows {
 		if row.Locale == def && row.Slug != slug {
-			return sp.c.syncSlugs(ctx, page, map[string]string{def: slug})
+			return db.Transaction(ctx, func(ctx context.Context) error {
+				return sp.c.syncSlugs(ctx, page, map[string]string{def: slug})
+			})
 		}
 	}
 
@@ -489,19 +495,26 @@ func (sp SourcePages) Move(ctx context.Context, page *PageRow, parentID *int64) 
 		return &SourcePageError{page.Type, source, msg}
 	}
 	values := db.Values{"parent_id": parentID, "updated_at": now(ctx), "updated_by": nil, "lock_version": db.Raw("lock_version + 1")}
-	if err := c.store.bumped(ctx, audited(ctx, auditPage, page.ID, "", nil, func() error {
-		_, err := c.store.updatePageRow(ctx, page.ID, values)
+	err = db.Transaction(ctx, func(ctx context.Context) error {
+		if err := c.store.bumped(ctx, audited(ctx, auditPage, page.ID, "", nil, func() error {
+			_, err := c.store.updatePageRow(ctx, page.ID, values)
 
-		return err
-	})); err != nil {
-		return err
-	}
-	moved, err := c.store.page(ctx, page.ID)
-	if err != nil || moved == nil || moved.DeletedAt != nil {
-		return err
+			return err
+		})); err != nil {
+			return err
+		}
+		moved, err := c.store.page(ctx, page.ID)
+		if err != nil || moved == nil || moved.DeletedAt != nil {
+			return err
+		}
+
+		return c.syncSlugs(ctx, moved, nil)
+	})
+	if errors.Is(err, errPageCycle) {
+		return &SourcePageError{page.Type, source, sp.t("pages.validation.parent_cycle")}
 	}
 
-	return c.syncSlugs(ctx, moved, nil)
+	return err
 }
 
 // URLs are the site paths ("/path", "/en/path" off the default language) of

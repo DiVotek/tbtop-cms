@@ -154,7 +154,8 @@ func (c *CMS) SyncSystemPages(ctx context.Context) ([]string, error) {
 		if n > 0 {
 			continue
 		}
-		if err := c.createSystemPage(ctx, p, locale, frontend); err != nil {
+		// Whole or not at all: a key that has a row is never made again.
+		if err := db.Transaction(ctx, func(ctx context.Context) error { return c.createSystemPage(ctx, p, locale, frontend) }); err != nil {
 			return created, err
 		}
 		created = append(created, p.Key)

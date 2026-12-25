@@ -500,30 +500,44 @@ func (a *apiCall) writePage(p *PageRow, values db.Values, expected int64, slugs 
 			return a.pageAnswer(200, p)
 		}
 	}
-	var answer apiAnswer
-	err := audited(a, auditPage, p.ID, statusEvent(p.Status, asString(values["status"])), nil, func() error {
-		written, err := a.c.store.updatePageIf(a, p.ID, values, a.token.userID, expected)
-		if err != nil {
-			return err
-		}
-		if !written {
-			return errAPIStale
-		}
-		if err := a.c.writePageRefs(a, p.ID); err != nil {
-			return err
-		}
-		if err := a.c.recordSave(a, p, a.token.userID); err != nil {
-			return err
-		}
-		answer, err = a.saved(p.ID, slugs, 200)
+	answer, err := a.atomically(func(a *apiCall) (answer apiAnswer, err error) {
+		err = audited(a, auditPage, p.ID, statusEvent(p.Status, asString(values["status"])), nil, func() error {
+			written, err := a.c.store.updatePageIf(a, p.ID, values, a.token.userID, expected)
+			if err != nil {
+				return err
+			}
+			if !written {
+				return errAPIStale
+			}
+			if err := a.c.writePageRefs(a, p.ID); err != nil {
+				return err
+			}
+			if err := a.c.recordSave(a, p, a.token.userID); err != nil {
+				return err
+			}
+			answer, err = a.saved(p.ID, slugs, 200)
 
-		return err
+			return err
+		})
+
+		return answer, err
 	})
-	if errors.Is(err, errAPIStale) {
+	switch {
+	case errors.Is(err, errAPIStale):
 		return a.staleNow(p.ID)
+	case errors.Is(err, errPageCycle):
+		return a.cycleRefusal(), nil
 	}
 
 	return answer, err
+}
+
+// cycleRefusal answers a write whose page would stand under itself.
+func (a *apiCall) cycleRefusal() apiAnswer {
+	var errs apiErrors
+	errs.add("parent_id", a.translate()("pages.validation.parent_cycle"))
+
+	return apiInvalid(&errs)
 }
 
 // blockList checks the items of a PUT blocks list against the page's blocks:

@@ -137,6 +137,9 @@ func (a *apiCall) publishDraft(t blockTarget, values db.Values, expected int64, 
 	if errors.Is(err, errPageConflict) {
 		return a.staleNow(t.live.ID)
 	}
+	if errors.Is(err, errPageCycle) {
+		return a.cycleRefusal(), nil
+	}
 	if err != nil {
 		return apiAnswer{}, err
 	}

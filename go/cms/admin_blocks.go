@@ -2,6 +2,7 @@ package cms
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -9,6 +10,7 @@ import (
 	"slices"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
+	"go.laravel.com/db"
 )
 
 /* The block editor shared by the page editor and a layout area: one tab per
@@ -202,7 +204,26 @@ func (e *blockEditor) publish(ctx *admin.ActionCtx, form map[string]any) (admin.
 	return e.write(ctx, form, nil, true)
 }
 
+// write saves the form in one transaction with what change writes: a refused
+// save leaves nothing behind.
 func (e *blockEditor) write(ctx *admin.ActionCtx, form map[string]any, change *blockChange, publish bool) (admin.Outcome, error) {
+	out, err := db.TransactionValue(ctx, func(tx context.Context) (admin.Outcome, error) {
+		in, inner := *ctx, *ctx.Ctx
+		inner.Context = tx
+		in.Ctx = &inner
+
+		return e.writeIn(&in, form, change, publish)
+	})
+	// A stale form reloads with the latest version: the
+	// message says the edits were dropped and Revisions has the rest.
+	if errors.Is(err, errPageConflict) {
+		return admin.NewEffects().Notify(tr(ctx.Ctx, "pages.conflict.message"), "error").Redirect(e.reload), nil
+	}
+
+	return out, err
+}
+
+func (e *blockEditor) writeIn(ctx *admin.ActionCtx, form map[string]any, change *blockChange, publish bool) (admin.Outcome, error) {
 	content := e.c.applyBlocks(blockRows(e.target.content), form)
 	message := tr(ctx.Ctx, "common.port.saved")
 	switch {
@@ -225,11 +246,6 @@ func (e *blockEditor) write(ctx *admin.ActionCtx, form map[string]any, change *b
 			form = e.structuralForm(form)
 		}
 		why, err := e.c.savePageForm(ctx, e.target, form, content, publish)
-		// A stale form reloads with the latest version: the
-		// message says the edits were dropped and Revisions has the rest.
-		if errors.Is(err, errPageConflict) {
-			return admin.NewEffects().Notify(tr(ctx.Ctx, "pages.conflict.message"), "error").Redirect(e.reload), nil
-		}
 		if err != nil {
 			return nil, err
 		}

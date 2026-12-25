@@ -415,22 +415,36 @@ func (a *apiCall) create() (apiAnswer, error) {
 	if blocks != nil {
 		w.content = blocks // the blocks sent replace the starter's
 	}
-	id, err := a.c.store.insertPage(a, w, a.token.userID)
-	if err == nil {
-		err = a.c.writePageRefs(a, id)
-	}
-	if err == nil {
-		err = a.c.recordRevision(a, id, "create", a.token.userID)
-	}
-	if err != nil {
-		return apiAnswer{}, err
-	}
-	answer, err := a.saved(id, slugs, 201)
-	if err == nil && answer.status == 201 {
-		err = auditCreated(a, auditPage, id, "created", nil)
-	}
 
-	return answer, err
+	return a.atomically(func(a *apiCall) (apiAnswer, error) {
+		id, err := a.c.store.insertPage(a, w, a.token.userID)
+		if err == nil {
+			err = a.c.writePageRefs(a, id)
+		}
+		if err == nil {
+			err = a.c.recordRevision(a, id, "create", a.token.userID)
+		}
+		if err != nil {
+			return apiAnswer{}, err
+		}
+		answer, err := a.saved(id, slugs, 201)
+		if err == nil && answer.status == 201 {
+			err = auditCreated(a, auditPage, id, "created", nil)
+		}
+
+		return answer, err
+	})
+}
+
+// atomically runs work on a call whose writes are one transaction: an error
+// takes them all back.
+func (a *apiCall) atomically(work func(*apiCall) (apiAnswer, error)) (apiAnswer, error) {
+	return db.TransactionValue(a, func(ctx context.Context) (apiAnswer, error) {
+		in := *a
+		in.Context = ctx
+
+		return work(&in)
+	})
 }
 
 // createdBefore answers a POST whose external_id a page already holds: that

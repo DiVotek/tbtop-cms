@@ -30,8 +30,19 @@ type newPage struct {
 	ParentID *int64
 }
 
-// createPage inserts a draft and writes its slugs; the placement is checked first.
-func (c *CMS) createPage(ctx context.Context, t translate, in newPage, userID string) (int64, string, error) {
+// createPage inserts a draft and writes its slugs, both or neither; the
+// placement is checked first.
+func (c *CMS) createPage(ctx context.Context, t translate, in newPage, userID string) (id int64, msg string, err error) {
+	err = db.Transaction(ctx, func(ctx context.Context) error {
+		id, msg, err = c.insertNewPage(ctx, t, in, userID)
+
+		return err
+	})
+
+	return id, msg, err
+}
+
+func (c *CMS) insertNewPage(ctx context.Context, t translate, in newPage, userID string) (int64, string, error) {
 	if msg := c.sourceTypeRefusal(t, in.Type); msg != "" {
 		return 0, msg, nil
 	}
@@ -75,7 +86,17 @@ type translate = func(key string, pairs ...string) string
 // duplicatePage copies a page as an ordinary draft named "… (copy)", last among
 // its siblings. The copy's place is checked as a new page's is; the message is
 // why it is refused, "" when it is made.
-func (c *CMS) duplicatePage(ctx context.Context, t translate, id int64, userID string) (int64, string, error) {
+func (c *CMS) duplicatePage(ctx context.Context, t translate, id int64, userID string) (copyID int64, msg string, err error) {
+	err = db.Transaction(ctx, func(ctx context.Context) error {
+		copyID, msg, err = c.insertCopy(ctx, t, id, userID)
+
+		return err
+	})
+
+	return copyID, msg, err
+}
+
+func (c *CMS) insertCopy(ctx context.Context, t translate, id int64, userID string) (int64, string, error) {
 	src, err := c.store.page(ctx, id)
 	if err != nil || src == nil {
 		return 0, "", err
@@ -198,7 +219,21 @@ func (store) trashedPage(ctx context.Context, id int64) (*PageRow, error) {
 // there, and checked against the tree as it is now. It kept its slugs: sync
 // puts them under the parent's current path and adds locales opened since,
 // and a redirect someone saved on its paths meanwhile goes.
-func (c *CMS) restorePage(ctx context.Context, t translate, page *PageRow) (string, error) {
+func (c *CMS) restorePage(ctx context.Context, t translate, page *PageRow) (msg string, err error) {
+	trashed := page.DeletedAt
+	err = db.Transaction(ctx, func(ctx context.Context) error {
+		msg, err = c.untrashPage(ctx, t, page)
+
+		return err
+	})
+	if err != nil {
+		page.DeletedAt = trashed
+	}
+
+	return msg, err
+}
+
+func (c *CMS) untrashPage(ctx context.Context, t translate, page *PageRow) (string, error) {
 	if page.ParentID != nil {
 		parentTrashed, err := db.Table(tablePages).WhereEq("id", *page.ParentID).WhereNotNull("deleted_at").Exists(ctx)
 		if err != nil {

@@ -1,6 +1,7 @@
 package cms
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"strings"
@@ -88,16 +89,19 @@ func (c *CMS) quickCreatePage(ctx *admin.Ctx, pair, name, locale string) (admin.
 		in.Subtype = &sub
 	}
 	t := func(key string, pairs ...string) string { return tr(ctx, key, pairs...) }
-	id, msg, err := c.createPage(ctx, t, in, auth.ID(ctx))
-	if err != nil {
-		return admin.Choice{}, err
-	}
-	if msg != "" {
-		return admin.Choice{}, admin.Invalid(admin.ValidationErrors{"name": {msg}})
-	}
-	if err := c.store.updatePage(ctx, id, db.Values{"status": "published", "published_at": now(ctx)}, auth.ID(ctx)); err != nil {
-		return admin.Choice{}, err
-	}
 
-	return admin.Opt(strconv.FormatInt(id, 10), name), nil
+	return db.TransactionValue(ctx, func(tx context.Context) (admin.Choice, error) {
+		id, msg, err := c.createPage(tx, t, in, auth.ID(ctx))
+		if err != nil {
+			return admin.Choice{}, err
+		}
+		if msg != "" {
+			return admin.Choice{}, admin.Invalid(admin.ValidationErrors{"name": {msg}})
+		}
+		if err := c.store.updatePage(tx, id, db.Values{"status": "published", "published_at": now(ctx)}, auth.ID(ctx)); err != nil {
+			return admin.Choice{}, err
+		}
+
+		return admin.Opt(strconv.FormatInt(id, 10), name), nil
+	})
 }

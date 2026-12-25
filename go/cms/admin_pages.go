@@ -10,6 +10,7 @@ import (
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 )
 
 /* The page editor: a status bar (admin_page_status.go), General and SEO tabs,
@@ -486,39 +487,51 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, target blockTarget, form map[st
 		values := target.draft.values()
 		maps.Copy(values, ch.values(now(ctx)))
 
-		return refusal{}, c.publishDraft(ctx, stored, values, slugs, ch.ExpectedLock, ch.UpdatedBy)
+		return cycleRefused(t, c.publishDraft(ctx, stored, values, slugs, ch.ExpectedLock, ch.UpdatedBy))
 	}
 	unchanged, err := c.editorSaveUnchanged(ctx, page, ch, form)
 	if unchanged || err != nil {
 		return refusal{}, err
 	}
 
-	return refusal{}, audited(ctx, auditPage, page.ID, statusEvent(page.Status, ch.Status), nil, func() error {
-		saved, err := c.store.savePage(ctx, page.ID, ch)
-		if err != nil {
-			return err
-		}
-		if !saved {
-			return errPageConflict
-		}
-		if err := c.writePageRefs(ctx, page.ID); err != nil {
-			return err
-		}
-		if err := c.recordSave(ctx, page, ch.UpdatedBy); err != nil {
-			return err
-		}
-		fresh, err := c.store.page(ctx, page.ID)
-		if err != nil || fresh == nil {
-			return err
-		}
+	return cycleRefused(t, db.Transaction(ctx, func(ctx context.Context) error {
+		return audited(ctx, auditPage, page.ID, statusEvent(page.Status, ch.Status), nil, func() error {
+			saved, err := c.store.savePage(ctx, page.ID, ch)
+			if err != nil {
+				return err
+			}
+			if !saved {
+				return errPageConflict
+			}
+			if err := c.writePageRefs(ctx, page.ID); err != nil {
+				return err
+			}
+			if err := c.recordSave(ctx, page, ch.UpdatedBy); err != nil {
+				return err
+			}
+			fresh, err := c.store.page(ctx, page.ID)
+			if err != nil || fresh == nil {
+				return err
+			}
 
-		slugs, err := c.editorSlugs(ctx, fresh.Type, nil, form)
-		if err != nil {
-			return err
-		}
+			slugs, err := c.editorSlugs(ctx, fresh.Type, nil, form)
+			if err != nil {
+				return err
+			}
 
-		return c.syncSlugs(ctx, fresh, slugs)
-	})
+			return c.syncSlugs(ctx, fresh, slugs)
+		})
+	}))
+}
+
+// cycleRefused is a save's error, or its refusal when the page would stand
+// under itself.
+func cycleRefused(t translate, err error) (refusal, error) {
+	if errors.Is(err, errPageCycle) {
+		return refuse("parent_id", t("pages.validation.parent_cycle")), nil
+	}
+
+	return refusal{}, err
 }
 
 // saveDraftForm keeps the editor's changes as the page's draft, and when it
