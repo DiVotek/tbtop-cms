@@ -161,7 +161,7 @@ func (a *seoAudit) duplicates() ([]SeoIssue, error) {
 	var out []SeoIssue
 	for _, locale := range a.locales {
 		rc := a.c.newResolveContext(a.ctx, a.localesOf(locale), now(a.ctx))
-		templates := seoTemplates{settings: a.settings, locale: locale, fallback: rc.Locales.Fallback}
+		templates := rc.seoTemplates(a.settings)
 		byTitle, byDescription := map[string][]*PageRow{}, map[string][]*PageRow{}
 		var titles, descriptions []string
 		for i := range a.pages {

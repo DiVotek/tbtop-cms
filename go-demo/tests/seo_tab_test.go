@@ -52,3 +52,30 @@ func TestACanonicalOverrideReachesTheHead(t *testing.T) {
 		t.Errorf("an unsafe override must be ignored")
 	}
 }
+
+// {date} in a title template is a live page's publication date as the page's
+// language writes it; a language the cms has no words for gets digits.
+func TestTheTitleTemplateHasThePublicationDate(t *testing.T) {
+	client, _ := blogAdmin(t)
+	exec(t, client, func() error {
+		if err := db.Table("tbtop_languages").Insert(client.Context(), db.Values{"locale": "de", "name": "Deutsch", "is_frontend_active": true, "is_default": false, "sort_order": 3}); err != nil {
+			return err
+		}
+		if err := db.Table("tbtop_page_slugs").Insert(client.Context(), db.Values{"page_id": 11, "locale": "de", "slug": "first-post", "path": "blog/first-post"}); err != nil {
+			return err
+		}
+		_, err := db.Table("tbtop_pages").WhereIn("id", []any{11, 13}).Update(client.Context(), db.Values{"published_at": "2025-12-05 10:00:00"})
+
+		return err
+	})
+	setSetting(t, client, "seo.title_template", `{"en":"{title} {sep} {date}","uk":"{title} {sep} {date}","de":"{title} {sep} {date}"}`)
+	staleContent(t, client)
+	for path, want := range map[string]string{
+		"/blog/first-post": "Our first post — December 5, 2025", "/uk/bloh/pershyy-dopys": "Перший допис — 5 грудня 2025 р.",
+		"/de/blog/first-post": "First post — 2025-12-05", "/blog/draft-post": "Draft post",
+	} {
+		if got := inertiaProps(t, client, path)["seo"].(map[string]any)["title"]; got != want {
+			t.Errorf("%s: title %q, want %q", path, got, want)
+		}
+	}
+}

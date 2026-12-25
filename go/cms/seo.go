@@ -5,10 +5,14 @@ import (
 	"log/slog"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/DiVotek/tbtop-cms/go/cms/lang"
+	"github.com/DiVotek/tbtop/packages/go/admin"
 )
 
 // seoInput is what the seo prop reads besides the page.
@@ -57,7 +61,7 @@ func (c *CMS) resolveSeo(rc *ResolveContext, page *PageRow, in seoInput) (map[st
 	if n := len(in.trail); n >= 2 {
 		parent = asString(asMap(in.trail[n-2])["label"])
 	}
-	templates := seoTemplates{settings: settings, locale: locales.Locale, fallback: locales.Fallback}
+	templates := rc.seoTemplates(settings)
 
 	identity := newSiteIdentity(c, rc, settings)
 	image, hasImage := c.ogImage(rc, page, settings, ogText{title: ogTitle, description: ogDescription, url: canonical}, in.fields)
@@ -466,6 +470,13 @@ type seoTemplates struct {
 	locale   string
 	// fallback is the default locale, for site.name and seo.title_suffix.
 	fallback string
+	ctx      context.Context
+	now      time.Time
+}
+
+// seoTemplates are the site's templates in the request's locale.
+func (rc *ResolveContext) seoTemplates(settings map[string]any) seoTemplates {
+	return seoTemplates{settings: settings, locale: rc.Locales.Locale, fallback: rc.Locales.Fallback, ctx: rc, now: rc.now}
 }
 
 func (t seoTemplates) get(key string) string { return localized(t.settings[key], t.locale) }
@@ -476,7 +487,7 @@ func (t seoTemplates) title(page *PageRow, base, parent string) string {
 		return withTitleSuffix(base, localizedWithFallback(t.settings["seo.title_suffix"], t.locale, t.fallback))
 	}
 
-	return t.render(template, "{title}", base, parent)
+	return t.render(page, template, "{title}", base, parent)
 }
 
 func (t seoTemplates) description(page *PageRow, base, parent string) string {
@@ -485,7 +496,7 @@ func (t seoTemplates) description(page *PageRow, base, parent string) string {
 		return base
 	}
 
-	return t.render(template, "{description}", base, parent)
+	return t.render(page, template, "{description}", base, parent)
 }
 
 // template is the subtype's template, the type's, then the site's.
@@ -502,16 +513,16 @@ func (t seoTemplates) template(page *PageRow, slot, siteKey string) string {
 	return t.get(siteKey)
 }
 
-// render fills {title}/{description}, {site_name}, {sep} and {parent}
-// ({date} renders empty), then cleans up whitespace and dangling separators.
-func (t seoTemplates) render(template, variable, value, parent string) string {
+// render fills {title}/{description}, {site_name}, {sep}, {parent} and
+// {date}, then cleans up whitespace and dangling separators.
+func (t seoTemplates) render(page *PageRow, template, variable, value, parent string) string {
 	separator := orString(t.get("seo.title_separator"), "—")
 	rendered := strings.NewReplacer(
 		variable, value,
 		"{site_name}", siteNameIn(t.settings, Locales{Locale: t.locale, Fallback: t.fallback}),
 		"{sep}", separator,
 		"{parent}", parent,
-		"{date}", "",
+		"{date}", t.date(page),
 	).Replace(template)
 	collapsed := strings.Join(strings.Fields(rendered), " ")
 	parts := []string{}
@@ -522,6 +533,28 @@ func (t seoTemplates) render(template, variable, value, parent string) string {
 	}
 
 	return strings.Join(parts, " "+separator+" ")
+}
+
+// date is the day a live page was published, in the app's zone, as t's
+// language writes it; "" for any other page.
+func (t seoTemplates) date(page *PageRow) string {
+	if page.PublishedAt == nil || !page.IsLive(t.now) {
+		return ""
+	}
+
+	return longDate(t.ctx, t.locale, page.PublishedAt.In(admin.Timezone(t.ctx)))
+}
+
+// longDate is "December 5, 2026" in locale. A language with no lines of its own
+// (tbtop-cms::dates in lang/{locale}.json) gets 2026-12-05, not English words.
+func longDate(ctx context.Context, locale string, at time.Time) string {
+	format := lang.T(ctx, locale, "dates.long")
+	if locale != lang.Fallback && format == lang.T(ctx, lang.Fallback, "dates.long") {
+		return at.Format(time.DateOnly)
+	}
+
+	return lang.Fill(format, "day", strconv.Itoa(at.Day()), "year", strconv.Itoa(at.Year()),
+		"month", lang.T(ctx, locale, "dates.months."+strconv.Itoa(int(at.Month()))))
 }
 
 // ogImageInfo is what og:image publishes: the URL absolute, alt never blank,

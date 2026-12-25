@@ -251,7 +251,10 @@ one tag per meta name).
 title and `seo.title_suffix` (`"- Acme"`), unless the title already names the
 suffix's text (`Acme`, separators trimmed) as a whole word, in any case; an
 empty title gives that text alone. A template (`seo.title_template`,
-`{site_name}`) renders as written. `site.name`, `seo.identity.name` and
+`{site_name}`) renders as written; `{date}` is a live page's publication date,
+"December 5, 2026", in English and Ukrainian, and in another language with
+`tbtop-cms::dates.long` and `dates.months.1`…`12` in the host's `lang/{locale}.json`
+(`2026-12-05` without them). `site.name`, `seo.identity.name` and
 `seo.title_suffix` are a string or a map by locale (`{"uk": "Акме", "en":
 "Acme"}`), read in the page's locale, else the default one: in
 `og:site_name`, the JSON-LD, `{site_name}`, the OG image, llms.txt and

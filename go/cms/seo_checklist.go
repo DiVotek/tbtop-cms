@@ -234,7 +234,7 @@ func (c *CMS) duplicateChecks(ctx context.Context, page *PageRow, locale string,
 			return nil, err
 		}
 		rc := c.newResolveContext(ctx, Locales{Locale: locale, Fallback: defaultLocale(languages), All: localeList(languages)}, now(ctx))
-		templates := seoTemplates{settings: settings, locale: locale, fallback: rc.Locales.Fallback}
+		templates := rc.seoTemplates(settings)
 		for i := range others {
 			other := &others[i]
 			if other.isErrorPage() {
