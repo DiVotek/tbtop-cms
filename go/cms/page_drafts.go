@@ -3,6 +3,7 @@ package cms
 import (
 	"context"
 	"slices"
+	"strconv"
 	"time"
 
 	"go.laravel.com/db"
@@ -419,4 +420,23 @@ func (c *CMS) discardDraft(ctx context.Context, page *PageRow, userID string) er
 
 		return auditEvent(ctx, auditPage.typ, live.ID, "draft_discarded", label, nil, nil, false)
 	})
+}
+
+// checkPageDrafts warns of drafts left behind by a site that no longer keeps
+// them: their edits neither show in the editor nor go live.
+func (c *CMS) checkPageDrafts(ctx context.Context, locale string) (HealthResult, error) {
+	const id = "page_drafts"
+	n, err := db.Table(tablePageDrafts).Count(ctx)
+	if err != nil {
+		return HealthResult{}, err
+	}
+	count := strconv.Itoa(int(n))
+	switch {
+	case !c.cfg.Drafts && n > 0:
+		return result(ctx, locale, id, HealthWarning, "left", "hints.left", "count", count), nil
+	case !c.cfg.Drafts:
+		return result(ctx, locale, id, HealthOK, "off", ""), nil
+	}
+
+	return result(ctx, locale, id, HealthOK, "ok", "", "count", count), nil
 }

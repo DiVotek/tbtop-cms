@@ -301,7 +301,9 @@ the draft loses its date, the editor shows why and the staff get
 `page.publish_failed` (Settings → Notifications).
 The API and MCP write the draft too (see [Pages API](#pages-api)); host code
 (`site.Pages()`, `site.SourcePages()`) writes the page itself. Shared blocks
-and layouts have no drafts.
+and layouts have no drafts; a shared block placed only in a draft counts as
+used. Turning `Drafts` off leaves stored drafts alone, and `cms:doctor` says
+how many there are.
 
 **Generated OG images.** Settings → SEO → Social → "Generate social images"
 (off by default) gives every page without a social image of its own a PNG

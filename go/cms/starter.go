@@ -154,8 +154,9 @@ func (c *CMS) applyStarter(ctx context.Context, category *PageRow, typ, userID s
 func (c *CMS) applyStarterTo(ctx context.Context, category *PageRow, pages []PageRow, starter []map[string]any, userID string, auditContext map[string]any) error {
 	for i := range pages {
 		before := &pages[i]
+		merged := mergeStarter(envelopeRows(before.Content()), starter)
 		values := db.Values{
-			"content":    jsonColumn(mergeStarter(envelopeRows(before.Content()), starter)),
+			"content":    jsonColumn(merged),
 			"updated_at": now(ctx), "lock_version": db.Raw("lock_version + 1"),
 		}
 		if userID != "" {
@@ -172,10 +173,48 @@ func (c *CMS) applyStarterTo(ctx context.Context, category *PageRow, pages []Pag
 		if err := c.recordSave(ctx, before, userID); err != nil {
 			return err
 		}
+		if err := c.applyStarterToDraft(ctx, before.ID, merged, starter); err != nil {
+			return err
+		}
 	}
 	label := auditPage.label(rowMap(category, "name"), category.ID, auditLocale(ctx))
 
 	return auditEvent(ctx, auditPage.typ, category.ID, "starter_blocks_applied", label, nil, auditContext, false)
+}
+
+// applyStarterToDraft syncs the draft of page id, whose blocks are now live,
+// with starter, or publishing it would undo the apply. A block new in both
+// keeps one id.
+func (c *CMS) applyStarterToDraft(ctx context.Context, id int64, live []any, starter []map[string]any) error {
+	draft, err := c.draftOf(ctx, id)
+	if err != nil || draft == nil {
+		return err
+	}
+	payload, base := asMap(decodeJSON(draft.RawPayload)), asMap(decodeJSON(draft.RawBase))
+	held, edited := payload["content"]
+	if !edited {
+		return nil
+	}
+	ids, had := map[string]any{}, map[string]bool{}
+	for _, row := range blockRows(live) {
+		ids[asString(row["tpl_id"])] = row["id"]
+	}
+	rows := envelopeRows(asList(held))
+	for _, row := range rows {
+		had[asString(row["tpl_id"])] = true
+	}
+	merged := mergeStarter(rows, starter)
+	for _, row := range blockRows(merged) {
+		tpl := asString(row["tpl_id"])
+		if tpl != "" && !had[tpl] && ids[tpl] != nil {
+			row["id"] = ids[tpl]
+		}
+	}
+	payload["content"], base["content"] = merged, live
+	_, err = db.Table(tablePageDrafts).WhereEq("id", draft.ID).
+		Update(ctx, db.Values{"payload": jsonColumn(payload), "base": jsonColumn(base)})
+
+	return err
 }
 
 // mergeStarter is the page's blocks after a structural sync with starter.

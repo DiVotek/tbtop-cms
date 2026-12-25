@@ -57,6 +57,7 @@ func TestADraftWaitsForPublish(t *testing.T) {
 	shows(t, guest, "/blog/first-post?draft=1", "Draft heading", false)
 	shows(t, client, "/blog/first-post", "Draft heading", false)
 	shows(t, client, "/blog/first-post?draft=1", "Draft heading", true)
+	shows(t, client, "/blog/first-post?draft=1", "Preview of edits that are not published yet", true)
 	if got := client.Get("/blog/first-post?draft=1").Header.Get("X-Robots-Tag"); got != "noindex" {
 		t.Errorf("X-Robots-Tag = %q, want noindex", got)
 	}
@@ -357,4 +358,45 @@ func TestTheAPISchedulesADraft(t *testing.T) {
 	guest.TravelTo(guest.Now().Add(2 * time.Hour))
 	guest.Command("schedule:run").AssertSuccessful()
 	shows(t, guest, "/blog/first-post", "Scheduled heading", true)
+}
+
+// A shared block only a draft places is in use, and Apply of a category's
+// starter reaches the drafts below it, or publishing one would undo it.
+func TestDraftsCountAsPlacesOfSharedAndStarterBlocks(t *testing.T) {
+	guest, client, panel := draftsAdmin(t)
+	as := guest.WithToken(goldenToken)
+	shared := status(t, as.PostJSON(api+"/shared-blocks", map[string]any{"kind": "callback", "name": "Call me", "data": map[string]any{}}), 201)["id"]
+	status(t, as.PutJSON(api+"/pages/11/blocks", map[string]any{"blocks": []any{map[string]any{"shared": shared}}}), 200)
+	status(t, as.Delete(api+"/shared-blocks/"+asJSON(shared)), 409)
+
+	pageEditor(panel, 10).CallAction("pageStarterBlockAdd_article_faq").AssertNotified("Block added to the starter")
+	pageEditor(panel, 10).CallAction("pageStarterBlocksApply_article").AssertNotified("Starter blocks applied to 4 pages")
+	live := column(t, client, "tbtop_pages", "content", "id", 11).([]any)
+	draft := column(t, client, "tbtop_page_drafts", "payload", "page_id", 11).(map[string]any)["content"].([]any)
+	if len(draft) != 2 || !strings.Contains(asJSON(draft), `"shared"`) {
+		t.Fatalf("draft = %s", asJSON(draft))
+	}
+	for _, block := range draft {
+		if b := block.(map[string]any); b["kind"] == "faq" && !strings.Contains(asJSON(live), asJSON(b["id"])) {
+			t.Errorf("the starter's block has another id in the draft: %s, live %s", asJSON(b), asJSON(live))
+		}
+	}
+	if body := pageEditor(panel, 11).Response().Body; strings.Contains(body, "changed after this draft was saved") {
+		t.Error("the editor takes Apply for someone else's change")
+	}
+}
+
+// Drafts left behind once Config.Drafts is off are doctor's to say; the page
+// saves as on any site without them.
+func TestDraftsLeftWithDraftsOff(t *testing.T) {
+	client, panel := blogAdmin(t)
+	client.Command("cms:doctor").AssertOutputContains("[OK] Page drafts: Off")
+	if err := db.Table("tbtop_page_drafts").Insert(client.Context(), db.Values{
+		"page_id": 11, "payload": `{"heading":{"en":"Left"}}`, "base": "{}", "slugs": "{}",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	client.Command("cms:doctor").AssertOutputContains("[WARN] Page drafts: Config.Drafts is off, but drafts are left: 1.")
+	pageEditor(panel, 11).AssertFieldVisible("status").Form("pageEditor").Fill(heading("Live at once")).Submit().AssertHasNoErrors()
+	shows(t, client, "/blog/first-post", "Live at once", true)
 }

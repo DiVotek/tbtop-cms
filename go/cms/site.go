@@ -256,6 +256,12 @@ func (c *CMS) answer(ctx context.Context, req siteRequest, at time.Time) (*answe
 		asMap(props["seo"])["noindex"] = true
 		headers = previewHeaders(disc)
 	}
+	if isDraft && page.Status == "published" {
+		cms := cloneMap(asMap(shared["cms"]))
+		cms["strings"] = map[string]any{"previewBanner": lang.T(ctx, locale, "pages.preview.edits_banner")}
+		shared = cloneMap(shared)
+		shared["cms"] = cms
+	}
 
 	return &answer{
 		kind:      answerPage,

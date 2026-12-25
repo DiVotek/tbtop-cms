@@ -125,7 +125,8 @@ func (c *CMS) pageEditor(s *admin.S, ctx *admin.PageCtx) (admin.Node, error) {
 	if row := findSlug(slugs, ctx.DefaultLocale()); row != nil {
 		path = &row.Path
 	}
-	footer := append([]admin.Node{s.Spacer(), s.Action("cancel").Label(tr(ctx.Ctx, "tbtop-admin::action.cancel")).URL(ctx.URL("cms.pages"))}, save("")...)
+	footer := append(c.draftActions(s, ctx.Ctx, target), s.Spacer(), s.Action("cancel").Label(tr(ctx.Ctx, "tbtop-admin::action.cancel")).URL(ctx.URL("cms.pages")))
+	footer = append(footer, save("")...)
 	if !page.IsSystem && !hasChildren {
 		footer = append([]admin.Node{c.pageDeleteAction(s, ctx.Ctx, page)}, footer...)
 	}
@@ -162,6 +163,7 @@ func (c *CMS) pageSidebar(s *admin.S, pctx *admin.PageCtx, page *PageRow, drafti
 	unpublishAt := s.Datetime("unpublish_at").Label(tr(ctx, "pages.fields.unpublish_at")).HelperText(tr(ctx, "pages.fields.unpublish_at_hint"))
 	publication := []admin.Node{s.Boolean("is_indexable").Label(tr(ctx, "pages.fields.is_indexable"))}
 	if drafting {
+		publishedAt.Label(tr(ctx, "pages.drafts.published_at")).HelperText(tr(ctx, "pages.drafts.published_at_hint"))
 		publication = append([]admin.Node{s.Datetime(draftScheduleField).Label(tr(ctx, "pages.drafts.schedule.field")).
 			HelperText(tr(ctx, "pages.drafts.schedule.hint"))}, append(publication, publishedAt, unpublishAt)...)
 	} else {

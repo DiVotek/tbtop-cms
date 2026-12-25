@@ -119,9 +119,20 @@ func (c *CMS) draftDate(ctx *admin.ActionCtx, target blockTarget, form map[strin
 	return at, true, refusal{}
 }
 
-// draftActions are the status bar's actions on a page whose edits go to a
-// draft; to is the page's address on the site.
-func (c *CMS) draftActions(s *admin.S, ctx *admin.Ctx, target blockTarget, to string) []admin.Node {
+// draftView is the status bar's link to the page with its draft; to is the
+// page's address on the site. None without a draft.
+func (c *CMS) draftView(s *admin.S, ctx *admin.Ctx, target blockTarget, to string) []admin.Node {
+	if target.draft == nil || target.live.isErrorPage() {
+		return nil
+	}
+
+	return []admin.Node{s.Action("pageDraftView").Label(tr(ctx, "pages.drafts.view")).Icon("eye").
+		URL(to + "?" + draftParam + "=1").OpenURLInNewTab()}
+}
+
+// draftActions are the footer's actions on a page whose edits go to a draft:
+// Unpublish and Discard edits.
+func (c *CMS) draftActions(s *admin.S, ctx *admin.Ctx, target blockTarget) []admin.Node {
 	if !target.drafting {
 		return nil
 	}
@@ -141,10 +152,6 @@ func (c *CMS) draftActions(s *admin.S, ctx *admin.Ctx, target blockTarget, to st
 		return effects.Redirect(actx.URL("cms.pages.edit", page.ID)), nil
 	}
 	if target.draft != nil {
-		if !page.isErrorPage() {
-			out = append(out, s.Action("pageDraftView").Label(tr(ctx, "pages.drafts.view")).Icon("eye").
-				URL(to+"?"+draftParam+"=1").OpenURLInNewTab())
-		}
 		out = append(out, s.Action("pageDraftDiscard").Label(tr(ctx, "pages.drafts.discard")).Color(admin.ColorDanger).Outlined().
 			Confirm(tr(ctx, "pages.drafts.discard_title"), tr(ctx, "pages.drafts.discard_confirm")).
 			Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {

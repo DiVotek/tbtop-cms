@@ -631,6 +631,15 @@
                     "suspicious": "Set APP_URL in .env to the real production URL — it feeds canonical tags, sitemap entries, and Open Graph URLs."
                 }
             },
+            "page_drafts": {
+                "label": "Page drafts",
+                "off": "Off: a save of a published page shows at once (Config.Drafts is not set).",
+                "ok": "On; pages with edits not published yet: :count.",
+                "left": "Config.Drafts is off, but drafts are left: :count. Their edits are not on the site and the editor does not show them.",
+                "hints": {
+                    "left": "Set Config.Drafts to publish or discard them; or empty tbtop_page_drafts if nobody needs them."
+                }
+            },
             "indexnow": {
                 "label": "IndexNow",
                 "off": "Off: search engines are not notified of page changes.",
@@ -1268,6 +1277,7 @@
         },
         "preview": {
             "banner": "Draft preview — this page is not published.",
+            "edits_banner": "Preview of edits that are not published yet. Visitors see the version before them.",
             "field_label": "Link",
             "helper": "Link is valid for :hours hours.",
             "copy": "Copy",
@@ -1305,6 +1315,8 @@
             "unpublish_title": "Take the page off the site?",
             "unpublish_confirm": "Visitors will no longer see it. Saved edits stay, without their publish time; unsaved changes in this form will be lost.",
             "unpublished": "Page unpublished",
+            "published_at": "Publish date",
+            "published_at_hint": "The date the page shows as published. A date to come takes the page off the site until then.",
             "moved_under": "The page on the site changed after this draft was saved. Publishing replaces that change with what is in this form.",
             "schedule": {
                 "field": "Publish the edits at",

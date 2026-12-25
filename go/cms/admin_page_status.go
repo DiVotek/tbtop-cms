@@ -39,8 +39,7 @@ func (c *CMS) pageStatusBar(s *admin.S, ctx *admin.PageCtx, target blockTarget, 
 	}
 	if target.draft != nil {
 		edited := tr(ctx.Ctx, "pages.drafts.edited")
-		nodes = append(nodes, s.DisplayValue(edited).Badge(admin.Badges{edited: {Color: admin.ColorWarning}}),
-			muted(s, short(target.draft.UpdatedAt)))
+		nodes = append(nodes, s.DisplayValue(edited).Badge(admin.Badges{edited: {Color: admin.ColorWarning}}))
 		if at := target.draft.PublishAt; at != nil {
 			nodes = append(nodes, muted(s, tr(ctx.Ctx, "pages.drafts.schedule.at", "at", short(at))))
 		}
@@ -77,7 +76,7 @@ func (c *CMS) pageStatusBar(s *admin.S, ctx *admin.PageCtx, target blockTarget, 
 	if preview != nil {
 		nodes = append(nodes, preview)
 	}
-	nodes = append(nodes, c.draftActions(s, ctx.Ctx, target, to)...)
+	nodes = append(nodes, c.draftView(s, ctx.Ctx, target, to)...)
 	nodes = append(nodes, save...)
 
 	return s.Flex(nodes...).Align("center").Gap(3).Wrap().Card().Class("text-xs"), nil

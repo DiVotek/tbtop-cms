@@ -114,11 +114,11 @@ func TestInstallThenDoctor(t *testing.T) {
 	}
 
 	adminUser(t, client, "owner@example.com")
-	client.Command("cms:doctor").AssertSuccessful().AssertErrorOutputContains("14 ok, 2 warning(s), 0 error(s).").
+	client.Command("cms:doctor").AssertSuccessful().AssertErrorOutputContains("15 ok, 2 warning(s), 0 error(s).").
 		AssertOutputContains("[OK] Scheduler heartbeat: Not checked")
 	// The cms's scheduled heartbeat is what doctor reads back.
 	client.Command("schedule:run").AssertSuccessful()
-	res := client.Command("cms:doctor").AssertSuccessful().AssertErrorOutputContains("14 ok, 2 warning(s), 0 error(s).")
+	res := client.Command("cms:doctor").AssertSuccessful().AssertErrorOutputContains("15 ok, 2 warning(s), 0 error(s).")
 	// The tests run on laravel-go's memory sessions, which a real install must not.
 	for _, want := range []string{"[OK] Owner and default language", "[OK] System pages", `[WARN] Session driver: The session driver is "memory"`} {
 		if !strings.Contains(res.Stdout, want) {

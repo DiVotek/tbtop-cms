@@ -81,6 +81,7 @@ func (c *CMS) healthChecks() []healthCheck {
 		{"page_types", c.checkPageTypes},
 		{"orphaned_shell_blocks", c.checkShellBlocks},
 		{"pages_api", c.checkPagesAPI},
+		{"page_drafts", c.checkPageDrafts},
 		{"robots_txt", staticFileCheck("robots_txt", "robots.txt", HealthError)},
 		{"llms_txt", staticFileCheck("llms_txt", "llms.txt", HealthWarning)},
 		{"session_driver", checkSessionDriver},

@@ -2,6 +2,7 @@ package cms
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"go.laravel.com/db"
@@ -186,7 +187,7 @@ func (s store) touchPagesPlacing(ctx context.Context, id int64, locales []string
 	}
 	at := now(ctx)
 	for _, p := range placements {
-		if p.Shared != id || p.PageID == 0 {
+		if p.Shared != id || p.PageID == 0 || p.Draft {
 			continue
 		}
 		if err := s.touchPage(ctx, p.PageID, locales, languages, at); err != nil {
@@ -212,6 +213,8 @@ type sharedPlacement struct {
 	PageID   int64
 	PageName map[string]any
 	Slot     string
+	// Draft: only the page's draft places it, the site does not show it there.
+	Draft bool
 }
 
 type contentScan struct {
@@ -220,16 +223,30 @@ type contentScan struct {
 	Content *string `db:"content"`
 }
 
-// sharedPlacements scans pages and layouts for shared refs.
+// sharedPlacements scans pages, their drafts and layouts for shared refs.
 func (s store) sharedPlacements(ctx context.Context) ([]sharedPlacement, error) {
 	pages, err := db.Table(tablePages).Select("id", "name", "content").OrderBy("sort_order").OrderBy("id").Get[contentScan](ctx)
 	if err != nil {
 		return nil, err
 	}
+	drafts, err := db.Table(tablePageDrafts).Get[pageDraft](ctx)
+	if err != nil {
+		return nil, err
+	}
+	drafted := map[int64][]int64{}
+	for _, d := range drafts {
+		drafted[d.PageID] = sharedRefs(asList(asMap(decodeJSON(d.RawPayload))["content"]))
+	}
 	var out []sharedPlacement
 	for _, page := range pages {
-		for _, shared := range sharedRefs(asList(decodeJSON(page.Content))) {
-			out = append(out, sharedPlacement{Shared: shared, PageID: page.ID, PageName: asMap(decodeJSON(page.Name))})
+		name, placed := asMap(decodeJSON(page.Name)), sharedRefs(asList(decodeJSON(page.Content)))
+		for _, shared := range placed {
+			out = append(out, sharedPlacement{Shared: shared, PageID: page.ID, PageName: name})
+		}
+		for _, shared := range drafted[page.ID] {
+			if !slices.Contains(placed, shared) {
+				out = append(out, sharedPlacement{Shared: shared, PageID: page.ID, PageName: name, Draft: true})
+			}
 		}
 	}
 	layouts, err := s.layouts(ctx)
