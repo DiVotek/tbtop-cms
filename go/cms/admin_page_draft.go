@@ -19,6 +19,11 @@ func (c *CMS) pageTarget(ctx context.Context, page *PageRow) (blockTarget, error
 	if err != nil {
 		return blockTarget{}, err
 	}
+
+	return c.targetOf(ctx, page, draft)
+}
+
+func (c *CMS) targetOf(ctx context.Context, page *PageRow, draft *pageDraft) (blockTarget, error) {
 	shown, err := draft.over(page)
 	if err != nil {
 		return blockTarget{}, err

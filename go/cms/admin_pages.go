@@ -384,7 +384,6 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, target blockTarget, form map[st
 	}
 	ch := pageFormChanges(form, page, content, c.foldTypeFields(form, page))
 	c.foldSchemaFields(form, page, ch.Seo)
-	ch.Draft = target.draft.values()
 	ch.KeepContent = c.isSourceBacked(page.Type)
 	ch.ExpectedLock = -1
 	if v, ok := form["lock_version"]; ok && v != nil {
@@ -460,17 +459,19 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, target blockTarget, form map[st
 	if target.drafting && !publish {
 		return refusal{}, c.saveDraftForm(ctx, target, ch, form)
 	}
-	page = stored
-	unchanged, err := c.editorSaveUnchanged(ctx, target, ch, form)
-	if err != nil {
-		return refusal{}, err
-	}
-	if unchanged {
-		if target.draft == nil {
-			return refusal{}, nil
+	if target.drafting {
+		slugs, err := c.editorSlugs(ctx, ch.Type, target.draft, form)
+		if err != nil {
+			return refusal{}, err
 		}
+		values := target.draft.values()
+		maps.Copy(values, ch.values(now(ctx)))
 
-		return refusal{}, c.lockedPage(ctx, page, func(ctx context.Context, _ *PageRow) error { return c.dropDraft(ctx, page.ID) })
+		return refusal{}, c.publishDraft(ctx, stored, values, slugs, ch.ExpectedLock, ch.UpdatedBy)
+	}
+	unchanged, err := c.editorSaveUnchanged(ctx, page, ch, form)
+	if unchanged || err != nil {
+		return refusal{}, err
 	}
 
 	return refusal{}, audited(ctx, auditPage, page.ID, statusEvent(page.Status, ch.Status), nil, func() error {
@@ -492,15 +493,12 @@ func (c *CMS) savePageForm(ctx *admin.ActionCtx, target blockTarget, form map[st
 			return err
 		}
 
-		slugs, err := c.editorSlugs(ctx, fresh.Type, target.draft, form)
+		slugs, err := c.editorSlugs(ctx, fresh.Type, nil, form)
 		if err != nil {
 			return err
 		}
-		if err := c.syncSlugs(ctx, fresh, slugs); err != nil || target.draft == nil {
-			return err
-		}
 
-		return c.dropDraft(ctx, page.ID)
+		return c.syncSlugs(ctx, fresh, slugs)
 	})
 }
 
@@ -538,12 +536,11 @@ func (c *CMS) editorSlugs(ctx context.Context, typ string, draft *pageDraft, for
 // editorSaveUnchanged reports a save that would leave the page and its
 // slugs as they are: it writes nothing, no revision or audit entry, and
 // updated_at stays.
-func (c *CMS) editorSaveUnchanged(ctx context.Context, target blockTarget, ch pageChanges, form map[string]any) (bool, error) {
-	page := target.live
+func (c *CMS) editorSaveUnchanged(ctx context.Context, page *PageRow, ch pageChanges, form map[string]any) (bool, error) {
 	if pageWriteChanges(page, ch.values(now(ctx))) {
 		return false, nil
 	}
-	slugs, err := c.editorSlugs(ctx, page.Type, target.draft, form)
+	slugs, err := c.editorSlugs(ctx, page.Type, nil, form)
 	if err != nil {
 		return false, err
 	}

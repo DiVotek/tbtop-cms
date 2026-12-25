@@ -204,10 +204,21 @@ func starterJSON(p *PageRow) *Object {
 	return out
 }
 
-// pageAnswer is page p as one page's answer: its blocks and its ETag too
-// (and a category's starter_blocks).
+// pageAnswer is stored page p as one page's answer, its draft over it.
 func (a *apiCall) pageAnswer(status int, p *PageRow) (apiAnswer, error) {
-	body, err := a.pageJSON(p)
+	t, err := a.target(p)
+	if err != nil {
+		return apiAnswer{}, err
+	}
+
+	return a.targetAnswer(status, t)
+}
+
+// targetAnswer is t.page as one page's answer: its blocks and its ETag too
+// (and a category's starter_blocks).
+func (a *apiCall) targetAnswer(status int, t blockTarget) (apiAnswer, error) {
+	p := t.page
+	body, err := a.pageJSON(t)
 	if err != nil {
 		return apiAnswer{}, err
 	}
@@ -238,13 +249,19 @@ type blockItem struct {
 // for a new one. A block of a kind the site no longer has is kept by its id,
 // as stored. A required field must hold a value while the block is active.
 func (a *apiCall) putBlocks() (apiAnswer, error) {
-	p, refused, err := a.find()
+	t, refused, err := a.open()
 	if refused != nil || err != nil {
 		return deref(refused), err
 	}
+	p := t.page
 	refusal, expected := a.guard(p)
 	if refusal != nil {
 		return *refusal, nil
+	}
+	var errs apiErrors
+	publish := a.takePublish(t, &errs)
+	if !errs.empty() {
+		return apiInvalid(&errs), nil
 	}
 	content, invalid, err := a.blocksInput(p.Content())
 	if invalid != nil || err != nil {
@@ -252,11 +269,11 @@ func (a *apiCall) putBlocks() (apiAnswer, error) {
 	}
 	// A list that leaves the blocks as they are writes nothing: the page's
 	// updated_at (its dateModified) and version stay.
-	if sameBlocks(content, p.Content()) {
-		return a.pageAnswer(200, p)
+	if sameBlocks(content, p.Content()) && !publish {
+		return a.targetAnswer(200, t)
 	}
 
-	return a.writePage(p, db.Values{"content": jsonColumn(content)}, expected, nil)
+	return a.writeTarget(t, db.Values{"content": jsonColumn(content)}, expected, nil, publish)
 }
 
 // sameBlocks reports two block lists that differ at most in their rows'
@@ -332,16 +349,18 @@ func (a *apiCall) blocksFrom(held []any, input map[string]any, errs *apiErrors) 
 // and its active; the page's other blocks stay. The answer adds changes,
 // the values the write moved.
 func (a *apiCall) patchBlock() (apiAnswer, error) {
-	p, refused, err := a.find()
+	t, refused, err := a.open()
 	if refused != nil || err != nil {
 		return deref(refused), err
 	}
+	p := t.page
 	refusal, expected := a.guard(p)
 	if refusal != nil {
 		return *refusal, nil
 	}
 	id := a.param("block")
 	var errs apiErrors
+	publish := a.takePublish(t, &errs)
 	unknownKeys(a.input, []string{"data", "active"}, &errs)
 	list := []any{}
 	var before map[string]any
@@ -372,10 +391,10 @@ func (a *apiCall) patchBlock() (apiAnswer, error) {
 		}
 	}
 	answer := apiAnswer{}
-	if sameBlocks(content, p.Content()) {
-		answer, err = a.pageAnswer(200, p)
+	if sameBlocks(content, p.Content()) && !publish {
+		answer, err = a.targetAnswer(200, t)
 	} else {
-		answer, err = a.writePage(p, db.Values{"content": jsonColumn(content)}, expected, nil)
+		answer, err = a.writeTarget(t, db.Values{"content": jsonColumn(content)}, expected, nil, publish)
 	}
 	if page, ok := answer.body.(*Object); ok && err == nil && answer.status < 400 {
 		page.Set("changes", blockChanges(before, after))

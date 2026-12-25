@@ -155,3 +155,108 @@ func TestABlockAddedToAPublishedPageWaitsInTheDraft(t *testing.T) {
 		t.Errorf("the draft has no new block: %s", draft)
 	}
 }
+
+// draftsAPI is the blog with Config.Drafts on, its guest and API clients.
+func draftsAPI(t *testing.T) (*laraveltest.Client, *laraveltest.Client) {
+	t.Helper()
+	guest, _, _ := draftsAdmin(t)
+
+	return guest, guest.WithToken(goldenToken)
+}
+
+func enHeading(text string) map[string]any {
+	return map[string]any{"translations": map[string]any{"en": map[string]any{"heading": text}}}
+}
+
+func headingOf(page map[string]any) any {
+	return page["translations"].(map[string]any)["en"].(map[string]any)["heading"]
+}
+
+// An API write of a published page fills its draft: reads answer with it,
+// live=1 with the page, and publish puts it on the site.
+func TestAnAPIWriteOfAPublishedPageWaitsInItsDraft(t *testing.T) {
+	guest, as := draftsAPI(t)
+	page := status(t, as.PatchJSON(api+"/pages/11", enHeading("From the API")), 200)
+	if page["draft"] != true || headingOf(page) != "From the API" || page["display_state"] != "published" {
+		t.Errorf("answer: draft %v, heading %v, state %v", page["draft"], headingOf(page), page["display_state"])
+	}
+	shows(t, guest, "/blog/first-post", "From the API", false)
+	link, _ := page["preview_url"].(map[string]any)["en"].(string)
+	if link == "" {
+		t.Fatal("a draft has a preview_url")
+	}
+	shows(t, guest, strings.TrimPrefix(link, "http://localhost"), "From the API", true)
+
+	if live := status(t, as.GetJSON(api+"/pages/11?live=1"), 200); headingOf(live) == "From the API" || live["draft"] != true {
+		t.Errorf("live=1: draft %v, heading %v", live["draft"], headingOf(live))
+	}
+	for _, row := range status(t, as.GetJSON(api+"/pages"), 200)["data"].([]any) {
+		row := row.(map[string]any)
+		if is11 := asJSON(row["id"]) == "11"; row["draft"] != is11 || is11 && headingOf(row) != "From the API" {
+			t.Errorf("list row %v: draft %v, heading %v", row["id"], row["draft"], headingOf(row))
+		}
+	}
+
+	stale := page["lock_version"]
+	page = status(t, as.PatchJSON(api+"/pages/11", map[string]any{"external_id": "ext-11", "translations": map[string]any{"en": map[string]any{"summary": "Short"}}}), 200)
+	if headingOf(page) != "From the API" || page["external_id"] != "ext-11" {
+		t.Errorf("a second write lost the first: %v, %v", headingOf(page), page["external_id"])
+	}
+	if got := status(t, as.GetJSON(api+"/pages/11?live=1"), 200)["external_id"]; got != "ext-11" {
+		t.Errorf("external_id = %v: it is not content, it is written at once", got)
+	}
+	status(t, as.WithHeader("If-Match", `"`+asJSON(stale)+`"`).PatchJSON(api+"/pages/11", enHeading("Stale")), 412)
+
+	page = status(t, as.PostJSON(api+"/pages/11/publish", nil), 200)
+	if page["draft"] != false || headingOf(page) != "From the API" {
+		t.Errorf("published: draft %v, heading %v", page["draft"], headingOf(page))
+	}
+	shows(t, guest, "/blog/first-post", "From the API", true)
+	status(t, as.PostJSON(api+"/pages/11/publish", nil), 409)
+}
+
+// "publish": true writes the page at once with the rest of its draft; a page
+// or a block that is not whole keeps the draft off the site.
+func TestAnAPIWriteCanPublishAtOnce(t *testing.T) {
+	guest, as := draftsAPI(t)
+	status(t, as.PatchJSON(api+"/pages/11", enHeading("Waiting heading")), 200)
+	body := map[string]any{"publish": true, "translations": map[string]any{"en": map[string]any{"summary": "Sent now"}}}
+	if page := status(t, as.PatchJSON(api+"/pages/11", body), 200); page["draft"] != false {
+		t.Errorf("draft = %v", page["draft"])
+	}
+	shows(t, guest, "/blog/first-post", "Waiting heading", true)
+	status(t, as.PatchJSON(api+"/pages/13", body), 422)
+
+	status(t, as.PatchJSON(api+"/pages/11", map[string]any{"translations": map[string]any{"en": map[string]any{"name": ""}}}), 422)
+	status(t, as.PutJSON(api+"/pages/1/blocks", map[string]any{"blocks": []any{}}), 200)
+	if n := len(column(t, guest, "tbtop_pages", "content", "id", 1).([]any)); n == 0 {
+		t.Error("PUT blocks emptied the published page")
+	}
+	status(t, as.PutJSON(api+"/pages/1/blocks", map[string]any{"publish": true, "blocks": []any{}}), 200)
+	if n := len(column(t, guest, "tbtop_pages", "content", "id", 1).([]any)); n != 0 {
+		t.Errorf("publish: true left %d blocks", n)
+	}
+}
+
+// The MCP operations write drafts as the API does.
+func TestAnMCPWriteWaitsInTheDraft(t *testing.T) {
+	guest, _ := draftsAPI(t)
+	got, refused := toolCall(t, guest, goldenToken, "cms.pages.update", map[string]any{
+		"id": 11, "translations": map[string]any{"en": map[string]any{"heading": "From an agent"}}})
+	if refused || got["draft"] != true {
+		t.Fatalf("update = %v", got)
+	}
+	live, _ := toolCall(t, guest, goldenToken, "cms.pages.get", map[string]any{"id": 11, "live": true})
+	if headingOf(live) == "From an agent" {
+		t.Error("live: true shows the draft")
+	}
+	list, _ := toolCall(t, guest, goldenToken, "cms.pages.list", nil)
+	if !strings.Contains(asJSON(list), `"draft":true`) {
+		t.Errorf("list = %v", list)
+	}
+	got, refused = toolCall(t, guest, goldenToken, "cms.pages.publish", map[string]any{"id": 11, "lock_version": got["lock_version"]})
+	if refused || got["draft"] != false {
+		t.Errorf("publish = %v", got)
+	}
+	shows(t, guest, "/blog/first-post", "From an agent", true)
+}

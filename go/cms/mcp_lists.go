@@ -155,9 +155,13 @@ func (c *CMS) listPages(r *web.Request, list mcp.List) (mcp.Page[pageBrief], err
 	if err != nil {
 		return mcp.Page[pageBrief]{}, err
 	}
+	targets, err := a.targets(rows)
+	if err != nil {
+		return mcp.Page[pageBrief]{}, err
+	}
 	items := make([]pageBrief, len(rows))
-	for i := range rows {
-		if items[i], err = a.pageBrief(&rows[i], slugs); err != nil {
+	for i, t := range targets {
+		if items[i], err = a.pageBrief(t, slugs); err != nil {
 			return mcp.Page[pageBrief]{}, err
 		}
 	}
@@ -165,9 +169,10 @@ func (c *CMS) listPages(r *web.Request, list mcp.List) (mcp.Page[pageBrief], err
 	return mcp.PageOf(items, list), nil
 }
 
-// pageBrief is p in brief, its URLs as the page answer gives them.
-func (a *apiCall) pageBrief(p *PageRow, slugs []SlugRow) (pageBrief, error) {
-	full, err := a.c.apiPage(a, p, slugs, nil, a.locales, now(a))
+// pageBrief is t.page in brief, its URLs as the page answer gives them.
+func (a *apiCall) pageBrief(t blockTarget, slugs []SlugRow) (pageBrief, error) {
+	p := t.page
+	full, err := a.c.apiPage(a, t, slugs, nil, a.locales, now(a))
 	if err != nil {
 		return pageBrief{}, err
 	}
@@ -178,7 +183,7 @@ func (a *apiCall) pageBrief(p *PageRow, slugs []SlugRow) (pageBrief, error) {
 		return pageBrief{}, err
 	}
 	brief := pageBrief{ID: p.ID, ParentID: p.ParentID, Type: p.Type, Subtype: p.Subtype, Status: p.Status,
-		DisplayState: displayState(p, now(a)), Name: map[string]*string{}, URL: view.URL, LockVersion: p.LockVersion,
+		DisplayState: displayState(t.live, now(a)), Draft: t.draft != nil, Name: map[string]*string{}, URL: view.URL, LockVersion: p.LockVersion,
 		Blocks: []string{}, SEOMissing: []string{}}
 	if at, ok := isoTime(p.UpdatedAt).(string); ok {
 		brief.UpdatedAt = &at

@@ -90,9 +90,14 @@ func numericID(value any) any {
 
 // apiPage is a page as the API returns it: its own attributes, its texts and
 // SEO per locale with the locale's slug, its type fields, and where it lives
-// per locale. preview_url is the signed draft link while the page is not live.
-func (c *CMS) apiPage(ctx context.Context, p *PageRow, slugs []SlugRow, fields apiTypeFields, locales apiLocales, at time.Time) (*Object, error) {
-	canPreview := canPreview(p, at)
+// per locale. preview_url is the signed draft link while the page is not live
+// or has a draft. display_state is the site's: a draft does not change it.
+func (c *CMS) apiPage(ctx context.Context, t blockTarget, stored []SlugRow, fields apiTypeFields, locales apiLocales, at time.Time) (*Object, error) {
+	p, slugs := t.page, stored
+	if t.page != t.live {
+		slugs = t.draft.overSlugs(stored)
+	}
+	canPreview := t.draft != nil || canPreview(t.live, at)
 	seo := p.Seo()
 	translations, urls, previews := &Object{}, &Object{}, &Object{}
 	for _, locale := range locales.writable {
@@ -110,7 +115,7 @@ func (c *CMS) apiPage(ctx context.Context, p *PageRow, slugs []SlugRow, fields a
 		urls.Set(locale, url)
 		var preview any
 		if slug != nil && canPreview {
-			link, err := c.previewLink(ctx, slug.Path, locale, locales.def, false)
+			link, err := c.previewLink(ctx, slug.Path, locale, locales.def, t.draft != nil)
 			if err != nil {
 				return nil, err
 			}
@@ -132,7 +137,7 @@ func (c *CMS) apiPage(ctx context.Context, p *PageRow, slugs []SlugRow, fields a
 
 	return Obj(
 		"id", p.ID, "parent_id", p.ParentID, "type", p.Type, "subtype", p.Subtype, "child_type", childType,
-		"status", p.Status, "display_state", displayState(p, at),
+		"status", p.Status, "display_state", displayState(t.live, at),
 		"published_at", isoTime(p.PublishedAt), "unpublish_at", isoTime(p.UnpublishAt),
 		"is_indexable", p.IsIndexable, "image", image, "og_image", numericID(seo["og_image"]),
 		"translations", translations, "fields", typeFields, "url", urls, "preview_url", previews,

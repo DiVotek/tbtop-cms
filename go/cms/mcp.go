@@ -172,6 +172,9 @@ func (c *CMS) mcpOps(o *mcp.Ops) {
 		if t.page && t.writes {
 			t.whole = true
 		}
+		if c.cfg.Drafts {
+			t.drafts(properties)
+		}
 		if t.whole {
 			properties["return"] = map[string]any{"type": "string", "enum": []string{"page"},
 				"description": `"page": answer with the whole record, not only its ids and lock_version.`}
@@ -196,6 +199,18 @@ func (c *CMS) mcpOps(o *mcp.Ops) {
 		}
 	}
 	c.listOps(o)
+}
+
+// drafts adds to a page operation what it takes on a site that keeps drafts.
+func (t mcpTool) drafts(properties map[string]any) {
+	switch t.path {
+	case "cms.pages.get", "cms.pages.check", "cms.pages.markdown":
+		properties["live"] = map[string]any{"type": "boolean",
+			"description": "true: the page as the site shows it, without its edits not published yet."}
+	case "cms.pages.update", "cms.pages.setBlocks", "cms.pages.updateBlock":
+		properties["publish"] = map[string]any{"type": "boolean",
+			"description": "On a published page the write waits in its draft until cms.pages.publish; true puts it, and the rest of the draft, on the site at once."}
+	}
 }
 
 // runTool opens an API call of the request's token and runs t on args.
@@ -246,7 +261,7 @@ func compactPage(page *Object) *Object {
 		return page
 	}
 	out := &Object{}
-	for _, key := range []string{"id", "type", "subtype", "title", "status", "display_state", "lock_version", "url", "preview_url", "changes"} {
+	for _, key := range []string{"id", "type", "subtype", "title", "status", "display_state", "lock_version", "url", "preview_url", "draft", "changes"} {
 		if v, ok := page.Get(key); ok {
 			out.Set(key, v)
 		}

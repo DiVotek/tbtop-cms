@@ -140,6 +140,8 @@ type apiCall struct {
 	params map[string]string
 	// version is the If-Match an MCP call names in its arguments.
 	version string
+	// host: host code calls (hostCall); it knows no drafts.
+	host bool
 }
 
 // apiHandler checks the bearer, the user, the limit and the abilities, then

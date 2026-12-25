@@ -110,10 +110,11 @@ type checkIssue struct{ level, field, message string }
 // in a locale the site shows: errors block a good publish, warnings are
 // worth a look.
 func (a *apiCall) checkPage() (apiAnswer, error) {
-	p, refused, err := a.find()
+	t, refused, err := a.openRead()
 	if refused != nil || err != nil {
 		return deref(refused), err
 	}
+	p := t.page
 	slugs, err := a.c.store.slugs(a, []int64{p.ID})
 	if err != nil {
 		return apiAnswer{}, err
@@ -139,6 +140,9 @@ func (a *apiCall) checkPage() (apiAnswer, error) {
 		}
 	}
 	issues = append(issues, a.checkBlocks(p)...)
+	if t.draft != nil && p != t.live {
+		add("warning", "draft", "The page has edits that are not published yet: visitors see the version before them.")
+	}
 	if p.Status != "published" {
 		add("warning", "status", "The page is a draft: visitors do not see it.")
 	}
@@ -255,10 +259,11 @@ func hasSlug(slugs []SlugRow, locale string) bool {
 // markdown twin shows it, a draft too, whether or not the site serves
 // markdown to visitors.
 func (a *apiCall) pageMarkdown() (apiAnswer, error) {
-	p, refused, err := a.find()
+	t, refused, err := a.openRead()
 	if refused != nil || err != nil {
 		return deref(refused), err
 	}
+	p := t.page
 	locale := a.locales.def
 	if v, ok := a.input["locale"].(string); ok && v != "" {
 		locale = v
@@ -396,6 +401,9 @@ func (a *apiCall) describeNotes() []any {
 		"Fields read `key (label): kind, flags`. A page has page_fields plus its type's fields (under fields.*).",
 		"A media value takes an id or {url, alt}: the file is imported into the library.",
 		"A page publishes one of its type's schema_types in its JSON-LD (the first unless it picked another). Pick one and fill the type's fields with \"schema\": {\"type\", \"fields\"} on a page write; the page answer shows them.",
+	}
+	if a.c.cfg.Drafts {
+		common = append(common, "A write of a published page goes to its draft and the site keeps the published version: the answer has draft: true. Publishing the page puts the draft on the site; \"publish\": true on a write does both at once. A read answers with the draft over the page; live=1 reads what the site shows.")
 	}
 	if a.params != nil {
 		return append(common,

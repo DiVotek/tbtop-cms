@@ -291,9 +291,60 @@ func (c *CMS) lockedPage(ctx context.Context, page *PageRow, fn func(ctx context
 	})
 }
 
-// dropDraft removes page id's draft and moves the page's version.
+// publishDraft writes values (the draft's columns among them) and slugs to
+// page at version expected and drops the draft, all of it or none.
+// errPageConflict when the page moved on. Values that leave the page as it is
+// only drop the draft: its updated_at stays.
+func (c *CMS) publishDraft(ctx context.Context, page *PageRow, values db.Values, slugs map[string]string, expected int64, userID string) error {
+	if expected < 0 {
+		// The draft was read at page's version: a later one is not in values.
+		expected = page.LockVersion
+	}
+
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if !pageWriteChanges(page, values) {
+			moved, err := c.slugsMove(ctx, page, slugs)
+			if err != nil {
+				return err
+			}
+			if !moved {
+				return c.lockedPage(ctx, page, func(ctx context.Context, live *PageRow) error { return c.dropDraft(ctx, live.ID) })
+			}
+		}
+
+		return audited(ctx, auditPage, page.ID, statusEvent(page.Status, asString(values["status"])), nil, func() error {
+			written, err := c.store.updatePageIf(ctx, page.ID, values, userID, expected)
+			if err != nil {
+				return err
+			}
+			if !written {
+				return errPageConflict
+			}
+			if err := c.writePageRefs(ctx, page.ID); err != nil {
+				return err
+			}
+			if err := c.recordSave(ctx, page, userID); err != nil {
+				return err
+			}
+			fresh, err := c.store.page(ctx, page.ID)
+			if err != nil {
+				return err
+			}
+			if fresh == nil {
+				return errPageConflict
+			}
+			if err := c.syncSlugs(ctx, fresh, slugs); err != nil {
+				return err
+			}
+
+			return c.dropDraft(ctx, page.ID)
+		})
+	})
+}
+
+// dropDraft removes page id's draft, if any, and moves the page's version.
 func (c *CMS) dropDraft(ctx context.Context, id int64) error {
-	if _, err := db.Table(tablePageDrafts).WhereEq("page_id", id).Delete(ctx); err != nil {
+	if n, err := db.Table(tablePageDrafts).WhereEq("page_id", id).Delete(ctx); err != nil || n == 0 {
 		return err
 	}
 

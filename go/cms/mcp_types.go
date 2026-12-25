@@ -22,13 +22,14 @@ type pageView struct {
 	Translations map[string]pageTexts  `json:"translations" desc:"By locale."`
 	Fields       any                   `json:"fields" desc:"The page type's own fields by key, as cms.site.describe lists them."`
 	URL          map[string]*string    `json:"url" desc:"By locale; null where the page has no address."`
-	PreviewURL   map[string]*string    `json:"preview_url" desc:"By locale: a signed link to the draft while the page is not live."`
+	PreviewURL   map[string]*string    `json:"preview_url" desc:"By locale: a signed link to the draft while the page is not live or has edits not published yet."`
 	CreatedAt    *string               `json:"created_at"`
 	UpdatedAt    *string               `json:"updated_at"`
 	ExternalID   *string               `json:"external_id"`
 	LockVersion  int64                 `json:"lock_version" desc:"Pass it to the next write."`
 	Schema       map[string]any        `json:"schema" desc:"Its JSON-LD type and facts."`
 	Blocks       []blockView           `json:"blocks" desc:"In order; send them back to cms.pages.setBlocks as they are, changed."`
+	Draft        *bool                 `json:"draft,omitempty" desc:"On a site that keeps drafts: the page has edits not published yet, and this answer includes them."`
 	Starters     map[string][]blockRef `json:"starter_blocks,omitempty" desc:"A category's: by child type, the blocks a new child page starts with."`
 }
 
@@ -45,6 +46,7 @@ type pageBrief struct {
 	URL          map[string]*string `json:"url" desc:"By locale; null where the page has no address."`
 	UpdatedAt    *string            `json:"updated_at"`
 	LockVersion  int64              `json:"lock_version"`
+	Draft        bool               `json:"draft,omitempty" desc:"It has edits not published yet; the rest here includes them."`
 	Blocks       []string           `json:"blocks" desc:"Its block kinds, in order."`
 	SEOMissing   []string           `json:"seo_missing" desc:"SEO texts it lacks in the locales the site shows: \"uk.title\", \"en.description\"."`
 }
@@ -85,6 +87,7 @@ type pageWritten struct {
 	LockVersion  int64              `json:"lock_version" desc:"Pass it to the next write."`
 	URL          map[string]*string `json:"url"`
 	PreviewURL   map[string]*string `json:"preview_url"`
+	Draft        *bool              `json:"draft,omitempty" desc:"On a site that keeps drafts: true while the page has edits visitors do not see yet."`
 	Blocks       []blockRef         `json:"blocks"`
 	Changes      []blockMoved       `json:"changes,omitempty" desc:"cms.pages.updateBlock: the values it moved."`
 }

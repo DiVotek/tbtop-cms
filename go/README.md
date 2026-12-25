@@ -293,8 +293,9 @@ admin sees the draft at `?draft=1`, a guest through the editor's signed
 preview link. A draft is one row per page in `tbtop_page_drafts`; the page's
 own row does not change, so the cache, IndexNow and model listeners hear
 nothing until the publish. A page that is not published yet saves as before.
-Shared blocks and layouts have no drafts, and host code (`site.Pages()`)
-and the API write the page itself.
+The API and MCP write the draft too (see [Pages API](#pages-api)); host code
+(`site.Pages()`, `site.SourcePages()`) writes the page itself. Shared blocks
+and layouts have no drafts.
 
 **Generated OG images.** Settings → SEO → Social → "Generate social images"
 (off by default) gives every page without a social image of its own a PNG
@@ -1159,6 +1160,15 @@ that a page holds answers 200 with that page instead of making another one,
 and `GET pages?external_id=` finds it. Any media value (`image`, `og_image`, a
 media field of the type or a block) also takes `{"url", "alt", "name"}`: the
 file is imported into the library first, as `POST media` does.
+
+With `Config.Drafts` on, a write of a published page (PATCH, PUT blocks, PATCH
+a block) goes to its draft: the answer has `"draft": true`, the edits, and a
+`preview_url` that shows them. `POST pages/{id}/publish` puts the draft on the
+site, checked as `check` does (names, required block values); `"publish":
+true` in the write itself does both at once. Reads answer with the edits laid
+over the page, `?live=1` (MCP `live: true`) with what the site shows.
+`external_id` is written at once, and the page and its draft share one
+`lock_version`.
 
 For an agent working on the site alone: `GET describe` (locales, page types
 with their fields and allowed children, block kinds, page counts in one call;

@@ -41,7 +41,7 @@ func cmsTools() []mcpTool {
 				"unpublish_at": map[string]any{"type": []string{"string", "null"}, "description": "When the page comes off the site (a date or date-time, after published_at)."},
 			}), required: []string{"translations"}},
 		{path: "cms.pages.update", writes: true, page: true, versioned: true, run: (*apiCall).update, returns: returns[pageWritten],
-			description: "Change a page's texts, fields, images, external_id, subtype, parent, indexing or its publish and unpublish times: only the keys sent are written, a translation's texts too. On a published page the change goes live. A new parent_id moves the page and its subtree (their URLs follow), where the tree allows it.",
+			description: "Change a page's texts, fields, images, external_id, subtype, parent, indexing or its publish and unpublish times: only the keys sent are written, a translation's texts too. On a published page the change goes live, unless the site keeps drafts (then see publish). A new parent_id moves the page and its subtree (their URLs follow), where the tree allows it.",
 			properties: withBody(map[string]any{
 				"subtype":      map[string]any{"type": []string{"string", "null"}, "description": "A subtype of the page's type from cms.site.describe; null for none."},
 				"parent_id":    map[string]any{"type": []string{"integer", "null"}, "description": "The new parent page; null for the top level."},
@@ -64,7 +64,7 @@ func cmsTools() []mcpTool {
 				"data": toolObj("Field values to change; translatable ones by locale."), "active": map[string]any{"type": "boolean", "description": "false hides the block."}},
 			required: []string{"block"}},
 		{path: "cms.pages.publish", writes: true, page: true, versioned: true, run: (*apiCall).publish, returns: returns[pageWritten],
-			description: "Publish a draft now, or at published_at. Refused while a shown locale has no name.",
+			description: "Publish a draft now, or at published_at; on a site that keeps drafts, also a published page's edits. Refused while a shown locale has no name.",
 			properties:  map[string]any{"published_at": toolStr("A date or date-time; default now.")}},
 		{path: "cms.pages.unpublish", writes: true, page: true, versioned: true, run: (*apiCall).unpublish, returns: returns[pageWritten],
 			description: "Take a published page back to draft."},

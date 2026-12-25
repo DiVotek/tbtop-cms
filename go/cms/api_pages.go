@@ -42,13 +42,25 @@ func (a *apiCall) s() *admin.S {
 	return admin.NewS(ctx)
 }
 
-func (a *apiCall) pageJSON(p *PageRow) (*Object, error) {
-	slugs, err := a.c.store.slugs(a, []int64{p.ID})
+func (a *apiCall) pageJSON(t blockTarget) (*Object, error) {
+	slugs, err := a.c.store.slugs(a, []int64{t.live.ID})
 	if err != nil {
 		return nil, err
 	}
+	body, err := a.c.apiPage(a, t, slugs, a.c.apiFieldsFor(a.s(), t.page.Type, t.page.subtype()), a.locales, now(a))
+	if err == nil {
+		a.markDraft(body, t)
+	}
 
-	return a.c.apiPage(a, p, slugs, a.c.apiFieldsFor(a.s(), p.Type, p.subtype()), a.locales, now(a))
+	return body, err
+}
+
+// markDraft says in a page's answer whether it has edits not published yet,
+// on a site that keeps drafts.
+func (a *apiCall) markDraft(body *Object, t blockTarget) {
+	if a.c.cfg.Drafts && !a.host {
+		body.Set("draft", t.draft != nil)
+	}
 }
 
 func orEmpty[T any](list []T) []T {
@@ -262,18 +274,23 @@ func (a *apiCall) index() (apiAnswer, error) {
 	if err != nil {
 		return apiAnswer{}, err
 	}
+	targets, err := a.targets(window)
+	if err != nil {
+		return apiAnswer{}, err
+	}
 	fields := map[string]apiTypeFields{}
 	data := []any{}
-	for i := range window {
-		p := &window[i]
+	for _, t := range targets {
+		p := t.page
 		shape := p.Type + "/" + p.subtype()
 		if _, ok := fields[shape]; !ok {
 			fields[shape] = a.c.apiFieldsFor(a.s(), p.Type, p.subtype())
 		}
-		row, err := a.c.apiPage(a, p, slugs, fields[shape], a.locales, now(a))
+		row, err := a.c.apiPage(a, t, slugs, fields[shape], a.locales, now(a))
 		if err != nil {
 			return apiAnswer{}, err
 		}
+		a.markDraft(row, t)
 		data = append(data, row)
 	}
 
@@ -299,12 +316,12 @@ func (a *apiCall) find() (*PageRow, *apiAnswer, error) {
 }
 
 func (a *apiCall) show() (apiAnswer, error) {
-	p, refused, err := a.find()
+	t, refused, err := a.openRead()
 	if refused != nil || err != nil {
 		return deref(refused), err
 	}
 
-	return a.pageAnswer(200, p)
+	return a.targetAnswer(200, t)
 }
 
 func deref(a *apiAnswer) apiAnswer {
@@ -484,15 +501,17 @@ func (a *apiCall) saved(id int64, slugs map[string]string, status int) (apiAnswe
 // update is PATCH /pages/{id}: only the keys sent are checked, and only they
 // are written. subtype, parent_id and is_indexable move the page (see place).
 func (a *apiCall) update() (apiAnswer, error) {
-	p, refused, err := a.find()
+	t, refused, err := a.open()
 	if refused != nil || err != nil {
 		return deref(refused), err
 	}
+	p := t.page
 	refusal, expected := a.guard(p)
 	if refusal != nil {
 		return *refusal, nil
 	}
 	var errs apiErrors
+	publish := a.takePublish(t, &errs)
 	place, err := a.place(p, &errs)
 	if err != nil {
 		return apiAnswer{}, err
@@ -522,7 +541,7 @@ func (a *apiCall) update() (apiAnswer, error) {
 	values := w.values()
 	place.write(values)
 
-	return a.writePage(p, values, expected, slugs)
+	return a.writeTarget(t, values, expected, slugs, publish)
 }
 
 // importPageMedia imports every {url, alt, name} the input gives a media
@@ -559,7 +578,8 @@ func (a *apiCall) externalIDTaken(id int64, errs *apiErrors) error {
 }
 
 // publish is POST /pages/{id}/publish: now, or at published_at. Refuses a
-// page already published and one missing a name in a locale the site shows.
+// page already published (with no draft over it) and one missing a name in a
+// locale the site shows. A draft goes to the site with it.
 func (a *apiCall) publish() (apiAnswer, error) {
 	var at *time.Time
 	if v, ok := a.input["published_at"]; ok && !isNullish(v) {
@@ -573,11 +593,12 @@ func (a *apiCall) publish() (apiAnswer, error) {
 		}
 		at = &parsed
 	}
-	p, refused, err := a.find()
+	t, refused, err := a.open()
 	if refused != nil || err != nil {
 		return deref(refused), err
 	}
-	if p.Status == "published" {
+	p := t.page
+	if p.Status == "published" && t.draft == nil {
 		return apiMessage(409, "The page is already published."), nil
 	}
 	refusal, expected := a.guard(p)
@@ -585,12 +606,9 @@ func (a *apiCall) publish() (apiAnswer, error) {
 		return *refusal, nil
 	}
 	var errs apiErrors
-	names := p.Translations(requiredText)
-	for _, locale := range a.locales.active {
-		if name, _ := names[locale].(string); strings.TrimSpace(name) == "" {
-			errs.add("translations."+locale+"."+requiredText,
-				fmt.Sprintf(`The page has no name in "%s", which the site shows.`, locale))
-		}
+	a.publishable(p, t.draft != nil, &errs)
+	if p.Status == "published" && at != nil {
+		errs.add("published_at", "The page is already published: PATCH it to change its publish date.")
 	}
 	if !errs.empty() {
 		return apiInvalid(&errs), nil
@@ -609,7 +627,12 @@ func (a *apiCall) publish() (apiAnswer, error) {
 	if !errs.empty() {
 		return apiInvalid(&errs), nil
 	}
-	return a.switchStatus(p, "published", db.Values{"status": "published", "published_at": *at}, expected)
+	values := db.Values{"status": "published", "published_at": *at}
+	if t.draft != nil {
+		return a.publishDraft(t, values, expected, nil)
+	}
+
+	return a.switchStatus(p, "published", values, expected)
 }
 
 // switchStatus writes a publish or unpublish at version expected.

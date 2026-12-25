@@ -20,7 +20,9 @@ type HostPages struct{ c *CMS }
 // the JSON body of the matching API call (README "Pages API"): Create takes
 // POST /pages, Update PATCH /pages/{id}, SetBlocks the blocks list of PUT
 // /pages/{id}/blocks. A refusal (a field, a block, the place in the tree) is a
-// *PageWriteError; the write has no user, as a SourcePages write.
+// *PageWriteError; the write has no user, as a SourcePages write. It goes to
+// the page itself, past Config.Drafts: a draft an editor left stays, and the
+// editor warns that the page changed under it.
 func (c *CMS) Pages() HostPages { return HostPages{c} }
 
 // SavedPage is a page after a write: what the next write needs, and the whole
@@ -112,7 +114,7 @@ func (c *CMS) hostCall(ctx context.Context, params map[string]string, body map[s
 	}
 	call := &apiCall{
 		Context: actingAs(ctx, "", "host"), c: c, token: &apiToken{access: AccessWrite},
-		input: asMap(input), locales: newAPILocales(languages), params: params,
+		input: asMap(input), locales: newAPILocales(languages), params: params, host: true,
 	}
 	answer, err := op(call)
 	if err != nil {
