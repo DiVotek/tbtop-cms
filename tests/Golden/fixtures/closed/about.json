@@ -1,0 +1,173 @@
+{
+    "format": 1,
+    "request": {
+        "method": "GET",
+        "uri": "/about",
+        "headers": {
+            "X-Inertia": "true"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "x-robots-tag": "noindex",
+            "cache-control": "no-cache, private"
+        },
+        "body": {
+            "component": "Cms/Page",
+            "props": {
+                "cms": {
+                    "settings": {
+                        "site.name": "Acme",
+                        "seo.indexing_enabled": false,
+                        "seo.markdown.enabled": true,
+                        "seo.llms_txt.enabled": true,
+                        "site.contacts.phones": [],
+                        "site.contacts.emails": [],
+                        "site.contacts.socials": []
+                    },
+                    "locale": "en",
+                    "defaultLocale": "en",
+                    "languages": [
+                        {
+                            "locale": "en",
+                            "name": "English",
+                            "is_default": true
+                        }
+                    ],
+                    "shell": {
+                        "key": "shell",
+                        "data": {
+                            "header_links": [],
+                            "footer_links": [],
+                            "copyright": null
+                        }
+                    },
+                    "layout": [],
+                    "systemPages": {
+                        "home": "/"
+                    },
+                    "debug": false,
+                    "strings": {
+                        "previewBanner": "Draft preview — this page is not published."
+                    }
+                },
+                "errors": {},
+                "page": {
+                    "id": 2,
+                    "type": "page",
+                    "subtype": null,
+                    "status": "published",
+                    "name": "About",
+                    "title": null,
+                    "heading": null,
+                    "summary": "Who we are",
+                    "body": "",
+                    "image": null,
+                    "fields": {},
+                    "layout": null
+                },
+                "render": {
+                    "root": "$root",
+                    "elements": {
+                        "$root": {
+                            "type": "Fragment",
+                            "props": {},
+                            "children": []
+                        }
+                    }
+                },
+                "seo": {
+                    "title": "About",
+                    "description": "Who we are",
+                    "canonical": "http://localhost/about",
+                    "ogImage": null,
+                    "ogImageAlt": null,
+                    "ogImageType": null,
+                    "ogImageWidth": null,
+                    "ogImageHeight": null,
+                    "ogTitle": "About",
+                    "ogDescription": "Who we are",
+                    "noindex": true,
+                    "siteName": "Acme",
+                    "ogType": "website",
+                    "ogUrl": "http://localhost/about",
+                    "ogLocale": "en_US",
+                    "ogLocaleAlternates": [],
+                    "articlePublishedTime": null,
+                    "articleModifiedTime": null,
+                    "articleAuthor": null,
+                    "twitterCard": "summary",
+                    "alternates": [
+                        {
+                            "locale": "en",
+                            "url": "http://localhost/about"
+                        }
+                    ],
+                    "xDefault": "http://localhost/about",
+                    "ownTitle": "About",
+                    "ownDescription": "Who we are",
+                    "favicon": null,
+                    "verificationGoogle": null,
+                    "verificationBing": null,
+                    "jsonLd": [
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "WebSite",
+                            "name": "Acme",
+                            "url": "http://localhost"
+                        },
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "BreadcrumbList",
+                            "itemListElement": [
+                                {
+                                    "@type": "ListItem",
+                                    "position": 1,
+                                    "name": "Home",
+                                    "item": "http://localhost"
+                                },
+                                {
+                                    "@type": "ListItem",
+                                    "position": 2,
+                                    "name": "About",
+                                    "item": "http://localhost/about"
+                                }
+                            ]
+                        },
+                        {
+                            "@context": "https://schema.org",
+                            "@type": "WebPage",
+                            "name": "About",
+                            "url": "http://localhost/about",
+                            "description": "Who we are",
+                            "datePublished": "2026-01-10T09:00:00+00:00",
+                            "dateModified": "2026-01-15T10:00:00+00:00"
+                        }
+                    ]
+                },
+                "breadcrumbs": [
+                    {
+                        "label": "Home",
+                        "path": "",
+                        "url": "/"
+                    },
+                    {
+                        "label": "About",
+                        "path": "about",
+                        "url": "/about"
+                    }
+                ],
+                "path": "about",
+                "isPreview": false
+            },
+            "url": "/about",
+            "version": "",
+            "sharedProps": [
+                "cms",
+                "errors"
+            ]
+        }
+    }
+}

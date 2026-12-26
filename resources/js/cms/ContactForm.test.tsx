@@ -31,3 +31,13 @@ it("renders a control for each configured field plus the copy", () => {
     expect(honeypot?.value).toBe("");
     expect(honeypot?.parentElement?.getAttribute("aria-hidden")).toBe("true");
 });
+
+it("renders a checkbox field as a checkbox bound to a boolean", () => {
+    const fields = [...props.fields, { name: "consent", label: "I agree", type: "checkbox", required: true }];
+    const { container } = render(<ContactForm props={{ ...props, fields }} />);
+
+    const consent = container.querySelector<HTMLInputElement>('input[name="consent"]');
+    expect(consent?.type).toBe("checkbox");
+    expect(consent?.checked).toBe(false);
+    expect(consent?.value).toBe("on");
+});
