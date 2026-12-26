@@ -19,9 +19,6 @@ type pagePlace struct {
 	moved, indexed bool
 }
 
-// placeKeys are the keys a PATCH may send to move a page.
-var placeKeys = []string{"subtype", "parent_id", "is_indexable"}
-
 // place reads the place keys of a PATCH of p into errs when wrong.
 func (a *apiCall) place(p *PageRow, errs *apiErrors) (pagePlace, error) {
 	out := pagePlace{typ: p.Type, subtype: p.Subtype, parentID: p.ParentID, indexable: p.IsIndexable}

@@ -132,7 +132,7 @@ func (a *apiCall) checkPage() (apiAnswer, error) {
 		if noText(names[locale]) {
 			add("error", "translations."+locale+".name", `No name in "%s", which the site shows.`, locale)
 		}
-		if !p.IsSystem && !hasSlug(slugs, locale) {
+		if !p.IsSystem && findSlug(slugs, locale) == nil {
 			add("error", "translations."+locale+".slug", `No address in "%s": the page is not reachable there.`, locale)
 		}
 	}
@@ -185,16 +185,6 @@ func noText(v any) bool {
 	return v == nil || (ok && strings.TrimSpace(s) == "")
 }
 
-func hasSlug(slugs []SlugRow, locale string) bool {
-	for _, s := range slugs {
-		if s.Locale == locale {
-			return true
-		}
-	}
-
-	return false
-}
-
 // pageMarkdown is GET /pages/{id}/markdown?locale=: the page as its
 // markdown twin shows it, a draft too, whether or not the site serves
 // markdown to visitors.
@@ -240,13 +230,7 @@ func (a *apiCall) pageMarkdown() (apiAnswer, error) {
 }
 
 func containsLocale(languages []LanguageRow, locale string) bool {
-	for _, l := range languages {
-		if l.Locale == locale {
-			return true
-		}
-	}
-
-	return false
+	return slices.ContainsFunc(languages, func(l LanguageRow) bool { return l.Locale == locale })
 }
 
 // askedKinds are the block kinds describe's blocks names (a list, a comma

@@ -105,7 +105,7 @@ func (a *apiCall) writeTarget(t blockTarget, values db.Values, expected int64, s
 		return a.writePage(t.live, values, expected, slugs)
 	}
 	if !publish {
-		return a.writeDraft(t, values, expected, slugs)
+		return a.writeDraft(t, values, slugs)
 	}
 	next, _, err := pageAfter(t.page, values)
 	if err != nil {
@@ -153,7 +153,7 @@ func (a *apiCall) publishDraft(t blockTarget, values db.Values, expected int64, 
 
 // writeDraft writes values to t's draft. external_id is the client's own key
 // to the page, not its content: it is written to the page at once.
-func (a *apiCall) writeDraft(t blockTarget, values db.Values, expected int64, slugs map[string]string) (apiAnswer, error) {
+func (a *apiCall) writeDraft(t blockTarget, values db.Values, slugs map[string]string) (apiAnswer, error) {
 	next, _, err := pageAfter(t.page, values)
 	if err != nil {
 		return apiAnswer{}, err

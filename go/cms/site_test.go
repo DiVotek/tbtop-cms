@@ -81,7 +81,7 @@ func (typedBlock) Form(s *admin.S) []admin.Node {
 }
 func (typedBlock) Resolve(*ResolveContext, typedFields) (map[string]string, error) { return nil, nil }
 
-type typoBlock struct{ typedBlock }
+type typoBlock struct{}
 
 func (typoBlock) Kind() string                                         { return "typo" }
 func (typoBlock) Form(s *admin.S) []admin.Node                         { return []admin.Node{s.Text("heading")} }

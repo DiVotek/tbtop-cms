@@ -25,9 +25,6 @@ const revisionDiscarded = "discard"
 // revisionTranslatable are the translatable columns a snapshot carries.
 var revisionTranslatable = []string{"name", "title", "heading", "summary", "body"}
 
-// revisionEditorial are the columns a save must change to be recorded.
-var revisionEditorial = []string{"name", "title", "heading", "summary", "body", "image", "content", "fields", "seo", "is_indexable"}
-
 func createPageRevisions(ctx context.Context, key UserKey) error {
 	return createIfMissing(ctx, tableRevisions, func(t *schema.Blueprint) {
 		t.ID()

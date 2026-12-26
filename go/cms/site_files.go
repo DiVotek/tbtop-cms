@@ -442,11 +442,7 @@ func (c *CMS) llmsTxt(ctx context.Context, locales Locales, languages []Language
 		}
 	}
 
-	type section struct {
-		title string
-		links []LlmsLink
-	}
-	var sections []section
+	var sections []llmsSectionLinks
 	for _, key := range c.typeOrder {
 		if len(chosen) > 0 && !slices.Contains(chosen, key) {
 			continue
@@ -457,9 +453,7 @@ func (c *CMS) llmsTxt(ctx context.Context, locales Locales, languages []Language
 			if err != nil {
 				return "", err
 			}
-			for _, s := range articleSections {
-				sections = append(sections, section{s.title, s.links})
-			}
+			sections = append(sections, articleSections...)
 
 			continue
 		}
@@ -471,12 +465,12 @@ func (c *CMS) llmsTxt(ctx context.Context, locales Locales, languages []Language
 		}
 		sortByTree(typed, listed.paths)
 		if links := c.llmsLinks(typed, listed, locales, disc, limit); len(links) > 0 {
-			sections = append(sections, section{title, links})
+			sections = append(sections, llmsSectionLinks{title, links})
 		}
 	}
 	for _, host := range c.cfg.SEO.LlmsSections {
 		if links := host.Links(ctx, locales.Locale); len(links) > 0 {
-			sections = append(sections, section{host.Title(locales.Locale), links})
+			sections = append(sections, llmsSectionLinks{host.Title(locales.Locale), links})
 		}
 	}
 	optional := []LlmsLink{{
@@ -493,7 +487,7 @@ func (c *CMS) llmsTxt(ctx context.Context, locales Locales, languages []Language
 			})
 		}
 	}
-	sections = append(sections, section{"Optional", optional})
+	sections = append(sections, llmsSectionLinks{"Optional", optional})
 	for _, s := range sections {
 		blocks = append(blocks, llmsSection(s.title, s.links, c.baseURL()))
 	}
