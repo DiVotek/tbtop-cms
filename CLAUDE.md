@@ -85,6 +85,15 @@ Postgres the test user needs `CREATE DATABASE`.
   past the feature tests.
 - Before adding a test, look for similar ones and extend them (a case in a
   table-driven test) rather than add a new file.
+- Run the tests for what you changed once, and `bin/verify` once before the
+  push; again only after a fix or a rebase. No repeat runs or benchmarks,
+  except for migrations and flaky bugs.
+
+## Scope
+
+Do what the task asks. List other bugs and ideas you come across at the end of
+the report and leave them alone. Report access holes and lost money or data at
+once.
 
 ## CI
 
