@@ -78,17 +78,25 @@ func TestABlockReadsThePageTextsWithTheDefaultLocaleFallback(t *testing.T) {
 	}
 }
 
-// A block that pages its own list gives page 2 its own canonical and a page
-// past the last a 404, as a paged archive of pages does.
+// A block that pages its own list gives page 2 its own canonical and no
+// hreflang alternates, and a page past the last a 404, as a paged archive of
+// pages does.
 func TestABlockPagingItsOwnListMovesTheCanonicalAndAnswers404PastTheEnd(t *testing.T) {
 	client := pageCardClient(t)
 
+	first := inertiaProps(t, client, "/about-us")["seo"].(map[string]any)
+	if len(first["alternates"].([]any)) == 0 || first["xDefault"] == nil {
+		t.Fatalf("page 1 alternates = %v, x-default = %v, want both", first["alternates"], first["xDefault"])
+	}
 	if page := pageCardProps(t, client, "/about-us?page=2")["page"]; page != float64(2) {
 		t.Fatalf("page = %v, want 2", page)
 	}
 	seo := inertiaProps(t, client, "/about-us?page=2")["seo"].(map[string]any)
 	if seo["canonical"] != "http://localhost/about-us?page=2" {
 		t.Fatalf("canonical = %v", seo["canonical"])
+	}
+	if len(seo["alternates"].([]any)) != 0 || seo["xDefault"] != nil {
+		t.Fatalf("page 2 alternates = %v, x-default = %v, want none", seo["alternates"], seo["xDefault"])
 	}
 	client.WithHeader("X-Inertia", "true").Get("/about-us?page=4").AssertStatus(404)
 }
