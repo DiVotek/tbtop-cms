@@ -114,11 +114,12 @@ func (p *paging) record(page, pages int) {
 // pagedSeo gives page 2 and on of the rendered page's own archive a ?page=N
 // canonical and og:url, and marks it paged, which keeps hreflang, x-default
 // and og:locale:alternate out of the head: the alternates name the other
-// languages' first pages, which Google reads as a broken set, and the same
-// page number in another language lists other items or does not exist. The
-// alternates themselves stay in the prop: a language switcher leads to those
-// first pages. A page past the last is errPastLastPage. A page that listed
-// nothing paged keeps the plain canonical.
+// languages' first pages, which Google reads as a broken set. They are not
+// moved to the same page number: an archive of pages has it in every language,
+// but a block's own list ([ResolveContext.Paginate]) may not. The alternates
+// themselves stay in the prop: a language switcher leads to those first pages.
+// A page past the last is errPastLastPage. A page that listed nothing paged
+// keeps the plain canonical.
 func (p *paging) pagedSeo(seo map[string]any) error {
 	p.mu.Lock()
 	listed, page, pages := p.listed, p.page, p.pages
