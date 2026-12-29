@@ -49,8 +49,9 @@ it("leaves hreflang out on page 2 of an archive, whose alternates are first page
         { locale: "uk", url: "https://example.com/uk/pro-nas" },
     ];
     const hreflangs = (over: Partial<typeof seo>) => {
-        const { container, unmount } = render(<CmsHead seo={{ ...seo, alternates, xDefault: "https://example.com/about", ...over }} />);
-        const found = [...container.querySelectorAll('link[rel="alternate"]')].map((link) => link.getAttribute("hreflang"));
+        // React hoists <link> into the document's head, out of the container.
+        const { unmount } = render(<CmsHead seo={{ ...seo, alternates, xDefault: "https://example.com/about", ...over }} />);
+        const found = [...document.querySelectorAll('link[rel="alternate"]')].map((link) => link.getAttribute("hreflang"));
         unmount();
 
         return found;
