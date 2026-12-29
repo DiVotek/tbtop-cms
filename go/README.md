@@ -217,7 +217,10 @@ func (Topic) ResolveFields(rc *cms.ResolveContext, in cms.Input) (TopicFields, e
   `PerPage` 0 is 20. `Page` 0 reads `?page=` (a positive integer, else 1)
   when the archive is the rendered page's own; on it, page 2 and on get
   `?page=N` on `seo.canonical` and `seo.ogUrl`, and a number past the last
-  page answers 404. Another page's archive (a sidebar) and a given `Page`
+  page answers 404. The head of those pages has no hreflang; `seo.alternates`
+  keeps the first page in each language for a language switcher, and
+  `seo.paged` is true: a host that writes hreflang from the prop itself skips
+  it then. Another page's archive (a sidebar) and a given `Page`
   start where told and leave the canonical alone.
 - `rc.Children(page, from...)` and `rc.PagesOf(types...)` list live pages
   unpaged, for a menu or a grid: a page's children, or every page whose

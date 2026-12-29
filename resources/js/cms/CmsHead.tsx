@@ -40,7 +40,13 @@ export interface Seo {
     articleModifiedTime: string | null;
     articleAuthor: string | null;
     twitterCard: string;
+    /** The page in every language it has, its own included: for a language switcher too. */
     alternates: SeoAlternate[];
+    /**
+     * Page 2 and on of a paged archive: `alternates` still lead to the first
+     * page in each language, but are no hreflang of this one.
+     */
+    paged?: boolean;
     xDefault: string | null;
     favicon: string | null;
     verificationGoogle: string | null;
@@ -59,7 +65,7 @@ export function CmsHead({ seo }: { seo: Seo }) {
     if (Array.isArray(usePage().props.head)) {
         return null;
     }
-    const showAlternates = seo.alternates.length > 1;
+    const showAlternates = seo.alternates.length > 1 && !seo.paged;
 
     return (
         <Head title={seo.title}>

@@ -60,8 +60,9 @@ func mergeHead(ctx context.Context, seo map[string]any) {
 			h.Meta["og:locale:alternate"] = v
 		}
 	}
-	// hreflang only says something with a second language.
-	if alternates := orderedValues(seo["alternates"]); len(alternates) > 1 {
+	// hreflang only says something with a second language, and on page 2 and on
+	// of an archive the alternates are other pages (pagedSeo).
+	if alternates := orderedValues(seo["alternates"]); len(alternates) > 1 && seo["paged"] != true {
 		for _, raw := range alternates {
 			a := asMap(raw)
 			h.Links = append(h.Links, head.Link{Rel: "alternate", Hreflang: asString(a["locale"]), Href: asString(a["url"])})

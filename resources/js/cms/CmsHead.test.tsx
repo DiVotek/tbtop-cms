@@ -41,3 +41,21 @@ it("leaves the head to a server that ships it as the head prop", () => {
 
     expect(queryByTestId("head")).toBeNull();
 });
+
+it("leaves hreflang out on page 2 of an archive, whose alternates are first pages", () => {
+    delete props.head;
+    const alternates = [
+        { locale: "en", url: "https://example.com/about" },
+        { locale: "uk", url: "https://example.com/uk/pro-nas" },
+    ];
+    const hreflangs = (over: Partial<typeof seo>) => {
+        const { container, unmount } = render(<CmsHead seo={{ ...seo, alternates, xDefault: "https://example.com/about", ...over }} />);
+        const found = [...container.querySelectorAll('link[rel="alternate"]')].map((link) => link.getAttribute("hreflang"));
+        unmount();
+
+        return found;
+    };
+
+    expect(hreflangs({})).toEqual(["en", "uk", "x-default"]);
+    expect(hreflangs({ paged: true })).toEqual([]);
+});

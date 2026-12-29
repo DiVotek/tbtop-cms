@@ -407,7 +407,8 @@ func frontmatter(mc *MarkdownContext, seo map[string]any) string {
 	var alternates []string
 	for _, raw := range orderedValues(seo["alternates"]) {
 		row := asMap(raw)
-		if row == nil || asString(row["locale"]) == mc.Locale() {
+		// Page 2 and on of an archive has none, as in the head (pagedSeo).
+		if seo["paged"] == true || row == nil || asString(row["locale"]) == mc.Locale() {
 			continue
 		}
 		alternates = append(alternates, "  "+jsonString(asString(row["locale"]))+": "+jsonString(asString(row["url"])))

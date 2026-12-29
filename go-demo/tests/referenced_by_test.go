@@ -129,6 +129,9 @@ func TestATopicArchivePagesByTheQuery(t *testing.T) {
 	if seo["canonical"] != "http://localhost/seo?page=2" || seo["ogUrl"] != "http://localhost/seo?page=2" {
 		t.Fatalf("page 2 canonical = %v, og:url = %v", seo["canonical"], seo["ogUrl"])
 	}
+	if seo["paged"] != true || len(seo["alternates"].([]any)) != 1 {
+		t.Fatalf("page 2 paged = %v, alternates = %v, want the topic's one language", seo["paged"], seo["alternates"])
+	}
 
 	client.Get("/seo?page=3").AssertStatus(404)
 	if res := client.Get("/seo?page=abc"); res.Status != 200 {

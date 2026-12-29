@@ -1,6 +1,8 @@
 package tests
 
 import (
+	"maps"
+	"strings"
 	"testing"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
@@ -78,16 +80,11 @@ func TestABlockReadsThePageTextsWithTheDefaultLocaleFallback(t *testing.T) {
 	}
 }
 
-// A block that pages its own list gives page 2 its own canonical and no
-// hreflang alternates, and a page past the last a 404, as a paged archive of
-// pages does.
+// A block that pages its own list gives page 2 its own canonical, and a page
+// past the last a 404, as a paged archive of pages does.
 func TestABlockPagingItsOwnListMovesTheCanonicalAndAnswers404PastTheEnd(t *testing.T) {
 	client := pageCardClient(t)
 
-	first := inertiaProps(t, client, "/about-us")["seo"].(map[string]any)
-	if len(first["alternates"].([]any)) == 0 || first["xDefault"] == nil {
-		t.Fatalf("page 1 alternates = %v, x-default = %v, want both", first["alternates"], first["xDefault"])
-	}
 	if page := pageCardProps(t, client, "/about-us?page=2")["page"]; page != float64(2) {
 		t.Fatalf("page = %v, want 2", page)
 	}
@@ -95,10 +92,61 @@ func TestABlockPagingItsOwnListMovesTheCanonicalAndAnswers404PastTheEnd(t *testi
 	if seo["canonical"] != "http://localhost/about-us?page=2" {
 		t.Fatalf("canonical = %v", seo["canonical"])
 	}
-	if len(seo["alternates"].([]any)) != 0 || seo["xDefault"] != nil {
-		t.Fatalf("page 2 alternates = %v, x-default = %v, want none", seo["alternates"], seo["xDefault"])
-	}
 	client.WithHeader("X-Inertia", "true").Get("/about-us?page=4").AssertStatus(404)
+}
+
+// Page 2 of an archive names no other language as its translation, in the head
+// or the markdown twin, while the seo prop keeps the languages' first pages
+// for a language switcher. A language the page is not translated into is in
+// neither.
+func TestPageTwoHasNoHreflangButKeepsTheLanguageLinks(t *testing.T) {
+	client := pageCardClient(t)
+	en := map[string]any{"locale": "en", "url": "http://localhost/about-us"}
+	uk := map[string]any{"locale": "uk", "url": "http://localhost/uk/pro-nas"}
+	check := func(uri string, paged, hreflang bool, languages ...map[string]any) {
+		t.Helper()
+		seo := inertiaProps(t, client, uri)["seo"].(map[string]any)
+		got := map[any]any{}
+		for _, raw := range seo["alternates"].([]any) {
+			a := raw.(map[string]any)
+			got[a["locale"]] = a["url"]
+		}
+		want := map[any]any{}
+		for _, l := range languages {
+			want[l["locale"]] = l["url"]
+		}
+		if !maps.Equal(got, want) {
+			t.Errorf("%s: alternates = %v, want %v", uri, got, want)
+		}
+		if (seo["paged"] == true) != paged {
+			t.Errorf("%s: paged = %v, want %v", uri, seo["paged"], paged)
+		}
+		body := client.Get(uri).AssertOK().Body
+		for _, tag := range []string{"hreflang=", "x-default", "og:locale:alternate"} {
+			if strings.Contains(body, tag) != hreflang {
+				t.Errorf("%s: the head has %s = %v, want %v", uri, tag, !hreflang, hreflang)
+			}
+		}
+	}
+
+	check("/about-us", false, true, en, uk)
+	check("/about-us?page=2", true, false, en, uk)
+	check("/uk/pro-nas?page=2", true, false, en, uk)
+	if md := client.Get("/about-us.md").AssertOK().Body; !strings.Contains(md, "alternates:") {
+		t.Errorf("page 1 markdown names no alternates:\n%s", md)
+	}
+	if md := client.Get("/about-us.md?page=2").AssertOK().Body; strings.Contains(md, "alternates:") {
+		t.Errorf("page 2 markdown names alternates:\n%s", md)
+	}
+
+	exec(t, client, func() error {
+		_, err := db.Table("tbtop_page_slugs").WhereEq("page_id", 1).WhereEq("locale", "uk").Delete(client.Context())
+
+		return err
+	})
+	staleContent(t, client)
+	check("/about-us", false, false, en)
+	check("/about-us?page=2", true, false, en)
 }
 
 // A block that filters its list by the query keeps that view out of the
