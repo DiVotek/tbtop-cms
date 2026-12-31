@@ -129,8 +129,10 @@ type Submission struct {
 // is bound and checked as usual but left out of the stored object (a consent
 // box, a captcha token); json:"-" would not do, since laravel-go never binds
 // such a field. An admin's retry decodes the stored object back into the
-// request, the left-out fields at their zero value. With Config.Forms.Discard it stores nothing. A second call
-// hands back the same submission.
+// request, the left-out fields at their zero value. A [web.Upload] in v is
+// stored as its name and size only: store the file yourself first and save
+// its path. With Config.Forms.Discard it stores nothing. A second call hands
+// back the same submission.
 func (sc *SubmitContext) Save(v any) (*Submission, error) {
 	if sc.saved {
 		return &Submission{ID: sc.savedID, sc: sc}, nil

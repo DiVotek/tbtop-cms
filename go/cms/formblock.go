@@ -17,7 +17,9 @@ import (
 // submit is validated into an R exactly as r.Validate[R]() does, then handed
 // to the block's [FormHandler] Handle, or saved to the inbox when the block
 // has none. Handle, Check and FieldLabels are checked against R when the cms
-// starts: a wrong signature is a start error, not a hook never called. Its props get action (where to POST) and honeypotField.
+// starts: a wrong signature is a start error, not a hook never called. So is
+// an R with a [web.Upload] field on a block without Handle: the inbox keeps a
+// file's name and size, never the file. Its props get action (where to POST) and honeypotField.
 //
 // A form whose fields are known only at runtime (a form builder) takes
 // [Payload] as R.
@@ -28,6 +30,9 @@ type Accepts[R any] struct{}
 // (a CRM, a queue) after it: an error after the save marks the stored row
 // failed and the visitor still sees success, so they do not send it twice;
 // an error before it shows the visitor a generic error and keeps nothing.
+// A submitted file is the one thing to store before the save, on a private
+// disk: laravel-go deletes it when the response ends (README, "Files in a
+// form"). An admin's retry runs Handle again without the file.
 type FormHandler[R any] interface {
 	Handle(sc *SubmitContext, in Input, r *R) error
 }
@@ -164,7 +169,8 @@ var submitContextType = reflect.TypeFor[*SubmitContext]()
 
 // checkFormHooks refuses at start a form hook (Handle, Check, FieldLabels)
 // whose signature does not match the block's request, and a Handle or Check
-// on a block that accepts no request: either would never be called.
+// on a block that accepts no request: either would never be called. A request
+// with an upload needs a Handle: the default save would lose the file.
 func checkFormHooks(b Block, kind string, form *formSpec) error {
 	t := reflect.TypeOf(b)
 	for _, name := range []string{"Handle", "Check", "FieldLabels"} {
@@ -183,8 +189,55 @@ func checkFormHooks(b Block, kind string, form *formSpec) error {
 			return fmt.Errorf("block [%s]: %s is %s, want %s", kind, name, signature(method.Type), hookSignature(want))
 		}
 	}
+	if form == nil {
+		return nil
+	}
+	if _, ok := t.MethodByName("Handle"); !ok {
+		if field := uploadField(form.request, map[reflect.Type]bool{}); field != "" {
+			return fmt.Errorf("block [%s]: %s.%s is a file and the block has no Handle: the inbox does not keep files, so it would be lost; store it in a Handle, %s", kind, form.request, field, hookSignature(form.hooks["Handle"]))
+		}
+	}
 
 	return nil
+}
+
+var uploadType = reflect.TypeFor[web.Upload]()
+
+// uploadField is the path of the first field of t a submitted file binds to,
+// nested structs, lists and maps included; "" when t takes no file.
+func uploadField(t reflect.Type, seen map[reflect.Type]bool) string {
+	t = elemType(t)
+	if t.Kind() != reflect.Struct || seen[t] {
+		return ""
+	}
+	seen[t] = true
+	for i := range t.NumField() {
+		f := t.Field(i)
+		if (!f.IsExported() && !f.Anonymous) || f.Tag.Get("json") == "-" {
+			continue
+		}
+		ft := elemType(f.Type)
+		if ft == uploadType {
+			return f.Name
+		}
+		if inner := uploadField(ft, seen); inner != "" {
+			return f.Name + "." + inner
+		}
+	}
+
+	return ""
+}
+
+// elemType is what t points to or holds: a pointer's, list's or map's element.
+func elemType(t reflect.Type) reflect.Type {
+	for {
+		switch t.Kind() {
+		case reflect.Pointer, reflect.Slice, reflect.Array, reflect.Map:
+			t = t.Elem()
+		default:
+			return t
+		}
+	}
 }
 
 // hookSignature prints an interface's one method as the block declares it.

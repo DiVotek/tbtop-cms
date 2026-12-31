@@ -51,7 +51,7 @@ A system page in `Config.SystemPages`, found by key: `rc.SystemPageURL(key)` in 
 
 ### How do I add a form?
 
-The block embeds `cms.Accepts[R]`, R a laravel-go request. Submits go to `POST /_cms/forms/{locale}/{page}/{block}` (10 a minute) and land in the inbox, or in the block's `Handle`. A form drawn by a template, not placed by an editor, is a `cms.NamedForm`. Uploads are capped at 16 MiB; `Config.Forms.Limits` changes it.
+The block embeds `cms.Accepts[R]`, R a laravel-go request. Submits go to `POST /_cms/forms/{locale}/{page}/{block}` (10 a minute) and land in the inbox, or in the block's `Handle`. A form drawn by a template, not placed by an editor, is a `cms.NamedForm`. Uploads are capped at 16 MiB; `Config.Forms.Limits` changes it. The inbox keeps no files: a request with a `*web.Upload` needs a `Handle` that stores it ("Files in a form" in `go/README.md`), else the cms does not start.
 
 ### How do I read a setting?
 

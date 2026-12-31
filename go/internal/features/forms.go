@@ -4,6 +4,7 @@ var forms = Area{Title: "Forms", Features: []Feature{
 	{
 		Name: "Form blocks", Why: "A validated form whose submissions land in the admin's inbox.",
 		File:    "formblock.go",
+		Note:    "The inbox keeps no files: a request with a `*web.Upload` needs a `Handle` that stores the file on a private disk and saves its path (README, Files in a form).",
 		Handles: []string{"page:cms.submissions*", "FormHandler", "FormChecker", "FieldLabeler", "CMS.SubmissionLabels()", "LeadName()", "LeadContact()", "LeadLabel()"},
 	},
 	{

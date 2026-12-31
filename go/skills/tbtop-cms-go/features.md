@@ -62,7 +62,7 @@ The code and its doc comments are the reference: open the file, or
 
 ## Forms
 
-- **Form blocks**: A validated form whose submissions land in the admin's inbox. `FormHandler`, `cms/formblock.go`.
+- **Form blocks**: A validated form whose submissions land in the admin's inbox. `FormHandler`, `cms/formblock.go`. The inbox keeps no files: a request with a `*web.Upload` needs a `Handle` that stores the file on a private disk and saves its path (README, Files in a form).
 - **Forms a template draws**: A form on every page of a type (an order form), with no block for an editor to place. `NamedForm`, `cms/named_form.go`.
 - **Spam honeypot**: A hidden field drops bots without a captcha. `Config.Forms.HoneypotField`, `cms/cms.go`.
 - **Upload limits**: Larger files than the default 16 MiB in a form. `Config.Forms.Limits`, `cms/site.go`.

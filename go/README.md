@@ -535,6 +535,83 @@ cms.Config{Forms: cms.FormsConfig{
 }}
 ```
 
+**Files in a form.** The inbox keeps no files, and laravel-go deletes an
+upload when the response ends. A request with a `*web.Upload` field (nested
+and lists included) on a block without `Handle` is a start error; the block's
+`Handle` stores the file and saves its path. Use a disk of its own, not the
+media library's: media is public by its link, and a form brings CVs and
+passports.
+
+```go
+// Options.Configure. No Mount: no URL leads to the disk's files.
+cfg.Filesystems.Disks["forms"] = config.LocalDisk{Root: "storage/app/forms"}
+
+type JobRequest struct {
+	Name string      `json:"name"`
+	CV   *web.Upload `json:"cv"`
+}
+
+func (f *JobRequest) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required),
+		rule.Field(&f.CV, rule.Required, rule.Mimes("pdf"), rule.Max(10<<10)), // 10 MB
+	)
+}
+
+func (JobForm) Handle(sc *cms.SubmitContext, _ cms.Input, f *JobRequest) error {
+	row := struct {
+		Name   string `json:"name"`
+		CVPath string `json:"cv_path"`
+	}{Name: f.Name}
+	if f.CV != nil { // nil on an admin's retry: the row has the path already
+		path, err := f.CV.Store(sc, storage.From(sc).Disk("forms"), "cv")
+		if err != nil {
+			return err
+		}
+		row.CVPath = path
+	}
+	_, err := sc.Save(row)
+
+	return err
+}
+```
+
+The path goes under a key of its own (`cv_path`, not `cv`): a retry decodes the
+stored row back into the request, where `cv` is a file. Do not add `CVPath` to
+the request itself, or a visitor could send one. The start cannot see inside a
+`Handle`: one that only calls `sc.Save(f)` still loses the file, and so does a
+`cms.Payload` form, whose fields are known only at runtime.
+
+The manager gets the file from a host route that checks who asks and takes the
+path from the row, never from the URL:
+
+```go
+r.Get("/form-files/{id}", func(r *web.Request) *web.Response {
+	if ok, err := site.IsAdmin(r, auth.ID(r)); err != nil || !ok {
+		return web.Abort(http.StatusNotFound)
+	}
+	id, err := r.PathInt("id")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row, err := model.Find[cms.SubmissionRow](r, id)
+	if err != nil {
+		return web.Fail(err)
+	}
+	path, _ := row.Payload().Get("cv_path")
+	name, _ := path.(string)
+	if name == "" {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	return web.DiskDownload(storage.From(r).Disk("forms"), name, "")
+})
+```
+
+With several servers or containers without a volume, make the disk a private
+bucket (`config.S3Disk`). Deleting a submission in the admin leaves its file on
+the disk: how long such files are kept is the host's to decide and clean up.
+
 A saved submission goes to the team as set on Settings → Notifications (the
 bot token is stored encrypted with the app key). Who gets what:
 

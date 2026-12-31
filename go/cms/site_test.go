@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/DiVotek/tbtop/packages/go/admin"
+	"go.laravel.com/web"
 )
 
 func TestSafeHref(t *testing.T) {
@@ -259,14 +260,35 @@ func (handleWithoutRequest) Kind() string                              { return 
 func (handleWithoutRequest) Form(s *admin.S) []admin.Node              { return nil }
 func (handleWithoutRequest) Handle(*SubmitContext, Input, *note) error { return nil }
 
+type fileNote struct {
+	Text string `json:"text"`
+	Docs []struct {
+		File *web.Upload `json:"file"`
+	} `json:"docs"`
+}
+
+func (fileNote) Rules() map[string][]string { return nil }
+
+// lostFile takes a file and leaves the submission to the inbox, which keeps none.
+type lostFile struct{ Accepts[fileNote] }
+
+func (lostFile) Kind() string                 { return "lostFile" }
+func (lostFile) Form(s *admin.S) []admin.Node { return nil }
+
+type keptFile struct{ lostFile }
+
+func (keptFile) Kind() string                                  { return "keptFile" }
+func (keptFile) Handle(*SubmitContext, Input, *fileNote) error { return nil }
+
 func TestAFormBlocksHooksAreCheckedAtStart(t *testing.T) {
-	if _, err := build(Config{Blocks: []Block{noteForm{}}}); err != nil {
+	if _, err := build(Config{Blocks: []Block{noteForm{}, keptFile{}}}); err != nil {
 		t.Fatal(err)
 	}
 	for block, want := range map[Block]string{
 		wrongHandle{}:          "block [wrongHandle]: Handle is func(*cms.SubmitContext, cms.Input, cms.note) error, want func(*cms.SubmitContext, cms.Input, *cms.note) error",
 		wrongCheck{}:           "block [wrongCheck]: Check is func(*cms.SubmitContext, cms.Input, *cms.note) error, want func(*cms.SubmitContext, cms.Input, *cms.note) (validation.Errors, error)",
 		handleWithoutRequest{}: "block [noRequest]: Handle needs a request: embed cms.Accepts[YourRequest]",
+		lostFile{}:             "block [lostFile]: cms.fileNote.Docs.File is a file and the block has no Handle: the inbox does not keep files, so it would be lost; store it in a Handle, func(*cms.SubmitContext, cms.Input, *cms.fileNote) error",
 	} {
 		_, err := build(Config{Blocks: []Block{block}})
 		if err == nil || !strings.Contains(err.Error(), want) {
