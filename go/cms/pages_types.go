@@ -126,10 +126,7 @@ func (g *zodGen) pagePart(e *pageTypeEntry) pagePart {
 
 		return p
 	}
-	out := e.fields.Out
-	for out.Kind() == reflect.Pointer {
-		out = out.Elem()
-	}
+	out := pointee(e.fields.Out)
 	if out.Kind() != reflect.Struct || out == reflect.TypeFor[time.Time]() {
 		g.warnings = append(g.warnings, fmt.Sprintf("Page type [%s]: ResolveFields returns %s, so its page.fields accept any key, typed as unknown.", e.key, e.fields.Out))
 		p.loose = true

@@ -313,9 +313,7 @@ func LeadLabel(payload *Object) string {
 // inboxDropped are the JSON names of t's fields tagged inbox:"-", embedded
 // structs' included.
 func inboxDropped(t reflect.Type) map[string]bool {
-	for t != nil && t.Kind() == reflect.Pointer {
-		t = t.Elem()
-	}
+	t = pointee(t)
 	out := map[string]bool{}
 	if t == nil || t.Kind() != reflect.Struct {
 		return out

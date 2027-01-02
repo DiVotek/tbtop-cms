@@ -122,10 +122,7 @@ func (g *zodGen) blockProps(entry *blockEntry) string {
 	case entry.resolver == nil:
 		fields = g.formFields("Block ["+entry.kind+"]", "", formFields(entry.fields(admin.NewS(nil))), 1)
 	default:
-		out := entry.resolver.Out
-		for out.Kind() == reflect.Pointer {
-			out = out.Elem()
-		}
+		out := pointee(entry.resolver.Out)
 		switch {
 		case out.Kind() == reflect.Struct && out != reflect.TypeFor[time.Time]():
 			fields = g.structFields(out, 1)

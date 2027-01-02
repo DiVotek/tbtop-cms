@@ -228,6 +228,15 @@ func uploadField(t reflect.Type, seen map[reflect.Type]bool) string {
 	return ""
 }
 
+// pointee is t without its pointers; nil for nil.
+func pointee(t reflect.Type) reflect.Type {
+	for t != nil && t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+
+	return t
+}
+
 // elemType is what t points to or holds: a pointer's, list's or map's element.
 func elemType(t reflect.Type) reflect.Type {
 	for {

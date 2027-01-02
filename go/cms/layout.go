@@ -47,9 +47,7 @@ func findLayoutResolver(l Layout) (*blockResolver, error) {
 // objectType is a type encoding/json writes as an object: a struct (not a
 // time) or a map with string keys, through pointers.
 func objectType(t reflect.Type) bool {
-	for t.Kind() == reflect.Pointer {
-		t = t.Elem()
-	}
+	t = pointee(t)
 	switch t.Kind() {
 	case reflect.Struct:
 		return t != reflect.TypeFor[time.Time]()

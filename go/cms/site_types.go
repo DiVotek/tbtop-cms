@@ -143,10 +143,7 @@ func (g *zodGen) layoutData(key string) string {
 	}
 	var lines []string
 	if r := g.c.layoutResolvers[key]; r != nil {
-		out := r.Out
-		for out.Kind() == reflect.Pointer {
-			out = out.Elem()
-		}
+		out := pointee(r.Out)
 		if out.Kind() == reflect.Map {
 			value := "z.unknown()"
 			if out.Elem().Kind() == reflect.Interface {
@@ -179,10 +176,7 @@ func (g *zodGen) entryObject(key string, depth int) string {
 	col := g.c.collections[key]
 	fields := []string{"id: z.number()"}
 	if r := g.c.entryResolvers[key]; r != nil {
-		out := r.Out
-		for out.Kind() == reflect.Pointer {
-			out = out.Elem()
-		}
+		out := pointee(r.Out)
 		if out.Kind() == reflect.Map {
 			value := "z.unknown()"
 			if out.Elem().Kind() == reflect.Interface {
