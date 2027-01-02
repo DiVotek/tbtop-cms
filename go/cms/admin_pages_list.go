@@ -582,42 +582,34 @@ func (c *CMS) pageDuplicateAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuild
 
 func (c *CMS) pageRestoreAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
 	return RowButton(s.Action("pageRestore"), "rotate-ccw", tr(ctx, "tbtop-admin::action.restore")).
-		Handle(func(actx *admin.ActionCtx) (admin.Outcome, error) {
-			page, err := c.clickedTrashedPage(actx)
-			if err != nil || page == nil {
-				return nil, err
-			}
-			msg, err := c.restorePage(actx, func(key string, pairs ...string) string { return tr(actx.Ctx, key, pairs...) }, page)
-			if err != nil {
-				return nil, err
-			}
-			if msg != "" {
-				return admin.NewEffects().Notify(msg, "error"), nil
-			}
-
-			return admin.NewEffects().Notify(tr(actx.Ctx, "pages.actions.restored")).RefreshTable(pagesTable), nil
-		}, admin.NeedRow).
+		Handle(c.trashedPageHandler(c.restorePage, "pages.actions.restored"), admin.NeedRow).
 		HiddenIf(admin.CondEmpty("deleted_at"))
 }
 
 func (c *CMS) pageForceDeleteAction(s *admin.S, ctx *admin.Ctx) *admin.ActionBuilder {
 	return RowDelete(s, ctx, "pageForceDelete", tr(ctx, "tbtop-admin::action.force_delete"), tr(ctx, "tbtop-admin::force_delete.confirm.title"), tr(ctx, "tbtop-admin::force_delete.confirm.body"),
-		func(actx *admin.ActionCtx) (admin.Outcome, error) {
-			page, err := c.clickedTrashedPage(actx)
-			if err != nil || page == nil {
-				return nil, err
-			}
-			msg, err := c.forceDeletePage(actx, func(key string, pairs ...string) string { return tr(actx.Ctx, key, pairs...) }, page)
-			if err != nil {
-				return nil, err
-			}
-			if msg != "" {
-				return admin.NewEffects().Notify(msg, "error"), nil
-			}
-
-			return admin.NewEffects().Notify(tr(actx.Ctx, "pages.actions.force_deleted")).RefreshTable(pagesTable), nil
-		}).
+		c.trashedPageHandler(c.forceDeletePage, "pages.actions.force_deleted")).
 		HiddenIf(admin.CondEmpty("deleted_at"))
+}
+
+// trashedPageHandler runs move on the clicked page of the trash and says done,
+// or why move refused it.
+func (c *CMS) trashedPageHandler(move func(context.Context, translate, *PageRow) (string, error), done string) admin.ActionHandler {
+	return func(actx *admin.ActionCtx) (admin.Outcome, error) {
+		page, err := c.clickedTrashedPage(actx)
+		if err != nil || page == nil {
+			return nil, err
+		}
+		msg, err := move(actx, func(key string, pairs ...string) string { return tr(actx.Ctx, key, pairs...) }, page)
+		if err != nil {
+			return nil, err
+		}
+		if msg != "" {
+			return admin.NewEffects().Notify(msg, "error"), nil
+		}
+
+		return admin.NewEffects().Notify(tr(actx.Ctx, done)).RefreshTable(pagesTable), nil
+	}
 }
 
 // clickedTrashedPage is the clicked row's page, which must be in the trash.
