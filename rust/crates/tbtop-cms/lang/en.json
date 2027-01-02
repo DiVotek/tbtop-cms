@@ -1,0 +1,1808 @@
+{
+    "api": {
+        "errors": {
+            "not_found": "No such page.",
+            "out_of_scope": "This token may not reach this page.",
+            "not_admin": "The token's user has no access to the CMS.",
+            "type_unknown": "No such page type.",
+            "already_published": "The page is already published.",
+            "delete_published": "Only a draft can be deleted through the API. Unpublish the page in the admin first.",
+            "name_missing": "The page has no name in \":locale\", which the site shows.",
+            "field_denied": "This token may not write these fields.",
+            "no_ability": "This token lacks the ability this endpoint needs.",
+            "not_own_redirect": "A redirect made in the admin, by another token or on its own cannot be deleted through this token."
+        },
+        "validation": {
+            "html_tags": "The HTML may use only :allowed; found: :tags.",
+            "html_attributes": "The HTML may carry no attributes but a link's href; found: :attributes.",
+            "html_links": "A link may point only to an http, https, mailto or tel URL or a path on the site; found: :links.",
+            "html_head": "The HTML must be body content only: no title, meta, style or other head elements.",
+            "unknown_key": "The API does not accept :key.",
+            "system_slug": "A system page keeps its fixed address; its slug cannot be changed.",
+            "redirect_target": "The target must be the path of a published page of this site with an address in this locale."
+        },
+        "command": {
+            "no_sanctum": "The pages API needs laravel/sanctum: run composer require laravel/sanctum and publish its migration.",
+            "no_user": "No user found for :user.",
+            "not_admin": ":user has no CMS admin access. Grant it with php artisan cms:admin:grant first.",
+            "no_tokens": ":model cannot hold API tokens. Add the Laravel\\Sanctum\\HasApiTokens trait to it.",
+            "unknown_parents": "These ids are not categories: :ids.",
+            "disabled": "The pages API is off. Set TBTOP_CMS_API=true (tbtop-cms.api.enabled) for the token to work.",
+            "no_scope": "Name the pages the token may reach with --pages, --trees or --parents.",
+            "issued": "Token for :user: :scope",
+            "shown_once": "It is shown only once:",
+            "unknown_ids": "These ids in --:option are not valid pages: :ids.",
+            "unknown_values": "Unknown value in --:option: :values. Allowed: :allowed.",
+            "create_needs_text": "Creating needs the text field group (the page name).",
+            "create_needs_type": "Creating needs the type field group: the article type has required fields.",
+            "system_destructive": "Pages :ids are system pages: publishing or deleting them is refused with 409.",
+            "scope_pages": "pages :value",
+            "scope_trees": "trees :value",
+            "scope_parents": "categories :value",
+            "scope_types": "types :value",
+            "scope_actions": "actions :value",
+            "scope_fields": "fields :value",
+            "scope_site": "site: :value",
+            "site_has_no_actions": "--actions needs pages: add --pages, --trees or --parents, or drop --actions.",
+            "all_fields": "all"
+        }
+    },
+    "audit": {
+        "title": "Audit log",
+        "subtitle": "Administrative changes across CMS entities.",
+        "system": "System",
+        "yes": "Yes",
+        "no": "No",
+        "columns": {
+            "time": "Time",
+            "author": "Author",
+            "event": "Action",
+            "type": "Entity type",
+            "subject": "Entity",
+            "changes": "Changed fields"
+        },
+        "filters": {
+            "type": "Entity type",
+            "subject_id": "Entity ID",
+            "event": "Action",
+            "author": "Author",
+            "period": "Period"
+        },
+        "empty": {
+            "title": "No audit entries",
+            "description": "Administrative changes will appear here."
+        },
+        "detail": {
+            "summary": "Summary",
+            "before": "Before",
+            "after": "After",
+            "context": "Context",
+            "none": "No values."
+        },
+        "types": {
+            "page": "Page",
+            "redirect": "Redirect",
+            "language": "Language",
+            "layout": "Layout",
+            "shared_block": "Shared block",
+            "setting": "Setting",
+            "submission": "Form submission",
+            "not_found": "404 entry",
+            "user": "User"
+        },
+        "events": {
+            "created": "Created",
+            "updated": "Updated",
+            "deleted": "Deleted",
+            "restored": "Restored",
+            "force_deleted": "Permanently deleted",
+            "published": "Published",
+            "unpublished": "Unpublished",
+            "duplicated": "Duplicated",
+            "revision_restored": "Revision restored",
+            "starter_blocks_applied": "Starter blocks applied",
+            "default_changed": "Default changed",
+            "status_changed": "Status changed",
+            "delivery_retried": "Delivery retried",
+            "comment_added": "Comment added",
+            "password_changed": "Password changed",
+            "access_granted": "Access granted",
+            "access_revoked": "Access revoked",
+            "profile_updated": "Profile updated",
+            "ignored": "Ignored",
+            "unignored": "Unignored"
+        }
+    },
+    "blocks_showcase": {
+        "title": "Blocks",
+        "subtitle": "The content blocks available in this site. Blocks are placed and edited inside page content — this is a read-only overview of what each one offers.",
+        "empty": {
+            "title": "No blocks registered",
+            "description": "Add block classes to the tbtop-cms.blocks.types config to see them here."
+        },
+        "uncategorized": "Uncategorized",
+        "usage_count": "Used on :count page|Used on :count pages",
+        "usage_empty": "Not used on any page yet.",
+        "actions": {
+            "details": "Details"
+        },
+        "section": {
+            "fields": "Fields",
+            "usage": "Used on pages"
+        },
+        "meta": {
+            "kind": "Kind",
+            "category": "Category",
+            "fields": "Fields"
+        },
+        "table": {
+            "field": "Field",
+            "type": "Type",
+            "attributes": "Attributes",
+            "page": "Page"
+        },
+        "field": {
+            "required": "required",
+            "translatable": "translatable"
+        }
+    },
+    "chrome": {
+        "view_site": {
+            "label": "View site",
+            "tooltip": "Open the live site"
+        },
+        "inbox": {
+            "label": "Inbox",
+            "tooltip": "Form submissions"
+        }
+    },
+    "collections": {
+        "title": "Collections",
+        "columns": {
+            "title": "Name",
+            "status": "Status",
+            "updated_at": "Updated"
+        },
+        "status": {
+            "draft": "Draft",
+            "published": "Published"
+        },
+        "fields": {
+            "status": "Status"
+        },
+        "empty": {
+            "title": "No entries yet",
+            "description": "Add the first one; blocks show the published entries."
+        },
+        "actions": {
+            "new": "Add :name",
+            "create": "Create",
+            "edit": "Edit",
+            "save": "Save",
+            "saved": "Saved",
+            "delete": "Delete",
+            "delete_title": "Delete this entry?",
+            "delete_confirm": "Blocks stop showing it; this cannot be undone.",
+            "deleted": "Deleted"
+        },
+        "edit_title": ":collection: :name",
+        "conflict": "This entry was changed by someone else while you were editing, so your unsaved edits were not applied — the form now shows the latest version.",
+        "field": {
+            "invalid": "This selection is not valid.",
+            "modes": {
+                "all": "All",
+                "latest": "Latest",
+                "related": "Related to the page",
+                "manual": "Pick by hand"
+            },
+            "limit": "How many",
+            "search": "Search…",
+            "empty": "Nothing found.",
+            "add": "Add",
+            "remove": "Remove"
+        },
+        "phones": {
+            "label": "Phones",
+            "singular": "phone",
+            "fields": {
+                "number": "Number"
+            }
+        },
+        "emails": {
+            "label": "Emails",
+            "singular": "email",
+            "fields": {
+                "address": "Address"
+            }
+        },
+        "socials": {
+            "label": "Social links",
+            "singular": "social link",
+            "fields": {
+                "label": "Short label",
+                "name": "Name",
+                "href": "Link"
+            }
+        }
+    },
+    "common": {
+        "actions": {
+            "cancel": "Cancel"
+        }
+    },
+    "dashboard": {
+        "title": "Dashboard",
+        "welcome": "Welcome to TableTop CMS.",
+        "actions": {
+            "refresh": "Refresh",
+            "view_site": "View site",
+            "new_page": "New page"
+        },
+        "stats": {
+            "pages": "Pages",
+            "pages_description": ":published published · :draft draft",
+            "submissions_new": "New submissions",
+            "submissions_needs_review": "needs review",
+            "media": "Media",
+            "media_description": ":size on disk",
+            "layouts": "Layouts",
+            "layouts_description": ":layouts layouts"
+        },
+        "charts": {
+            "leads_by_status": "Submissions by status",
+            "submissions_daily": "Submissions over time",
+            "period": "Period",
+            "period_7": "Last 7 days",
+            "period_30": "Last 30 days",
+            "period_90": "Last 90 days",
+            "series_submissions": "Submissions"
+        },
+        "lead_status": {
+            "new": "New",
+            "read": "Read",
+            "processed": "Processed",
+            "discarded": "Discarded"
+        },
+        "recent": {
+            "pages_title": "Recently updated pages",
+            "submissions_title": "Latest submissions",
+            "open_pages": "Open pages",
+            "open_submissions": "Open submissions"
+        },
+        "system": {
+            "title": "System",
+            "versions_title": "Versions",
+            "infrastructure_title": "Infrastructure",
+            "php_version": "PHP version",
+            "laravel_version": "Laravel version",
+            "admin_version": "tbtop/admin version",
+            "cms_version": "tbtop/cms version",
+            "db_driver": "Database driver",
+            "db_size": "Database size",
+            "cache_driver": "Cache driver",
+            "queue_driver": "Queue driver",
+            "not_available": "n/a",
+            "cpu_title": "CPU load",
+            "cpu_description": "1 minute average",
+            "memory_title": "Memory",
+            "memory_description": ":percent% used",
+            "memory_description_php_process": "PHP process · :percent% of limit",
+            "disk_title": "Disk",
+            "disk_description": "used space"
+        }
+    },
+    "errors": {
+        "4xx": {
+            "heading": "Page not found"
+        },
+        "5xx": {
+            "heading": "Something went wrong"
+        }
+    },
+    "form-submissions": {
+        "title": "Form submissions",
+        "subtitle": "Submissions from the site's forms.",
+        "columns": {
+            "status": "Status",
+            "lead": "Lead",
+            "delivery": "Delivery",
+            "form": "Form",
+            "page": "Page",
+            "locale": "Locale",
+            "submitted": "Submitted"
+        },
+        "tabs": {
+            "all": "All"
+        },
+        "date_format": "M j, Y H:i",
+        "statuses": {
+            "new": "New",
+            "read": "Read",
+            "processed": "Processed",
+            "discarded": "Discarded"
+        },
+        "delivery": {
+            "pending": "Pending",
+            "processing": "Sending",
+            "handled": "Sent",
+            "failed": "Failed"
+        },
+        "fields": {
+            "payload": "Payload",
+            "error": "Delivery error"
+        },
+        "values": {
+            "page_deleted": "(page deleted)",
+            "page_number": "Page #:id",
+            "lead_unknown": "—",
+            "no_error": "—",
+            "empty_payload": "(empty payload)"
+        },
+        "errors": {
+            "retry_unfinished": "Retry did not finish.",
+            "page_missing": "Page no longer exists.",
+            "block_missing": "Form block no longer exists on the page."
+        },
+        "actions": {
+            "close": "Back to inbox",
+            "retry": "Retry",
+            "retried": "Submission retried successfully",
+            "already_retrying": "This submission is already being retried or no longer needs a retry",
+            "mark_processed": "Mark processed",
+            "marked_processed": "Marked as processed",
+            "mark_processed_bulk_title": "Mark selected as processed?",
+            "mark_processed_bulk_confirm": "The selected submissions will be marked as processed.",
+            "discard": "Discard",
+            "discarded": "Submission discarded",
+            "discard_title": "Discard this submission?",
+            "discard_confirm": "It will be marked as discarded. This does not delete it.",
+            "discard_bulk_title": "Discard selected submissions?",
+            "discard_bulk_confirm": "The selected submissions will be marked as discarded. This does not delete them.",
+            "delete": "Delete",
+            "deleted": "Submission deleted",
+            "delete_title": "Delete this submission permanently?",
+            "delete_confirm": "This cannot be undone.",
+            "delete_bulk_title": "Delete selected submissions permanently?",
+            "delete_bulk_confirm": "This cannot be undone."
+        },
+        "status_section": {
+            "title": "Status",
+            "set_to": "Mark as :status",
+            "updated": "Status updated to :status"
+        },
+        "comments": {
+            "title": "Comments",
+            "label": "Comment",
+            "placeholder": "Add a note for the team…",
+            "submit": "Add comment",
+            "added": "Comment added",
+            "empty": "No comments yet.",
+            "unknown_author": "User #:id"
+        },
+        "empty": {
+            "title": "No submissions yet",
+            "description": "Form submissions will appear here."
+        }
+    },
+    "forms": {
+        "submit_failed": "Sorry, we could not process your submission. Please try again.",
+        "contact": {
+            "heading": "Contact us",
+            "submit": "Send",
+            "success": "Thanks, we will be in touch.",
+            "fields": {
+                "name": "Name",
+                "email": "Email",
+                "message": "Message"
+            }
+        }
+    },
+    "health": {
+        "title": "Site health",
+        "subtitle": "Diagnostics for common install and configuration mistakes.",
+        "columns": {
+            "status": "Status",
+            "check": "Check",
+            "message": "Message",
+            "hint": "Hint"
+        },
+        "statuses": {
+            "ok": "OK",
+            "warning": "Warning",
+            "error": "Error"
+        },
+        "runner": {
+            "threw": "The check crashed unexpectedly: :error",
+            "threw_hint": "This is a bug in the check itself, not your configuration. Please report it."
+        },
+        "console": {
+            "ok": "OK",
+            "warning": "WARN",
+            "error": "FAIL",
+            "summary": ":ok ok, :warnings warning(s), :errors error(s)."
+        },
+        "page": {
+            "sqlite_missing": "The table view needs the sqlite PHP extension (pdo_sqlite), which this server does not have — showing the plain report instead. Install pdo_sqlite to get the full table, or use `php artisan cms:doctor`."
+        },
+        "checks": {
+            "activity_log_table": {
+                "label": "Activity log table",
+                "ok": "The \":table\" table has the required activity log schema.",
+                "missing": "The \":table\" table or required columns are missing.",
+                "hint": "Run php artisan migrate (or php artisan cms:install) to create the activity log table."
+            },
+            "routes_registered": {
+                "label": "Panel and frontend routes",
+                "ok": "The admin panel and the cms frontend are both routable.",
+                "missing": "One or more expected routes are missing.",
+                "hints": {
+                    "admin_missing": "The admin panel route is not registered. Check that tbtop-cms.admin.autoregister is true and that the CmsPanel is listed under tbtop-admin.panels.",
+                    "frontend_missing": "The cms frontend routes are not registered. Call Tbtop\\Cms\\Facades\\Cms::frontendRoutes() from a web-middleware route file, e.g. routes/web.php.",
+                    "both_missing": "Neither the admin panel nor the cms frontend routes are registered. Check tbtop-cms.admin.autoregister and call Tbtop\\Cms\\Facades\\Cms::frontendRoutes() from routes/web.php."
+                }
+            },
+            "inertia_root_view": {
+                "label": "Inertia root view",
+                "ok": "The root view exists and includes the cms head partial.",
+                "missing_view": "The configured root view \":view\" does not exist.",
+                "missing_include": "The root view at :path is missing the cms head include.",
+                "include_after_head": "The cms head include in :path appears after the Inertia head directive.",
+                "unreadable": "The root view at :path exists but could not be read.",
+                "hints": {
+                    "missing_view": "Create resources/views/:view.blade.php (the standard Laravel/Inertia scaffold view), or set tbtop-cms.render.root_view to an existing view.",
+                    "missing_include": "Add @include('tbtop-cms::head') to your root Blade view, above the Inertia head tag — <x-inertia::head> on Inertia 3, @inertiaHead on Inertia 2.",
+                    "unreadable": "Check that :path is a regular file the web server user can read — every page render fails until it is."
+                }
+            },
+            "js_wiring": {
+                "label": "JS entry and stylesheet wiring",
+                "ok": "The admin page component, blocks import, and Tailwind source line were all found.",
+                "warning": "Some client-side wiring could not be confirmed from the filesystem.",
+                "hints": {
+                    "combined": ":details",
+                    "entry_not_found": "No JS entry file found (looked for: :candidates).",
+                    "unreadable": "The file at :path exists but could not be read (check its permissions).",
+                    "blocks_import_missing": "The JS entry at :path does not import '@cms/admin/blocks' — custom admin blocks will render as unknown-kind placeholders.",
+                    "admin_page_not_found": "No admin page component found (looked for: :candidates).",
+                    "admin_page_import_missing": "The admin page component at :path does not import from '@tbtop/inertia-admin' — Inertia will fail to resolve the admin/page component.",
+                    "css_not_found": "No CSS entry file found (looked for: :candidates).",
+                    "source_missing": "The stylesheet at :path has no @source line for vendor/tbtop/cms — admin DSL classes may compile to nothing and render unstyled.",
+                    "raw_renderer": "Blocks are rendered with the raw '@json-render/react' Renderer at :paths — import CmsRenderer from '@cms/CmsRenderer' instead, so a block component that throws renders nothing instead of aborting the whole server render, and preview and debug name the broken block on the console."
+                }
+            },
+            "package_versions_match": {
+                "label": "tbtop/admin PHP/JS versions",
+                "ok": "PHP and JS packages both report version :version.",
+                "mismatch": "PHP reports :php but JS reports :js.",
+                "unknown": "PHP reports :php and JS reports :js.",
+                "unknown_value": "unknown",
+                "hints": {
+                    "mismatch": "Update composer.json (tbtop/admin) and package.json (@tbtop/inertia-admin) to the same release, then reinstall.",
+                    "unknown": "Run composer show tbtop/admin and check node_modules/@tbtop/inertia-admin/package.json to confirm both are installed."
+                }
+            },
+            "robots_txt": {
+                "label": "Static robots.txt",
+                "ok": "No static public/robots.txt is shadowing the dynamic route.",
+                "present": "public/robots.txt exists and shadows the dynamic /robots.txt route.",
+                "hints": {
+                    "present": "Delete public/robots.txt — Laravel serves static files under public/ before any route runs, so it silently disables the SEO settings indexing toggle and sitemap reference."
+                }
+            },
+            "llms_txt": {
+                "label": "Static llms.txt",
+                "ok": "No static public/llms.txt is shadowing the dynamic route.",
+                "present": "public/llms.txt exists and shadows the dynamic /llms.txt route.",
+                "hints": {
+                    "present": "Delete public/llms.txt to let the «For AI» tab of the SEO settings build the file, or keep it if it is maintained by hand on purpose."
+                }
+            },
+            "media_disk_writable": {
+                "label": "Media disk writable",
+                "ok": "The \":disk\" disk accepted a write+delete probe file.",
+                "failed": "Writing to the \":disk\" disk failed: :error",
+                "delete_failed": "The \":disk\" disk accepted the probe write, but the probe file could not be deleted (left at :path).",
+                "write_verified_false": "the file was written but could not be found afterwards",
+                "hints": {
+                    "delete_failed": "The credential for the \":disk\" disk can write but not delete — media replace and delete will leave files behind. Grant delete permission and remove the leftover probe files under tbtop-cms-health-check/.",
+                    "failed": "Check the \":disk\" disk configuration in config/filesystems.php and the tbtop-admin.media.disk setting — the media library and uploads will fail until this disk is writable."
+                }
+            },
+            "notifications_configured": {
+                "label": "Notifications configuration",
+                "ok": "Enabled notification channels have the settings they need.",
+                "warning": "An enabled notification channel is missing required settings.",
+                "hints": {
+                    "combined": ":details",
+                    "mail_no_recipients": "Mail notifications are enabled but no recipients are set — add at least one on the Notifications settings page.",
+                    "mail_no_from": "Mail notifications are enabled but no from-address is configured (neither the Notifications settings page nor config/mail.php).",
+                    "telegram_no_token": "Telegram notifications are enabled but no bot token is set — add one on the Notifications settings page.",
+                    "telegram_no_chat_ids": "Telegram notifications are enabled but no chat ids are set — add at least one on the Notifications settings page."
+                }
+            },
+            "scheduler_heartbeat": {
+                "label": "Scheduler heartbeat",
+                "ok": "The scheduler ticked within the last 5 minutes.",
+                "missing": "No scheduler heartbeat has been recorded yet.",
+                "stale": "The last scheduler heartbeat was :minutes minute(s) ago.",
+                "hints": {
+                    "missing": "This is expected right after install — the heartbeat only appears once the scheduler has run at least once. If it's still missing after a few minutes, make sure your server's cron runs `php artisan schedule:run` every minute (or `php artisan schedule:work` in development).",
+                    "stale": "The scheduler appears not to be running. Make sure your server's cron runs `php artisan schedule:run` every minute (or `php artisan schedule:work` in development)."
+                }
+            },
+            "app_url": {
+                "label": "APP_URL sanity",
+                "ok": "APP_URL is set to :url.",
+                "not_production": "Skipped outside the production environment (currently \":environment\").",
+                "suspicious": "APP_URL is set to \":url\", which looks like a local development address.",
+                "malformed": "APP_URL is set to \":url\", which is not an absolute http(s) URL with a host.",
+                "hints": {
+                    "malformed": "Set APP_URL in .env to the full production URL (https://example.com) — every absolute URL the site generates (canonical tags, sitemap, Open Graph) is built from it and is currently invalid.",
+                    "suspicious": "Set APP_URL in .env to the real production URL — it feeds canonical tags, sitemap entries, and Open Graph URLs."
+                }
+            },
+            "owner_and_default_language": {
+                "label": "Owner and default language",
+                "ok": "An owner account and an active default frontend language both exist.",
+                "missing": "A required admin invariant is missing.",
+                "hints": {
+                    "owner_missing": "No user has is_owner set on their cms_user_profiles row. Run php artisan cms:admin:create to create one, or promote an existing admin in the database.",
+                    "language_missing": "No frontend-active default language exists. Create or activate one from the Languages admin page.",
+                    "both_missing": "No owner account and no active default frontend language exist. Run php artisan cms:install and php artisan cms:admin:create to set up both."
+                }
+            },
+            "pages_api": {
+                "label": "Pages API",
+                "off": "The pages API is off (tbtop-cms.api.enabled).",
+                "ok": "The pages API is on under /api/cms/v1.",
+                "no_sanctum": "The pages API is enabled but laravel/sanctum is not installed, so its routes are not registered.",
+                "no_tokens": "The pages API is enabled but :model cannot hold API tokens.",
+                "hints": {
+                    "no_sanctum": "Run composer require laravel/sanctum, publish and run its migration (php artisan vendor:publish --tag=sanctum-migrations && php artisan migrate), and add Laravel\\Sanctum\\HasApiTokens to the user model.",
+                    "no_tokens": "Add the Laravel\\Sanctum\\HasApiTokens trait to :model."
+                }
+            },
+            "session_driver": {
+                "label": "Session driver",
+                "ok": "The session driver is \":driver\".",
+                "cookie": "The session driver is \"cookie\", which stores the whole session in one browser cookie.",
+                "array": "The session driver is \"array\", which discards the session at the end of every request.",
+                "hints": {
+                    "cookie": "A cookie session is capped at roughly 4KB. Large page-editor forms flash more validation errors and old input than that, and the overflow is dropped silently — the form resets with no errors shown. Set SESSION_DRIVER to file, database, or redis.",
+                    "array": "An array session never survives a redirect, so logging in and every flash message silently fail. This driver is meant for tests — set SESSION_DRIVER to file, database, or redis."
+                }
+            },
+            "agent_docs_pointer": {
+                "label": "Agent docs pointer",
+                "ok": "The host's AGENTS.md or CLAUDE.md points an agent at the host-builder guide.",
+                "missing": "Neither AGENTS.md nor CLAUDE.md points an agent at the host-builder guide.",
+                "hints": {
+                    "missing": "Add this line to your AGENTS.md or CLAUDE.md (checked: :candidates) so an agent finds the guide: \"Building on tbtop/cms → read vendor/tbtop/cms/docs/host/ai/README.md first.\""
+                }
+            },
+            "untyped_blocks": {
+                "label": "Typed block props",
+                "ok": "Every registered block has a typed @return array{...} on resolve().",
+                "warning": "Some registered blocks have no typed @return array{...} on resolve(): :kinds.",
+                "hints": {
+                    "warning": "Add a shaped @return array{...} docblock to each listed block's resolve() so `php artisan cms:blocks:types` can generate real props instead of a permissive z.record() fallback."
+                }
+            },
+            "block_discovery": {
+                "label": "Block discovery",
+                "ok": "Every tbtop-cms.blocks.discover entry registers at least one block.",
+                "empty": "These discover entries register no block: :empty.",
+                "malformed": "These discover entries are malformed: :malformed.",
+                "both": "These discover entries register no block: :empty. These are malformed: :malformed.",
+                "hints": {
+                    "warning": "tbtop-cms.blocks.discover is a map of PSR-4 namespace => existing directory, e.g. ['App\\\\Cms\\\\Blocks' => app_path('Cms/Blocks')]. Check the namespace matches the classes in the folder and that the folder exists."
+                }
+            },
+            "broken_shared_references": {
+                "label": "Shared block references",
+                "ok": "Every page and layout row placed by reference points at a shared block of its kind.",
+                "warning": "Rows that point at a missing shared block, or one of another kind, per container: :containers.",
+                "hints": {
+                    "warning": "The site skips each such row. Open the page or layout slot: its editor lists the row under Problem blocks, where you can delete it."
+                }
+            },
+            "unregistered_block_rows": {
+                "label": "Blocks missing from the code",
+                "ok": "Every page and layout row has a registered block kind.",
+                "warning": "Rows whose block kind is no longer registered, per container: :containers.",
+                "hints": {
+                    "warning": "The site skips each such row and keeps its data. Register the block class again, or open the page or layout slot and delete the row under Problem blocks."
+                }
+            },
+            "page_type_pairs": {
+                "label": "Page types and subtypes",
+                "ok": "Every page stores a base type in `type` and, if any, one of its registered subtypes in `subtype`.",
+                "warning": "Pages whose type is a subtype key, or whose subtype is not a registered subtype of their type: :pairs.",
+                "hints": {
+                    "warning": "Such a page still renders, but any write that changes its type or subtype is refused until the pair is valid. Store the base in `type` and the subtype key in `subtype`, or register the missing subtype again."
+                }
+            },
+            "system_pages": {
+                "label": "System pages",
+                "ok": "Every declared system page exists.",
+                "missing": "These system pages have no page yet: :pages.",
+                "invalid": "These system pages name a page type that is not registered or needs a parent (key → type): :pages.",
+                "hints": {
+                    "missing": "Run `php artisan cms:system-pages` to create them.",
+                    "invalid": "Make type() return a registered page type that can sit at the top level."
+                }
+            },
+            "orphaned_shell_blocks": {
+                "label": "Shell blocks",
+                "ok": "The Shell renders every stored shell block list.",
+                "warning": "These shell block lists hold blocks the Shell no longer renders: :fields.",
+                "hints": {
+                    "warning": "Declare these blocks fields on your Shell to show them again; see \"Upgrading from slots\" in docs/host/ai/layouts.md."
+                }
+            },
+            "page_subtype_bases": {
+                "label": "Subtype bases",
+                "ok": "Every page subtype's base() names a registered top-level type.",
+                "warning": "These subtypes name a base that is not registered or is itself a subtype (subtype → base): :subtypes.",
+                "hints": {
+                    "warning": "No page can hold such a subtype. Make base() return the key of a registered type whose own base() is its key, or register that type."
+                }
+            },
+            "unknown_schema_types": {
+                "label": "Page type schema keys",
+                "ok": "Every page type's schemaTypes() names registered schema types only.",
+                "warning": "These page types list schema keys no schema type registers (type: keys): :types.",
+                "hints": {
+                    "warning": "Such a key is skipped: the page publishes the next listed key, or WebPage when none is left. Fix the key or register its class in tbtop-cms.seo.schema_types."
+                }
+            }
+        }
+    },
+    "languages": {
+        "title": "Languages",
+        "subtitle": "Languages available in the admin panel and on the site.",
+        "tabs": {
+            "all": "All",
+            "deleted": "Deleted"
+        },
+        "tabs_deleted_description": "Languages moved to the trash — restore them or delete permanently.",
+        "columns": {
+            "name": "Name",
+            "locale": "Locale",
+            "default": "Default",
+            "admin": "Admin",
+            "frontend": "Frontend",
+            "order": "Order",
+            "deleted_at": "Deleted"
+        },
+        "empty": {
+            "title": "No languages yet",
+            "description": "Add your first language."
+        },
+        "fields": {
+            "name": "Name",
+            "locale": "Locale",
+            "language": "Language",
+            "og_locale": "Social locale (og:locale)",
+            "is_default": "Default language",
+            "is_admin_active": "Active in admin",
+            "is_frontend_active": "Active on site",
+            "sort_order": "Sort order"
+        },
+        "helpers": {
+            "locale": "Locale cannot be changed after creation.",
+            "og_locale": "Language and territory for social previews, e.g. en_US or en_GB. Leave empty to omit og:locale.",
+            "is_admin_active": "Turning this off also removes the language from the site (Active on site is switched off too).",
+            "is_frontend_active": "Turning this off removes the language from the site: its URLs stop responding, but its translations are kept and come back when you switch it on again."
+        },
+        "create_title": "New language",
+        "edit_title": "Edit language",
+        "actions": {
+            "new": "New",
+            "create": "Create",
+            "created": "Language created",
+            "saved": "Language saved",
+            "edit": "Edit",
+            "delete": "Delete",
+            "deleted": "Language deleted",
+            "delete_title": "Delete language?",
+            "delete_confirm": "The language will be moved to Deleted and its URLs will stop responding on the site. Translations are kept and come back if you restore it later.",
+            "restore": "Restore",
+            "restored": "Language restored",
+            "force_delete": "Delete permanently",
+            "force_delete_title": "Delete permanently?",
+            "force_delete_confirm": "This cannot be undone.",
+            "force_deleted": "Language deleted permanently"
+        },
+        "errors": {
+            "default_not_deletable": "Default language ':locale' cannot be deleted. Reassign default first.",
+            "frontend_requires_admin": "Language ':locale' cannot be frontend-active without being admin-active.",
+            "only_default": "Language ':locale' is the only default and cannot be unset. Assign another default first."
+        },
+        "validation": {
+            "locale_taken": "A language with this locale already exists.",
+            "locale_unknown": "Unknown locale — pick a language from the list.",
+            "og_locale_format": "Use language_TERRITORY, e.g. en_US."
+        }
+    },
+    "layout": {
+        "shell": "Shell",
+        "title": "Layouts",
+        "subtitle": "The shell around every page and the layouts page types render in.",
+        "shell_fields": {
+            "header": "Header",
+            "footer": "Footer",
+            "header_links": "Navigation",
+            "footer_links": "Footer links",
+            "link": "Link",
+            "copyright": "Copyright line"
+        },
+        "columns": {
+            "layout": "Layout",
+            "description": "Description",
+            "used_by": "Used by",
+            "areas": "Block areas",
+            "updated": "Updated"
+        },
+        "used_by_all": "Every page",
+        "areas_title": "Blocks",
+        "blocks": {
+            "inactive_badge": "Off"
+        },
+        "blocks_count": ":count block|:count blocks",
+        "updated_at": "Updated :time",
+        "empty": "No blocks yet",
+        "actions": {
+            "edit": "Edit",
+            "save": "Save",
+            "saved": "Layout saved"
+        },
+        "edit_title": "Edit :slot layout"
+    },
+    "link": {
+        "invalid": "This link is not valid.",
+        "types": {
+            "page": "Page",
+            "external": "URL",
+            "email": "Email",
+            "phone": "Phone"
+        },
+        "anchor": "Anchor",
+        "anchor_placeholder": "section-id",
+        "page_placeholder": "Search pages…",
+        "page_search": "Search pages",
+        "page_empty": "No pages found.",
+        "placeholders": {
+            "external": "https://example.com",
+            "email": "name@example.com",
+            "phone": "+380 44 123 45 67"
+        },
+        "text": "Text",
+        "errors": {
+            "external": "Enter an http(s) URL, or a viber:/tg:/whatsapp:/skype:/sms: link.",
+            "email": "Enter a valid email address.",
+            "phone": "Enter 6 to 20 digits, optionally starting with +.",
+            "anchor": "Use letters, numbers, dashes and underscores only — no #.",
+            "label": "Keep the link text under 255 characters.",
+            "page": "Pick a page."
+        }
+    },
+    "llms": {
+        "sections": {
+            "page": "Pages",
+            "category": "Categories",
+            "article": "Articles"
+        },
+        "contacts": {
+            "phone": "Phone",
+            "email": "Email",
+            "address": "Address",
+            "hours": "Opening hours"
+        },
+        "optional": {
+            "sitemap": "Sitemap",
+            "sitemap_notes": "Every indexable URL of the site",
+            "language_notes": "This file in another language"
+        },
+        "markdown": {
+            "children": "In this section",
+            "about": "About :site",
+            "form": "This page has a contact form."
+        }
+    },
+    "login": {
+        "title": "Sign in",
+        "subtitle": "Sign in to the control panel",
+        "fields": {
+            "email": "Email",
+            "password": "Password",
+            "remember": "Remember me"
+        },
+        "actions": {
+            "sign_in": "Sign in"
+        },
+        "errors": {
+            "failed": "These credentials do not match our records.",
+            "throttle": "Too many login attempts. Please try again in :seconds seconds."
+        },
+        "links": {
+            "site": "Go to site"
+        }
+    },
+    "nav": {
+        "groups": {
+            "content": "Content",
+            "design": "Design",
+            "settings": "Settings"
+        },
+        "items": {
+            "pages": "Pages",
+            "collections": "Collections",
+            "shared_blocks": "Shared blocks",
+            "redirects": "Redirects",
+            "not_found": "404 log",
+            "seo_report": "SEO report",
+            "media_library": "Media library",
+            "layout": "Layouts",
+            "blocks": "Blocks",
+            "languages": "Languages",
+            "site_settings": "Site settings",
+            "seo_settings": "SEO settings",
+            "notification_settings": "Notifications",
+            "users": "Users",
+            "audit_log": "Audit log",
+            "site_health": "Site health"
+        }
+    },
+    "not-found": {
+        "title": "404 log",
+        "subtitle": "Paths visitors requested that resolved to nothing — no page, no redirect.",
+        "columns": {
+            "path": "Path",
+            "locale": "Locale",
+            "hits": "Hits",
+            "last_seen_at": "Last seen",
+            "last_referer": "Last referer",
+            "last_user_agent": "Last user agent",
+            "has_redirect": "Has redirect",
+            "is_ignored": "Ignored"
+        },
+        "tabs": {
+            "active": "Active",
+            "ignored": "Ignored"
+        },
+        "empty": {
+            "title": "No 404s recorded",
+            "description": "Missed paths will show up here as visitors hit them."
+        },
+        "actions": {
+            "create_redirect": "Create redirect",
+            "create_redirect_title": "Create redirect",
+            "create_redirect_saved": "Redirect created and hit marked as handled",
+            "cancel": "Cancel",
+            "ignore": "Ignore",
+            "unignore": "Unignore",
+            "ignored": "Marked as ignored",
+            "unignored": "Marked as active",
+            "delete": "Delete",
+            "deleted": "Deleted",
+            "delete_title": "Delete this row?",
+            "delete_confirm": "This cannot be undone.",
+            "bulk_ignore": "Ignore selected",
+            "bulk_ignore_done": "Selected rows marked as ignored"
+        },
+        "fields": {
+            "to_path": "To URL or path",
+            "status_code": "Status"
+        }
+    },
+    "notifications": {
+        "mail": {
+            "subject": "New form submission",
+            "fields": {
+                "page": "Page",
+                "locale": "Locale",
+                "submitted_at": "Submitted"
+            },
+            "view_submission": "View submission",
+            "test_subject": "Test email from :site",
+            "test_body": "This is a test email from :site mail settings."
+        },
+        "bell": {
+            "title": "New form submission",
+            "view": "View submission",
+            "open": "Open"
+        },
+        "telegram": {
+            "message_title": "New form submission",
+            "test_message": "This is a test message from your CMS Telegram notifications."
+        },
+        "channels": {
+            "mail": "Email",
+            "telegram": "Telegram",
+            "bell": "Bell"
+        },
+        "errors": {
+            "bell": "Bell notification failed: :error",
+            "mail": "Mail delivery failed: :error",
+            "channel": ":channel delivery failed: :error",
+            "render": "Couldn't render the :channel notification: :error",
+            "mail_no_recipients": "Mail notifications are enabled but no recipients are configured.",
+            "telegram": "Telegram delivery failed: :error",
+            "telegram_not_configured": "Telegram notifications are enabled but the bot token or chat IDs are not configured."
+        }
+    },
+    "pages": {
+        "trashed": "In trash",
+        "title": "Pages",
+        "tab_description": ":tab — categories group content, pages stand alone, articles live under a category.",
+        "tabs": {
+            "all": "All",
+            "deleted": "Deleted"
+        },
+        "tabs_deleted_description": "Pages moved to the trash — restore them or delete permanently.",
+        "columns": {
+            "title": "Title",
+            "type": "Type",
+            "subtype": "Subtype",
+            "parent": "Parent",
+            "status": "Status",
+            "seo": "SEO",
+            "updated": "Updated",
+            "updated_by": "Updated by",
+            "deleted_at": "Deleted",
+            "path": "Path",
+            "source_backed": "Source-backed"
+        },
+        "status": {
+            "published": "Published",
+            "draft": "Draft",
+            "scheduled": "Scheduled",
+            "expired": "Expired"
+        },
+        "seo_state": {
+            "fail": "Missing",
+            "warn": "Needs work",
+            "pass": "Good"
+        },
+        "seo_state_reasons": {
+            "title": "No name and no title",
+            "summary": "No summary",
+            "not_indexable": "Excluded from indexing"
+        },
+        "types": {
+            "page": "Page",
+            "category": "Category",
+            "article": "Article"
+        },
+        "date_format": "M j, Y",
+        "empty": {
+            "title": "Nothing here yet",
+            "description": "Create your first page to get started."
+        },
+        "tabs_edit": {
+            "general": "General",
+            "seo": "SEO",
+            "add_block": "+ Add block"
+        },
+        "sections": {
+            "content": "Content",
+            "settings": "Settings",
+            "publication": "Publication",
+            "structure": "Structure",
+            "ordering": "Ordering",
+            "social": "Social networks",
+            "image": "Image",
+            "schema": "Structured data",
+            "source": "Source"
+        },
+        "fields": {
+            "name": "Name",
+            "name_hint": "Short name for the admin lists and tree; the site uses it as the breadcrumb and link label.",
+            "slug": "Slug",
+            "slug_edit_hint": "Changing the slug changes the page URL; an automatic redirect is created from the old address.",
+            "heading": "Heading",
+            "heading_hint": "The H1 shown on the page itself.",
+            "summary": "Summary",
+            "body": "Content",
+            "type": "Type",
+            "subtype": "Subtype",
+            "subtype_none": "— none —",
+            "source_id": "Source ID",
+            "source_label": "Source",
+            "parent": "Parent",
+            "category": "Category",
+            "status": "Status",
+            "published_at": "Publish at",
+            "published_at_hint": "Leave empty to publish immediately.",
+            "unpublish_at": "Unpublish at",
+            "unpublish_at_hint": "Leave empty to keep published indefinitely.",
+            "sort_order": "Sort order",
+            "is_indexable": "Indexable in search",
+            "seo_title": "Meta title",
+            "seo_title_hint": "The clickable headline in search results.",
+            "seo_description": "Meta description",
+            "seo_description_hint": "The snippet under the headline in search results.",
+            "seo_focus_keyword": "Focus keyword",
+            "seo_focus_keyword_hint": "The query this page should answer. Never shown on the site.",
+            "og_title": "OG title",
+            "og_description": "OG description",
+            "og_image": "OG image",
+            "seo_canonical": "Canonical URL override",
+            "seo_canonical_hint": "Advanced use only.",
+            "image": "Image",
+            "schema_type": "Structured data kind"
+        },
+        "schema_type": {
+            "WebPage": "Ordinary page",
+            "AboutPage": "About us",
+            "ContactPage": "Contacts",
+            "ItemPage": "Item page",
+            "Article": "Article",
+            "NewsArticle": "News article",
+            "BlogPosting": "Blog post",
+            "CollectionPage": "Listing page"
+        },
+        "actions": {
+            "new": "New",
+            "view_on_site": "View on site",
+            "preview_link": "Preview link",
+            "preview_link_title": "Draft preview link",
+            "create": "Create",
+            "create_title": "New page",
+            "created": "Page created",
+            "save": "Save",
+            "saved": "Page saved",
+            "delete": "Delete",
+            "delete_title": "Delete page?",
+            "delete_confirm": "The page will be moved to Deleted, where you can restore it later.",
+            "deleted": "Page deleted",
+            "restore": "Restore",
+            "restored": "Page restored",
+            "force_delete": "Delete permanently",
+            "force_delete_title": "Delete permanently?",
+            "force_delete_confirm": "This cannot be undone.",
+            "force_deleted": "Page deleted permanently",
+            "duplicate": "Duplicate"
+        },
+        "duplicate": {
+            "name_suffix": "(copy)",
+            "notify": "Page duplicated"
+        },
+        "blocks": {
+            "section_title": "Blocks",
+            "type": "Block type",
+            "active": "Active",
+            "sort": "Order",
+            "add": "Add",
+            "added": "Block added (inactive) and saved. Configure and activate it when ready.",
+            "remove": "Remove block",
+            "remove_title": "Remove block?",
+            "remove_confirm": "This cannot be undone.",
+            "removed": "Block removed"
+        },
+        "problem_blocks": {
+            "action": "Problem blocks (:count)",
+            "title": "Problem blocks",
+            "description": "These blocks are not shown on the site. Their saved data is kept as it is until you delete the row.",
+            "reasons": {
+                "unregistered": "The block [:kind] no longer exists in the code.",
+                "shared_missing": "Shared block #:id no longer exists.",
+                "shared_kind_mismatch": "Shared block #:id is a different kind."
+            },
+            "delete": "Delete row",
+            "delete_title": "Delete this row?",
+            "delete_confirm": "The row and its saved data are removed from the page. This cannot be undone.",
+            "deleted": "Row deleted"
+        },
+        "starter_blocks": {
+            "section_title": "Starter blocks",
+            "section_hint": "The block structure new pages under this category start with — which block kinds, in which order. Only the structure: each block still starts empty and is filled in on the page itself. New articles and new subcategories each get their own starter — a subcategory's own starter overrides this one for everything under it.",
+            "tabs": {
+                "article": "New articles",
+                "category": "New subcategories"
+            },
+            "empty": "No blocks yet.",
+            "move_up": "Move up",
+            "move_down": "Move down",
+            "reordered": "Starter block order saved",
+            "added": "Block added to the starter",
+            "apply": {
+                "article": "Apply to existing articles",
+                "category": "Apply to existing subcategories",
+                "title": "Apply starter blocks now?",
+                "confirm_zero": "No existing pages belong to this starter yet — nothing to update.",
+                "confirm": "This changes the block structure on :count existing page|This changes the block structure on :count existing pages that belong to this starter: blocks the starter still defines are left exactly as they are — their content on those pages is not touched. Removing a block from the starter deletes it (and its content) from those pages — this is the only destructive part. New starter blocks are added disabled, ready to fill in. This cannot be undone.",
+                "applied": "Starter blocks applied to :count page|Starter blocks applied to :count pages",
+                "empty": "Add at least one block to this starter before applying it."
+            }
+        },
+        "status_bar": {
+            "updated": "Updated",
+            "created": "Created",
+            "scheduled_for": "Scheduled for :datetime",
+            "expired_at": "Expired :datetime"
+        },
+        "preview": {
+            "banner": "Draft preview — this page is not published.",
+            "field_label": "Link",
+            "helper": "Link is valid for :hours hours.",
+            "copy": "Copy",
+            "close": "Close",
+            "no_slug": "Save a URL slug to get a preview link."
+        },
+        "revisions": {
+            "title": "Revisions",
+            "empty": "No revisions yet.",
+            "current": "Current",
+            "author_unknown": "—",
+            "kinds": {
+                "create": "Created",
+                "save": "Saved",
+                "restore": "Restored"
+            },
+            "restore": "Restore",
+            "restore_title": "Restore this revision?",
+            "restore_confirm": "Any unsaved changes in this form will be lost. The page will be reverted to this revision's content.",
+            "restored": "Page restored to the selected revision"
+        },
+        "conflict": {
+            "message": "This page was changed by someone else while you were editing, so your unsaved edits were not applied — the form now shows the latest version. You can restore any earlier version from Revisions."
+        },
+        "leaf_flip": {
+            "to_article_title": "Turn this page into an article?",
+            "to_article": "It now has a category, so it becomes an article: the schema.org type and the type's fields switch to the article's, and the page moves to the Article tab. Content and SEO texts stay; the address gains the category segment (a redirect is created).",
+            "to_page_title": "Turn this article into a page?",
+            "to_page": "Without a category it becomes a standalone page: its category is removed, the schema.org type and the type's fields switch to the page's, and it moves to the Page tab. Content and SEO texts stay; the address loses the category segment (a redirect is created)."
+        },
+        "subtype_change": {
+            "title": "Change the subtype?",
+            "description": "Pages that reference this one through a field that does not accept the new subtype (:count): :pages. They keep the reference and the site keeps listing it, but the field will no longer offer this page in its search.",
+            "more": "and :count more"
+        },
+        "validation": {
+            "article_needs_category": "An article lives in a category — choose one.",
+            "type_change_subtype": "This page has the subtype :subtype, which the new type does not have — clear the subtype first.",
+            "parent_cycle": "A page cannot be placed under itself or one of its descendants.",
+            "type_unregistered": "Page type [:type] is not registered.",
+            "children_disallowed": "Page type [:type] cannot contain existing [:child] child.",
+            "parent_required": "Page type [:type] requires a parent.",
+            "parent_missing": "Parent page [:id] is missing or trashed.",
+            "parent_disallows_child": "Page type [:parent] cannot contain a [:type] child.",
+            "depth_exceeded": "Nesting depth :depth exceeds maximum :max for type [:type].",
+            "subtype_invalid": ":subtype is not a subtype of :type.",
+            "type_is_subtype": ":type is a subtype of :base: store :base in the type and :type in the subtype.",
+            "type_source_backed": "Pages of type :type are created by their source, not by hand.",
+            "status_invalid": "Status [:status] is not a valid page status.",
+            "delete_has_children": "This page has child pages — move or delete them first.",
+            "delete_system": "System pages cannot be deleted.",
+            "status_change_system": "The status of a system page cannot be changed.",
+            "system_key_immutable": "A system page's key cannot be changed.",
+            "error_class_immutable": "An error page's class (4xx/5xx) cannot be changed after creation.",
+            "restore_parent_trashed": "Restore the parent page first.",
+            "unpublish_before_published": "Unpublish date must be after the publish date."
+        },
+        "serp_preview": {
+            "section_title": "Search preview",
+            "summary": ":width/:widthLimit px · :length/:lengthLimit",
+            "expand": "Show the snippet",
+            "collapse": "Hide the snippet",
+            "empty_title": "No title yet",
+            "empty_description": "No description yet — search engines will pick their own text from the page.",
+            "device": {
+                "desktop": "Desktop",
+                "mobile": "Mobile"
+            },
+            "meter": {
+                "title_width": "Title: :width / :limit px · :length characters",
+                "description_length": "Description: :length / :limit characters",
+                "truncated": "Will be cut off"
+            }
+        },
+        "og_preview": {
+            "section_title": "Social preview",
+            "empty_title": "No title yet",
+            "empty_description": "No description yet.",
+            "no_image_hint": "No image resolved — set one here, on the page image, or as the site default."
+        },
+        "seo_checklist": {
+            "section_title": "SEO checklist",
+            "groups": {
+                "required": "Required",
+                "optional": "Worth doing"
+            },
+            "status": {
+                "pass": "OK",
+                "warn": "Check",
+                "fail": "Missing"
+            },
+            "labels": {
+                "title": "Meta title",
+                "description": "Meta description",
+                "og_image": "OG image",
+                "indexable": "Indexable",
+                "canonical": "Canonical URL",
+                "hreflang": "Hreflang coverage",
+                "focus_keyword": "Focus keyword",
+                "focus_keyword_in_title": "Keyword in title",
+                "focus_keyword_in_description": "Keyword in description",
+                "focus_keyword_in_heading": "Keyword in heading (H1)",
+                "focus_keyword_in_slug": "Keyword in slug",
+                "duplicate_title": "Unique title",
+                "duplicate_description": "Unique description"
+            },
+            "title": {
+                "fail": "The meta title is empty.",
+                "pass": "Set."
+            },
+            "description": {
+                "fail": "The meta description is empty.",
+                "pass": "Set."
+            },
+            "og_image": {
+                "warn": "No OG image resolved — set one here, on the page image, or as the site default.",
+                "pass": "An OG image is set."
+            },
+            "indexable": {
+                "warn": "This published page is set to noindex — make sure that is intentional.",
+                "pass": "The page is indexable."
+            },
+            "canonical": {
+                "warn": "Canonical override points to a different host (:host) than this site.",
+                "pass": "Canonical URL points to this site."
+            },
+            "hreflang": {
+                "warn": "Present in :present but missing in :missing — visitors in those locales won't see an alternate.",
+                "pass": "Present in every active locale (or intentionally locale-specific)."
+            },
+            "focus_keyword": {
+                "empty": "No focus keyword set — the checks below are skipped."
+            },
+            "focus_keyword_in_title": {
+                "pass": "Found in the meta title.",
+                "fail": "Not found in the meta title."
+            },
+            "focus_keyword_in_description": {
+                "pass": "Found in the meta description.",
+                "fail": "Not found in the meta description."
+            },
+            "focus_keyword_in_heading": {
+                "pass": "Found in the heading (H1).",
+                "fail": "Not found in the heading (H1)."
+            },
+            "focus_keyword_in_slug": {
+                "pass": "Found in the slug.",
+                "fail": "Not found in the slug."
+            },
+            "duplicate_title": {
+                "warn": "Another page resolves to the same meta title in this locale.",
+                "pass": "No other page shares this meta title in this locale."
+            },
+            "duplicate_description": {
+                "warn": "Another page resolves to the same meta description in this locale.",
+                "pass": "No other page shares this meta description in this locale."
+            }
+        },
+        "refs": {
+            "invalid": "This page cannot be referenced here.",
+            "create_needs_parent": "Create the first page of this type in Pages: new ones go under the same parent."
+        }
+    },
+    "profile": {
+        "title": "Profile",
+        "subtitle": "Your personal details and admin language.",
+        "sections": {
+            "personal": "Personal info",
+            "password": "Change password",
+            "preferences": "Preferences"
+        },
+        "fields": {
+            "display_name": "Display name",
+            "email": "Email",
+            "locale": "Language",
+            "current_password": "Current password",
+            "new_password": "New password",
+            "confirm_password": "Confirm new password",
+            "theme": "Theme"
+        },
+        "theme": {
+            "system": "System",
+            "light": "Light",
+            "dark": "Dark"
+        },
+        "actions": {
+            "save": "Save",
+            "saved": "Saved",
+            "update_password": "Update password",
+            "password_updated": "Password updated."
+        }
+    },
+    "redirects": {
+        "title": "Redirects",
+        "subtitle": "Redirects from old URLs to new ones — created automatically on slug changes or added manually.",
+        "columns": {
+            "from": "From",
+            "to": "To",
+            "locale": "Locale",
+            "status": "Status",
+            "auto": "Auto",
+            "updated_by": "Updated by"
+        },
+        "locale_all": "All locales",
+        "statuses": {
+            "301": "301 Permanent",
+            "302": "302 Temporary"
+        },
+        "fields": {
+            "from_path": "From path",
+            "to_path": "To URL or path",
+            "locale": "Locale",
+            "status_code": "Status"
+        },
+        "helpers": {
+            "from_path": "Path without locale prefix, e.g. old-page.",
+            "to_path": "Local path or full external URL."
+        },
+        "actions": {
+            "new": "New",
+            "create": "Create",
+            "create_title": "New redirect",
+            "created": "Redirect created",
+            "edit": "Edit",
+            "edit_title": "Edit redirect",
+            "save": "Save",
+            "saved": "Redirect saved",
+            "delete": "Delete",
+            "deleted": "Redirect deleted",
+            "delete_title": "Delete redirect?",
+            "delete_confirm": "This cannot be undone."
+        },
+        "empty": {
+            "title": "No redirects yet",
+            "description": "Create your first redirect."
+        },
+        "validation": {
+            "paths_required": "From and to paths are required.",
+            "from_not_external": "From path must be a local path, not an external URL.",
+            "to_invalid_url": "External redirect target must be a valid http(s) URL with a host.",
+            "to_host_not_allowlisted": "External redirect host is not allowlisted. Add it to tbtop-cms.redirects.allowed_external_hosts to allow it.",
+            "status_invalid": "Status code must be 301 or 302.",
+            "from_taken": "A redirect already exists for this path and locale.",
+            "from_shadows_page": "A page already exists at this path.",
+            "loop": "This redirect would create a loop.",
+            "chain_too_long": "Redirect chain is too long."
+        }
+    },
+    "seo_report": {
+        "title": "SEO report",
+        "subtitle": "Site-wide SEO issues across every published page and active locale.",
+        "tabs": {
+            "overview": "Overview",
+            "details": "Details"
+        },
+        "severities": {
+            "warn": "Warning",
+            "fail": "Fail"
+        },
+        "stats": {
+            "pages_scanned": "Pages scanned",
+            "pages_with_issues": "Pages with issues"
+        },
+        "charts": {
+            "by_severity": "Issues by severity",
+            "by_issue_type": "Issues by type",
+            "history": "Issue history",
+            "history_caption": "History accumulates from the first time this report is opened, plus any scheduled cms:seo:snapshot runs.",
+            "issue_count": "Count"
+        },
+        "page_group": {
+            "fail_count": ":count failure|:count failures",
+            "warn_count": ":count warning|:count warnings"
+        },
+        "empty": {
+            "title": "No issues found",
+            "description": "Every published page passed every check."
+        },
+        "summary": {
+            "clean": "No SEO issues found across published pages.",
+            "problems": ":count problem(s) on :pages page(s)."
+        },
+        "untitled_page": "Untitled page #:id",
+        "issues": {
+            "missing_title": {
+                "label": "Missing title",
+                "detail": "Neither an SEO title nor the page's own title/name is set for this locale."
+            },
+            "missing_description": {
+                "label": "Missing description",
+                "detail": "Neither an SEO description nor the page's own summary is set for this locale."
+            },
+            "duplicate_title": {
+                "label": "Duplicate title",
+                "detail": "Same title as: :pages."
+            },
+            "duplicate_description": {
+                "label": "Duplicate description",
+                "detail": "Same description as: :pages."
+            },
+            "missing_og_image": {
+                "label": "Missing OG image",
+                "detail": "No OG image resolves for this page — not on the page, and no site-wide default is configured."
+            },
+            "noindex": {
+                "label": "Noindex",
+                "detail": "This published page is set to noindex. Shown here for visibility — it may be intentional."
+            },
+            "missing_translation": {
+                "label": "Missing translation",
+                "detail": "No title and no name set for this locale — a hreflang gap for active crawlers."
+            }
+        }
+    },
+    "settings": {
+        "common": {
+            "save": "Save",
+            "saved": "Saved",
+            "secret_set": "A value is saved. Type a new one to replace it, or leave blank to keep it.",
+            "secret_clear": "Clear the saved value"
+        },
+        "site": {
+            "title": "Site settings",
+            "subtitle": "General site identity: name, logo, and favicon.",
+            "tabs": {
+                "branding": "Branding",
+                "contacts": "Contacts"
+            },
+            "helpers": {
+                "contacts": "Phones, emails and social profiles for the header, footer and contact blocks are kept on the Collections page. The first phone and email, and every social link, also feed the SEO identity markup."
+            },
+            "fields": {
+                "site_name": "Site name",
+                "logo": "Logo",
+                "favicon": "Favicon",
+                "phones": "Phones",
+                "phone_number": "Number",
+                "emails": "Emails",
+                "email_address": "Address",
+                "socials": "Social profiles",
+                "social_label": "Short label",
+                "social_name": "Full name",
+                "social_href": "Link"
+            }
+        },
+        "seo": {
+            "title": "SEO settings",
+            "subtitle": "Default metadata used across the site unless a page overrides it.",
+            "tabs": {
+                "indexing": "Indexing",
+                "titles": "Titles and descriptions",
+                "type_templates": "Per page type",
+                "social": "Social networks",
+                "identity": "Identity",
+                "integrations": "Integrations",
+                "not_found": "404 log",
+                "ai": "For AI"
+            },
+            "fields": {
+                "title_suffix": "Title suffix",
+                "title_template": "Title template",
+                "title_separator": "Title separator",
+                "description_template": "Description template",
+                "default_description": "Fallback description",
+                "default_og_image": "Default OG image",
+                "indexing_enabled": "Allow search engines to index this site",
+                "sitemap_per_chunk": "URLs per sitemap file",
+                "robots_extra": "Extra robots.txt rules",
+                "indexnow_enabled": "Notify search engines of changes (IndexNow)",
+                "twitter_card": "Twitter card type",
+                "gtm_container_id": "Container ID",
+                "verification_google": "Google verification",
+                "verification_bing": "Bing verification",
+                "identity_type": "Identity type",
+                "identity_legal_name": "Legal name",
+                "identity_street": "Street address",
+                "identity_locality": "City",
+                "identity_region": "Region",
+                "identity_postal_code": "Postal code",
+                "identity_country": "Country code",
+                "identity_subtype": "Business type",
+                "identity_subtype_custom": "Custom business type",
+                "identity_opening_hours": "Opening hours",
+                "identity_days": "Days",
+                "identity_opens": "Opens",
+                "identity_closes": "Closes",
+                "identity_latitude": "Latitude",
+                "identity_longitude": "Longitude",
+                "not_found_enabled": "Record missed paths",
+                "not_found_retention_days": "Retention (days)",
+                "llms_txt_enabled": "Publish llms.txt",
+                "markdown_enabled": "Serve pages as markdown",
+                "llms_txt_summary": "Site summary for AI",
+                "llms_txt_intro": "Notes for AI",
+                "llms_txt_types": "Page types to list",
+                "llms_txt_per_type": "Pages per type",
+                "content_signals_enabled": "Add Content-Signal to robots.txt",
+                "content_signals_search": "Allow search indexing",
+                "content_signals_ai_input": "Allow use as AI input (answers, grounding)",
+                "content_signals_ai_train": "Allow AI training",
+                "type_title_template": "Title: :type",
+                "type_description_template": "Description: :type"
+            },
+            "placeholders": {
+                "title_suffix": " — Site Name",
+                "title_template": "{title} {sep} {site_name}",
+                "description_template": "{description} {sep} {site_name}",
+                "robots_extra": "Crawl-delay: 10\nClean-param: utm_source&utm_medium"
+            },
+            "validation": {
+                "robots_owned": "The line \":line\" sets a directive this site writes itself. Remove it — User-agent, Allow, Disallow and Sitemap come from the indexing switch and the sitemap setting, Content-Signal from the «For AI» tab.",
+                "verification_unrecognized": "This does not look like a verification token or the matching meta tag. Paste the value the search console shows for this exact method — a tag for a different search engine will not work here."
+            },
+            "helpers": {
+                "title_template": "Placeholders: {title}, {site_name}, {sep}, {parent}, {date}. Leave empty to keep the legacy title suffix behavior.",
+                "title_separator": "Substituted for {sep} in the title and description templates.",
+                "description_template": "Placeholders: {description}, {site_name}, {sep}, {parent}, {date}. Applied to every page's meta description — including the fallback description below when a page has none of its own; leave empty to use descriptions as they are.",
+                "type_templates": "A type's template overrides the site-wide one above. An empty field means \"same as the site\", not an empty title. {parent} is the parent category's name and {date} the publication date; when a page has neither, the stray separator is removed for you.",
+                "default_description": "Shown on pages with no description of their own; the description template above is also applied on top of it.",
+                "default_og_image": "Shown when a shared page has no OG image of its own and no page image.",
+                "twitter_card": "How links to this site are presented when shared on X (Twitter).",
+                "indexing_enabled": "When off, robots.txt disallows crawling, the sitemap is disabled, and every page gets a noindex meta tag.",
+                "sitemap_per_chunk": "sitemap.xml links to numbered files holding this many URLs each. Lower it if building one file takes too long — a page counts once per language, so 1000 URLs is 500 pages on a two-language site.",
+                "robots_extra": "Appended to robots.txt below the rules this site writes itself. User-agent, Allow, Disallow, Sitemap and Content-Signal are not accepted here — they follow the indexing switch above.",
+                "indexnow_enabled": "When a live, indexable page is published, changed, unpublished or deleted, its addresses are sent to IndexNow, which shares them with Bing, Yandex and the other participating search engines so they recrawl it quickly. Google does not take part. Nothing is sent while indexing is off.",
+                "indexnow_key_file": "Key file: :url",
+                "gtm_container_id": "Paste the container ID (GTM-XXXXXXX) or the full install code from Google Tag Manager — either works. Both parts of the GTM snippet are inserted on every site page per Google's rules; leave empty and nothing is inserted. The site is a single-page app, so internal navigation does not reload the page — configure pageview tags with a History Change trigger in GTM to count SPA page views.",
+                "verification_google": "Paste the verification token or the full <meta name=\"google-site-verification\" …> tag from Google Search Console — either works. Can be left empty if the site is verified another way (DNS record, Google Tag Manager, Analytics).",
+                "verification_bing": "Paste the verification token or the full <meta name=\"msvalidate.01\" …> tag from Bing Webmaster Tools — either works. Can be left empty if the site is verified another way (DNS record, Google Tag Manager, Analytics).",
+                "identity_type": "Adds an Organization, online store, local business or Person structured-data object to every page — search engines may use it for the knowledge panel and local results.",
+                "identity_contacts": "Telephone, email and profile links come from the Collections page: the first phone and email, and every social link.",
+                "identity_address": "Address. Required for a local business; for other types it is published only when a street or city is set. A language with no translation uses the default language's address.",
+                "identity_country": "Two-letter ISO 3166-1 code, e.g. UA or US.",
+                "identity_subtype": "The schema.org type that describes the business best. Choose \"Other\" to enter one that is not listed.",
+                "identity_subtype_custom": "A schema.org LocalBusiness type name, e.g. Bakery — Latin letters only, starting with a capital.",
+                "identity_opening_hours": "One row per group of days with the same hours. Open all day is 00:00–23:59; leave a closed day out.",
+                "identity_geo": "Optional coordinates of the business, published only when both latitude and longitude are set.",
+                "not_found_enabled": "When off, requests that resolve to nothing are still 404s — they just stop being recorded in the 404 log.",
+                "not_found_retention_days": "Rows not seen within this many days are deleted by the cms:not-found:prune command. The host must schedule it; it does not run on its own.",
+                "llms_txt_enabled": "Serves /llms.txt: a markdown map of the site for AI agents with the summary, notes, contacts and the live indexable pages. Not served while indexing is off.",
+                "markdown_enabled": "Serves every live page as markdown for AI agents at its URL plus .md (/about.md, /index.md for the home page) and to requests that ask for text/markdown: frontmatter, text, blocks and the page's structured data. Not served while indexing is off.",
+                "llms_txt_summary": "One or two sentences on what the site is. Left empty, the default meta description is used.",
+                "llms_txt_intro": "Free text for AI: what the business does, who it serves, how to order. Placed after the summary in llms.txt and at the end of every page's markdown version. Headings are not kept.",
+                "llms_txt_types": "Leave all unticked to list every page type. Articles are listed newest first, other pages in tree order.",
+                "content_signals_enabled": "States in robots.txt how the content may be used (contentsignals.org). A signal, not an access control: crawlers decide whether to honour it."
+            },
+            "twitter_card": {
+                "auto": "Auto (summary with image, otherwise plain summary)",
+                "summary": "Summary",
+                "summary_large_image": "Summary with large image"
+            },
+            "identity_type": {
+                "none": "None",
+                "organization": "Organization",
+                "person": "Person",
+                "online_store": "Online store",
+                "local_business": "Local business"
+            },
+            "identity_subtype_other": "Other…",
+            "sections": {
+                "identity_organization": "Organization details",
+                "identity_local_business": "Local business"
+            },
+            "days": {
+                "monday": "Monday",
+                "tuesday": "Tuesday",
+                "wednesday": "Wednesday",
+                "thursday": "Thursday",
+                "friday": "Friday",
+                "saturday": "Saturday",
+                "sunday": "Sunday"
+            }
+        },
+        "notifications": {
+            "title": "Notification settings",
+            "subtitle": "Channels and Blade templates per notification type, plus mail transport and Telegram delivery.",
+            "sections": {
+                "mail_transport": "Mail transport",
+                "telegram": "Telegram"
+            },
+            "tabs": {
+                "channels": "Channels"
+            },
+            "groups": {
+                "forms": "Forms",
+                "orders": "Orders",
+                "inventory": "Inventory",
+                "other": "Other"
+            },
+            "formats": {
+                "html": "HTML email",
+                "text": "Plain text",
+                "short": "Short message"
+            },
+            "fields": {
+                "recipients": "Recipients",
+                "mail_host": "SMTP host",
+                "mail_port": "SMTP port",
+                "mail_username": "SMTP username",
+                "mail_password": "SMTP password",
+                "mail_encryption": "Encryption",
+                "mail_from_address": "From address",
+                "mail_from_name": "From name",
+                "telegram_bot_token": "Bot token",
+                "telegram_chat_ids": "Chat IDs",
+                "channels": "Delivery channels",
+                "subject": "Subject",
+                "body": "Body"
+            },
+            "helpers": {
+                "recipients": "Type an address and press Enter to add it.",
+                "mail_password": "Password for the SMTP account.",
+                "telegram_bot_token": "Token from @BotFather.",
+                "telegram_chat_ids": "Type a chat ID and press Enter to add it; a label after # (\"123456789 # Dima\") is kept. \"Create invite\" below adds a chat with its name filled in automatically.",
+                "template": "Blade template source. Leave empty to use the built-in template. Available variables: :variables"
+            },
+            "encryption": {
+                "none": "None",
+                "tls": "TLS",
+                "ssl": "SSL"
+            },
+            "actions": {
+                "send_test_email": "Send test email",
+                "test_email_sent": "Test email sent.",
+                "test_email_no_recipients": "Add at least one recipient before sending a test email.",
+                "test_email_failed": "Could not send the test email: :error",
+                "send_test_telegram": "Send test Telegram message",
+                "test_telegram_sent": "Test Telegram message sent.",
+                "test_telegram_failed": "Could not send the test Telegram message: :error",
+                "telegram_no_token": "Save a bot token before using Telegram notifications.",
+                "telegram_no_chat_ids": "Add at least one chat ID before sending a test message.",
+                "create_telegram_invite": "Create invite",
+                "telegram_invite_created": "Invite created. Open this link in Telegram and press Start: :link",
+                "telegram_invite_failed": "Could not create the invite: :error",
+                "check_telegram_invite": "Check invite",
+                "telegram_invite_expired": "No pending invite, or it expired. Create a new one.",
+                "telegram_invite_pending": "No message from that invite yet. Open the link in Telegram, press Start, then check again.",
+                "telegram_invite_check_failed": "Could not check the invite: :error",
+                "telegram_invite_claimed": "Added chat \":chat\" (:id) to the recipient list.",
+                "reset_template": "Reset to built-in",
+                "reset_template_confirm": "This removes your custom template and reverts to the built-in one. This cannot be undone.",
+                "template_reset": "Template reset to the built-in version."
+            },
+            "errors": {
+                "template_invalid": "This template failed to render: :error",
+                "owner_only": "Only the site owner can edit notification templates."
+            }
+        }
+    },
+    "shared-blocks": {
+        "title": "Shared blocks",
+        "subtitle": "A block edited once and placed on any number of pages.",
+        "edit_title": "Edit shared block: :name",
+        "fields": {
+            "name": "Name",
+            "kind": "Block type"
+        },
+        "columns": {
+            "name": "Name",
+            "kind": "Type",
+            "usage": "Usage",
+            "container": "Placed in"
+        },
+        "containers": {
+            "page": "Page",
+            "layout": "Layout"
+        },
+        "usage": {
+            "open": "Open",
+            "gone": "This placement no longer references the block."
+        },
+        "usage_count": "{0} Not placed anywhere|{1} Placed in :count place|[2,*] Placed in :count places",
+        "usage_title": "Where it is placed",
+        "tabs": {
+            "all": "All"
+        },
+        "choice": {
+            "title": "Add «:label»",
+            "description": "This kind has shared blocks. Place one by reference — it is edited in one place for every page — or add a fresh block with its own content.",
+            "add_inline": "Add a new one"
+        },
+        "empty": {
+            "title": "No shared blocks yet",
+            "description": "Create one, fill it in, then place it on pages from the \"Add block\" tab."
+        },
+        "actions": {
+            "new": "New shared block",
+            "create": "Create",
+            "create_title": "New shared block",
+            "edit": "Edit",
+            "save": "Save",
+            "saved": "Shared block saved",
+            "delete": "Delete",
+            "delete_title": "Delete shared block?",
+            "delete_confirm": "The block is placed on no page; this cannot be undone.",
+            "delete_in_use": "{1} Still placed in :count place — remove it there first.|[2,*] Still placed in :count places — remove it there first.",
+            "deleted": "Shared block deleted"
+        },
+        "conflict": {
+            "message": "This shared block was changed by someone else while you were editing, so your unsaved edits were not applied — the form now shows the latest version."
+        },
+        "share": {
+            "action": "Make shared",
+            "title": "Make this block shared?",
+            "confirm": "Its current content becomes a shared block named after this page; this tab turns into a reference you can place on other pages. Rename it on the shared block page.",
+            "done": "Shared block «:name» created — this block now references it",
+            "missing": "The block is no longer on this page."
+        },
+        "reference": {
+            "info": "This block shows the shared block \":name\". Edit the content there — every page that places it changes together.",
+            "edit_source": "Edit shared block",
+            "detach": "Detach",
+            "detach_title": "Detach from the shared block?",
+            "detach_confirm": "The current content of \":name\" is copied into this page. Later edits to the shared block will no longer reach this page.",
+            "detached": "Block detached — it now has its own content"
+        }
+    },
+    "users": {
+        "title": "Users",
+        "subtitle": "Create, edit, and grant or revoke cms access for users.",
+        "columns": {
+            "name": "Name",
+            "email": "Email",
+            "access": "CMS access"
+        },
+        "access": {
+            "granted": "Has access",
+            "owner": "Owner",
+            "none": "No access",
+            "managed": "Managed by application"
+        },
+        "fields": {
+            "name": "Name",
+            "email": "Email",
+            "password": "Password"
+        },
+        "helpers": {
+            "name_defaults_to_email": "Leave blank to use the email address as the name.",
+            "password_blank_keeps": "Leave blank to keep the current password."
+        },
+        "actions": {
+            "grant": "Grant access",
+            "grant_title": "Grant CMS access?",
+            "grant_confirm": "This user will be able to sign in to the CMS admin.",
+            "granted": "Access granted",
+            "revoke": "Revoke access",
+            "revoke_title": "Revoke CMS access?",
+            "revoke_confirm": "This user will lose access to the CMS admin. This cannot be undone from here.",
+            "revoked": "Access revoked",
+            "new": "New user",
+            "create": "Create user",
+            "create_title": "Create user",
+            "created": "User created",
+            "edit": "Edit",
+            "edit_title": "Edit user",
+            "save": "Save",
+            "saved": "User updated"
+        },
+        "empty": {
+            "title": "No users found",
+            "description": "This table lists your host app users. Once one exists, grant it CMS access to let it sign in to the admin."
+        },
+        "validation": {
+            "cannot_manage_self": "You cannot change your own access.",
+            "access_managed_by_application": "CMS access is managed by the application.",
+            "already_has_access": "This user already has CMS access.",
+            "no_access": "This user has no CMS access to revoke.",
+            "cannot_revoke_owner": "The owner cannot be revoked.",
+            "cannot_edit_owner": "Only the owner can edit their own account.",
+            "name_required": "Enter a name.",
+            "email_invalid": "Enter a valid email address.",
+            "email_exists": "A user with this email already exists. Use Grant access instead.",
+            "email_taken": "Another user already uses this email address.",
+            "password_too_short": "The password must be at least 8 characters."
+        },
+        "errors": {
+            "not_allowed": "You can't edit this user.",
+            "revoke_not_allowed": "You can't change this user's access."
+        }
+    }
+}
